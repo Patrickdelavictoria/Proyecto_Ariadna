@@ -135,6 +135,14 @@ Se dibujan en el navegador con canvas, sin librerías externas (`public/stage.js
   - Desde el mapa el DM empieza una pelea con sus jugadores del nivel contra los enemigos visibles.
 - **Combate visual** (pestaña Pelea): escena con el fondo del nivel, retratos, embestidas, proyectiles mágicos, números de daño flotantes, esquivas, curas y caídas. Tocar a un luchador en la escena lo elige como objetivo.
 
+## NPCs y contenedores de loot
+
+- **NPCs** (pestaña NPCs, `src/npcs.js`): el DM crea y edita NPCs con nombre, título, descripción general, nivel donde suelen estar, imagen y notas secretas. Decide qué jugador de su grupo conoce a cada NPC y su relación (Aliado, Amistoso, Neutral, Desconfiado, Hostil o Desconocida, con una nota). Cada jugador solo recibe los NPCs que conoce, sin las notas secretas.
+- **Contenedores de loot** (`src/loot.js`, tablas en `lore/loot.json`): Máquina expendedora, Bolsa / Mochila Olvidada, Mochila Dorada, Archivero de Metal de Oficina, Caja de Cartón de Oficina y Caja de Cobre de Oficina.
+  - El DM los coloca en el mapa con «Poner contenedor». El jugador que está a una casilla paga el coste (energía, maná o monedas) y tira d100.
+  - Resultados: monedas (cobre, plata = 100 C, oro = 10 000 C), objetos del catálogo de la categoría y rareza indicadas (si no hay ninguno, un objeto «por definir» para el DM), mimic (el contenedor se vuelve un enemigo en el mapa), explosión (20 % de la vida máxima a quienes estén a 3 casillas), máquina descompuesta (una semana), maldición o bendición (marca para el DM) y evolución a otro contenedor.
+  - Los de una sola apertura quedan «abiertos»; la máquina expendedora se puede usar varias veces.
+
 ## Gachas y dados
 
 - **Gachas** (`src/gachas.js`): ruletas de premios con su dado (d100 por defecto) y una tabla número → premio. Cada tirada gasta un vale de ese gacha; el DM entrega los vales desde la ficha del jugador. Los jugadores ven las probabilidades calculadas a partir de la tabla y el cartel del gacha.
@@ -167,6 +175,8 @@ src/combat.js      Peleas (modo táctico y declarado)
 src/places.js      Niveles del mundo
 src/gachas.js      Gachas y bandeja de dados
 src/maps.js        Mapas de exploración y niebla
+src/loot.js        Contenedores de loot del mapa
+src/npcs.js        NPCs y relación con cada jugador
 src/catalog.json   Catálogo de razas
 lore/              Lore del grupo importado del proyecto de Maple
 media/             Logo (estandarte), niveles iniciales y gachas

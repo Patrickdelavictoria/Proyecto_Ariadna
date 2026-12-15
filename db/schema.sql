@@ -212,3 +212,23 @@ CREATE TABLE IF NOT EXISTS maps (
  rev INTEGER NOT NULL DEFAULT 1,
  updated INTEGER NOT NULL
 );
+
+-- NPCs (src/npcs.js). npc_links: qué jugador conoce a qué NPC y su relación.
+CREATE TABLE IF NOT EXISTS npcs (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ name TEXT NOT NULL,
+ title TEXT NOT NULL DEFAULT '',
+ img TEXT,
+ description TEXT NOT NULL DEFAULT '',
+ secret TEXT NOT NULL DEFAULT '',
+ place INTEGER,
+ updated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS npc_links (
+ npc INTEGER NOT NULL,
+ player INTEGER NOT NULL,
+ relation TEXT NOT NULL,
+ note TEXT NOT NULL DEFAULT '',
+ updated INTEGER NOT NULL,
+ PRIMARY KEY(npc, player)
+);

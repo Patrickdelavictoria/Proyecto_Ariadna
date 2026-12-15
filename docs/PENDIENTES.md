@@ -6,6 +6,13 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 - [ ] **Regla de esquiva.** Hoy compara un d100 contra el número de daño, así que los golpes pequeños (12 o menos) se esquivan casi el 90 % de las veces y una pelea de nivel 0 pasa de 30 rondas. Propuesta: que dependa de la Esquiva del defensor contra la Precisión del atacante.
 - [ ] **Ruleta Especial: el cartel no cuadra.** La lista del 1 al 100 da 14 % a Caramelo de Punto Libre (11–12 % a varios caramelos), pero el resumen del cartel dice 20 % y 10 %. El sistema usa la lista. Decidir cuál es la buena y corregir la otra.
+- [ ] **Ruletas de loot: cuatro carteles no cuadran con su resumen** (el sistema usa la lista numerada):
+  - Bolsa / Mochila Olvidada: la lista repite los números 36 y 39 y da 34 % de Vacío (el resumen dice 40 %).
+  - Mochila Dorada: la lista da 37 % de cobre, 18 % de plata y 13 % de oro (el resumen: 48 %, 15 % y 10 %).
+  - Caja de Cartón: 11 % de monedas y 2 % de arma rara (resumen: 9 % y 3 %). Además dice «1–10 monedas de cobre (1d20)»; se usa 1d10.
+  - Caja de Cobre: 43 % de plata y 21 % de consumible raro (resumen: 50 % y 13 %).
+  - La Máquina expendedora y el Archivero sí coinciden exactamente.
+- [ ] **Ruletas de loot por definir:** qué criatura es cada Mimic (hoy: Archivoro en el archivero, Cartomimic en el resto; el Mimic de Cobre +3 niveles y el Dorado +5), la tabla de la Caja de Oficina de Plata, los efectos de Maldición y Bendición permanente, y si el coste se cobra aunque salga «Vacío».
 - [ ] **Premios de gacha interpretados sin confirmar:**
   - Caramelo de atributo = +1 permanente.
   - Caramelo de Nivel = +1 nivel (sin tocar la experiencia).
@@ -40,6 +47,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] Inventario incompleto en algunas hojas: «Objetos: x15… (los nombres no vienen en el texto exportado)».
 - [ ] Más niveles del mundo (hay arte hasta el 62); las descripciones de los 6 actuales son provisionales.
 - [ ] Facciones (Alianza de Criaturas y otras) y su efecto en el juego.
+- [ ] Catálogo con más objetos por rareza: hoy no hay consumibles comunes ni excepcionales, ni armas excepcionales, así que esos premios salen «por definir».
+- [ ] Editar las tablas de loot desde la página (hoy viven en `lore/loot.json`).
 - [ ] Tienda o comercio entre jugadores.
 
 ## 4. Narración y mesa

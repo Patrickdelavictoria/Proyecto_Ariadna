@@ -7,7 +7,9 @@ import { fileURLToPath } from "node:url";
 import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore } from "./rules.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice } from "./gachas.js";
-import { readMap, mapView, mapAction, fightFromMap, dropTokens } from "./maps.js";
+import { readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens } from "./maps.js";
+import { loadLoot, lootSummary, openContainer } from "./loot.js";
+import { listNpcs, npcAction, RELATIONS } from "./npcs.js";
 import { MAX_IMAGE_BYTES, imageStore, allPlaces, findPlace, publicPlace, placeAdmin } from "./places.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +20,7 @@ let assets = {};
 let adminEmail = "";
 let images;
 let lore;
+let lootTypes;
 
 const mimeTypes = { ".html": "text/html;charset=utf-8", ".css": "text/css;charset=utf-8", ".js": "text/javascript;charset=utf-8" };
 
@@ -30,10 +33,11 @@ function loadAssets(dir) {
   return loaded;
 }
 
-export function createApp({ DB, env, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json") }) {
+export function createApp({ DB, env, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json") }) {
   adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   assets = loadAssets(assetsDir);
   lore = loadLore(loreFile, catalog);
+  lootTypes = loadLoot(lootFile);
   images = imageStore({ mediaDir, uploadsDir: uploadsDir || path.join(here, "..", "data", "niveles") });
   const context = { waitUntil: (promise) => void Promise.resolve(promise).catch(() => {}) };
   return { fetch: (req) => handle(req, { ...env, DB }, context) };
@@ -544,7 +548,22 @@ async function handle(req, env, ctx) {
         const error = await fightAdmin(sql, { seat, dm, group, email, b: request, lore, readSheet, writeSheet });
         if (error) return error;
         await dropTokens(sql, b.place, enemies.map((t) => t.id));
-      } else await mapAction(sql, { seat, dm, b, lore });
+      } else await mapAction(sql, { seat, dm, b, lore, types: lootTypes });
+    } catch (error) {
+      if (!error.status) throw error;
+      return fail(error.message, error.status);
+    }
+  } else if (b.kind === "loot") {
+    if (dm || b.op !== "open") return fail("Solo los jugadores abren contenedores.", 403);
+    try {
+      await openContainer(sql, { seat, b, lore, types: lootTypes, readMap, saveMap, readSheet, writeSheet, email, inFight: !!(await activeFightOf(sql, seat)) });
+    } catch (error) {
+      if (!error.status) throw error;
+      return fail(error.message, error.status);
+    }
+  } else if (b.kind === "npc") {
+    try {
+      await npcAction(sql, { dm, group, b, images });
     } catch (error) {
       if (!error.status) throw error;
       return fail(error.message, error.status);
@@ -622,7 +641,8 @@ async function handle(req, env, ctx) {
   // Mapa: el jugador recibe el de su nivel; el DM, el del nivel que está mirando (o el de su primer jugador).
   const mapPlace = dm ? (Number.isSafeInteger(b.mapPlace) ? b.mapPlace : group.map((p) => sheets[p]?.place).find(Boolean)) : sheets[seat]?.place;
   const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
-  const map = mapRow ? mapView(mapRow, { dm, seat }) : null;
+  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes }) : null;
+  const npcs = await listNpcs(sql, { dm, seat, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
-  return json({ sheets, places, place, templates, fights, gachas, dice, map, catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  return json({ sheets, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }

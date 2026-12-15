@@ -1,0 +1,2480 @@
+[
+ {
+  "key": "maquina-expendedora",
+  "name": "Máquina expendedora",
+  "apparition": "Común (varios niveles)",
+  "description": "Obtener un objeto al azar mediante D100.",
+  "cost": {
+   "cobre": 5
+  },
+  "once": false,
+  "mimic": "Cartomimic",
+  "entries": [
+   {
+    "n": 1,
+    "premio": "Mimic"
+   },
+   {
+    "n": 2,
+    "premio": "Máquina descompuesta"
+   },
+   {
+    "n": 3,
+    "premio": "Maldición permanente (1d4)"
+   },
+   {
+    "n": 4,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 5,
+    "premio": "Consumible Excepcional (3)"
+   },
+   {
+    "n": 6,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 7,
+    "premio": "Nada"
+   },
+   {
+    "n": 8,
+    "premio": "Explosión"
+   },
+   {
+    "n": 9,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 10,
+    "premio": "Consumible Extraordinario (4)"
+   },
+   {
+    "n": 11,
+    "premio": "1d20 monedas de cobre"
+   },
+   {
+    "n": 12,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 13,
+    "premio": "1d20 monedas de cobre"
+   },
+   {
+    "n": 14,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 15,
+    "premio": "1d20 monedas de cobre"
+   },
+   {
+    "n": 16,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 17,
+    "premio": "Nada"
+   },
+   {
+    "n": 18,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 19,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 20,
+    "premio": "Consumible Excepcional (3)"
+   },
+   {
+    "n": 21,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 22,
+    "premio": "Nada"
+   },
+   {
+    "n": 23,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 24,
+    "premio": "Nada"
+   },
+   {
+    "n": 25,
+    "premio": "Consumible Extraordinario (4)"
+   },
+   {
+    "n": 26,
+    "premio": "Máquina descompuesta"
+   },
+   {
+    "n": 27,
+    "premio": "Consumible Extraordinario (4)"
+   },
+   {
+    "n": 28,
+    "premio": "Consumible Excepcional (3)"
+   },
+   {
+    "n": 29,
+    "premio": "Consumible Excepcional (3)"
+   },
+   {
+    "n": 30,
+    "premio": "1d20 monedas de cobre"
+   },
+   {
+    "n": 31,
+    "premio": "Consumible Excepcional (3)"
+   },
+   {
+    "n": 32,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 33,
+    "premio": "Nada"
+   },
+   {
+    "n": 34,
+    "premio": "Nada"
+   },
+   {
+    "n": 35,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 36,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 37,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 38,
+    "premio": "Maldición permanente (1d4)"
+   },
+   {
+    "n": 39,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 40,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 41,
+    "premio": "Nada"
+   },
+   {
+    "n": 42,
+    "premio": "Bendición permanente (1d4)"
+   },
+   {
+    "n": 43,
+    "premio": "Nada"
+   },
+   {
+    "n": 44,
+    "premio": "Consumible Extraordinario (4)"
+   },
+   {
+    "n": 45,
+    "premio": "1d20 monedas de cobre"
+   },
+   {
+    "n": 46,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 47,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 48,
+    "premio": "Máquina descompuesta"
+   },
+   {
+    "n": 49,
+    "premio": "Máquina descompuesta"
+   },
+   {
+    "n": 50,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 51,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 52,
+    "premio": "1d20 monedas de cobre"
+   },
+   {
+    "n": 53,
+    "premio": "Explosión"
+   },
+   {
+    "n": 54,
+    "premio": "Máquina descompuesta"
+   },
+   {
+    "n": 55,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 56,
+    "premio": "1d20 monedas de cobre"
+   },
+   {
+    "n": 57,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 58,
+    "premio": "1d20 monedas de cobre"
+   },
+   {
+    "n": 59,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 60,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 61,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 62,
+    "premio": "Máquina descompuesta"
+   },
+   {
+    "n": 63,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 64,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 65,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 66,
+    "premio": "Consumible Extraordinario (4)"
+   },
+   {
+    "n": 67,
+    "premio": "Nada"
+   },
+   {
+    "n": 68,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 69,
+    "premio": "Máquina descompuesta"
+   },
+   {
+    "n": 70,
+    "premio": "Consumible Excepcional (3)"
+   },
+   {
+    "n": 71,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 72,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 73,
+    "premio": "1d20 monedas de cobre"
+   },
+   {
+    "n": 74,
+    "premio": "Consumible Extraordinario (4)"
+   },
+   {
+    "n": 75,
+    "premio": "Arma o armadura Extraordinario (4)"
+   },
+   {
+    "n": 76,
+    "premio": "Consumible Excepcional (3)"
+   },
+   {
+    "n": 77,
+    "premio": "Consumible Excepcional (3)"
+   },
+   {
+    "n": 78,
+    "premio": "Maldición permanente (1d4)"
+   },
+   {
+    "n": 79,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 80,
+    "premio": "Explosión"
+   },
+   {
+    "n": 81,
+    "premio": "Explosión"
+   },
+   {
+    "n": 82,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 83,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 84,
+    "premio": "Explosión"
+   },
+   {
+    "n": 85,
+    "premio": "Consumible Excepcional (3)"
+   },
+   {
+    "n": 86,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 87,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 88,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 89,
+    "premio": "Consumible Extraordinario (4)"
+   },
+   {
+    "n": 90,
+    "premio": "Máquina descompuesta"
+   },
+   {
+    "n": 91,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 92,
+    "premio": "Nada"
+   },
+   {
+    "n": 93,
+    "premio": "Consumible Común (1)"
+   },
+   {
+    "n": 94,
+    "premio": "Máquina descompuesta"
+   },
+   {
+    "n": 95,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 96,
+    "premio": "Máquina descompuesta"
+   },
+   {
+    "n": 97,
+    "premio": "Consumible Excepcional (3)"
+   },
+   {
+    "n": 98,
+    "premio": "1d20 monedas de cobre"
+   },
+   {
+    "n": 99,
+    "premio": "Consumible Extraordinario (4)"
+   },
+   {
+    "n": 100,
+    "premio": "Consumible Superior (5)"
+   }
+  ]
+ },
+ {
+  "key": "bolsa-olvidada",
+  "name": "Bolsa / Mochila Olvidada",
+  "apparition": "Nivel 6",
+  "description": "Bolsas y mochilas olvidadas por antiguos visitantes de la cafetería. Pueden contener objetos personales, equipo útil, consumibles y sorpresas… o algo más.",
+  "cost": {
+   "energia": 3
+  },
+  "once": true,
+  "mimic": "Cartomimic",
+  "entries": [
+   {
+    "n": 1,
+    "premio": "Mimic"
+   },
+   {
+    "n": 2,
+    "premio": "Vacío"
+   },
+   {
+    "n": 3,
+    "premio": "Joyería (Raro 2)"
+   },
+   {
+    "n": 4,
+    "premio": "Monedas de cobre (1d50)"
+   },
+   {
+    "n": 5,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 6,
+    "premio": "Vacío"
+   },
+   {
+    "n": 7,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 8,
+    "premio": "Vacío"
+   },
+   {
+    "n": 9,
+    "premio": "Monedas de plata (1d10)"
+   },
+   {
+    "n": 10,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 11,
+    "premio": "Vacío"
+   },
+   {
+    "n": 12,
+    "premio": "Joyería (Raro 2)"
+   },
+   {
+    "n": 13,
+    "premio": "Libro de habilidad (Excepcional 3)"
+   },
+   {
+    "n": 14,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 15,
+    "premio": "Vacío"
+   },
+   {
+    "n": 16,
+    "premio": "Monedas de cobre (1d50)"
+   },
+   {
+    "n": 17,
+    "premio": "Joyería (Excepcional 3)"
+   },
+   {
+    "n": 18,
+    "premio": "Vacío"
+   },
+   {
+    "n": 19,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 20,
+    "premio": "Arma o armadura (Excepcional 3)"
+   },
+   {
+    "n": 21,
+    "premio": "Vacío"
+   },
+   {
+    "n": 22,
+    "premio": "Monedas de cobre (1d50)"
+   },
+   {
+    "n": 23,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 24,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 25,
+    "premio": "Vacío"
+   },
+   {
+    "n": 26,
+    "premio": "Joyería (Raro 2)"
+   },
+   {
+    "n": 27,
+    "premio": "Vacío"
+   },
+   {
+    "n": 28,
+    "premio": "Monedas de plata (1d10)"
+   },
+   {
+    "n": 29,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 30,
+    "premio": "Vacío"
+   },
+   {
+    "n": 31,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 32,
+    "premio": "Vacío"
+   },
+   {
+    "n": 33,
+    "premio": "Vacío"
+   },
+   {
+    "n": 34,
+    "premio": "Joyería (Raro 2)"
+   },
+   {
+    "n": 35,
+    "premio": "Arma o armadura (Excepcional 3)"
+   },
+   {
+    "n": 36,
+    "premio": "Vacío"
+   },
+   {
+    "n": 37,
+    "premio": "Vacío"
+   },
+   {
+    "n": 38,
+    "premio": "Monedas de cobre (1d50)"
+   },
+   {
+    "n": 39,
+    "premio": "Joyería (Excepcional 3)"
+   },
+   {
+    "n": 40,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 41,
+    "premio": "Vacío"
+   },
+   {
+    "n": 42,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 43,
+    "premio": "Monedas de plata (1d10)"
+   },
+   {
+    "n": 44,
+    "premio": "Joyería (Raro 2)"
+   },
+   {
+    "n": 45,
+    "premio": "Vacío"
+   },
+   {
+    "n": 46,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 47,
+    "premio": "Vacío"
+   },
+   {
+    "n": 48,
+    "premio": "Monedas de cobre (1d50)"
+   },
+   {
+    "n": 49,
+    "premio": "Libro de habilidad (Excepcional 3)"
+   },
+   {
+    "n": 50,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 51,
+    "premio": "Vacío"
+   },
+   {
+    "n": 52,
+    "premio": "Joyería (Raro 2)"
+   },
+   {
+    "n": 53,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 54,
+    "premio": "Vacío"
+   },
+   {
+    "n": 55,
+    "premio": "Joyería (Excepcional 3)"
+   },
+   {
+    "n": 56,
+    "premio": "Monedas de plata (1d10)"
+   },
+   {
+    "n": 57,
+    "premio": "Arma o armadura (Excepcional 3)"
+   },
+   {
+    "n": 58,
+    "premio": "Vacío"
+   },
+   {
+    "n": 59,
+    "premio": "Monedas de cobre (1d50)"
+   },
+   {
+    "n": 60,
+    "premio": "Vacío"
+   },
+   {
+    "n": 61,
+    "premio": "Vacío"
+   },
+   {
+    "n": 62,
+    "premio": "Joyería (Raro 2)"
+   },
+   {
+    "n": 63,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 64,
+    "premio": "Vacío"
+   },
+   {
+    "n": 65,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 66,
+    "premio": "Monedas de cobre (1d50)"
+   },
+   {
+    "n": 67,
+    "premio": "Vacío"
+   },
+   {
+    "n": 68,
+    "premio": "Joyería (Raro 2)"
+   },
+   {
+    "n": 69,
+    "premio": "Arma o armadura (Excepcional 3)"
+   },
+   {
+    "n": 70,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 71,
+    "premio": "Vacío"
+   },
+   {
+    "n": 72,
+    "premio": "Libro de habilidad (Excepcional 3)"
+   },
+   {
+    "n": 73,
+    "premio": "Monedas de plata (1d10)"
+   },
+   {
+    "n": 74,
+    "premio": "Vacío"
+   },
+   {
+    "n": 75,
+    "premio": "Joyería (Excepcional 3)"
+   },
+   {
+    "n": 76,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 77,
+    "premio": "Vacío"
+   },
+   {
+    "n": 78,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 79,
+    "premio": "Monedas de cobre (1d50)"
+   },
+   {
+    "n": 80,
+    "premio": "Vacío"
+   },
+   {
+    "n": 81,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 82,
+    "premio": "Vacío"
+   },
+   {
+    "n": 83,
+    "premio": "Joyería (Raro 2)"
+   },
+   {
+    "n": 84,
+    "premio": "Monedas de plata (1d10)"
+   },
+   {
+    "n": 85,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 86,
+    "premio": "Vacío"
+   },
+   {
+    "n": 87,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 88,
+    "premio": "Libro de habilidad (Extraordinario 4)"
+   },
+   {
+    "n": 89,
+    "premio": "Vacío"
+   },
+   {
+    "n": 90,
+    "premio": "Joyería (Raro 2)"
+   },
+   {
+    "n": 91,
+    "premio": "Monedas de cobre (1d50)"
+   },
+   {
+    "n": 92,
+    "premio": "Arma o armadura (Excepcional 3)"
+   },
+   {
+    "n": 93,
+    "premio": "Vacío"
+   },
+   {
+    "n": 94,
+    "premio": "Joyería (Excepcional 3)"
+   },
+   {
+    "n": 95,
+    "premio": "Consumible temático (Raro 2)"
+   },
+   {
+    "n": 96,
+    "premio": "Vacío"
+   },
+   {
+    "n": 97,
+    "premio": "Monedas de oro (1d4)"
+   },
+   {
+    "n": 98,
+    "premio": "Arma, armadura o joyería (Extraordinario 4)"
+   },
+   {
+    "n": 99,
+    "premio": "Vacío"
+   },
+   {
+    "n": 100,
+    "premio": "Mochila Dorada (Evolución)"
+   }
+  ]
+ },
+ {
+  "key": "mochila-dorada",
+  "name": "Mochila Dorada",
+  "apparition": "Nivel 6 (evolución)",
+  "description": "Una mochila de alta calidad con acabados dorados. Contiene objetos valiosos, recursos y equipo de gran rareza.",
+  "cost": {
+   "energia": 5
+  },
+  "once": true,
+  "mimic": "Cartomimic",
+  "mimicBonus": 5,
+  "entries": [
+   {
+    "n": 1,
+    "premio": "Mimic Dorado"
+   },
+   {
+    "n": 2,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 3,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 4,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 5,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 6,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 7,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 8,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 9,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 10,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 11,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 12,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 13,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 14,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 15,
+    "premio": "Libro de habilidad (Extraordinario 4)"
+   },
+   {
+    "n": 16,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 17,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 18,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 19,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 20,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 21,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 22,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 23,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 24,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 25,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 26,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 27,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 28,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 29,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 30,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 31,
+    "premio": "Libro de habilidad (Extraordinario 4)"
+   },
+   {
+    "n": 32,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 33,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 34,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 35,
+    "premio": "Arma, armadura o joyería (Extraordinario 4)"
+   },
+   {
+    "n": 36,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 37,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 38,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 39,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 40,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 41,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 42,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 43,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 44,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 45,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 46,
+    "premio": "Libro de habilidad (Extraordinario 4)"
+   },
+   {
+    "n": 47,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 48,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 49,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 50,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 51,
+    "premio": "Arma, armadura o joyería (Extraordinario 4)"
+   },
+   {
+    "n": 52,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 53,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 54,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 55,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 56,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 57,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 58,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 59,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 60,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 61,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 62,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 63,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 64,
+    "premio": "Libro de habilidad (Extraordinario 4)"
+   },
+   {
+    "n": 65,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 66,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 67,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 68,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 69,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 70,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 71,
+    "premio": "Arma, armadura o joyería (Extraordinario 4)"
+   },
+   {
+    "n": 72,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 73,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 74,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 75,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 76,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 77,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 78,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 79,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 80,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 81,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 82,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 83,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 84,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 85,
+    "premio": "Libro de habilidad (Extraordinario 4)"
+   },
+   {
+    "n": 86,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 87,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 88,
+    "premio": "Arma, armadura o joyería (Extraordinario 4)"
+   },
+   {
+    "n": 89,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 90,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 91,
+    "premio": "Monedas de oro (1d10)"
+   },
+   {
+    "n": 92,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 93,
+    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 94,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 95,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 96,
+    "premio": "Libro de habilidad (Superior 5)"
+   },
+   {
+    "n": 97,
+    "premio": "Arma, armadura o joyería (Superior 5)"
+   },
+   {
+    "n": 98,
+    "premio": "Monedas de cobre (1d500)"
+   },
+   {
+    "n": 99,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 100,
+    "premio": "Ítem consumible Superior (5)"
+   }
+  ]
+ },
+ {
+  "key": "archivero",
+  "name": "Archivero de Metal de Oficina",
+  "apparition": "Nivel 0",
+  "description": "Archivero metálico de oficina. Contiene documentos… y ocasionalmente objetos de valor, equipo o algo mucho más peligroso.",
+  "cost": {},
+  "once": true,
+  "mimic": "Archivoro",
+  "entries": [
+   {
+    "n": 1,
+    "premio": "Vacío"
+   },
+   {
+    "n": 2,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 3,
+    "premio": "Vacío"
+   },
+   {
+    "n": 4,
+    "premio": "Monedas de plata (1d6)"
+   },
+   {
+    "n": 5,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 6,
+    "premio": "Mimic"
+   },
+   {
+    "n": 7,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 8,
+    "premio": "Vacío"
+   },
+   {
+    "n": 9,
+    "premio": "Vacío"
+   },
+   {
+    "n": 10,
+    "premio": "Mimic"
+   },
+   {
+    "n": 11,
+    "premio": "Vacío"
+   },
+   {
+    "n": 12,
+    "premio": "Vacío"
+   },
+   {
+    "n": 13,
+    "premio": "Mimic"
+   },
+   {
+    "n": 14,
+    "premio": "Mimic"
+   },
+   {
+    "n": 15,
+    "premio": "Monedas de plata (1d6)"
+   },
+   {
+    "n": 16,
+    "premio": "Monedas de plata (1d6)"
+   },
+   {
+    "n": 17,
+    "premio": "Vacío"
+   },
+   {
+    "n": 18,
+    "premio": "Vacío"
+   },
+   {
+    "n": 19,
+    "premio": "Vacío"
+   },
+   {
+    "n": 20,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 21,
+    "premio": "Vacío"
+   },
+   {
+    "n": 22,
+    "premio": "Mimic"
+   },
+   {
+    "n": 23,
+    "premio": "Vacío"
+   },
+   {
+    "n": 24,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 25,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 26,
+    "premio": "Monedas de plata (1d6)"
+   },
+   {
+    "n": 27,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 28,
+    "premio": "Vacío"
+   },
+   {
+    "n": 29,
+    "premio": "Vacío"
+   },
+   {
+    "n": 30,
+    "premio": "Vacío"
+   },
+   {
+    "n": 31,
+    "premio": "Vacío"
+   },
+   {
+    "n": 32,
+    "premio": "Vacío"
+   },
+   {
+    "n": 33,
+    "premio": "Vacío"
+   },
+   {
+    "n": 34,
+    "premio": "Vacío"
+   },
+   {
+    "n": 35,
+    "premio": "Vacío"
+   },
+   {
+    "n": 36,
+    "premio": "Monedas de plata (1d6)"
+   },
+   {
+    "n": 37,
+    "premio": "Vacío"
+   },
+   {
+    "n": 38,
+    "premio": "Vacío"
+   },
+   {
+    "n": 39,
+    "premio": "Vacío"
+   },
+   {
+    "n": 40,
+    "premio": "Vacío"
+   },
+   {
+    "n": 41,
+    "premio": "Vacío"
+   },
+   {
+    "n": 42,
+    "premio": "Monedas de plata (1d6)"
+   },
+   {
+    "n": 43,
+    "premio": "Mimic"
+   },
+   {
+    "n": 44,
+    "premio": "Arma o armadura (Excepcional 3)"
+   },
+   {
+    "n": 45,
+    "premio": "Vacío"
+   },
+   {
+    "n": 46,
+    "premio": "Vacío"
+   },
+   {
+    "n": 47,
+    "premio": "Vacío"
+   },
+   {
+    "n": 48,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 49,
+    "premio": "Vacío"
+   },
+   {
+    "n": 50,
+    "premio": "Vacío"
+   },
+   {
+    "n": 51,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 52,
+    "premio": "Vacío"
+   },
+   {
+    "n": 53,
+    "premio": "Vacío"
+   },
+   {
+    "n": 54,
+    "premio": "Vacío"
+   },
+   {
+    "n": 55,
+    "premio": "Vacío"
+   },
+   {
+    "n": 56,
+    "premio": "Vacío"
+   },
+   {
+    "n": 57,
+    "premio": "Arma o armadura (Extraordinario 4)"
+   },
+   {
+    "n": 58,
+    "premio": "Vacío"
+   },
+   {
+    "n": 59,
+    "premio": "Arma o armadura (Excepcional 3)"
+   },
+   {
+    "n": 60,
+    "premio": "Vacío"
+   },
+   {
+    "n": 61,
+    "premio": "Mimic"
+   },
+   {
+    "n": 62,
+    "premio": "Mimic"
+   },
+   {
+    "n": 63,
+    "premio": "Vacío"
+   },
+   {
+    "n": 64,
+    "premio": "Vacío"
+   },
+   {
+    "n": 65,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 66,
+    "premio": "Arma o armadura (Excepcional 3)"
+   },
+   {
+    "n": 67,
+    "premio": "Vacío"
+   },
+   {
+    "n": 68,
+    "premio": "Vacío"
+   },
+   {
+    "n": 69,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 70,
+    "premio": "Vacío"
+   },
+   {
+    "n": 71,
+    "premio": "Arma o armadura (Superior 5)"
+   },
+   {
+    "n": 72,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 73,
+    "premio": "Monedas de plata (1d6)"
+   },
+   {
+    "n": 74,
+    "premio": "Vacío"
+   },
+   {
+    "n": 75,
+    "premio": "Vacío"
+   },
+   {
+    "n": 76,
+    "premio": "Vacío"
+   },
+   {
+    "n": 77,
+    "premio": "Mimic"
+   },
+   {
+    "n": 78,
+    "premio": "Vacío"
+   },
+   {
+    "n": 79,
+    "premio": "Vacío"
+   },
+   {
+    "n": 80,
+    "premio": "Monedas de plata (1d6)"
+   },
+   {
+    "n": 81,
+    "premio": "Monedas de plata (1d6)"
+   },
+   {
+    "n": 82,
+    "premio": "Vacío"
+   },
+   {
+    "n": 83,
+    "premio": "Vacío"
+   },
+   {
+    "n": 84,
+    "premio": "Vacío"
+   },
+   {
+    "n": 85,
+    "premio": "Vacío"
+   },
+   {
+    "n": 86,
+    "premio": "Mimic"
+   },
+   {
+    "n": 87,
+    "premio": "Vacío"
+   },
+   {
+    "n": 88,
+    "premio": "Vacío"
+   },
+   {
+    "n": 89,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 90,
+    "premio": "Vacío"
+   },
+   {
+    "n": 91,
+    "premio": "Vacío"
+   },
+   {
+    "n": 92,
+    "premio": "Monedas de plata (1d6)"
+   },
+   {
+    "n": 93,
+    "premio": "Vacío"
+   },
+   {
+    "n": 94,
+    "premio": "Vacío"
+   },
+   {
+    "n": 95,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 96,
+    "premio": "Vacío"
+   },
+   {
+    "n": 97,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 98,
+    "premio": "Vacío"
+   },
+   {
+    "n": 99,
+    "premio": "Vacío"
+   },
+   {
+    "n": 100,
+    "premio": "Vacío"
+   }
+  ]
+ },
+ {
+  "key": "caja-carton",
+  "name": "Caja de Cartón de Oficina",
+  "apparition": "Nivel 0",
+  "description": "Caja de cartón común de oficina. Aparece de forma aleatoria en el Nivel 0. Puede estar vacía… o contener algún objeto de valor.",
+  "cost": {
+   "energia": 3
+  },
+  "once": true,
+  "mimic": "Cartomimic",
+  "entries": [
+   {
+    "n": 1,
+    "premio": "Mimic"
+   },
+   {
+    "n": 2,
+    "premio": "Vacío"
+   },
+   {
+    "n": 3,
+    "premio": "Vacío"
+   },
+   {
+    "n": 4,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 5,
+    "premio": "Vacío"
+   },
+   {
+    "n": 6,
+    "premio": "Vacío"
+   },
+   {
+    "n": 7,
+    "premio": "Vacío"
+   },
+   {
+    "n": 8,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 9,
+    "premio": "Vacío"
+   },
+   {
+    "n": 10,
+    "premio": "Vacío"
+   },
+   {
+    "n": 11,
+    "premio": "Vacío"
+   },
+   {
+    "n": 12,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 13,
+    "premio": "Vacío"
+   },
+   {
+    "n": 14,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 15,
+    "premio": "Vacío"
+   },
+   {
+    "n": 16,
+    "premio": "Vacío"
+   },
+   {
+    "n": 17,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 18,
+    "premio": "Vacío"
+   },
+   {
+    "n": 19,
+    "premio": "Vacío"
+   },
+   {
+    "n": 20,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 21,
+    "premio": "Vacío"
+   },
+   {
+    "n": 22,
+    "premio": "Vacío"
+   },
+   {
+    "n": 23,
+    "premio": "Vacío"
+   },
+   {
+    "n": 24,
+    "premio": "Vacío"
+   },
+   {
+    "n": 25,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 26,
+    "premio": "Vacío"
+   },
+   {
+    "n": 27,
+    "premio": "Vacío"
+   },
+   {
+    "n": 28,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 29,
+    "premio": "Vacío"
+   },
+   {
+    "n": 30,
+    "premio": "Vacío"
+   },
+   {
+    "n": 31,
+    "premio": "Vacío"
+   },
+   {
+    "n": 32,
+    "premio": "Arma o armadura (Raro 2)"
+   },
+   {
+    "n": 33,
+    "premio": "Vacío"
+   },
+   {
+    "n": 34,
+    "premio": "Vacío"
+   },
+   {
+    "n": 35,
+    "premio": "Vacío"
+   },
+   {
+    "n": 36,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 37,
+    "premio": "Vacío"
+   },
+   {
+    "n": 38,
+    "premio": "Vacío"
+   },
+   {
+    "n": 39,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 40,
+    "premio": "Vacío"
+   },
+   {
+    "n": 41,
+    "premio": "Vacío"
+   },
+   {
+    "n": 42,
+    "premio": "Vacío"
+   },
+   {
+    "n": 43,
+    "premio": "Vacío"
+   },
+   {
+    "n": 44,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 45,
+    "premio": "Vacío"
+   },
+   {
+    "n": 46,
+    "premio": "Vacío"
+   },
+   {
+    "n": 47,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 48,
+    "premio": "Vacío"
+   },
+   {
+    "n": 49,
+    "premio": "Vacío"
+   },
+   {
+    "n": 50,
+    "premio": "Vacío"
+   },
+   {
+    "n": 51,
+    "premio": "Vacío"
+   },
+   {
+    "n": 52,
+    "premio": "Vacío"
+   },
+   {
+    "n": 53,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 54,
+    "premio": "Vacío"
+   },
+   {
+    "n": 55,
+    "premio": "Vacío"
+   },
+   {
+    "n": 56,
+    "premio": "Vacío"
+   },
+   {
+    "n": 57,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 58,
+    "premio": "Vacío"
+   },
+   {
+    "n": 59,
+    "premio": "Vacío"
+   },
+   {
+    "n": 60,
+    "premio": "Vacío"
+   },
+   {
+    "n": 61,
+    "premio": "Vacío"
+   },
+   {
+    "n": 62,
+    "premio": "Vacío"
+   },
+   {
+    "n": 63,
+    "premio": "Vacío"
+   },
+   {
+    "n": 64,
+    "premio": "Vacío"
+   },
+   {
+    "n": 65,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 66,
+    "premio": "Vacío"
+   },
+   {
+    "n": 67,
+    "premio": "Vacío"
+   },
+   {
+    "n": 68,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 69,
+    "premio": "Vacío"
+   },
+   {
+    "n": 70,
+    "premio": "Vacío"
+   },
+   {
+    "n": 71,
+    "premio": "Vacío"
+   },
+   {
+    "n": 72,
+    "premio": "Vacío"
+   },
+   {
+    "n": 73,
+    "premio": "Vacío"
+   },
+   {
+    "n": 74,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 75,
+    "premio": "Vacío"
+   },
+   {
+    "n": 76,
+    "premio": "Vacío"
+   },
+   {
+    "n": 77,
+    "premio": "Vacío"
+   },
+   {
+    "n": 78,
+    "premio": "Vacío"
+   },
+   {
+    "n": 79,
+    "premio": "Vacío"
+   },
+   {
+    "n": 80,
+    "premio": "Vacío"
+   },
+   {
+    "n": 81,
+    "premio": "Vacío"
+   },
+   {
+    "n": 82,
+    "premio": "Vacío"
+   },
+   {
+    "n": 83,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 84,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 85,
+    "premio": "Vacío"
+   },
+   {
+    "n": 86,
+    "premio": "Vacío"
+   },
+   {
+    "n": 87,
+    "premio": "Vacío"
+   },
+   {
+    "n": 88,
+    "premio": "Vacío"
+   },
+   {
+    "n": 89,
+    "premio": "Vacío"
+   },
+   {
+    "n": 90,
+    "premio": "Vacío"
+   },
+   {
+    "n": 91,
+    "premio": "Vacío"
+   },
+   {
+    "n": 92,
+    "premio": "Vacío"
+   },
+   {
+    "n": 93,
+    "premio": "Vacío"
+   },
+   {
+    "n": 94,
+    "premio": "Arma o armadura (Excepcional 3)"
+   },
+   {
+    "n": 95,
+    "premio": "Monedas de cobre (1d10)"
+   },
+   {
+    "n": 96,
+    "premio": "Vacío"
+   },
+   {
+    "n": 97,
+    "premio": "Vacío"
+   },
+   {
+    "n": 98,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 99,
+    "premio": "Arma o armadura (Extraordinario 4)"
+   },
+   {
+    "n": 100,
+    "premio": "Caja de Cobre de Oficina (Evolución)"
+   }
+  ]
+ },
+ {
+  "key": "caja-cobre",
+  "name": "Caja de Cobre de Oficina",
+  "apparition": "Nivel 0 (evolución)",
+  "description": "Una caja de oficina reforzada en cobre. Contiene objetos de mayor valor y rareza que una caja común.",
+  "cost": {
+   "energia": 3
+  },
+  "once": true,
+  "mimic": "Cartomimic",
+  "mimicBonus": 3,
+  "entries": [
+   {
+    "n": 1,
+    "premio": "Mimic de Cobre"
+   },
+   {
+    "n": 2,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 3,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 4,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 5,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 6,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 7,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 8,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 9,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 10,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 11,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 12,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 13,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 14,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 15,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 16,
+    "premio": "Arma, armadura o joyería (Superior 5)"
+   },
+   {
+    "n": 17,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 18,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 19,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 20,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 21,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 22,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 23,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 24,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 25,
+    "premio": "Arma, armadura o joyería (Extraordinario 4)"
+   },
+   {
+    "n": 26,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 27,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 28,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 29,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 30,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 31,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 32,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 33,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 34,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 35,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 36,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 37,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 38,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 39,
+    "premio": "Arma, armadura o joyería (Extraordinario 4)"
+   },
+   {
+    "n": 40,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 41,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 42,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 43,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 44,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 45,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 46,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 47,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 48,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 49,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 50,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 51,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 52,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 53,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 54,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 55,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 56,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 57,
+    "premio": "Arma, armadura o joyería (Extraordinario 4)"
+   },
+   {
+    "n": 58,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 59,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 60,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 61,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 62,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 63,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 64,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 65,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 66,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 67,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 68,
+    "premio": "Arma, armadura o joyería (Superior 5)"
+   },
+   {
+    "n": 69,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 70,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 71,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 72,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 73,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 74,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 75,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 76,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 77,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 78,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 79,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 80,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 81,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 82,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 83,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 84,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 85,
+    "premio": "Arma, armadura o joyería (Extraordinario 4)"
+   },
+   {
+    "n": 86,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 87,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 88,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 89,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 90,
+    "premio": "Arma, armadura o joyería (Raro 2)"
+   },
+   {
+    "n": 91,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 92,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 93,
+    "premio": "Arma, armadura o joyería (Excepcional 3)"
+   },
+   {
+    "n": 94,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 95,
+    "premio": "Arma, armadura o joyería (Superior 5)"
+   },
+   {
+    "n": 96,
+    "premio": "Consumible Raro (2)"
+   },
+   {
+    "n": 97,
+    "premio": "Arma, armadura o joyería (Extraordinario 4)"
+   },
+   {
+    "n": 98,
+    "premio": "Arma, armadura o joyería (Heroico 6)"
+   },
+   {
+    "n": 99,
+    "premio": "Monedas de plata (1d30)"
+   },
+   {
+    "n": 100,
+    "premio": "Caja de Oficina de Plata (Evolución)"
+   }
+  ]
+ }
+]

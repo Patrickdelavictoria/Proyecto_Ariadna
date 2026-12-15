@@ -132,3 +132,11 @@ label.inline[hidden]{display:none!important}
 .maptools{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 6px}.maptools button{font-size:14px;padding:8px 12px}.maptools button.chosen{border-color:var(--y);color:var(--y);background:#2b2418}
 .maptools2{margin:8px 0}.maptools2 input:not([type=checkbox]){width:min(280px,100%)}
 #book .call .row button[disabled]{opacity:.45}
+/* NPCs */
+#book .cards.npcs{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
+.npc{display:grid!important;grid-template-columns:96px 1fr;gap:16px;align-items:start}
+.npcImg{width:96px;height:96px;border-radius:12px;object-fit:cover;border:1px solid #6a5a2f;background:#16151d}
+.npcImg.none{display:grid;place-items:center;font:bold 36px Georgia,serif;color:var(--y)}
+.rel{display:inline-block;margin:6px 0 6px 8px;padding:3px 10px;border-radius:99px;border:1px solid var(--c);color:var(--c);font-size:13px}
+.npc .gear .row input{width:min(240px,100%)}
+@media(max-width:560px){.npc{grid-template-columns:64px 1fr}.npcImg{width:64px;height:64px}}

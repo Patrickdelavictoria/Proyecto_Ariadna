@@ -79,12 +79,13 @@ async function sync(body={kind:'state'}){
  const myDM=s.sheets[seat]?.director
  $('presence').textContent=director?assigned.filter(online).length+' de '+assigned.length+' jugadores en línea':'Tu director · '+nameOf(myDM)+(online(myDM)?' · En línea':roster.some(x=>x.seat===myDM)?' · Desconectado':' · Plaza libre')
  library=s.catalog||library
- templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=s.map||null;if(director&&worldMap)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
+ templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=s.map||null;lootTypes=s.loot||lootTypes;npcs=s.npcs||[];relations=s.relations||relations;if(director&&worldMap)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
  sheets=s.sheets
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
  $('fightTab').hidden=!director&&!fights.length
  $('gachaTab').hidden=!director&&!gachas.length
  $('mapTab').hidden=!director&&!worldMap
+ $('npcTab').hidden=false
  $('fightTab').textContent=director?'Peleas':'Pelea'+(fights.some(f=>f.status==='combat')?' ⚔':'')
  places=s.places||[];myPlace=s.place||null;drawHero()
  $('tabs').hidden=false

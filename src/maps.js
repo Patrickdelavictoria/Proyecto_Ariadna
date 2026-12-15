@@ -17,6 +17,9 @@ async function load(sql, place) {
   return { place, cols, rows, fog: "0".repeat(cols * rows), tokens: [], locked: 0, vision: 1, rev: 0, fresh: true };
 }
 
+export async function saveMap(sql, m) {
+  return save(sql, m);
+}
 async function save(sql, m) {
   const now = Date.now();
   if (m.fresh) {
@@ -85,14 +88,14 @@ export async function readMap(sql, place) {
 }
 
 // Lo que recibe cada quien. Jugadores: solo fichas visibles en zonas reveladas; de los enemigos, nombre e imagen.
-export function mapView(m, { dm, seat }) {
+export function mapView(m, { dm, seat, types }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat }));
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null }));
   return { place: m.place, cols: m.cols, rows: m.rows, fog: m.fog, tokens, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE };
 }
 
-export async function mapAction(sql, { seat, dm, b, lore }) {
+export async function mapAction(sql, { seat, dm, b, lore, types }) {
   const m = await readMap(sql, b.place);
   if (!m) fail("Ese nivel no existe.", 404);
   if (!dm) {
@@ -136,6 +139,9 @@ export async function mapAction(sql, { seat, dm, b, lore }) {
         const cr = lore.creatures.get(b.creature) || fail("Esa criatura no está en el bestiario.");
         const n = m.tokens.filter((t) => t.creature === cr.id).length;
         m.tokens.push({ id: id(), kind: "enemy", creature: cr.id, name: cr.nombre + (n ? " " + (n + 1) : ""), img: cr.img || "", x: b.x, y: b.y, hidden: !!b.hidden });
+      } else if (b.tokenKind === "container") {
+        const type = types?.get(b.container) || fail("Ese contenedor no existe.");
+        m.tokens.push({ id: id(), kind: "object", container: type.key, name: type.name, img: "", x: b.x, y: b.y, hidden: !!b.hidden });
       } else if (b.tokenKind === "object") {
         const name = String(b.name || "").trim().slice(0, 40) || fail("Ponle nombre al objeto.");
         m.tokens.push({ id: id(), kind: "object", name, img: "", x: b.x, y: b.y, hidden: !!b.hidden });
@@ -184,13 +190,16 @@ export async function fightFromMap(sql, { b, group }) {
   const m = await readMap(sql, b.place);
   if (!m) fail("Ese nivel no existe.", 404);
   const chosen = new Set(Array.isArray(b.tokens) ? b.tokens : []);
-  const enemies = m.tokens.filter((t) => t.kind === "enemy" && (chosen.size ? chosen.has(t.id) : !t.hidden));
+  const enemies = m.tokens.filter((t) => t.kind === "enemy" && t.creature != null && (chosen.size ? chosen.has(t.id) : !t.hidden));
   if (!enemies.length) fail("Elige al menos un enemigo del mapa.");
   const players = m.tokens.filter((t) => t.kind === "player" && group.includes(t.seat)).map((t) => t.seat);
   if (!players.length) fail("No hay jugadores de tu grupo en este nivel.");
   const counts = new Map();
-  for (const t of enemies) counts.set(t.creature, (counts.get(t.creature) || 0) + 1);
-  return { m, enemies, request: { op: "create", name: String(b.name || "").trim() || "Pelea en el mapa", mode: b.mode === "declarada" ? "declarada" : "tactica", place: m.place, players, enemies: [...counts].map(([creature, n]) => ({ creature, n })), auto: !!b.auto } };
+  for (const t of enemies) {
+    const key = t.creature + "/" + (t.nivel ?? "");
+    counts.set(key, { creature: t.creature, n: (counts.get(key)?.n || 0) + 1, ...(Number.isInteger(t.nivel) ? { nivel: t.nivel } : {}) });
+  }
+  return { m, enemies, request: { op: "create", name: String(b.name || "").trim() || "Pelea en el mapa", mode: b.mode === "declarada" ? "declarada" : "tactica", place: m.place, players, enemies: [...counts.values()], auto: !!b.auto } };
 }
 
 export async function dropTokens(sql, place, ids) {

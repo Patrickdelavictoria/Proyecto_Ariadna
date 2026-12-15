@@ -30,6 +30,7 @@ function showBook(){
  if(page==='catalog'){openCatalog();return}
  if(page==='gacha'){openGachas();return}
  if(page==='map'){openMap();return}
+ if(page==='npcs'){openNpcs();return}
  const n=director?selected:seat,s=sheets[n]
  if(!s||director&&!assigned.includes(n)){$('book').innerHTML='<article>Los jugadores aparecerán aquí cuando acepten su invitación.</article>';bookKey='';return}
  const key=[seat,page,n,s.rev,assigned.join(),roster.map(x=>x.username).join(),s.director,JSON.stringify(templates?.map(t=>t.seat)),fights.map(f=>f.status).join()].join('/')
