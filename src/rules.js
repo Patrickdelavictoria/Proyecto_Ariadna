@@ -32,19 +32,69 @@ const BUILTIN = {
   water: { id: "water", nombre: "Agua", descripcion: "Una botella de agua.", tipo: "Consumible", rareza: "Común", slot: "", consumible: { pv: 0, mana: 0, energia: 0 }, bonos: [], habilidades: [], pasivas: [], efectos: [] }
 };
 
-// Premios de los gachas (rareza Error404). Efectos: caramelo de atributo = +1 permanente a esa estadística;
+// Premios de los gachas (rareza Error404) y objetos con ficha propia (Botas Excalibur, Caramelo de Idiomas). Efectos: caramelo de atributo = +1 permanente a esa estadística;
 // punto libre = +1 punto para asignar; nivel = +1 nivel; dado de la segunda jugada = repetir una tirada de gacha.
 const candy = (stat, name, hue) => ({ id: "caramelo_" + stat, nombre: "Caramelo de " + name, img: "/media/gachas/r-fuerza.webp", hue, descripcion: "Caramelo anómalo que aumenta " + name + " de forma permanente al consumirlo (+1).", tipo: "Consumible", subtipo: "Caramelo de atributo", rareza: "Error404", slot: "", efecto: { stat }, bonos: [], habilidades: [], pasivas: [], efectos: [] });
-const special = (id, nombre, img, descripcion, efecto = null) => ({ id, nombre, img, descripcion, tipo: "Especial", rareza: "Error404", slot: "", efecto, bonos: [], habilidades: [], pasivas: [], efectos: [] });
+const special = (id, nombre, img, descripcion, efecto = null, extra = {}) => ({ id, nombre, img, descripcion, tipo: "Especial", rareza: "Error404", slot: "", efecto, bonos: [], habilidades: [], pasivas: [], efectos: [], ...extra });
 export const GACHA_ITEMS = Object.fromEntries([
   candy("FUE", "Fuerza", 0), candy("CON", "Constitución", 25), candy("AGI", "Agilidad", 110), candy("DES", "Destreza", 265),
   candy("INT", "Inteligencia", 200), candy("SAB", "Sabiduría", 50), candy("CAR", "Carisma", 320),
   special("caramelo_libre", "Caramelo de Punto Libre", "/media/gachas/punto-libre.webp", "Otorga 1 punto de atributo libre para asignar a cualquier estadística.", { libre: 1 }),
-  special("caramelo_nivel", "Caramelo de Nivel", "/media/gachas/r-nivel.webp", "Sube 1 nivel al consumirlo.", { nivel: 1 }),
+  special("caramelo_nivel", "Caramelo de Nivel", "/media/items/caramelo-nivel.webp",
+    "Un enigmático caramelo de origen desconocido, clasificado como un error del sistema. Está vinculado directamente al alma del usuario y le permite subir de nivel sin ninguna limitación, ignorando requisitos de experiencia, progresión o bloqueos de nivel.",
+    { nivel: 1 }, {
+      subtipo: "Consumible / Especial", rango: "S", identificador: "ITM-ERR-4047", ficha: "/media/items/ficha-caramelo-nivel.webp",
+      efecto_base: "Sube tu nivel en +1 de forma inmediata. No requiere experiencia (EXP) y no tiene límite de nivel.",
+      efectos_secundarios: "Vinculado al alma. Un solo uso: no se puede reutilizar, replicar ni acumular. Coste: 0 PA, 0 PM, 0 maná, 0 energía.",
+      propiedades: "Presentación: caramelo envuelto en papel de apariencia digital, con el símbolo «LV↑». Color iridiscente con efecto de glitch (rosa, morado y cian). Peso ≈ 5 g. Ítem de origen anómalo (Error 404)."
+    }),
   special("dado_segunda", "Dado de la Segunda Jugada", "/media/gachas/dado-segunda.webp", "Permite repetir una tirada de dados de cualquier ruleta una vez (no acumulable). Se usa desde la ruleta, justo después de tirar.", { reroll: true }),
   special("dado_absoluto", "Dado del Juego Absoluto", "/media/gachas/r-absoluto.webp", "Premio del evento Rey Mimic. Efecto pendiente de definir por dirección."),
-  special("carta_creativa", "Carta creativa de habilidad racial", "/media/gachas/r-carta-creativa.webp", "Premio del evento Rey Mimic. Efecto pendiente de definir por dirección."),
-  special("carta_aprendizaje", "Carta de aprendizaje racial externa adaptativa", "/media/gachas/r-carta-aprendizaje.webp", "Premio del evento Rey Mimic. Efecto pendiente de definir por dirección.")
+  special("carta_creativa", "Carta Creativa de Habilidad Racial", "/media/items/carta-creativa.webp",
+    "Una carta anómala de origen desconocido, obtenida exclusivamente del Rey Mimic. Permite desbloquear o crear una habilidad única y afín a tu raza, alineada con sus características, origen y potencial. Su efecto no es genérico: se adapta a tu esencia racial y otorga una habilidad personalizada y permanente.",
+    { carta: "creativa" }, {
+      subtipo: "Consumible / Desarrollo de habilidad", rango: "EX", identificador: "ITM-404-RAC-0001", ficha: "/media/items/ficha-carta-creativa.webp",
+      efecto_base: "Al usarla, el DM (GM o Semi GM) diseña o desbloquea contigo una habilidad racial única, que se integra de forma permanente en tu ficha.",
+      efectos_secundarios: "Un solo uso, sin coste. Vinculada al alma: no se puede replicar, copiar ni transferir. Solo se aplica a tu raza actual y requiere la aprobación del DM.",
+      propiedades: "Sirve para crear habilidades exclusivas, ramificaciones o variantes raciales. La habilidad otorgada es oficial y forma parte de tu progreso; su diseño debe respetar la lógica, el equilibrio y la temática de la raza."
+    }),
+  special("carta_aprendizaje", "Carta de Aprendizaje Racial Externa Adaptativa", "/media/items/carta-aprendizaje.webp",
+    "Una carta anómala vinculada al alma que te permite crear una habilidad propia inspirada en una habilidad vista de otra raza jugable. No copia la habilidad original: la adapta e interpreta según tu raza, características y potencial.",
+    { carta: "aprendizaje" }, {
+      subtipo: "Consumible / Carta de aprendizaje", rango: "EX", identificador: "ITM-ERR-4404", ficha: "/media/items/ficha-carta-aprendizaje.webp",
+      efecto_base: "Observa una habilidad activa de otra raza jugable, avisa al DM y usa la carta: obtienes una nueva habilidad racial inspirada en ella y adaptada a tu raza.",
+      efectos_secundarios: "Un solo uso, sin coste. La habilidad aprendida debe ser activa. No aumenta el límite de habilidades de tu raza: sin espacio libre no puedes usarla, y no permite borrar habilidades para sustituirlas. Puede aprenderse de cualquier rango, pero el rango final se ajusta al de tu raza.",
+      propiedades: "Requiere supervisión del DM / Narrador. Vinculada al alma: permanece contigo aunque mueras, hasta que la uses. No es transferible ni negociable. Carta luminiscente con siluetas de varias razas, un símbolo de ADN y el código «Error 404»."
+    }),
+  {
+    id: "botas_excalibur", nombre: "Botas Excalibur", img: "/media/items/botas-excalibur.webp", ficha: "/media/items/ficha-botas-excalibur.webp",
+    descripcion: "Botas legendarias forjadas para quienes pueden devolver la ofensiva con sus propios pies. Canalizan la técnica «Excalibur», una maniobra de contraataque capaz de interceptar y regresar ataques a distancia con una patada de fuerza concentrada, digna del poder de un rey.",
+    tipo: "Botas", subtipo: "Contraataque", clasificacion: "Equipo / Reflejo / Proyectiles", identificador: "EQ-RAR-0318",
+    rareza: "Raro", rango: "SS", slot: "botas", peso: "Ligero", elemento: "Física / Reflejo",
+    efecto_base: "Agilidad +20 mientras estén equipadas. Habilidad activa «Excalibur» (contraataque), 2 veces por combate.",
+    efectos_secundarios: "Excalibur devuelve un proyectil o ataque a distancia (físico o mágico) a su dueño. Daño devuelto = 10 % del daño original + 10 % por cada casilla que recorra el ataque devuelto (sin límite). Coste: 1 PA y 15 % de la vida máxima, +15 % por cada nivel de rareza distinto al de las botas.",
+    propiedades: "Solo funciona contra ataques a distancia o proyectiles. Contraataque de alta precisión. Usos de la habilidad: 2 por combate.",
+    bonos: [{ src: "", stat: "AGI", val: 20 }],
+    habilidades: [{
+      id: "excalibur", name: "Excalibur", tipo: "efecto", pa: 1, pm: 0, mana: 0, en: 0, base: "0", dif: 0, golpes: 1, elem: "", lado: "enemigo", objetivo: "uno",
+      desde: "cualquiera", alcanza: "ambas", efectos: [], pasivas: [], pasiva: false, rareza: "Raro", rango: "SS",
+      desc: "Contraataque: patea de regreso un proyectil o ataque a distancia. Daño devuelto = 10 % del daño original + 10 % por casilla recorrida. Coste: 1 PA y 15 % de la vida máxima. 2 usos por combate.",
+      notas: "El motor no calcula el daño devuelto ni el coste en vida: el DM los aplica a mano."
+    }],
+    pasivas: [], efectos: [], consumible: null
+  },
+  {
+    id: "caramelo_idiomas", nombre: "Caramelo de Idiomas", img: "/media/items/caramelo-idiomas.webp", ficha: "/media/items/ficha-caramelo-idiomas.webp",
+    descripcion: "Un caramelo de aspecto poco apetecible que contiene la esencia lingüística del idioma universal de los Backrooms. Al consumirlo, el usuario adquiere de forma permanente la capacidad de comprender, hablar y comunicarse en el idioma universal, lo que facilita la interacción con la mayoría de razas, facciones y habitantes de los niveles.",
+    tipo: "Consumible", subtipo: "Aprendizaje / Idioma", clasificacion: "Caramelo de conocimiento", identificador: "IU-SUP-0316",
+    rareza: "Superior", rango: "C", slot: "", elemento: "Información / Lenguaje",
+    origen: "Árbol Lingüístico del Nivel Enigmático. Su producción, custodia y distribución están a cargo de la Alianza de Criaturas, que lo da gratis como parte del equipo básico para los recién llegados.",
+    efecto_base: "Otorga el idioma universal de los Backrooms: comprensión, habla y escritura.",
+    efectos_secundarios: "Ninguno. Un uso (se consume) y no se recupera. Alcance personal.",
+    propiedades: "Sabor: vómito, podrido y amargo. No es tóxico ni causa daño. Suele administrarse de forma obligatoria o muy recomendada a los recién llegados. «Nadie quiere un segundo bocado.»",
+    efecto: { idioma: "Idioma universal de los Backrooms" },
+    bonos: [], habilidades: [], pasivas: [], efectos: [], consumible: null
+  }
 ].map((i) => [i.id, i]));
 
 // Si alguien no tiene con qué atacar, siempre puede dar un golpe: así ninguna pelea se traba.
@@ -81,7 +131,7 @@ export function newSheet() {
     res: "", deb: "", inm: "", nivel: 0, xp: 0, xpMax: 100, dinero: 0, dadosEsq: 1,
     stats: Object.fromEntries(STATS.map((s) => [s, 10])), bonos: [], abilities: [], abEquip: [], recetas: [],
     inv: [{ uid: uid(), item: "lamp", cant: 1 }, { uid: uid(), item: "bag", cant: 1 }, { uid: uid(), item: "water", cant: 2 }, { uid: uid(), item: "apple", cant: 1 }],
-    equip: {}, cur: null, st: [], dead: false, offer: [], place: null, template: null, notes: "", puntosLibres: 0, vales: {}
+    equip: {}, cur: null, st: [], dead: false, offer: [], place: null, template: null, notes: "", puntosLibres: 0, vales: {}, pendientes: []
   };
 }
 
@@ -90,6 +140,7 @@ export function upgradeSheet(s, lore, damage = 0) {
   if (s?.version === 2) {
     s.vales ||= {};
     s.puntosLibres ??= 0;
+    s.pendientes ||= [];
     return s;
   }
   const v2 = newSheet();
@@ -201,7 +252,7 @@ export function present(s, lore, { dm }) {
   return out;
 }
 
-export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.consumible || null } : { nombre: "Objeto desconocido" });
+export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, ficha: it.ficha || "", identificador: it.identificador || "", descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.consumible || null } : { nombre: "Objeto desconocido" });
 
 function addItem(s, item, cant) {
   const same = !item.slot && s.inv.find((r) => r.item === item.id);
@@ -290,6 +341,20 @@ export function applyOp(s, b, { dm, lore, inFight }) {
       dropItem(s, r);
       s.nivel += it.efecto.nivel;
       return "Consume " + it.nombre + " · sube a nivel " + s.nivel;
+    }
+    if (it?.efecto?.idioma) {
+      const ya = String(s.rasgos || "").includes(it.efecto.idioma);
+      if (ya) fail("Ya habla el " + it.efecto.idioma.toLowerCase() + ".");
+      dropItem(s, r);
+      s.rasgos = (s.rasgos ? s.rasgos.trim() + "\n" : "") + it.efecto.idioma + " (" + it.nombre + ").";
+      return "Consume " + it.nombre + " · aprende el " + it.efecto.idioma.toLowerCase();
+    }
+    if (it?.efecto?.carta) {
+      if (!s.raza) fail("Necesitas una raza para usar esta carta.");
+      dropItem(s, r);
+      s.pendientes ||= [];
+      s.pendientes.push({ id: uid(), carta: it.efecto.carta, nombre: it.nombre, raza: s.raza });
+      return "Usa " + it.nombre + " · el DM diseñará la habilidad racial (" + s.raza + ")";
     }
     if (!it?.consumible) fail("Ese objeto no se consume así.");
     const c = it.consumible, before = { ...s.cur };
@@ -423,6 +488,21 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     if (s.recetas.includes(rec.id)) fail("Ya conoce esa receta.");
     s.recetas.push(rec.id);
     return "Aprende la receta " + rec.nombre;
+  }
+  // Habilidad hecha a mano por el DM (por ejemplo, la de una carta racial). Si viene de una carta, la cierra.
+  if (op === "grant") {
+    const name = String(b.name || "").trim().slice(0, 80), desc = String(b.desc || "").trim().slice(0, 1000);
+    if (!name) fail("La habilidad necesita un nombre.");
+    const cost = (v) => (clampInt(v, 0, 9999) ? v : 0);
+    s.abilities.push({ id: uid(), name, tipo: "efecto", pa: cost(b.pa ?? 1), pm: 0, mana: cost(b.mana), en: cost(b.en), base: "0", dif: 0, golpes: 1, elem: "", lado: b.lado === "aliado" ? "aliado" : b.lado === "yo" ? "yo" : "enemigo", objetivo: "uno", desde: "cualquiera", alcanza: "ambas", efectos: [], pasivas: [], pasiva: false, desc, racial: true });
+    let from = "";
+    if (b.pendiente) {
+      const i = (s.pendientes || []).findIndex((p) => p.id === b.pendiente);
+      if (i < 0) fail("Esa carta ya se resolvió.");
+      from = " (" + s.pendientes[i].nombre + ")";
+      s.pendientes.splice(i, 1);
+    }
+    return "Aprende la habilidad " + name + from;
   }
   if (op === "vales") {
     if (typeof b.gacha !== "number" || !clampInt(b.amount, -999, 999) || !b.amount) fail("Cantidad de vales inválida.");

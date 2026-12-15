@@ -13,7 +13,10 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
   - Caramelo de Nivel = +1 nivel (sin tocar la experiencia).
   - «Dado de Segunda Jugada (1d4)», «(1d10)» y JoJoJo «6d7» = cuántos dados recibes.
   - Al usar el Dado de la Segunda Jugada se devuelve el premio anterior y se tira otra vez, una sola vez por tirada.
-- [ ] **Efectos sin definir:** Dado del Juego Absoluto, Carta creativa de habilidad racial y Carta de aprendizaje racial externa adaptativa (hoy solo quedan en el inventario).
+- [ ] **Efecto sin definir:** Dado del Juego Absoluto (hoy solo queda en el inventario).
+- [x] Cartas raciales (creativa y de aprendizaje): al usarlas queda una «habilidad racial pendiente» y el DM la registra desde la ficha. El límite de habilidades de la carta de aprendizaje lo revisa el DM a mano.
+- [ ] **Botas Excalibur:** la habilidad Excalibur existe en pelea, pero el daño devuelto y el coste en vida (15 %) se aplican a mano.
+- [ ] ¿El Caramelo de Idiomas debe venir en el equipo inicial de los recién llegados, como dice su ficha?
 - [ ] **Bono racial:** cuándo se aplica otro avance (hoy, a mano con un botón del DM).
 - [ ] **Experiencia:** cuánto crece `xpMax` por nivel (hoy queda fijo en 100) y qué da cada nivel (puntos libres, PA, habilidades).
 - [ ] **Razas pendientes de 6 personajes** (por su tirada en el catálogo): Richard → Hamusuta, Mirec → Shika, Sakury → Ninfa, tapsy → Vampir, Wallers → Wani, Yanj → Phantasma. Maple tiene tirada 38 (Koizoku) pero su hoja dice Humano Alterado.

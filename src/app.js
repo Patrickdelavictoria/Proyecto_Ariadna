@@ -493,7 +493,7 @@ async function uploadImage(req, DB, email, origin) {
 }
 
 // Recursos públicos (logo, favicon, íconos y carteles de gachas): se ven también en la pantalla de acceso.
-const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|gachas\/[a-z0-9-]+\.webp)$/;
+const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp)$/;
 function media(p) {
   try {
     const body = fs.readFileSync(path.join(here, "..", p));
@@ -642,7 +642,7 @@ async function handle(req, env, ctx) {
   }
   const places = dm ? await allPlaces(sql) : void 0;
   const place = dm ? void 0 : publicPlace(await findPlace(sql, sheets[seat].place)) || null;
-  const version = catalog.version + "/" + lore.source;
+  const version = catalog.version + "/" + lore.source + "/" + lore.items.size + "/fichas2";
   const library = dm ? (b.catalogVersion === version ? void 0 : dmCatalog(version)) : { races: catalog.races.filter((r) => sheets[seat].offer.includes(r.id) || sheets[seat].raza === r.name).map(({ id, name, bonus }) => ({ id, name, bonus })) };
   const templates = dm ? await templateList(sql) : void 0;
   const fights = await fightsFor(sql, { seat, dm, group, lore });
