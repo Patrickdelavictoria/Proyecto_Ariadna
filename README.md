@@ -86,6 +86,19 @@ sqlite3 data/mesa.db ".backup 'copia-$(date +%F).db'"
 El esquema está en [`db/schema.sql`](db/schema.sql) y se aplica solo al arrancar (es idempotente).
 Esta versión empieza con la base vacía; no incluye datos de la mesa original.
 
+## Desarrollo local (modo demostración)
+
+```bash
+npm install
+npm run dev          # arranca en http://localhost:3000/dev con datos de ejemplo
+npm run dev:reset    # igual, pero borra antes los datos de ejemplo
+```
+
+Abre <http://localhost:3000/dev> y entra como director o como jugador sin pasar por Discord.
+La base de ejemplo vive aparte (`data/demo.db`). Este modo solo se activa con `npm run dev`
+(`DEV_LOGIN=1`), únicamente en `localhost` y nunca con `NODE_ENV=production`, así que no existe en el
+servidor real ni en la imagen de Docker.
+
 ## Pruebas
 
 ```bash

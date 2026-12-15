@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDatabase } from "./src/d1.js";
 import { createApp } from "./src/app.js";
+import { demoAllowed, setupDemo } from "./src/dev.js";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -17,11 +18,15 @@ const env = process.env;
 const port = Number(env.PORT || 3000);
 const host = env.HOST || "127.0.0.1";
 const publicUrl = new URL(env.PUBLIC_URL || `http://localhost:${port}`);
-const dbFile = path.resolve(root, env.DATABASE_FILE || "data/mesa.db");
+// Modo demostración (npm run dev): solo en localhost y nunca en producción.
+const demo = demoAllowed(env, host, publicUrl);
+if (demo) env.ADMIN_EMAIL ||= "admin@demo.local";
+const dbFile = path.resolve(root, env.DATABASE_FILE || (demo ? "data/demo.db" : "data/mesa.db"));
 
 fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 const DB = openDatabase(dbFile, fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
 const app = createApp({ DB, env, assetsDir: path.join(root, "public") });
+const dev = demo ? await setupDemo({ DB, app, origin: publicUrl.origin, adminEmail: env.ADMIN_EMAIL }) : null;
 
 const maxBody = 1024 * 1024;
 
@@ -52,7 +57,7 @@ const server = http.createServer(async (req, res) => {
     }
     const hasBody = !["GET", "HEAD"].includes(req.method);
     const request = new Request(url, { method: req.method, headers, body: hasBody ? await readBody(req) : undefined });
-    const response = await app.fetch(request);
+    const response = (dev && (await dev.handle(request))) || (await app.fetch(request));
     const cookies = response.headers.getSetCookie();
     for (const [name, value] of response.headers) if (name !== "set-cookie") res.setHeader(name, value);
     if (cookies.length) res.setHeader("set-cookie", cookies);
@@ -68,7 +73,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(port, host, () => {
   console.log(`Ariadna escuchando en http://${host}:${port} (URL pública: ${publicUrl.origin})`);
-  if (!/^\d{17,20}$/.test(env.DISCORD_CLIENT_ID || "")) console.warn("Aviso: falta DISCORD_CLIENT_ID; el acceso con Discord no estará disponible.");
+  if (demo) console.log(`MODO DEMOSTRACIÓN: abre ${publicUrl.origin}/dev para entrar sin Discord.`);
+  if (!demo && !/^\d{17,20}$/.test(env.DISCORD_CLIENT_ID || "")) console.warn("Aviso: falta DISCORD_CLIENT_ID; el acceso con Discord no estará disponible.");
   if (!env.ADMIN_EMAIL) console.warn("Aviso: falta ADMIN_EMAIL; nadie podrá entrar como administrador.");
 });
 
