@@ -2,8 +2,15 @@
 // y pistas que suben los DM (ambiente por nivel, pelea, jefe, gachas y victoria).
 // El navegador no deja sonar nada hasta el primer clic o toque: el sonido arranca entonces.
 const SND={ctx:null,master:null,music:null,sfx:null,noiseBuf:null,want:null,playing:null,gen:null,el:null,cfg:{pistas:{},niveles:{}},lastFightStatus:{},lastLevel:null,victoryUntil:0}
-const SND_DEFAULT={on:true,master:.8,music:.45,sfx:.8}
-let sndSet=(()=>{try{return{...SND_DEFAULT,...JSON.parse(localStorage.getItem('ariadna-sonido')||'{}')}}catch{return{...SND_DEFAULT}}})()
+// Cada jugador decide qué oye; lo que suena lo eligen los DM.
+const SND_MUSICA=[['ambiente','Ambiente de los niveles'],['pelea','Música de pelea, jefe y victoria'],['gachas','Música de las gachas']]
+const SND_GRUPOS=[['dados','Dados'],['combate','Golpes y hechizos'],['gachas','Premios de gachas'],['cofres','Cofres'],['pasos','Pasos en el mapa'],['aviso','Aviso cuando otro tira dados'],['nivel','Subida de nivel'],['interfaz','Clics']]
+const SFX_GRUPO={dado:'dados',dadoCae:'dados',critico:'dados',pifia:'dados',giro:'gachas',premio:'gachas',paso:'pasos',cofre:'cofres',monedas:'cofres',objeto:'cofres',nada:'cofres',mimic:'cofres',explosion:'cofres',roto:'cofres',aviso:'aviso',nivel:'nivel',click:'interfaz'}
+const SND_DEFAULT={on:true,master:.8,music:.45,sfx:.8,sinMusica:[],sinEfectos:[]}
+let sndSet=(()=>{try{const v={...SND_DEFAULT,...JSON.parse(localStorage.getItem('ariadna-sonido')||'{}')};for(const k of ['sinMusica','sinEfectos'])if(!Array.isArray(v[k]))v[k]=[];return v}catch{return{...SND_DEFAULT}}})()
+const musicaOn=k=>!sndSet.sinMusica.includes(k)
+const efectoOn=k=>!sndSet.sinEfectos.includes(k)
+function sndToggle(list,k,on){const a=sndSet[list]=sndSet[list].filter(x=>x!==k);if(!on)a.push(k);saveSnd();if(list==='sinMusica'){SND.playing=null;updateSound({})}}
 function saveSnd(){try{localStorage.setItem('ariadna-sonido',JSON.stringify(sndSet))}catch{}applyVolumes()}
 
 function audioReady(){
@@ -46,8 +53,9 @@ function arp(notes,step,opts={}){notes.forEach((n,i)=>n&&tone(N(n),opts.len||ste
 
 // ---------- efectos ----------
 const RAREZA_NIVEL={'Común':0,'Raro':1,'Excepcional':1,'Extraordinario':2,'Superior':2,'Heroico':2,'Reliquia':3,'Maestro':3,'Obra Maestra':3,'Legendario':3,'Único':3,'Mítico':4,'Trascendente':4,'Ascendente':4,'Bendito':4,'Pactado':4,'Divino':4,'Global':4,'Dimensional':4,'Cósmico':4,'Primordial':4,'Error404':5}
-function sfx(name,arg){
- if(!sndSet.on||!audioReady())return
+// grupo: para usar un efecto en otro contexto (p. ej. la magia de un cofre cuenta como cofre).
+function sfx(name,arg,grupo){
+ if(!sndSet.on||!efectoOn(grupo||SFX_GRUPO[name]||'combate')||!audioReady())return
  switch(name){
   case 'click':tone(1320,.05,{vol:.08});break
   case 'dado':for(let i=0;i<9;i++)noise(.035,{vol:.25,freq:1800+Math.random()*2500,q:4,when:i*.07+Math.random()*.03});break
@@ -157,7 +165,7 @@ function updateSound(s){
   const mineF=director||f.fighters?.some(x=>x.seat===seat)
   if(mineF&&was==='combat'&&f.status!=='combat'){
    const won=f.fighters.filter(x=>x.side==='B').every(x=>x.dead)&&f.fighters.some(x=>x.side==='A'&&!x.dead)
-   if(won){SND.victoryUntil=Date.now()+7000;if(P.victoria)playMusic({key:'victoria:'+P.victoria.url,url:P.victoria.url,vol:P.victoria.vol,loop:false});else{stopMusic();sfx('victoria')}}
+   if(won){SND.victoryUntil=Date.now()+7000;if(P.victoria&&musicaOn('pelea'))playMusic({key:'victoria:'+P.victoria.url,url:P.victoria.url,vol:P.victoria.vol,loop:false});else{stopMusic();sfx('victoria')}}
    else sfx('derrota')
   }
  }
@@ -179,7 +187,9 @@ function updateSound(s){
   const t=(place&&SND.cfg.niveles?.[place])||P.ambiente
   want=t?{key:'pista:'+t.url,url:t.url,vol:t.vol}:{key:'gen:ambiente:'+(place||0),theme:'ambiente',seed:place||0}
  }
- playMusic(want)
+ // Lo que el jugador silenció no suena (la elección de pistas sigue siendo de los DM).
+ const tipo=fight?'pelea':page==='gacha'?'gachas':'ambiente'
+ playMusic(musicaOn(tipo)?want:null)
 }
 
 // ---------- botón y panel de volumen ----------
@@ -194,12 +204,17 @@ function soundButton(){
 function paintSndBtn(){const b=$('sndBtn');if(b)b.textContent=sndSet.on?'🔊':'🔇'}
 function renderSndPanel(){
  const p=$('sndPanel');if(!p)return
+ const chk=(list,k,l)=>`<label class="inline"><input type="checkbox" ${sndSet[list].includes(k)?'':'checked'} onchange="sndToggle('${list}','${k}',this.checked)"> ${l}</label>`
  const sl=(k,l)=>`<label>${l}<input type="range" min="0" max="1" step="0.05" value="${sndSet[k]}" oninput="sndSet['${k}']=+this.value;saveSnd()"></label>`
  p.innerHTML=`<div class="row"><h2>Sonido</h2><button onclick="$('sndPanel').hidden=true">Cerrar</button></div>
  <label class="inline"><input type="checkbox" ${sndSet.on?'checked':''} onchange="sndSet.on=this.checked;saveSnd();paintSndBtn();if(sndSet.on){SND.playing=null;playMusic(SND.want)}else stopMusic()"> Sonido activado</label>
  ${sl('master','Volumen general')}${sl('music','Música y ambiente')}${sl('sfx','Efectos')}
+ <details class="sndDetalle"><summary>Elegir qué suena</summary>
+ <h3>Música</h3>${SND_MUSICA.map(([k,l])=>chk('sinMusica',k,l)).join('')}
+ <h3>Efectos</h3>${SND_GRUPOS.map(([k,l])=>chk('sinEfectos',k,l)).join('')}
+ </details>
  <div class="row"><button onclick="sfx('dado')">Probar dado</button><button onclick="sfx('premio','Mítico')">Probar premio</button><button onclick="sfx('golpeCritico')">Probar golpe</button></div>
- <p class="muted small">Se guarda en este navegador. Si no oyes nada, haz clic en cualquier parte de la página: el navegador pide un clic antes de sonar.</p>`
+ <p class="muted small">Esto solo cambia lo que oyes tú; la música la eligen los DM. Se guarda en este navegador. Si no oyes nada, haz clic en cualquier parte de la página: el navegador pide un clic antes de sonar.</p>`
 }
 
 // ---------- panel del DM: pistas de audio (Catálogo → Sonido) ----------

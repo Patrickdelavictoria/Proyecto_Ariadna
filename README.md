@@ -166,7 +166,7 @@ En **Catálogo** cualquier DM crea, edita y borra **objetos, criaturas, recetas,
 
 - **Sin archivos de audio en el repositorio**: los efectos (dados, gachas según la rareza del premio, golpes, críticos, esquivas, curas, magia, caídas, pasos, cofres, monedas, mimics, explosiones, subida de nivel, victoria y derrota) y la música de respaldo (ambiente de cada nivel, pelea, jefe y gachas, en estilo chiptune) se generan en el navegador con Web Audio (`public/sound.js`).
 - **Pistas propias**: en Catálogo → Sonido el DM sube pistas (MP3, OGG, WAV, M4A, WEBM o FLAC; hasta 20 MB) para la pelea, la pelea contra un jefe (una criatura con animación dibujada), las gachas, la victoria, el ambiente por defecto y el ambiente de cada nivel. Se guardan junto a la base de datos en `data/sonidos/` (fuera de Git) y solo se sirven con sesión (`/sonido/...`, con rangos). Los jugadores solo reciben la pista de su nivel.
-- Cada usuario controla su volumen (general, música y efectos) con el botón 🔊; se guarda en su navegador. El navegador solo deja sonar audio después del primer clic.
+- Solo los DM eligen qué música suena. Cada jugador controla lo que oye con el botón 🔊: volumen general, de música y de efectos, y en «Elegir qué suena» puede silenciar el ambiente, la música de pelea o la de gachas, y grupos de efectos (dados, golpes, premios, cofres, pasos, el aviso cuando otro tira dados, subida de nivel, clics). Se guarda en su navegador. El navegador solo deja sonar audio después del primer clic.
 
 ## Gachas y dados
 
