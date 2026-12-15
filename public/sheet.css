@@ -1,0 +1,37 @@
+[hidden]{display:none!important}
+#tabs{display:flex;gap:6px;margin:0 0 20px;border-bottom:1px solid var(--l)}
+#tabs button{background:none;border:0;border-radius:0;color:#c8c7bd;padding:12px 18px;font-size:16px}
+#tabs .chosen{color:var(--y);box-shadow:inset 0 -2px var(--y)}
+#book button{min-height:40px}
+#book h1{font-size:2rem}#book h2{margin:0}
+#book p{max-width:68ch}
+#book .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:12px;margin:18px 0}
+#book .cards article{margin:0;padding:18px;display:flex;flex-direction:column;gap:12px}
+#book .cards button{margin-top:auto}
+.traits{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:16px 0}
+.traits div{padding:10px;background:#111310;border-radius:6px}
+.traits b{display:block;font-size:22px;color:var(--y)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips span{background:#373322;color:#f8d979;padding:4px 8px;border-radius:4px;font:15px Consolas,monospace}
+#book .gear{border-top:1px solid var(--l);margin-top:16px;padding-top:16px}
+#book label{display:grid;gap:6px}
+#book input[type=search]{width:min(320px,100%)}
+#book .offer{border:1px solid #776232;padding:18px;border-radius:10px;margin-top:16px;background:#242216}
+#notice:not(:empty){color:var(--y);margin-bottom:14px}
+@media(max-width:600px){#tabs button{font-size:14px;padding:12px 8px;flex:1}#book article{padding:16px}}
+#manage form,#manage details{margin:16px 0}
+#roster .row{border-bottom:1px solid var(--l);padding:10px 0}
+#book article label{margin:14px 0}
+#book input{max-width:100%}
+#role{color:var(--y);font-size:14px}
+#tabs{flex-wrap:wrap}
+#book .auditGrid{grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr)}
+#book .filters{margin:18px 0}
+#book .filters select{max-width:100%}
+#book .event{border-top:1px solid var(--l);padding:18px 0;overflow-wrap:anywhere}
+#book .event .row{gap:8px;margin:8px 0}
+#book .event small{letter-spacing:1px}
+#book .event button{padding:9px 12px;margin:0}
+@media(max-width:850px){#book .auditGrid{grid-template-columns:1fr}#book .auditGrid>article{grid-row:1}#tabs button{flex:auto}}
+
+#transfer{width:min(92%,480px);background:#191b18;color:#eee;border:1px solid #726439;border-radius:12px;padding:24px}#transfer::backdrop{background:#000a}

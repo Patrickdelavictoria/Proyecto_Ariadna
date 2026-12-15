@@ -1,0 +1,21 @@
+# Ejemplo de servicio systemd (sin Docker).
+# Cópialo a /etc/systemd/system/ariadna.service, ajusta las rutas y ejecuta:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now ariadna
+[Unit]
+Description=Ariadna · Mesa de rol
+After=network.target
+
+[Service]
+Type=simple
+User=ariadna
+WorkingDirectory=/opt/ariadna-mesa
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=3
+Environment=NODE_ENV=production
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/opt/ariadna-mesa/data
+
+[Install]
+WantedBy=multi-user.target

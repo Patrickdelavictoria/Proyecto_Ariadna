@@ -1,0 +1,6 @@
+# Proxy inverso con HTTPS automático (Let's Encrypt). Sustituye el dominio por el tuyo
+# y haz que su registro DNS apunte a este servidor.
+mesa.ejemplo.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}

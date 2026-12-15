@@ -1,0 +1,116 @@
+# Ariadna · Mesa de rol
+
+Mesa de rol compartida para hasta 21 personas: 18 jugadores y 3 directores de juego (DM).
+Incluye fichas con inventario, catálogo de 50 razas, tiradas de D20, cola de revisión para
+que el DM apruebe cada narración, relevo de partidas entre DM y un registro general de auditoría.
+El acceso es con Discord, sin contraseñas.
+
+Este repositorio es la versión para **servidor propio** (Node.js + SQLite) del proyecto que
+originalmente corría en Cloudflare Workers + D1. La lógica y la interfaz son las mismas.
+
+## Requisitos
+
+- Node.js 20.12 o superior (se recomienda 22).
+- Un dominio con **HTTPS**. Es obligatorio: las cookies de sesión usan el prefijo `__Host-`, que los
+  navegadores solo aceptan sobre conexiones seguras (en `localhost` funciona sin HTTPS para pruebas).
+- Una aplicación de Discord (gratuita) para el inicio de sesión.
+
+## 1. Crear la aplicación de Discord
+
+1. Entra en <https://discord.com/developers/applications> y crea una aplicación nueva (o reutiliza la existente).
+2. En **OAuth2 → Redirects** añade exactamente: `https://TU-DOMINIO/auth/discord/callback`
+   (usa el mismo valor de `PUBLIC_URL` más `/auth/discord/callback`).
+3. El inicio de sesión usa PKCE y **no necesita client secret**; si Discord te lo pide, activa la opción de
+   cliente público (*Public Client*) en la pestaña OAuth2.
+4. Copia el **Client ID**.
+
+## 2. Configurar
+
+```bash
+cp .env.example .env
+```
+
+Edita `.env`:
+
+| Variable | Qué es |
+| --- | --- |
+| `PUBLIC_URL` | Dirección pública exacta, con `https://` y sin barra final. |
+| `DISCORD_CLIENT_ID` | Client ID de la aplicación de Discord. |
+| `ADMIN_EMAIL` | Correo **verificado en Discord** de quien administra la mesa. |
+| `HOST` / `PORT` | Dónde escucha el servidor (por defecto `127.0.0.1:3000`). |
+| `DATABASE_FILE` | Archivo SQLite (por defecto `data/mesa.db`; se crea solo). |
+| `OPENAI_API_KEY`, `ARIADNA_MODEL`, `ARIADNA_ENABLE_AI`, `ARIADNA_DAILY_LIMIT` | Opcionales: borradores de narración con OpenAI. Sin ellas se usan plantillas locales. |
+
+## 3. Ejecutar
+
+### Con Node directamente
+
+```bash
+npm ci --omit=dev
+npm start
+```
+
+Para dejarlo como servicio hay un ejemplo de systemd en [`deploy/ariadna.service`](deploy/ariadna.service).
+
+### Con Docker
+
+```bash
+docker compose up -d --build
+```
+
+La base de datos queda en el volumen `mesa-data`.
+
+### HTTPS con un proxy inverso
+
+El servidor escucha en HTTP local; pon delante un proxy con certificado. Con Caddy basta con
+[`deploy/Caddyfile`](deploy/Caddyfile) (cambia el dominio): obtiene y renueva el certificado solo.
+
+## 4. Primer uso
+
+1. Abre `https://TU-DOMINIO/login` («Administración y acceso por correo») e inicia sesión con Discord.
+   Tu correo verificado debe coincidir con `ADMIN_EMAIL`.
+2. En el panel **Administrar cuentas y grupos**, elige un DM (1, 2 o 3) y pulsa **Asignarme esta plaza**.
+3. Crea enlaces de invitación para los jugadores (cada uno sirve una vez y caduca en 7 días).
+   Los jugadores los abren, aceptan con Discord y quedan vinculados a su plaza.
+4. Los jugadores vuelven a entrar desde `https://TU-DOMINIO/jugador`.
+
+## Datos y copias de seguridad
+
+Todo el estado vive en un único archivo SQLite (`data/mesa.db`, más `-wal` y `-shm` mientras corre).
+Para una copia consistente con el servidor encendido:
+
+```bash
+sqlite3 data/mesa.db ".backup 'copia-$(date +%F).db'"
+```
+
+El esquema está en [`db/schema.sql`](db/schema.sql) y se aplica solo al arrancar (es idempotente).
+Esta versión empieza con la base vacía; no incluye datos de la mesa original.
+
+## Pruebas
+
+```bash
+npm install
+npm test
+```
+
+La prueba de integración recorre el flujo completo (administración, invitaciones, ficha, raza, turno,
+tirada, resolución del DM y auditoría) sin conectarse a Discord.
+
+## Estructura
+
+```
+server.js          Servidor HTTP (adapta Node a Request/Response)
+src/app.js         Lógica de la mesa: autenticación, API, fichas, turnos, auditoría
+src/d1.js          Adaptador SQLite con la interfaz de Cloudflare D1
+src/catalog.json   Catálogo de razas
+db/schema.sql      Esquema de la base de datos
+public/            Interfaz web (HTML, CSS y JavaScript sin dependencias)
+deploy/            Ejemplos de Caddy y systemd
+test/              Prueba de integración
+```
+
+## Notas de seguridad
+
+- Nunca subas `.env` ni `data/` a Git (ya están en `.gitignore`).
+- Las sesiones duran 12 horas y se guardan como hash; las invitaciones son de un solo uso.
+- Las peticiones a la API exigen una cabecera propia y comprueban el origen frente a `PUBLIC_URL`.

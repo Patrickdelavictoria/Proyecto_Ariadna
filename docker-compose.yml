@@ -1,0 +1,16 @@
+services:
+  mesa:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      DATABASE_FILE: /data/mesa.db
+    ports:
+      # Solo accesible desde la propia máquina; el proxy inverso (HTTPS) se conecta aquí.
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - mesa-data:/data
+
+volumes:
+  mesa-data:
