@@ -68,8 +68,9 @@ test("el administrador gestiona plazas e invitaciones y los jugadores completan 
 
   r = await api(player, { kind: "state", pulse: true });
   assert.equal(r.data.seat, 1);
-  assert.equal(r.data.sheets[1].hp, 100);
-  assert.equal(r.data.sheets[1].items.apple, 1);
+  const fullHp = r.data.sheets[1].max.pv;
+  assert.equal(r.data.sheets[1].hp, fullHp);
+  assert.ok(r.data.sheets[1].inv.some((i) => i.id === "apple"));
   assert.equal(r.data.catalog.races.length, 0);
 
   // Manzana → cinco razas → elección permanente
@@ -77,7 +78,8 @@ test("el administrador gestiona plazas e invitaciones y los jugadores completan 
   assert.equal(r.data.sheets[1].offer.length, 5);
   const race = r.data.sheets[1].offer[0];
   r = await api(player, { kind: "sheet", player: 1, rev: r.data.sheets[1].rev, op: "choose", race });
-  assert.equal(r.data.sheets[1].race, race);
+  assert.equal(r.data.sheets[1].raza, r.data.catalog.races.find((x) => x.id === race).name);
+  assert.ok(r.data.sheets[1].bonos.length > 0, "la raza suma su bono inicial");
   assert.equal(r.data.sheets[1].offer.length, 0);
 
   // Acción → tirada → resolución del DM
@@ -95,7 +97,7 @@ test("el administrador gestiona plazas e invitaciones y los jugadores completan 
   assert.equal(r.data.turns.length, 0);
 
   r = await api(player, { kind: "state" });
-  assert.equal(r.data.sheets[1].hp, 93);
+  assert.equal(r.data.sheets[1].hp, fullHp - 7);
   assert.equal(r.data.turns[0].final, "Distingues pasos a tu izquierda.");
 
   // El registro general refleja la actividad

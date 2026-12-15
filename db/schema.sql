@@ -154,3 +154,18 @@ SELECT column1,column2,column3,column4,column5,1 FROM (VALUES
 ) WHERE NOT EXISTS(SELECT 1 FROM meta WHERE key='places_seeded');
 
 INSERT OR IGNORE INTO meta(key,value) VALUES('places_seeded','1');
+
+-- Peleas (src/combat.js). El estado completo va en JSON; rev evita que dos clics pisen la misma jugada.
+CREATE TABLE IF NOT EXISTS fights (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ director INTEGER NOT NULL,
+ status TEXT NOT NULL,
+ mode TEXT NOT NULL,
+ place INTEGER,
+ name TEXT NOT NULL,
+ state TEXT NOT NULL,
+ rev INTEGER NOT NULL DEFAULT 1,
+ created INTEGER NOT NULL,
+ updated INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS fight_director ON fights(director,status);

@@ -52,3 +52,33 @@
 #placeDialog label{display:grid;gap:6px;margin:10px 0}
 #placeDialog input{width:auto}
 #pdPreview{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-top:8px}
+
+/* Ficha con el sistema de Maple */
+.warn{color:#f0a35e}.down{color:#e66b6b}.now{color:var(--y)}
+.stat{margin:8px 0}.stat .row{font-size:14px}.stat .bar{margin:6px 0 4px}
+.bar.thin{height:5px;margin:6px 0}
+#book .sheet2{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr)}
+.hero2{display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:start}
+.portrait{width:150px;height:150px;border-radius:12px;object-fit:cover;border:1px solid #6a5a2f;background:#111210}
+.portrait.none{display:grid;place-items:center;font-size:44px;color:var(--y)}
+.hero2 .chips{margin:8px 0 10px}
+table.stats{width:100%;border-collapse:collapse;margin-bottom:8px}table.stats td,table.stats th{padding:6px 8px;border-bottom:1px solid var(--l);text-align:right}table.stats td:first-child,table.stats th:first-child{text-align:left}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0 16px}
+.slot{background:#111310;border:1px dashed #3b3c36;border-radius:8px;padding:8px;font-size:13px;display:flex;flex-direction:column;gap:4px}
+.slot.on{border:1px solid #7a6633}.slot span{color:#8d8c84;font-size:12px}.slot img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
+.slot button{padding:4px 8px;font-size:12px;min-height:0!important}
+.item2{display:grid;grid-template-columns:56px 1fr;gap:12px}.item2 img,.item2 .noimg{width:56px;height:56px;border-radius:8px;object-fit:cover;background:#111310}
+.item2 details{padding:8px 12px;margin:6px 0}.item2 summary{font-size:14px}
+#book details{margin:10px 0}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.subtabs button.chosen{border-color:var(--y);color:var(--y)}
+.tpl img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+#book .fightGrid{grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr)}
+.fighter{display:grid;grid-template-columns:56px 1fr;gap:12px;padding:10px;border-radius:8px;border:1px solid transparent;margin-bottom:8px}
+.fighter img,.fighter .portrait{width:56px;height:56px;border-radius:8px;object-fit:cover}
+.fighter.turn{border-color:var(--y);background:#24221a}.fighter.dead{opacity:.45}
+.flog{max-height:420px;overflow:auto}.flog p{margin:0 0 8px;font-size:14px;max-width:none}
+.call{border-color:#7a6633;background:#211f17}
+img.mini{width:36px;height:36px;border-radius:6px;object-fit:cover}
+label.inline{display:inline-flex!important;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font:14px Arial,sans-serif;color:#d5d4ca}
+label.inline input{width:auto}
+@media(max-width:850px){#book .sheet2,#book .fightGrid{grid-template-columns:1fr}.hero2{grid-template-columns:90px 1fr}.portrait{width:90px;height:90px}}

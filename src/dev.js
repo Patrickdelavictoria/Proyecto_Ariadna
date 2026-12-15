@@ -19,9 +19,9 @@ export function demoAllowed(env, host, publicUrl) {
 export async function setupDemo({ DB, app, origin, adminEmail }) {
   const people = {
     dm: { email: adminEmail, id: "900000000000000001", username: "director", label: "Director de juego (DM 1)" },
-    lyra: { email: "discord:900000000000000002", id: "900000000000000002", username: "lyra", seat: 1, character: "Lyra Valmont", notes: "Desconfía de la puerta del fondo.", label: "Jugadora · Explorador 01" },
-    kael: { email: "discord:900000000000000003", id: "900000000000000003", username: "kael", seat: 2, character: "Kael Ortega", notes: "Lleva la linterna casi siempre apagada.", label: "Jugador · Explorador 02" },
-    mira: { email: "discord:900000000000000004", id: "900000000000000004", username: "mira", seat: 3, character: "Mira Soto", notes: "Ya recibió daño en el pasillo.", label: "Jugadora · Explorador 03" }
+    lyra: { email: "discord:900000000000000002", id: "900000000000000002", username: "lyra", seat: 1, template: "Vincere", label: "Jugador · Vincere (Explorador 01)" },
+    kael: { email: "discord:900000000000000003", id: "900000000000000003", username: "kael", seat: 2, template: "Dranx", label: "Jugador · Dranx (Explorador 02)" },
+    mira: { email: "discord:900000000000000004", id: "900000000000000004", username: "mira", seat: 3, character: "Mira Soto", notes: "Ficha nueva: todavía no usa su manzana.", label: "Jugadora · Mira (Explorador 03, ficha nueva)" }
   };
 
   async function startSession(person, days) {
@@ -55,31 +55,20 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
       await DB.prepare("INSERT INTO seats(seat,email) VALUES(?,?)").bind(people[key].seat, people[key].email).run();
     }
 
-    // Lyra y Kael abren su manzana y eligen raza.
-    for (const [index, key] of ["lyra", "kael"].entries()) {
-      const seat = people[key].seat;
-      let state = await call(tokens[key], { kind: "state" });
-      state = await call(tokens[key], { kind: "sheet", player: seat, rev: state.sheets[seat].rev, op: "apple" });
-      const offer = state.sheets[seat].offer;
-      await call(tokens[key], { kind: "sheet", player: seat, rev: state.sheets[seat].rev, op: "choose", race: offer[index] });
-    }
-
-    // El DM nombra a los personajes y registra el avance de Lyra.
-    for (const key of players) {
-      const { seat, character, notes } = people[key];
+    // Vincere y Dranx son personajes del proyecto de Maple; Mira empieza con una ficha nueva.
+    const templates = (await call(admin, { kind: "state" })).templates;
+    for (const key of ["lyra", "kael"]) {
       const state = await call(admin, { kind: "state" });
-      const sheet = state.sheets[seat];
-      await call(admin, { kind: "sheet", player: seat, rev: sheet.rev, op: "profile", name: character, notes, hp: sheet.hp, previousHP: sheet.hp });
+      const t = templates.find((x) => x.name === people[key].template);
+      await call(admin, { kind: "sheet", player: people[key].seat, rev: state.sheets[people[key].seat].rev, op: "adopt", template: t.id });
     }
-    // Experiencia: Lyra sube a nivel 3 (con sus dos bonos raciales) y Kael a nivel 2.
     let state = await call(admin, { kind: "state" });
-    await call(admin, { kind: "sheet", player: people.lyra.seat, rev: state.sheets[1].rev, op: "xp", amount: 350 });
+    const mira = state.sheets[3];
+    await call(admin, { kind: "sheet", player: 3, rev: mira.rev, op: "profile", name: people.mira.character, notes: people.mira.notes, pv: mira.cur.pv, pma: mira.cur.pma, pe: mira.cur.pe });
     state = await call(admin, { kind: "state" });
-    await call(admin, { kind: "sheet", player: people.kael.seat, rev: state.sheets[2].rev, op: "xp", amount: 120 });
-    state = await call(admin, { kind: "state" });
-    await call(admin, { kind: "sheet", player: people.lyra.seat, rev: state.sheets[1].rev, op: "progress", level: 3, rank: 1, steps: 2 });
+    await call(admin, { kind: "sheet", player: 2, rev: state.sheets[2].rev, op: "xp", amount: 120 });
 
-    // Niveles del mundo: Lyra y Kael en El Lobby, Mira en las Oficinas Abandonadas.
+    // Niveles del mundo: Vincere y Dranx en El Lobby, Mira en las Oficinas Abandonadas.
     for (const [key, place] of [["lyra", 1], ["kael", 1], ["mira", 2]]) {
       const seat = people[key].seat;
       state = await call(admin, { kind: "state" });
@@ -94,9 +83,12 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
       return seq;
     };
     await play("lyra", "Levanto la linterna e inspecciono con cuidado las huellas húmedas del suelo.");
-    await play("kael", "Empujo con todas mis fuerzas la puerta metálica del fondo del pasillo.");
     const resolved = await play("mira", "Grito para preguntar quién está ahí.");
     await call(admin, { kind: "resolve", seq: resolved, final: "Tu voz regresa en ecos cada vez más débiles. Algo se mueve al otro lado de la esquina.", damage: 7 });
+
+    // Una pelea táctica en curso: Vincere y Dranx contra dos Pudercerdos.
+    const pud = state.catalog.creatures.find((c) => c.nombre === "Pudercerdo");
+    await call(admin, { kind: "fight", op: "create", name: "Pudercerdos en el pasillo", mode: "tactica", place: 1, players: [1, 2], enemies: [{ creature: pud.id, n: 2 }] });
   }
 
   try {

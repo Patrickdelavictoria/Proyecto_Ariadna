@@ -4,7 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_LEVEL, MAX_XP_GRANT, xpForLevel, levelFromXp, sheetXp, levelInfo } from "./levels.js";
+import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore } from "./rules.js";
+import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { MAX_IMAGE_BYTES, imageStore, allPlaces, findPlace, publicPlace, placeAdmin } from "./places.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -13,6 +14,7 @@ const catalog = JSON.parse(fs.readFileSync(path.join(here, "catalog.json"), "utf
 let assets = {};
 let adminEmail = "";
 let images;
+let lore;
 
 const mimeTypes = { ".html": "text/html;charset=utf-8", ".css": "text/css;charset=utf-8", ".js": "text/javascript;charset=utf-8" };
 
@@ -25,9 +27,10 @@ function loadAssets(dir) {
   return loaded;
 }
 
-export function createApp({ DB, env, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir }) {
+export function createApp({ DB, env, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json") }) {
   adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   assets = loadAssets(assetsDir);
+  lore = loadLore(loreFile, catalog);
   images = imageStore({ mediaDir, uploadsDir: uploadsDir || path.join(here, "..", "data", "niveles") });
   const context = { waitUntil: (promise) => void Promise.resolve(promise).catch(() => {}) };
   return { fetch: (req) => handle(req, { ...env, DB }, context) };
@@ -75,7 +78,7 @@ async function guestSession(db, id, key, username) {
  AND NOT EXISTS(SELECT 1 FROM character_events WHERE player=invitations.player)`).bind(mark, await digest(key), now, alias, id, alias),
       db.prepare("INSERT OR IGNORE INTO members(email,discord_id) SELECT ?,? FROM invitations WHERE claim=?").bind(alias, id, mark),
       db.prepare("INSERT INTO seats(seat,email) SELECT player,? FROM invitations WHERE claim=?").bind(alias, mark),
-      db.prepare("INSERT INTO character_events(player,rev,sheet,message,actor,created) SELECT player,1,?,?,player,? FROM invitations WHERE claim=?").bind(JSON.stringify(initialSheet()), "Alta mediante Discord", now, mark),
+      db.prepare("INSERT INTO character_events(player,rev,sheet,message,actor,created) SELECT player,1,?,?,player,? FROM invitations WHERE claim=?").bind(JSON.stringify(newSheet()), "Alta mediante Discord", now, mark),
       db.prepare("INSERT INTO sessions(digest,discord_id,email,expires) SELECT ?,?,?,? FROM invitations WHERE claim=?").bind(hash, id, alias, now + 432e5, mark)
     );
   } else {
@@ -281,99 +284,53 @@ async function access(sql, email, admin, b) {
   return { seat, group, routes, directory };
 }
 
-const gear = { lamp: "Linterna", bag: "Mochila", water: "Agua", apple: "Manzana de las Esencias Raciales" };
-
-function initialSheet() {
-  return { version: catalog.version, race: null, offer: [], items: { lamp: 1, bag: 1, water: 2, apple: 1 }, lit: false, place: null, level: null, rank: null, steps: 0, root: null, evolution: null };
+// ---------- fichas (sistema de reglas en src/rules.js) ----------
+async function readSheet(sql, p) {
+  const last = await sql("SELECT rev,sheet FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1", p).first();
+  const raw = last ? JSON.parse(last.sheet) : newSheet();
+  const damage = raw.version === 2 ? 0 : (await sql("SELECT coalesce(sum(damage),0) total FROM turns WHERE id=?", p).first()).total;
+  return { rev: last?.rev || 0, sheet: upgradeSheet(raw, lore, damage) };
 }
 
-function drawFive() {
-  const pool = catalog.races.map((r) => r.id), choices = [];
-  while (choices.length < 5) {
-    let n;
-    do {
-      n = crypto.getRandomValues(new Uint8Array(1))[0];
-    } while (n >= 256 - 256 % pool.length);
-    choices.push(pool.splice(n % pool.length, 1)[0]);
-  }
-  return choices;
+// Escribe una nueva revisión de la ficha si nadie la cambió antes (rev) y quien firma sigue teniendo permiso.
+async function writeSheet(sql, { p, rev, sheet, message, seat, email, dm }) {
+  const change = await sql("INSERT OR IGNORE INTO character_events(player,rev,sheet,message,actor,created) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM seats WHERE seat=? AND email=?) AND EXISTS(SELECT 1 FROM seats WHERE seat=?) AND (?=0 OR " + routeSQL(String(p)) + "=?) AND (SELECT coalesce(max(rev),0) FROM character_events WHERE player=?)=?", p, rev + 1, JSON.stringify(sheet), message, seat, Date.now(), seat, email, p, dm ? seat : 0, seat, p, rev).run();
+  return !!change.meta.changes;
 }
 
 async function updateSheet(sql, seat, b, email) {
   const dm = seat > 18, p = dm ? b.player : seat;
   if (!Number.isInteger(p) || p < 1 || p > 18 || b.player !== p) return fail("Plaza inválida.", 403);
-  const last = await sql("SELECT rev,sheet FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1", p).first();
-  const rev = last?.rev || 0, s = last ? JSON.parse(last.sheet) : initialSheet();
+  const { rev, sheet: s } = await readSheet(sql, p);
   if (b.rev !== rev) return fail("La ficha cambió. Revisa los nuevos valores.", 409);
-  let message, expectedDamage = null;
-  if (!dm && b.op === "apple" && s.items.apple === 1 && !s.offer.length && !s.race) {
-    s.items.apple = 0;
-    s.offer = drawFive();
-    message = "Manzana consumida · elección pendiente";
-  } else if (!dm && b.op === "choose" && s.offer.includes(b.race) && !s.race) {
-    s.race = b.race;
-    s.offer = [];
-    s.level = s.level || 1;
-    s.xp = Math.max(sheetXp(s), xpForLevel(s.level));
-    message = "Raza elegida · " + catalog.races.find((r) => r.id === s.race).name + " · Nivel " + s.level;
-  } else if (!dm && b.op === "drink" && s.items.water > 0) {
-    s.items.water--;
-    message = "Agua consumida × 1";
-  } else if (!dm && b.op === "light" && s.items.lamp > 0) {
-    s.lit = !s.lit;
-    message = s.lit ? "Linterna encendida" : "Linterna apagada";
-  } else if (dm && b.op === "profile") {
-    const name = typeof b.name === "string" ? b.name.trim() : null;
-    const notes = typeof b.notes === "string" ? b.notes.trim() : null;
-    if (name === null || name.length > 48 || notes === null || notes.length > 1200 || !Number.isInteger(b.hp) || b.hp < 0 || b.hp > 100) return fail("Revisa el nombre, las notas y la salud (0–100).");
-    expectedDamage = (await sql("SELECT coalesce(sum(damage),0) total FROM turns WHERE id=?", p).first()).total;
-    const current = Math.max(0, 100 - expectedDamage + (s.adjustment || 0));
-    if (current !== b.previousHP) return fail("La salud cambió. Vuelve a revisar la ficha.", 409);
-    const renamed = (s.name || "") !== name ? "Nombre " + (s.name || "sin definir") + " → " + (name || "sin definir") + " · " : "";
-    s.name = name;
-    s.notes = notes;
-    s.adjustment = b.hp - 100 + expectedDamage;
-    message = renamed + "Salud " + current + " → " + b.hp + "/100";
-  } else if (dm && b.op === "item" && ["lamp", "water", "bag"].includes(b.item) && [1, -1].includes(b.delta)) {
-    const n = s.items[b.item] + b.delta;
-    if (n < 0 || n > 999) return fail("Cantidad fuera de los límites de la demo.");
-    s.items[b.item] = n;
-    if (!s.items.lamp) s.lit = false;
-    message = gear[b.item] + " · " + (n - b.delta) + " → " + n;
-  } else if (dm && b.op === "xp") {
-    if (!s.race) return fail("El personaje necesita una raza antes de recibir experiencia.", 409);
-    const amount = b.amount;
-    if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > MAX_XP_GRANT) return fail("Indica una cantidad entera de experiencia, distinta de cero y de hasta " + MAX_XP_GRANT + ".");
-    const level = s.level || 1;
-    const before = Math.max(sheetXp(s), xpForLevel(level));
-    const after = before + amount;
-    if (after < xpForLevel(level)) return fail("La experiencia no puede bajar del inicio del nivel actual (" + xpForLevel(level) + " XP).");
-    if (after > xpForLevel(MAX_LEVEL)) return fail("La experiencia máxima es " + xpForLevel(MAX_LEVEL) + ".");
-    const newLevel = Math.max(level, levelFromXp(after));
-    const gained = newLevel - level;
-    s.xp = after;
-    s.level = newLevel;
-    s.steps = Math.min(newLevel, s.steps + gained);
-    message = "Experiencia " + (amount > 0 ? "+" : "−") + Math.abs(amount) + " → " + after + " XP" + (gained ? " · Sube a nivel " + newLevel + " (+" + gained + (gained === 1 ? " bono racial)" : " bonos raciales)") : "");
-  } else if (dm && b.op === "move") {
+  const inFight = !!(await activeFightOf(sql, p));
+  let message;
+  if (dm && b.op === "move") {
     const target = b.place === null ? null : await findPlace(sql, b.place);
     if (b.place !== null && !target) return fail("Ese nivel ya no existe.", 404);
     if ((s.place ?? null) === (target?.id ?? null)) return fail("El jugador ya está ahí.");
     const before = s.place ? await findPlace(sql, s.place) : null;
     s.place = target?.id ?? null;
     message = "Traslado · " + (before ? "Nivel " + before.code + " " + before.name : "Sin nivel") + " → " + (target ? "Nivel " + target.code + " " + target.name : "Sin nivel");
-  } else if (dm && b.op === "progress" && s.race) {
-    const { level, rank, steps } = b;
-    if (![level, rank, steps].every((n) => Number.isInteger(n) && n >= 0 && n <= 9999) || rank > 6 || steps > level || level < (s.level || 0) || rank < (s.rank || 0) || steps < s.steps) return fail("Revisa el avance. El rango máximo es 6 y los bonos no pueden superar el nivel.");
-    if (level === (s.level || 0) && rank === (s.rank || 0) && steps === s.steps) return fail("No hay cambios.");
-    s.level = level || null;
-    s.rank = rank || null;
-    s.steps = steps;
-    if (s.level) s.xp = Math.max(sheetXp(s), xpForLevel(s.level));
-    message = "Nivel " + (s.level ?? "—") + " · Rango " + (s.rank ?? "—") + " · Bonos aplicados " + steps;
-  } else return fail("Operación no disponible para esta ficha.", 403);
-  const change = await sql("INSERT OR IGNORE INTO character_events(player,rev,sheet,message,actor,created) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM seats WHERE seat=? AND email=?) AND EXISTS(SELECT 1 FROM seats WHERE seat=?) AND (?=0 OR " + routeSQL(String(p)) + "=?) AND (? IS NULL OR (SELECT coalesce(sum(damage),0) FROM turns WHERE id=?)=?)", p, rev + 1, JSON.stringify(s), message, seat, Date.now(), seat, email, p, dm ? seat : 0, seat, expectedDamage, p, expectedDamage).run();
-  if (!change.meta.changes) return fail("Otro dispositivo actualizó la ficha.", 409);
+  } else if (dm && b.op === "adopt") {
+    const t = lore.characters.get(b.template);
+    if (!t) return fail("Ese personaje no existe.", 404);
+    if (inFight) return fail("No se puede durante una pelea.", 409);
+    if (await sql("SELECT 1 FROM character_events e WHERE rev=(SELECT max(rev) FROM character_events WHERE player=e.player) AND json_extract(sheet,'$.template')=?", t.id).first()) return fail("Ese personaje ya pertenece a otra plaza.", 409);
+    const next = sheetFromTemplate(t);
+    next.notes = [s.notes, next.notes].filter(Boolean).join("\n");
+    next.place = next.place ?? s.place;
+    Object.keys(s).forEach((k) => delete s[k]);
+    Object.assign(s, next);
+    message = "Personaje asignado · " + t.name + (t.jugador ? " (de " + t.jugador + ")" : "");
+  } else {
+    try {
+      message = applyOp(s, b, { dm, lore, inFight });
+    } catch (error) {
+      return fail(error.message, error.status || 400);
+    }
+  }
+  if (!await writeSheet(sql, { p, rev, sheet: s, message, seat, email, dm })) return fail("Otro dispositivo actualizó la ficha.", 409);
 }
 
 const samples = [
@@ -458,6 +415,43 @@ async function owner(email) {
   return !!adminEmail && String(email).trim().toLowerCase() === adminEmail;
 }
 
+// Catálogo para dirección: razas, objetos, criaturas y recetas (resúmenes; se envía solo si cambió).
+function dmCatalog(version) {
+  return {
+    version, races: catalog.races,
+    items: [...lore.items.values()].map(publicItem),
+    creatures: [...lore.creatures.values()].map((c) => ({ id: c.id, nombre: c.nombre, apodo: c.apodo, img: c.img, nivel: c.nivel, tipo: c.tipo, clasificacion: c.clasificacion, peligrosidad: c.peligrosidad, descripcion: c.descripcion, stats: c.stats, habilidades: c.habilidades.map((h) => h.name), loot: c.loot, resistencias: c.resistencias, debilidades: c.debilidades, inmunidades: c.inmunidades, comportamiento: c.comportamiento })),
+    recipes: [...lore.recipes.values()]
+  };
+}
+
+async function templateList(sql) {
+  const taken = new Map((await sql("SELECT player,json_extract(sheet,'$.template') t FROM character_events e WHERE rev=(SELECT max(rev) FROM character_events WHERE player=e.player) AND json_extract(sheet,'$.template') IS NOT NULL").all()).results.map((r) => [r.t, r.player]));
+  return [...lore.characters.values()].map((c) => ({ id: c.id, name: c.name, img: c.img, raza: c.raza, razaSugerida: c.razaSugerida, jugador: c.jugador, nivel: c.nivel, seat: taken.get(c.id) ?? null }));
+}
+
+async function loreImage(name) {
+  if (!/^[0-9a-f]{16}\.webp$/.test(name)) return fail("Imagen no disponible.", 404);
+  try {
+    const body = fs.readFileSync(path.join(here, "..", "lore", "img", name));
+    return new Response(body, { headers: { ...headers, "Content-Type": "image/webp", "Cache-Control": "private, max-age=604800, immutable" } });
+  } catch {
+    return fail("Imagen no disponible.", 404);
+  }
+}
+
+// Daño aprobado en una narración: baja los PV de la ficha (reintenta si la ficha cambió justo entonces).
+async function applyDamage(sql, p, damage, seat, email) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { rev, sheet } = await readSheet(sql, p);
+    present(sheet, lore, { dm: true });
+    const before = sheet.cur.pv;
+    sheet.cur.pv = Math.max(0, before - damage);
+    sheet.dead = sheet.cur.pv <= 0;
+    if (await writeSheet(sql, { p, rev, sheet, message: "Daño narrado · PV " + before + " → " + sheet.cur.pv, seat, email, dm: true })) return;
+  }
+}
+
 // Imagen de un nivel: los DM (y administración) ven todas; un jugador solo la del nivel donde está.
 async function placeImage(DB, email, id) {
   const place = await DB.prepare("SELECT id,image FROM places WHERE id=?").bind(id).first();
@@ -490,6 +484,7 @@ async function handle(req, env, ctx) {
   if (Object.hasOwn(assets, path)) return new Response(assets[path].body, { headers: { ...headers, "Content-Type": assets[path].type } });
   if (/^\/nivel\/\d{1,9}$/.test(path)) return placeImage(DB, email, Number(path.slice(7)));
   if (path === "/api/imagen") return uploadImage(req, DB, email, url.origin);
+  if (path.startsWith("/lore/")) return loreImage(path.slice(6));
   if (path != "/api") return fail("Ruta desconocida", 404);
   if (req.method !== "POST" || req.headers.get("x-mesa") !== "1" || req.headers.get("origin") && req.headers.get("origin") !== url.origin) return fail("Solicitud inválida", 403);
   const b = await req.json().catch(() => null);
@@ -506,6 +501,9 @@ async function handle(req, env, ctx) {
     if (dm && !await sql("SELECT seat FROM seats WHERE seat=?", b.player ?? 0).first()) return fail("Espera a que se registre el jugador.", 409);
     if (!group.includes(b.player)) return fail("Ficha fuera de tu grupo.", 403);
     const error = await updateSheet(sql, seat, b, email);
+    if (error) return error;
+  } else if (b.kind === "fight") {
+    const error = await fightAdmin(sql, { seat, dm, group, email, b, lore, readSheet, writeSheet });
     if (error) return error;
   } else if (b.kind === "place") {
     const error = await placeAdmin(sql, images, seat, b);
@@ -529,6 +527,10 @@ async function handle(req, env, ctx) {
       stmt = sql("UPDATE turns SET final=?,damage=?,dm=? WHERE seq=? AND roll IS NOT NULL AND final IS NULL AND " + routeSQL("turns.id") + "=? AND EXISTS(SELECT 1 FROM seats WHERE seat=? AND email=?)", final, b.damage, seat - 18, b.seq ?? 0, seat, seat, email);
     } else return fail("Tu plaza no permite esta acción.", 403);
     if (!(await stmt.run()).meta.changes) return fail("El turno ya cambió en otro dispositivo.", 409);
+    if (b.kind === "resolve" && b.damage > 0) {
+      const turn = await sql("SELECT id FROM turns WHERE seq=?", b.seq).first();
+      if (turn) await applyDamage(sql, turn.id, b.damage, seat, email);
+    }
     if (b.kind === "roll" && enabled(env)) ctx.waitUntil(generate(env, sql, b.seq).catch(() => {}));
   }
   const ids = group.join(",") || "0";
@@ -544,14 +546,12 @@ async function handle(req, env, ctx) {
   const sheets = {};
   for (const player of group) {
     const rows = events.results.filter((x) => x.player === player);
-    const sheet = rows.length ? JSON.parse(rows[0].sheet) : initialSheet();
+    const raw = rows.length ? JSON.parse(rows[0].sheet) : newSheet();
+    const damage = raw.version === 2 ? 0 : h.results.find((x) => x.id === player)?.total || 0;
+    const sheet = present(upgradeSheet(raw, lore, damage), lore, { dm });
     if (dm) sheet.offer = [];
-    else delete sheet.notes;
     sheet.director = routes[player];
-    const total = h.results.find((x) => x.id === player)?.total || 0;
-    sheet.hp = Math.min(100, Math.max(0, 100 - total + (sheet.adjustment || 0)));
-    delete sheet.adjustment;
-    sheets[player] = { ...sheet, ...levelInfo(sheet), rev: rows[0]?.rev || 0, log: rows.map(({ message, actor, created }) => ({ message, actor, created })) };
+    sheets[player] = { ...sheet, rev: rows[0]?.rev || 0, log: rows.map(({ message, actor, created }) => ({ message, actor, created })) };
   }
   if (dm) for (const turn of t.results) {
     const local = interpret(turn.action, turn.roll);
@@ -561,5 +561,9 @@ async function handle(req, env, ctx) {
   }
   const places = dm ? await allPlaces(sql) : void 0;
   const place = dm ? void 0 : publicPlace(await findPlace(sql, sheets[seat].place)) || null;
-  return json({ sheets, places, place, catalog: dm ? b.catalogVersion === catalog.version ? void 0 : catalog : { races: catalog.races.filter((r) => sheets[seat].offer.includes(r.id) || sheets[seat].race === r.id).map(({ id, name, bonus }) => ({ id, name, bonus })) }, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  const version = catalog.version + "/" + lore.source;
+  const library = dm ? (b.catalogVersion === version ? void 0 : dmCatalog(version)) : { races: catalog.races.filter((r) => sheets[seat].offer.includes(r.id) || sheets[seat].raza === r.name).map(({ id, name, bonus }) => ({ id, name, bonus })) };
+  const templates = dm ? await templateList(sql) : void 0;
+  const fights = await fightsFor(sql, { seat, dm, group, lore });
+  return json({ sheets, places, place, templates, fights, catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }

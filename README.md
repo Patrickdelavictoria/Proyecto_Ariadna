@@ -108,14 +108,21 @@ servidor real ni en la imagen de Docker.
 - Las seis imágenes iniciales están en `media/niveles/`. Las que suben los DM se guardan junto a la base de datos, en `data/niveles/` (o `/data/niveles` con Docker), así que entran en la copia de seguridad de esa carpeta.
 - Al subir una imagen, el navegador la reduce a 1600 px de ancho; el servidor acepta WebP, PNG o JPG de hasta 4 MB.
 
-## Niveles de personaje y experiencia
+## Reglas, personajes y combate (del proyecto de Maple)
 
-- La curva es `50 · n · (n − 1)` XP acumulada: nivel 2 = 100, nivel 3 = 300, nivel 4 = 600, nivel 5 = 1000 (máximo nivel 100).
-- Al elegir raza el personaje queda en nivel 1, 0 XP y sin bonos raciales.
-- Cada nivel ganado aplica automáticamente un paso de bono racial.
-- Solo la dirección (DM) otorga XP; un valor negativo corrige un error sin bajar del inicio del nivel actual.
-- "Registrar avance" sigue disponible y sincroniza la XP con el nivel indicado.
-- Las constantes están en `src/levels.js`.
+El sistema de juego viene de [maplehugs/backrooms-rpg](https://github.com/maplehugs/backrooms-rpg) (reglas del grupo de rol, DM: Gwen):
+
+- **Lore** en `lore/maple.json` (3 MB con imágenes): fórmulas, reglas de combate, 11 criaturas, 47 objetos, recetas y las 12 hojas de personaje del grupo. Se generó una sola vez con `scripts/importar-maple.py`; el material original de Discord (~650 MB) no se copia.
+- **Fichas**: 7 estadísticas, valores derivados con las fórmulas del lore (PV, maná, energía, ataque, defensa, esquiva, iniciativa, PA, PM…), 38 casillas de equipo, inventario, habilidades equipables, recetas y dinero. Las fórmulas se evalúan con un intérprete propio (`src/formula.js`), nunca con `eval`.
+- **Personajes del grupo**: el DM asigna una hoja importada a una plaza desde la ficha. Las seis hojas sin raza traen como nota la raza que corresponde a su tirada en el catálogo, sin aplicarla.
+- **Experiencia**: al llegar a `xpMax` sube de nivel. El bono racial se aplica con el botón «Aplicar bono racial» (las hojas del grupo separan el bono de raza del de nivel).
+- **Combate** (`src/combat.js`), en dos modos que el DM elige al crear la pelea:
+  - *Táctico*: cada quien actúa en su turno con sus PA; quien recibe un ataque decide si lo recibe con defensa o intenta esquivarlo.
+  - *Declarado*: todos declaran su acción y su preferencia de esquiva; el DM resuelve la ronda y el motor tira los dados en orden de iniciativa.
+  - Los enemigos proponen su acción automáticamente y el DM la confirma o la cambia (o activa «Enemigos sin revisión»).
+  - Al terminar se reparte el botín (sorteo entre quienes lo marcan), se da experiencia y se guardan en las fichas los PV, maná y energía finales.
+  - Los jugadores solo ven las peleas en las que participan, sin las estadísticas ni los planes de los enemigos.
+- Formato de efectos y estados: [`docs/EFECTOS.md`](docs/EFECTOS.md).
 
 ## Pruebas
 
@@ -133,11 +140,19 @@ tirada, resolución del DM y auditoría) sin conectarse a Discord.
 server.js          Servidor HTTP (adapta Node a Request/Response)
 src/app.js         Lógica de la mesa: autenticación, API, fichas, turnos, auditoría
 src/d1.js          Adaptador SQLite con la interfaz de Cloudflare D1
+src/rules.js       Fichas: estadísticas, equipo, inventario, habilidades, recetas
+src/formula.js     Intérprete seguro de fórmulas y dados
+src/combat.js      Peleas (modo táctico y declarado)
+src/places.js      Niveles del mundo
 src/catalog.json   Catálogo de razas
+lore/              Lore del grupo importado del proyecto de Maple
+media/niveles/     Imágenes de los niveles iniciales
+docs/EFECTOS.md    Formato de efectos y estados
 db/schema.sql      Esquema de la base de datos
 public/            Interfaz web (HTML, CSS y JavaScript sin dependencias)
 deploy/            Ejemplos de Caddy y systemd
-test/              Prueba de integración
+scripts/           Modo demostración e importación del lore
+test/              Pruebas automáticas
 ```
 
 ## Notas de seguridad

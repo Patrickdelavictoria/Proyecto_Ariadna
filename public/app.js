@@ -3,7 +3,7 @@ const paths={book:'M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21',user:
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 let seat=0,id=1,director=false,turns=[],health=[],signature='',busy=false,lastPulse=0,roster=[]
 const nameOf=n=>n>18?'DM '+(n-18):'Explorador '+String(n).padStart(2,'0')
-const hp=n=>sheets[n]?.hp??100
+const hp=n=>sheets[n]?.hp??0
 const mine=()=>turns
 let historySeats=[],routes={},adminReady=false,assigned=[],places=[],myPlace=null
 for(let n=1;n<=21;n++){
@@ -21,7 +21,7 @@ function assign(self){
 $('self').onclick=()=>assign(true)
 $('assignment').onsubmit=e=>{e.preventDefault();assign(false)}
 function clearGame(){
- library=null;seat=0;turns=[];places=[];myPlace=null;sheets={};health=[];signature='';bookKey='';page='mesa';edited.clear()
+ library=null;seat=0;turns=[];places=[];myPlace=null;fights=[];templates=null;fightKey='';sheets={};health=[];signature='';bookKey='';page='mesa';edited.clear()
  $('tabs').hidden=$('book').hidden=document.querySelector('.hero').hidden=true
  $('book').replaceChildren();$('view').replaceChildren();$('role').textContent=$('presence').textContent=''
 }
@@ -58,7 +58,7 @@ async function sync(body={kind:'state'}){
  const s=await r.json()
  if(!r.ok){$('notice').textContent=s.error||'Error de conexión';if(r.status===401){clearGame();location.replace("/")};return}
  if(pulse)lastPulse=Date.now()
- if(body.kind!=='state')$('notice').textContent=body.kind==='assign'?'Plaza actualizada.':body.kind==='route'?'Director actualizado.':body.kind==='sheet'?(body.op==='move'?'Jugador trasladado.':'Ficha guardada.'):body.kind==='place'?'Nivel guardado.':''
+ if(body.kind!=='state')$('notice').textContent=body.kind==='assign'?'Plaza actualizada.':body.kind==='route'?'Director actualizado.':body.kind==='sheet'?(body.op==='move'?'Jugador trasladado.':'Ficha guardada.'):body.kind==='place'?'Nivel guardado.':body.kind==='fight'?'':''
  $('status').textContent='En línea · '+(s.ai?'OpenAI activo · Se envían acción y hasta 3 resoluciones previas':'Asistente local · Sin API externa')
  administration(s,body)
  if(s.waiting){
@@ -79,13 +79,16 @@ async function sync(body={kind:'state'}){
  const myDM=s.sheets[seat]?.director
  $('presence').textContent=director?assigned.filter(online).length+' de '+assigned.length+' jugadores en línea':'Tu director · '+nameOf(myDM)+(online(myDM)?' · En línea':roster.some(x=>x.seat===myDM)?' · Desconectado':' · Plaza libre')
  library=s.catalog||library
+ templates=s.templates||null;fights=s.fights||[]
  sheets=s.sheets
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
+ $('fightTab').hidden=!director&&!fights.length
+ $('fightTab').textContent=director?'Peleas':'Pelea'+(fights.some(f=>f.status==='combat')?' ⚔':'')
  places=s.places||[];myPlace=s.place||null;drawHero()
  $('tabs').hidden=false
  health=s.health
  showBook()
- const next=JSON.stringify([seat,roster.map(x=>[x.seat,x.username]),s.turns,s.health,Object.entries(sheets).map(([k,x])=>[k,x.rev,x.director])])
+ const next=JSON.stringify([seat,roster.map(x=>[x.seat,x.username]),s.turns,s.health,Object.entries(sheets).map(([k,x])=>[k,x.rev,x.director]),fights.map(f=>[f.id,f.status])])
  if(signature===next)return
  const focused=document.activeElement,fields=[...$('view').querySelectorAll('textarea,input')].map(el=>[el.id,el.value])
  turns=s.turns;health=s.health;render();signature=next
@@ -107,12 +110,14 @@ function render(){
  $('view').innerHTML='<div class="grid"><section><h2>Cola de revisión ('+queue.length+')</h2>'+ (queue.map(x=>{
  const i=x.seq
  return `<article><h2>${nameOf(x.id)}</h2>${info(x)}<hr><small>Intención interpretada</small><p>${esc(x.intent)}</p><details style="padding:12px;margin:15px 0"><summary style="font-size:15px">${esc(x.source)}</summary><p>${esc(x.narrative)}</p><button type="button" onclick="restoreDraft(${i})">Usar este borrador</button></details><label for="f${i}">Narración para el jugador</label><textarea style="min-height:155px" maxlength="1500" oninput="edited.add(this.id)" id="f${i}">${esc(x.narrative)}</textarea><div class="row"><label>Daño <input id="d${i}" type="number" min="0" max="100" value="${x.roll===1?5:0}"></label><button onclick="resolveTurn(${i},false)">Devolver</button><button class="primary" onclick="resolveTurn(${i},true)">Aprobar y publicar</button></div></article>`
- }).join('')||'<article>No hay acciones pendientes. Las tiradas aparecerán aquí automáticamente.</article>')+'</section><article><h2>Mis jugadores</h2>'+(assigned.length?'':'<p class="muted">Aún no hay jugadores registrados en tu grupo.</p>')+assigned.map(n=>'<div class="row item"><button onclick="changePage(&quot;sheet&quot;,'+n+')">'+esc(playerLabel(n))+'</button><span>'+hp(n)+' HP</span></div>').join('')+'</article></div>';return
+ }).join('')||'<article>No hay acciones pendientes. Las tiradas aparecerán aquí automáticamente.</article>')+'</section><article><h2>Mis jugadores</h2>'+(assigned.length?'':'<p class="muted">Aún no hay jugadores registrados en tu grupo.</p>')+assigned.map(n=>'<div class="row item"><button onclick="changePage(&quot;sheet&quot;,'+n+')">'+esc(playerLabel(n))+'</button><span>'+hp(n)+' / '+(sheets[n]?.max?.pv??'?')+' PV'+(inFight(n)?' · ⚔':'')+'</span></div>').join('')+'</article></div>';return
  }
  const history=list.filter(x=>x.final).reverse()
  $('view').innerHTML=`<div class="grid"><section><article><h2>${icon('pen')} Tu turno</h2>${t&&!t.final?info(t)+(t.roll?'<hr>En espera de revisión. Tu director recibirá la tirada automáticamente.':'<button class="primary" onclick="roll()">'+icon('die')+' Lanzar D20</button>'):`<textarea id="action" aria-label="Tu acción" maxlength="600" placeholder="¿Qué haces? Describe tu acción…" oninput="$('count').textContent=this.value.length"></textarea><div class="row"><span class="muted"><span id="count">0</span> / 600</span><button class="primary" onclick="act()">${icon('die')} Enviar acción</button></div>`}</article>
  <details ${history.length?'open':''}><summary>${icon('book')} Historial (${history.length})</summary>${history.map(x=>'<hr>'+info(x)+'<p>DM '+x.dm+' · '+esc(x.final)+(x.damage?' (−'+x.damage+' HP)':'')+'</p>').join('')||'<p>Aquí aparecerán las acciones resueltas por el director.</p>'}</details></section>
- <article><h2>${icon('user')} ${nameOf(id)}</h2><p class="muted">${myPlace?'Ubicación · Nivel '+esc(myPlace.code)+' · '+esc(myPlace.name):'Sin nivel asignado'}</p><br><div class="row">Salud <b>${hp(id)} / 100</b></div><div class="bar"><div style="width:${hp(id)}%"></div></div><hr><div class="row"><small>Inventario</small><button onclick="changePage('sheet')">Abrir ficha</button></div><p class="muted">${esc(raceOf(sheets[id].race)?.name||'Sin raza elegida')}${sheets[id].race&&sheets[id].level?' · Nivel '+sheets[id].level:''}</p>${Object.keys(names).map((k,i)=>'<div class="row item"><span>'+icon(['lamp','bag','water','die'][i])+names[k]+'</span><span class="muted">× '+sheets[id].items[k]+'</span></div>').join('')}</article></div>`
+ <article><h2>${icon('user')} ${esc(sheets[id].name||nameOf(id))}</h2><p class="muted">${myPlace?'Ubicación · Nivel '+esc(myPlace.code)+' · '+esc(myPlace.name):'Sin nivel asignado'}</p>${fights.some(f=>f.status!=='end')?'<p><button class="primary" onclick="changePage(\'fight\')">⚔ Ir a la pelea</button></p>':''}
+ ${bar(sheets[id].cur.pv,sheets[id].max.pv,'#93c4a2','Vida')}${bar(sheets[id].cur.pma,sheets[id].max.pma,'#4a90d9','Maná')}${bar(sheets[id].cur.pe,sheets[id].max.pe,'#e0b23a','Energía')}
+ <p class="muted">${esc(sheets[id].raza||'Sin raza elegida')} · Nivel ${sheets[id].nivel} · ${sheets[id].xp}/${sheets[id].xpMax} XP</p><hr><div class="row"><small>Inventario</small><button onclick="changePage('sheet')">Abrir ficha</button></div>${sheets[id].inv.slice(0,8).map(it=>'<div class="row item"><span>'+esc(it.nombre)+'</span><span class="muted">× '+it.cant+'</span></div>').join('')}${sheets[id].inv.length>8?'<p class="muted">y '+(sheets[id].inv.length-8)+' más…</p>':''}</article></div>`
 }
 sync();setInterval(()=>{if(!document.hidden)sync()},2000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()})
 let links=[],freshLink=null
