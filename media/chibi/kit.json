@@ -952,6 +952,20 @@
      "file": "capa-viaje/capa_frente.png"
     }
    ]
+  },
+  {
+   "id": "dranx",
+   "name": "Dranx (Morfeus) · sprite completo",
+   "slot": "cuerpo",
+   "razas": [
+    "Tora"
+   ],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "dranx/cuerpo.png"
+    }
+   ]
   }
  ]
 }

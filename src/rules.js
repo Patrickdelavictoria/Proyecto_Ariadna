@@ -3,6 +3,7 @@
 // El catálogo (objetos, criaturas, recetas, fórmulas) vive en lore/maple.json.
 import fs from "node:fs";
 import crypto from "node:crypto";
+import path from "node:path";
 import { evaluate } from "./formula.js";
 import { cleanAvatar, lookOf } from "./chibi.js";
 
@@ -103,6 +104,9 @@ export const BASIC = { id: "golpe-basico", name: "Golpe", tipo: "fisico", pa: 1,
 
 export function loadLore(file, catalog) {
   const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  // Sprite y vista de cada personaje importado (lore/apariencias.json, junto al lore).
+  let looks = {};
+  try { looks = JSON.parse(fs.readFileSync(path.join(path.dirname(file), "apariencias.json"), "utf8")); } catch {}
   const items = new Map(raw.items.map((i) => [i.id, i]));
   for (const b of [...Object.values(BUILTIN), ...Object.values(GACHA_ITEMS)]) items.set(b.id, b);
   return {
@@ -112,7 +116,7 @@ export function loadLore(file, catalog) {
     items,
     creatures: new Map(raw.creatures.map((c) => [c.id, c])),
     recipes: new Map(raw.recipes.map((r) => [r.id, r])),
-    characters: new Map(raw.characters.map((c) => [c.id, c])),
+    characters: new Map(raw.characters.map((c) => [c.id, { ...c, ...(looks[c.id] || {}) }])),
     races: new Map(catalog.races.map((r) => [r.id, r])),
     raceByName: new Map(catalog.races.map((r) => [norm(r.name), r]))
   };
@@ -163,7 +167,7 @@ export function upgradeSheet(s, lore, damage = 0) {
 
 export function sheetFromTemplate(t) {
   const s = newSheet();
-  for (const k of ["name", "img", "jugador", "raza", "raiz", "clases", "faccion", "desc", "rasgos", "secuelas", "aliados", "notas", "res", "deb", "inm", "nivel", "xp", "xpMax", "dinero", "dadosEsq", "stats", "bonos", "abilities", "abEquip", "recetas"]) {
+  for (const k of ["name", "img", "vista", "avatar", "jugador", "raza", "raiz", "clases", "faccion", "desc", "rasgos", "secuelas", "aliados", "notas", "res", "deb", "inm", "nivel", "xp", "xpMax", "dinero", "dadosEsq", "stats", "bonos", "abilities", "abEquip", "recetas"]) {
     if (t[k] !== undefined && t[k] !== null) s[k] = structuredClone(t[k]);
   }
   // En la ficha guardamos referencias al catálogo, no copias completas de cada objeto.
@@ -425,7 +429,7 @@ export function applyOp(s, b, { dm, lore, inFight }) {
   // Vista: ilustración de cuerpo completo (pixel art) que se ve al abrir la ficha e inventario.
   if (op === "vista") {
     const img = String(b.img ?? "");
-    if (img && !/^up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(img)) fail("Imagen inválida.");
+    if (img && !/^up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(img) && !/^\/media\/vistas\/[a-z0-9-]+\.(png|webp)$/.test(img)) fail("Imagen inválida.");
     s.vista = img;
     return img ? "Cambia su vista de personaje" : "Quita su vista de personaje";
   }

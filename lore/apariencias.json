@@ -1,0 +1,12 @@
+{
+ "_nota": "Sprite y vista de las fichas importadas de Maple (por id de personaje). Se copian a la ficha al adoptar el personaje.",
+ "71": {
+  "avatar": {
+   "parts": {
+    "cuerpo": "dranx"
+   },
+   "colors": {}
+  },
+  "vista": "/media/vistas/dranx.png"
+ }
+}

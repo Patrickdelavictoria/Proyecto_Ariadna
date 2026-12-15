@@ -530,7 +530,7 @@ async function uploadImage(req, DB, email, origin) {
 }
 
 // Recursos públicos (logo, favicon, íconos y carteles de gachas): se ven también en la pantalla de acceso.
-const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp))$/;
+const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp)|vistas\/[a-z0-9-]+\.(?:png|webp))$/;
 function media(p) {
   try {
     const body = fs.readFileSync(path.join(here, "..", p));

@@ -115,3 +115,15 @@ test("chibi: el DM sube piezas y tiras de jefe; no se borra lo que está en uso"
   assert.deepEqual(Object.keys(full.sprite.anims), ["quieto", "ataque"]);
   assert.match((await api(dm, { kind: "content", op: "save", type: "creature", data: { nombre: "Sin quieto", sprite: { anims: { ataque: { img, frames: 6 } } } } })).data.error, /quieto/);
 });
+
+test("chibi: las fichas importadas traen su sprite y su vista (Dranx)", async () => {
+  const { api, dm, p1, sheet } = await setup();
+  const adopt = await api(dm, { kind: "sheet", player: 1, rev: (await sheet(dm)).rev, op: "adopt", template: 71 });
+  assert.equal(adopt.status, 200, JSON.stringify(adopt.data));
+  const s = adopt.data.sheets[1];
+  assert.equal(s.look.parts.cuerpo, "dranx");
+  assert.equal(s.vista, "/media/vistas/dranx.png");
+  const kit = await (await (await import("node:fs")).promises.readFile(path.join(root, "media/chibi/kit.json"), "utf8"));
+  assert.ok(JSON.parse(kit).pieces.some((p) => p.id === "dranx"));
+  void p1;
+});

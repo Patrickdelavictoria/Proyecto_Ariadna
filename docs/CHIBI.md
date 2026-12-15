@@ -170,3 +170,7 @@ Si prefieres reemplazar las piezas en el servidor: los PNG están en `media/chib
 - Pies en la línea del suelo en todos los cuadros.
 - Las 4 direcciones dibujadas, en el orden abajo, izquierda, derecha, arriba.
 - Probada en el armador: 4 direcciones, caminar y animaciones de pelea.
+
+## 13. Sprite y vista de los personajes importados
+
+Las 12 fichas importadas de Maple pueden traer su sprite y su vista desde `lore/apariencias.json` (por id de personaje): al asignar el personaje a una plaza, la ficha los recibe. Hoy está **Dranx** (de Morfeus, raza Tora) con su sprite de tigre (`lore/sprites/dranx/cuerpo.png`, pieza «dranx») y su vista (`media/vistas/dranx.png`). Son imágenes de ejemplo: cuando estén las definitivas, se reemplazan esos dos PNG con el mismo nombre (y se corre `python3 scripts/chibi-provisional.py` para copiar la hoja a `media/chibi`).

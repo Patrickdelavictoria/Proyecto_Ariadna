@@ -352,6 +352,19 @@ for pid, name, slot, layers, razas in PIECES:
         files.append({"layer": layer, "file": pid + "/" + layer + ".png"})
     pieces.append({"id": pid, "name": name, "slot": slot, "razas": razas, "layers": files})
 
+# ---------- arte de personajes (no provisional) ----------
+# Hojas dibujadas que viven en lore/sprites/<pieza>/<capa>.png; se copian a media/chibi tal cual.
+ART = [
+    ["dranx", "Dranx (Morfeus) · sprite completo", "cuerpo", ["Tora"], ["cuerpo"]],
+]
+for pid, name, slot, razas, layers in ART:
+    os.makedirs(os.path.join(OUT, pid), exist_ok=True)
+    files = []
+    for layer in layers:
+        shutil.copyfile(os.path.join(ROOT, "lore", "sprites", pid, layer + ".png"), os.path.join(OUT, pid, layer + ".png"))
+        files.append({"layer": layer, "file": pid + "/" + layer + ".png"})
+    pieces.append({"id": pid, "name": name, "slot": slot, "razas": razas, "layers": files})
+
 kit = {
     "version": 2,
     "style": "pixel",

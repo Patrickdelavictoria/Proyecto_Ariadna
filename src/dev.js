@@ -67,9 +67,9 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     await call(admin, { kind: "sheet", player: 3, rev: mira.rev, op: "profile", name: people.mira.character, notes: people.mira.notes, pv: mira.cur.pv, pma: mira.cur.pma, pe: mira.cur.pe });
     state = await call(admin, { kind: "state" });
     await call(admin, { kind: "sheet", player: 2, rev: state.sheets[2].rev, op: "xp", amount: 120 });
-    // Chibis de ejemplo (piezas provisionales): Vincere con pelo largo y Dranx con orejas y cola de gato. Mira usa su retrato.
+    // Sprites de ejemplo: Vincere armado con piezas provisionales; Dranx trae el suyo desde su hoja (lore/apariencias.json). Mira usa su retrato.
     const kit = { cuerpo: "cuerpo-humano", cara: "cara-basica", camisa: "camisa-basica", pantalon: "pantalon-basico", calzado: "botas-basicas" };
-    for (const [seat, parts, colors] of [[1, { ...kit, pelo: "pelo-largo", arma: "espada-simple", capa: "capa-viaje" }, { pelo: "blanco", ojos: "azul", ropa: "rojo" }], [2, { ...kit, pelo: "pelo-corto", orejas: "orejas-neko", cola: "cola-neko" }, { pelo: "negro", ojos: "ambar", ropa: "verde", piel: "media" }]]) {
+    for (const [seat, parts, colors] of [[1, { ...kit, pelo: "pelo-largo", arma: "espada-simple", capa: "capa-viaje" }, { pelo: "blanco", ojos: "azul", ropa: "rojo" }]]) {
       await call(tokens[seat === 1 ? "lyra" : "kael"], { kind: "sheet", player: seat, rev: (await call(admin, { kind: "state" })).sheets[seat].rev, op: "avatar", avatar: { parts, colors } });
     }
 
