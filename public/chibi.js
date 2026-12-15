@@ -94,12 +94,13 @@ function drawChibi(ctx,look,x,y,h,{anim='quieto',dir='abajo',k=0,t=performance.n
 }
 
 // Tiras de animación dibujadas (jefes): cada animación es una fila de cuadros del mismo tamaño, mirando a la izquierda.
-function drawSprite(ctx,sprite,x,y,h,{anim='quieto',k=0,t=performance.now(),flip=false,alpha=1,gray=false}={}){
+function drawSprite(ctx,sprite,x,y,h,{anim='quieto',k=0,t=performance.now(),flip=false,alpha=1,gray=false,fit=false}={}){
  const a=sprite?.anims?.[anim]||sprite?.anims?.quieto;if(!a)return false
  const img=loadImg(a.url);if(!img)return !!sprite
  const fw=img.naturalWidth/a.frames,fh=img.naturalHeight,once=anim!=='quieto'&&sprite.anims[anim]
  const i=once?Math.min(a.frames-1,Math.floor(k*a.frames)):Math.floor(t/1000*a.fps)%a.frames
- const sc=Math.max(1,Math.round(h*(sprite.escala||1)/fh)),dw=fw*sc,dh=fh*sc
+ // fit: que el cuadro quepa en h (una casilla del mapa) aunque la escala no sea entera.
+ const sc=fit?h*(sprite.escala||1)/Math.max(fw,fh):Math.max(1,Math.round(h*(sprite.escala||1)/fh)),dw=fw*sc,dh=fh*sc
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;if(gray)ctx.filter='grayscale(1) brightness(.6)';ctx.translate(Math.round(x),Math.round(y));if(flip)ctx.scale(-1,1)
  ctx.drawImage(img,i*fw,0,fw,fh,Math.round(-dw/2),-dh,dw,dh);ctx.restore();return true
 }

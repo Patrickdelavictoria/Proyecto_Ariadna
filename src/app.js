@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems } from "./rules.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice, logPull, gachaLog } from "./gachas.js";
-import { readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens } from "./maps.js";
+import { readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens, listModules } from "./maps.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
 import { loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./chibi.js";
@@ -739,7 +739,8 @@ async function handle(req, env, ctx) {
   // Mapa: el jugador recibe el de su nivel; el DM, el del nivel que está mirando (o el de su primer jugador).
   const mapPlace = dm ? (Number.isSafeInteger(b.mapPlace) ? b.mapPlace : group.map((p) => sheets[p]?.place).find(Boolean)) : sheets[seat]?.place;
   const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
-  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes }) : null;
+  const knownNpcs = !dm && mapRow?.tokens.some((t) => t.kind === "npc") ? new Set((await sql("SELECT npc FROM npc_links WHERE player=?", seat).all()).results.map((r) => r.npc)) : void 0;
+  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0 }) : null;
   if (map) await dressTokens(sql, map, mapRow);
   const npcs = await listNpcs(sql, { dm, seat, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });

@@ -222,10 +222,25 @@ CREATE TABLE IF NOT EXISTS maps (
  cols INTEGER NOT NULL,
  rows INTEGER NOT NULL,
  fog TEXT NOT NULL,
+ tiles TEXT NOT NULL DEFAULT '',
+ props TEXT NOT NULL DEFAULT '',
  tokens TEXT NOT NULL,
  locked INTEGER NOT NULL DEFAULT 0,
  vision INTEGER NOT NULL DEFAULT 1,
  rev INTEGER NOT NULL DEFAULT 1,
+ updated INTEGER NOT NULL
+);
+
+-- Módulos de nivel que guardan los DM (src/maps.js): piezas reutilizables de suelo, paredes y objetos.
+-- tiles/props: w×h letras de src/tiles.js («.» = nada).
+CREATE TABLE IF NOT EXISTS map_modules (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ name TEXT NOT NULL,
+ w INTEGER NOT NULL,
+ h INTEGER NOT NULL,
+ tiles TEXT NOT NULL,
+ props TEXT NOT NULL,
+ by INTEGER,
  updated INTEGER NOT NULL
 );
 

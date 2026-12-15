@@ -195,3 +195,7 @@ img.vista{image-rendering:pixelated;max-height:420px;max-width:100%;object-fit:c
 #sndPanel details.sndDetalle{margin:8px 0;border-top:1px solid var(--l);padding-top:8px}#sndPanel details.sndDetalle summary{cursor:pointer;font-size:13px}#sndPanel details.sndDetalle h3{font-size:12px;margin:10px 0 2px;color:var(--m,#aaa);text-transform:uppercase;letter-spacing:.05em}#sndPanel details.sndDetalle label{margin:4px 0;display:flex!important;width:100%}
 #sndPanel{max-height:calc(100vh - 90px);overflow:auto}
 #gachaLog h3{font-size:13px;margin:12px 0 6px}.gachaStats{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}.statRow{justify-content:space-between;border-bottom:1px solid var(--l);padding:3px 0;font-size:13px}.tableWrap{overflow-x:auto}table.gachaHist td{vertical-align:middle}
+.zoomBar{display:inline-flex;gap:2px}.zoomBar button{padding:4px 9px;font-size:12px}.zoomBar button.chosen{background:#f3cf64;color:#1a160c}
+.buildPanel{margin:10px 0;border:1px solid var(--l);border-radius:10px;padding:8px 12px}.buildPanel summary{cursor:pointer}.buildPanel h3{font-size:12px;margin:10px 0 4px;text-transform:uppercase;letter-spacing:.05em;color:#bba}
+.swatches{display:flex;flex-wrap:wrap;gap:4px}.swatch{display:inline-flex;padding:3px;border-radius:7px;min-width:0;width:auto}.swatch img{width:26px;height:26px;image-rendering:pixelated;border-radius:4px}.swatch.chosen{outline:2px solid #f3cf64;background:#2c2716}
+.mapStage canvas{touch-action:none}

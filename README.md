@@ -139,6 +139,15 @@ Se dibujan en el navegador con canvas, sin librerías externas (`public/stage.js
   - El DM revela u oculta zonas arrastrando sobre el mapa, pone enemigos del bestiario y objetos (visibles o escondidos), mueve cualquier ficha, bloquea el movimiento y cambia la cuadrícula.
   - La niebla se filtra en el servidor: un jugador no recibe las fichas que están en zonas sin explorar ni las escondidas.
   - Desde el mapa el DM empieza una pelea con sus jugadores del nivel contra los enemigos visibles.
+- **Niveles construidos por casillas** (`src/tiles.js`, `public/tiles.js`): el DM arma cada nivel en la pestaña Mapa → «Construir el nivel».
+  - 19 suelos y paredes (alfombra amarilla, oficina, concreto, azulejo, agua, vacío, papel tapiz, ladrillo, cristal, puertas, salida…) y 15 objetos de escenario (lámparas, columnas, escritorios, archiveros, máquinas, letrero EXIT…), dibujados en pixel art por el propio juego.
+  - Herramientas: pincel, rectángulo, cuarto (paredes alrededor y suelo dentro), módulos para estampar (sala, pasillos, cruce, oficina, piscina, salida…; R los gira) y «Guardar módulo», que guarda un trozo construido para todos los DM (tabla `map_modules`).
+  - Generador por tema: Nivel 0, oficinas, túneles de concreto, piscinas y exterior con ruinas. Siempre deja todo el suelo conectado y pone una salida lejos de la entrada.
+  - Las paredes y algunos objetos no se atraviesan; las paredes y columnas además tapan la vista, así que la niebla solo se abre donde el personaje ve. La ruta de movimiento las rodea (sin cortar esquinas).
+  - Lo que no se construye deja ver la imagen del nivel, así que los mapas que ya existían siguen igual.
+  - Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
+  - El DM también pone NPCs en el mapa (en morado); quien no conoce a un NPC lo ve como «Desconocido».
+- **Movimiento con teclado y zoom**: los chibis y sprites miden exactamente una casilla. Con W A S D o las flechas tu personaje avanza de casilla en casilla (el DM mueve así la ficha que elija). Los botones Ajustar · 32 · 48 · 64 cambian el tamaño de la casilla; con zoom la cámara sigue a tu personaje y el DM se desplaza con la rueda del ratón.
 - **Combate visual** (pestaña Pelea): escena con el fondo del nivel, retratos, embestidas, proyectiles mágicos, números de daño flotantes, esquivas, curas y caídas. Tocar a un luchador en la escena lo elige como objetivo.
 
 ## NPCs y contenedores de loot

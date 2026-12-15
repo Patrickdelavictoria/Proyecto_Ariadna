@@ -1,4 +1,5 @@
-// Pestaña «Mapa»: exploración por casillas sobre la imagen del nivel.
+// Pestaña «Mapa»: exploración por casillas sobre la imagen del nivel o sobre un nivel construido por el DM
+// (suelos, paredes, objetos de escenario y módulos: public/tiles.js). Los jugadores se mueven con clic o con WASD.
 let worldMap=null,mapPlace=null,mapScene=null,mapBuilt=''
 const placeImage=id=>director?places.find(p=>p.id===id)?.image:myPlace?.id===id?myPlace.image:null
 function openMap(){
@@ -8,11 +9,15 @@ function openMap(){
  mapBuilt=built;bookKey='map'
  $('book').innerHTML=mapShell()
  if(worldMap)$('mapSlot').append(mapScene.el)
- mapScene.mode='mover';mapScene.sel=null
+ mapScene.mode='mover';mapScene.sel=null;if(director&&worldMap)setTimeout(paintBuild)
  }
  if(!worldMap)return
  mapScene.set(worldMap,{dm:director,bg:placeImage(worldMap.place)})
+ mapScene.modules=[...MODULES,...(worldMap.modules||[]).map(m=>({name:m.name+' (guardado)',saved:m.id,cells:{w:m.w,h:m.h,tiles:[...m.tiles],props:[...m.props]}}))]
  mapScene.onAction=act=>mapAct(act)
+ mapScene.onCopy=saveModule
+ mapScene.onBuild=paintBuild
+ paintZoom()
  mapScene.onContainer=t=>openBox(t)
  if($('nearBoxes'))$('nearBoxes').innerHTML=nearBoxes()
  mapScene.onSelect=t=>{if($('mapSel'))$('mapSel').textContent=t.name+(t.kind==='enemy'?' · enemigo':t.kind==='object'?' · objeto':'')}
@@ -23,7 +28,7 @@ function openMap(){
  $('mapFightBtn').disabled=!enemies
  }else{
  const me=worldMap.tokens.find(t=>t.mine)
- $('mapHint').textContent=worldMap.locked?'El DM bloqueó el mapa por ahora.':inFight(seat)?'Estás en una pelea: podrás moverte cuando termine.':me?'Toca una casilla iluminada para moverte (hasta '+worldMap.move+' casillas). '+(worldMap.vision?'Al avanzar exploras lo que te rodea.':''):''
+ $('mapHint').textContent=worldMap.locked?'El DM bloqueó el mapa por ahora.':inFight(seat)?'Estás en una pelea: podrás moverte cuando termine.':me?'Muévete con W A S D o las flechas, o toca una casilla iluminada (hasta '+worldMap.move+' casillas). '+(worldMap.vision?'Al avanzar exploras lo que te rodea; las paredes tapan la vista.':''):''
  }
 }
 function mapShell(){
@@ -31,27 +36,30 @@ function mapShell(){
  const head='<small>'+(director?'Dirección · Mapa del nivel':'Mapa')+'</small><h1>'+(place?'Nivel '+esc(place.code)+' · '+esc(place.name):'Mapa')+'</h1>'
  if(!director){
  if(!worldMap)return head+'<article>Todavía no estás en ningún nivel. Tu DM te llevará a uno.</article>'
- return head+'<p class="muted" id="mapHint"></p><div id="mapSlot"></div><div id="nearBoxes"></div><p class="muted small">Tu ficha brilla en dorado. Los enemigos se ven en rojo, los objetos en azul y los contenedores en dorado (gris si ya se abrieron). Las zonas oscuras aún no se exploran.</p>'
+ return head+'<div class="row"><p class="muted" id="mapHint" style="flex:1"></p>'+zoomBar()+'</div><div id="mapSlot"></div><div id="nearBoxes"></div><p class="muted small">Tu ficha brilla en dorado. Los enemigos se ven en rojo, los objetos en azul y los contenedores en dorado (gris si ya se abrieron). Las zonas oscuras aún no se exploran. Los NPC se ven en morado.</p>'
  }
  const opts=places.map(p=>'<option value="'+p.id+'"'+(p.id===worldMap?.place?' selected':'')+'>Nivel '+esc(p.code)+' · '+esc(p.name)+'</option>').join('')
  const creatures=(library?.creatures||[]).map(c=>'<option value="'+c.id+'">'+esc(c.nombre)+' · Nv '+c.nivel+'</option>').join('')
  return head+`<div class="row"><select id="mapPlaceSel" aria-label="Nivel" onchange="mapPlace=+this.value;mapBuilt='';sync()">${worldMap?'':'<option value="">Elige un nivel…</option>'}${opts}</select><span class="muted" id="mapSel">Elige una herramienta y toca el mapa.</span></div>
- <div class="maptools">${[['mover','Mover fichas'],['revelar','Revelar zona'],['ocultar','Ocultar zona'],['enemigo','Poner enemigo'],['objeto','Poner objeto'],['contenedor','Poner contenedor'],['esconder','Esconder / mostrar ficha'],['borrar','Quitar ficha']].map(([k,l])=>'<button data-mode="'+k+'" class="'+(k==='mover'?'chosen':'')+'" onclick="mapMode(\''+k+'\')">'+l+'</button>').join('')}</div>
- <div class="row maptools2"><select id="mapCreature" aria-label="Criatura">${creatures}</select><input id="mapObject" maxlength="40" placeholder="Nombre del objeto (cofre, puerta…)"><select id="mapContainer" aria-label="Contenedor">${lootTypes.map(t=>'<option value="'+t.key+'">'+esc(t.name)+' · '+esc(t.apparition||'')+'</option>').join('')}</select><label class="inline"><input type="checkbox" id="mapHidden"> Colocar escondido</label></div>
+ <div class="maptools">${[['mover','Mover fichas'],['revelar','Revelar zona'],['ocultar','Ocultar zona'],['enemigo','Poner enemigo'],['objeto','Poner objeto'],['contenedor','Poner contenedor'],['npc','Poner NPC'],['esconder','Esconder / mostrar ficha'],['borrar','Quitar ficha']].map(([k,l])=>'<button data-mode="'+k+'" class="'+(k==='mover'?'chosen':'')+'" onclick="mapMode(\''+k+'\')">'+l+'</button>').join('')}</div>
+ <div class="row maptools2"><select id="mapCreature" aria-label="Criatura">${creatures}</select><input id="mapObject" maxlength="40" placeholder="Nombre del objeto (cofre, puerta…)"><select id="mapContainer" aria-label="Contenedor">${lootTypes.map(t=>'<option value="'+t.key+'">'+esc(t.name)+' · '+esc(t.apparition||'')+'</option>').join('')}</select><select id="mapNpc" aria-label="NPC">${(npcs||[]).map(n=>'<option value="'+n.id+'">'+esc(n.name)+'</option>').join('')}</select><label class="inline"><input type="checkbox" id="mapHidden"> Colocar escondido</label></div>
+ ${worldMap?buildPanel():''}
+ <div class="row" style="justify-content:flex-end">${zoomBar()}</div>
  ${worldMap?'<div id="mapSlot"></div>':'<article>Elige un nivel.</article>'}
  <div class="row maptools2"><label class="inline"><input type="checkbox" id="mapLock" onchange="mapAct({op:'settings',locked:this.checked})"> Bloquear movimiento de jugadores</label><label class="inline"><input type="checkbox" id="mapVision" onchange="mapAct({op:'settings',vision:this.checked})"> Visión automática (revelan al moverse)</label></div>
  <div class="row maptools2"><button onclick="if(confirm('¿Revelar todo el mapa?'))mapAct({op:'fog',all:true,reveal:true})">Revelar todo</button><button onclick="if(confirm('¿Cubrir todo el mapa con niebla?'))mapAct({op:'fog',all:true,reveal:false})">Ocultar todo</button>
  <label>Columnas<input type="number" id="mapCols" min="6" max="60" value="${worldMap?.cols||24}"></label><label>Filas<input type="number" id="mapRows" min="4" max="40" value="${worldMap?.rows||14}"></label><button onclick="mapAct({op:'settings',cols:+$('mapCols').value,rows:+$('mapRows').value})">Cambiar cuadrícula</button></div>
  <article class="call"><div class="row"><select id="mapFightMode" aria-label="Modo"><option value="tactica">Táctico</option><option value="declarada">Declarado</option></select><button class="primary" id="mapFightBtn" onclick="mapFight()">⚔ Pelear</button></div><p class="muted small">Entran tus jugadores que están en este nivel contra los enemigos visibles del mapa. Los enemigos salen del mapa al empezar.</p></article>`
 }
-function mapMode(k){mapScene.mode=k;for(const b of document.querySelectorAll('.maptools button'))b.classList.toggle('chosen',b.dataset.mode===k);$('mapSel').textContent={mover:'Toca una ficha y luego una casilla.',revelar:'Arrastra sobre el mapa para revelar.',ocultar:'Arrastra para cubrir con niebla.',enemigo:'Toca una casilla libre para poner la criatura elegida.',objeto:'Escribe el nombre y toca una casilla libre.',contenedor:'Elige el contenedor y toca una casilla libre. Los jugadores lo abren estando al lado.',esconder:'Toca una ficha para esconderla o mostrarla a los jugadores.',borrar:'Toca una ficha para quitarla.'}[k]}
+function mapMode(k){mapScene.mode=k;for(const b of document.querySelectorAll('.maptools button'))b.classList.toggle('chosen',b.dataset.mode===k);$('mapSel').textContent={mover:'Toca una ficha y luego una casilla.',revelar:'Arrastra sobre el mapa para revelar.',ocultar:'Arrastra para cubrir con niebla.',enemigo:'Toca una casilla libre para poner la criatura elegida.',objeto:'Escribe el nombre y toca una casilla libre.',contenedor:'Elige el contenedor y toca una casilla libre. Los jugadores lo abren estando al lado.',esconder:'Toca una ficha para esconderla o mostrarla a los jugadores.',borrar:'Toca una ficha para quitarla.',npc:'Elige el NPC y toca una casilla libre. Los jugadores que no lo conocen lo ven como «Desconocido».',pincel:'Pincel: arrastra para pintar.',rect:'Rectángulo: arrastra para rellenar.',cuarto:'Cuarto: arrastra para levantar paredes y suelo.',modulo:'Toca el mapa para estampar el módulo. R lo gira.',copiar:'Arrastra sobre lo construido para guardarlo como módulo.'}[k]||'';if(typeof paintBuild==='function'&&$('buildHint'))paintBuild()}
 function mapAct(act){
- if(!worldMap)return
+ if(!worldMap)return Promise.resolve()
  const extra={}
  if(act.op==='add'&&act.tokenKind==='enemy'){extra.creature=+$('mapCreature').value;extra.hidden=$('mapHidden').checked}
  if(act.op==='add'&&act.tokenKind==='container'){extra.container=$('mapContainer').value;extra.hidden=$('mapHidden').checked}
- if(act.op==='add'&&act.tokenKind==='object'){extra.name=$('mapObject').value;extra.hidden=$('mapHidden').checked;if(!extra.name.trim()){$('notice').textContent='Escribe el nombre del objeto.';return}}
- sync({kind:'map',place:worldMap.place,...act,...extra})
+ if(act.op==='add'&&act.tokenKind==='npc'){extra.npc=+$('mapNpc').value;extra.hidden=$('mapHidden').checked;if(!extra.npc){$('notice').textContent='No hay NPCs: créalos en la pestaña NPCs.';return Promise.resolve()}}
+ if(act.op==='add'&&act.tokenKind==='object'){extra.name=$('mapObject').value;extra.hidden=$('mapHidden').checked;if(!extra.name.trim()){$('notice').textContent='Escribe el nombre del objeto.';return Promise.resolve()}}
+ return sync({kind:'map',place:worldMap.place,...act,...extra})
 }
 async function mapFight(){
  if(!confirm('¿Empezar la pelea con los enemigos visibles?'))return
@@ -85,3 +93,43 @@ async function openBox(t){
  const r=sheets[seat]?.lastLoot
  if(r&&r.at!==before){sfx('cofre');animateRoll({onLand:()=>sfx({none:'nada',coins:'monedas',item:'objeto',mimic:'mimic',explosion:'explosion',broken:'roto',mark:'magia',evolve:'nivel'}[r.effect]||'objeto',null,'cofres'),sides:100,total:r.roll,title:r.container+' · d100',hold:true,caption:'<div class="prizeReveal">'+(r.img?prizeIcon(r.img,null):'')+'<b>'+esc(r.text)+'</b><span class="muted">'+esc(r.premio)+'</span></div>'})}
 }
+
+// ---------- zoom ----------
+function zoomBar(){return '<div class="zoomBar" role="group" aria-label="Zoom del mapa">'+[[0,'Ajustar'],[32,'32'],[48,'48'],[64,'64']].map(([z,l])=>'<button data-zoom="'+z+'" onclick="mapScene.setZoom('+z+');paintZoom()">'+l+'</button>').join('')+'</div>'}
+function paintZoom(){for(const b of document.querySelectorAll('.zoomBar button'))b.classList.toggle('chosen',+b.dataset.zoom===(mapScene?.zoom>0?mapScene.zoom:0))}
+
+// ---------- constructor de niveles (DM) ----------
+function buildPanel(){
+ const defs=worldMap.defs||{tiles:[],props:[]},b=mapScene?.build||{}
+ const sw=(layer,d)=>'<button class="swatch" data-layer="'+layer+'" data-k="'+ea(d.k)+'" title="'+ea(d.name+(d.walk?'':' · no se pasa')+(d.sight?'':' · tapa la vista'))+'" onclick="pickBrush(\''+layer+'\',\''+d.k+'\')"><img alt="'+ea(d.name)+'" src="'+tileSwatch(layer,d.k)+'"></button>'
+ const floors=defs.tiles.filter(d=>d.walk&&d.k!=='.'),walls=defs.tiles.filter(d=>d.wall)
+ const opt=(list,sel)=>list.map(d=>'<option value="'+d.k+'"'+(d.k===sel?' selected':'')+'>'+esc(d.name)+'</option>').join('')
+ return `<details class="buildPanel" open><summary><b>Construir el nivel</b> <span class="muted small">suelos, paredes, objetos y módulos</span></summary>
+ <div class="maptools">${[['pincel','Pincel'],['rect','Rectángulo'],['cuarto','Cuarto'],['modulo','Módulo'],['copiar','Guardar módulo']].map(([k,l])=>'<button data-mode="'+k+'" onclick="mapMode(\''+k+'\')">'+l+'</button>').join('')}</div>
+ <p class="small">Pieza elegida: <b id="brushName"></b></p><p class="muted small" id="buildHint">Elige una pieza y una herramienta. Las paredes no se atraviesan y tapan la vista; los objetos marcados como «no se pasa» bloquean la casilla.</p>
+ <h3>Suelos y paredes</h3><div class="swatches">${defs.tiles.map(d=>sw('tiles',d)).join('')}</div>
+ <h3>Objetos de escenario</h3><div class="swatches">${defs.props.map(d=>sw('props',d)).join('')}</div>
+ <div class="row maptools2"><label>Suelo de cuartos y módulos<select id="bFloor" onchange="mapScene.build.floor=this.value">${opt(floors,b.floor||'a')}</select></label><label>Pared<select id="bWall" onchange="mapScene.build.wall=this.value">${opt(walls,b.wall||'w')}</select></label>
+ <label>Módulo<select id="bModule" onchange="mapScene.build.module=+this.value;mapScene.build.rot=0;paintBuild()"></select></label><button onclick="mapScene.build.rot=(mapScene.build.rot+1)%4;paintBuild()">↻ Girar (R)</button><button id="bModuleDel" onclick="deleteModule()" hidden>Borrar módulo guardado</button></div>
+ <div class="row maptools2"><label>Generar un nivel nuevo<select id="bTheme">${Object.entries(LEVEL_THEMES).map(([k,t])=>'<option value="'+k+'">'+esc(t.name)+'</option>').join('')}</select></label><label class="inline"><input type="checkbox" id="bFog" checked> Cubrir con niebla</label><button class="primary" onclick="generateMap()">Generar</button><button onclick="clearBuild()">Quitar lo construido</button></div>
+ <p class="muted small">El generador reemplaza todo lo construido en este nivel (las fichas se quedan y, si caen en una pared, se mueven a la casilla libre más cercana). Lo que no construyas deja ver la imagen del nivel.</p></details>`
+}
+function pickBrush(layer,k){mapScene.build.layer=layer;mapScene.build.k=k;if(!['pincel','rect'].includes(mapScene.mode))mapMode('pincel');paintBuild()}
+function paintBuild(){
+ const b=mapScene.build
+ for(const el of document.querySelectorAll('.swatch'))el.classList.toggle('chosen',el.dataset.layer===b.layer&&el.dataset.k===b.k)
+ const def=(worldMap?.defs?.[b.layer]||[]).find(d=>d.k===b.k);if($('brushName'))$('brushName').textContent=def?def.name+(def.walk?'':' · no se pasa')+(def.sight?'':' · tapa la vista'):''
+ const sel=$('bModule');if(sel){const mods=mapScene.modules||[];if(b.module>=mods.length)b.module=0;sel.innerHTML=mods.map((m,i)=>'<option value="'+i+'"'+(i===b.module?' selected':'')+'>'+esc(m.name)+'</option>').join('');$('bModuleDel').hidden=!mods[b.module]?.saved}
+ const hint=$('buildHint');if(hint)hint.textContent={pincel:'Pincel: arrastra sobre el mapa para pintar la pieza elegida.',rect:'Rectángulo: arrastra para rellenar con la pieza elegida.',cuarto:'Cuarto: arrastra para levantar paredes alrededor y poner suelo dentro.',modulo:'Módulo: toca el mapa para estamparlo (su esquina superior izquierda va donde tocas). R lo gira.',copiar:'Guardar módulo: arrastra sobre lo que construiste para guardarlo como módulo para todos los DM.'}[mapScene.mode]||hint.textContent
+}
+async function saveModule(c){
+ const name=prompt('Nombre del módulo ('+c.w+' × '+c.h+'):');if(!name)return
+ await mapAct({op:'module',name,w:c.w,h:c.h,tiles:c.tiles,props:c.props})
+}
+function deleteModule(){const m=mapScene.modules[mapScene.build.module];if(m?.saved&&confirm('¿Borrar el módulo «'+m.name+'» para todos los DM?')){mapScene.build.module=0;mapAct({op:'moduleDelete',id:m.saved})}}
+async function generateMap(){
+ if(!confirm('¿Generar un nivel nuevo? Se reemplaza todo lo construido en este mapa.'))return
+ const g=generateLevel(worldMap.cols,worldMap.rows,$('bTheme').value,Math.floor(Math.random()*1e9))
+ await mapAct({op:'layout',tiles:g.tiles,props:g.props,spawn:g.spawn,fog:$('bFog').checked?'hide':undefined})
+}
+function clearBuild(){if(confirm('¿Quitar todo lo construido? Vuelve a verse solo la imagen del nivel.'))mapAct({op:'layout',tiles:'',props:''})}

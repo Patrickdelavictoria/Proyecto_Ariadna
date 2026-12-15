@@ -37,7 +37,9 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] 10 de las 11 criaturas solo tienen el golpe básico: faltan sus habilidades.
 - [x] Mapa de exploración por nivel con niebla, y escena de combate animada.
 - [ ] Posiciones del mapa dentro de la pelea (alcance, cobertura, movimiento en combate).
-- [ ] Mapas propios por nivel (hoy la cuadrícula va sobre la ilustración del nivel) y muros que bloqueen el paso o la visión.
+- [x] Mapas propios por nivel y muros que bloquean el paso y la visión: constructor de niveles por casillas con módulos y generador por tema; personajes del tamaño de una casilla y movimiento con WASD.
+- [ ] Diseñar los niveles reales del mundo con el constructor (el Lobby de la demostración sale del generador) y, si se quiere, arte propio para suelos y paredes en lugar del pixel art generado.
+- [ ] NPCs que deambulen solos por el mapa (hoy el DM los coloca y los mueve).
 - [x] Chibis en pixel art (48 × 48, 4 direcciones, paletas fijas) por piezas y tiras de animación para jefes (falta el arte: las piezas actuales son provisionales; guía en `docs/CHIBI.md`).
 - [ ] Dibujar la prueba mínima de piezas chibi y confirmar la paleta base (colores clave) antes de dibujar todo.
 - [ ] Reemplazar los sprites y vistas de ejemplo de Dranx, Vincere, Sakury y Shiro Lin (generados con IA y reducidos) por los definitivos, y hacer los de las otras 8 fichas: Maple, Blue the Star, Richard, Mirec, tapsy, Wallers, Yanj y Kitzuri Devil.

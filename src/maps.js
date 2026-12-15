@@ -1,7 +1,10 @@
-// Mapas de exploración: una cuadrícula sobre la imagen de cada nivel del mundo.
+// Mapas de exploración: una cuadrícula sobre la imagen de cada nivel del mundo, que el DM puede construir
+// casilla por casilla (suelos, paredes y objetos de escenario: src/tiles.js) con pincel, módulos o el generador.
+// Las paredes bloquean el paso y la vista; los jugadores se mueven por rutas que las rodean.
 // Cada jugador mueve su ficha; el DM mueve todo, coloca enemigos y objetos, y revela la niebla.
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
 import crypto from "node:crypto";
+import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs } from "./tiles.js";
 
 export const MOVE = 6;      // casillas por movimiento de un jugador
 export const VISION = 2;    // radio que se revela alrededor de los jugadores (si la visión automática está activa)
@@ -12,9 +15,9 @@ const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 async function load(sql, place) {
   const row = await sql("SELECT * FROM maps WHERE place=?", place).first();
-  if (row) return { ...row, tokens: JSON.parse(row.tokens), fresh: false };
+  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", tokens: JSON.parse(row.tokens), fresh: false };
   const cols = 24, rows = 14;
-  return { place, cols, rows, fog: "0".repeat(cols * rows), tokens: [], locked: 0, vision: 1, rev: 0, fresh: true };
+  return { place, cols, rows, fog: "0".repeat(cols * rows), tiles: "", props: "", tokens: [], locked: 0, vision: 1, rev: 0, fresh: true };
 }
 
 export async function saveMap(sql, m) {
@@ -23,27 +26,59 @@ export async function saveMap(sql, m) {
 async function save(sql, m) {
   const now = Date.now();
   if (m.fresh) {
-    const r = await sql("INSERT OR IGNORE INTO maps(place,cols,rows,fog,tokens,locked,vision,rev,updated) VALUES(?,?,?,?,?,?,?,1,?)", m.place, m.cols, m.rows, m.fog, JSON.stringify(m.tokens), m.locked, m.vision, now).run();
+    const r = await sql("INSERT OR IGNORE INTO maps(place,cols,rows,fog,tiles,props,tokens,locked,vision,rev,updated) VALUES(?,?,?,?,?,?,?,?,?,1,?)", m.place, m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.tokens), m.locked, m.vision, now).run();
     if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
     return;
   }
-  const r = await sql("UPDATE maps SET cols=?,rows=?,fog=?,tokens=?,locked=?,vision=?,rev=rev+1,updated=? WHERE place=? AND rev=?", m.cols, m.rows, m.fog, JSON.stringify(m.tokens), m.locked, m.vision, now, m.place, m.rev).run();
+  const r = await sql("UPDATE maps SET cols=?,rows=?,fog=?,tiles=?,props=?,tokens=?,locked=?,vision=?,rev=rev+1,updated=? WHERE place=? AND rev=?", m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.tokens), m.locked, m.vision, now, m.place, m.rev).run();
   if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
 }
 
 const inside = (m, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < m.cols && y < m.rows;
 const revealed = (m, x, y) => m.fog[y * m.cols + x] === "1";
-function reveal(m, cx, cy, r) {
+// Revela alrededor de (cx, cy) lo que se ve: una pared tapa lo que hay detrás (se ve la pared, no lo de atrás).
+export function reveal(m, cx, cy, r) {
   const f = m.fog.split("");
   for (let y = Math.max(0, cy - r); y <= Math.min(m.rows - 1, cy + r); y++)
-    for (let x = Math.max(0, cx - r); x <= Math.min(m.cols - 1, cx + r); x++) f[y * m.cols + x] = "1";
+    for (let x = Math.max(0, cx - r); x <= Math.min(m.cols - 1, cx + r); x++) if (lineOfSight(m, cx, cy, x, y)) f[y * m.cols + x] = "1";
   m.fog = f.join("");
+}
+function lineOfSight(m, x0, y0, x1, y1) {
+  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx - dy, x = x0, y = y0;
+  while (x !== x1 || y !== y1) {
+    if ((x !== x0 || y !== y0) && !seeThrough(m, x, y)) return false;
+    const e2 = 2 * err;
+    if (e2 > -dy) { err -= dy; x += sx; }
+    if (e2 < dx) { err += dx; y += sy; }
+  }
+  return true;
+}
+// Pasos que hacen falta para llegar (8 direcciones, sin cortar esquinas de pared ni atravesar fichas); Infinity si no hay ruta.
+export function steps(m, from, to, { limit = Infinity, except = null, fogged = false } = {}) {
+  if (from.x === to.x && from.y === to.y) return 0;
+  const free = (x, y) => inside(m, x, y) && walkable(m, x, y) && !occupied(m, x, y, except) && (!fogged || revealed(m, x, y));
+  if (!free(to.x, to.y)) return Infinity;
+  const seen = new Map([[from.y * m.cols + from.x, 0]]), queue = [from];
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i], n = seen.get(c.y * m.cols + c.x);
+    if (n >= limit) continue;
+    for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const x = c.x + ax, y = c.y + ay, k = y * m.cols + x;
+      if (seen.has(k) || !free(x, y)) continue;
+      if (ax && ay && (!(inside(m, c.x + ax, c.y) && walkable(m, c.x + ax, c.y)) || !(inside(m, c.x, c.y + ay) && walkable(m, c.x, c.y + ay)))) continue;
+      if (x === to.x && y === to.y) return n + 1;
+      seen.set(k, n + 1);
+      queue.push({ x, y });
+    }
+  }
+  return Infinity;
 }
 const occupied = (m, x, y, except) => m.tokens.some((t) => t.id !== except && t.x === x && t.y === y);
 function freeCell(m, near = { x: 1, y: 1 }) {
   for (let r = 0; r < Math.max(m.cols, m.rows); r++)
     for (let y = near.y - r; y <= near.y + r; y++)
-      for (let x = near.x - r; x <= near.x + r; x++) if (inside(m, x, y) && !occupied(m, x, y)) return { x, y };
+      for (let x = near.x - r; x <= near.x + r; x++) if (inside(m, x, y) && walkable(m, x, y) && !occupied(m, x, y)) return { x, y };
   fail("El mapa está lleno.");
 }
 
@@ -88,14 +123,29 @@ export async function readMap(sql, place) {
 }
 
 // Lo que recibe cada quien. Jugadores: solo fichas visibles en zonas reveladas; de los enemigos, nombre e imagen.
-export function mapView(m, { dm, seat, types }) {
+export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null }));
-  return { place: m.place, cols: m.cols, rows: m.rows, fog: m.fog, tokens, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE };
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined }))
+    // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
+    .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
+  // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
+  const shape = (name) => {
+    const src = layer(m, name);
+    if (/^\.*$/.test(src)) return "";
+    return dm ? src : [...src].map((ch, i) => (m.fog[i] === "1" ? ch : "?")).join("");
+  };
+  return { place: m.place, cols: m.cols, rows: m.rows, fog: m.fog, tiles: shape("tiles"), props: shape("props"), defs: tileDefs(), modules: dm ? modules : undefined, tokens, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE };
 }
 
-export async function mapAction(sql, { seat, dm, b, lore, types }) {
+export async function mapAction(sql, ctx) {
+  if (ctx.b.op === "module" || ctx.b.op === "moduleDelete") return moduleAction(sql, ctx);
+  // Con el movimiento por teclado llegan muchas jugadas seguidas: si otro cambió el mapa a la vez, se reintenta.
+  for (let attempt = 0; ; attempt++) {
+    try { return await mapActionOnce(sql, ctx); } catch (error) { if (error.status !== 409 || attempt >= 4) throw error; }
+  }
+}
+async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
   const m = await readMap(sql, b.place);
   if (!m) fail("Ese nivel no existe.", 404);
   if (!dm) {
@@ -114,6 +164,8 @@ export async function mapAction(sql, { seat, dm, b, lore, types }) {
         if (await sql("SELECT 1 FROM fights f, json_each(f.state,'$.seats') s WHERE f.status IN ('combat','loot') AND s.value=?", seat).first()) fail("No puedes moverte durante una pelea.");
         if (!revealed(m, b.x, b.y)) fail("No puedes entrar a una zona sin explorar.");
         if (dist(t, b) > MOVE) fail("Solo puedes avanzar " + MOVE + " casillas por movimiento.");
+        if (!walkable(m, b.x, b.y)) fail("Ahí no se puede pasar.");
+        if (steps(m, t, b, { limit: MOVE, except: t.id, fogged: true }) > MOVE) fail("No hay camino hasta ahí (las paredes no se atraviesan).");
       }
       t.x = b.x;
       t.y = b.y;
@@ -135,6 +187,7 @@ export async function mapAction(sql, { seat, dm, b, lore, types }) {
       if (!dm) fail("Solo el DM coloca fichas.", 403);
       if (m.tokens.length >= MAX_TOKENS) fail("Hay demasiadas fichas en el mapa.");
       if (!inside(m, b.x, b.y) || occupied(m, b.x, b.y)) fail("Elige una casilla libre.");
+      if (!walkable(m, b.x, b.y)) fail("Ahí hay una pared u objeto que no deja pasar.");
       if (b.tokenKind === "enemy") {
         const cr = lore.creatures.get(b.creature) || fail("Esa criatura no está en el bestiario.");
         const n = m.tokens.filter((t) => t.creature === cr.id).length;
@@ -142,6 +195,11 @@ export async function mapAction(sql, { seat, dm, b, lore, types }) {
       } else if (b.tokenKind === "container") {
         const type = types?.get(b.container) || fail("Ese contenedor no existe.");
         m.tokens.push({ id: id(), kind: "object", container: type.key, name: type.name, img: "", x: b.x, y: b.y, hidden: !!b.hidden });
+      } else if (b.tokenKind === "npc") {
+        if (!Number.isInteger(b.npc)) fail("Elige un NPC.");
+        const n = (await sql("SELECT id,name,img,updated FROM npcs WHERE id=?", b.npc).first()) || fail("Ese NPC no existe.", 404);
+        if (m.tokens.some((t) => t.kind === "npc" && t.npc === n.id)) fail(n.name + " ya está en este mapa.");
+        m.tokens.push({ id: id(), kind: "npc", npc: n.id, name: n.name, img: n.img ? "/npc/" + n.id + "?v=" + n.updated : "", x: b.x, y: b.y, hidden: !!b.hidden });
       } else if (b.tokenKind === "object") {
         const name = String(b.name || "").trim().slice(0, 40) || fail("Ponle nombre al objeto.");
         m.tokens.push({ id: id(), kind: "object", name, img: "", x: b.x, y: b.y, hidden: !!b.hidden });
@@ -162,6 +220,36 @@ export async function mapAction(sql, { seat, dm, b, lore, types }) {
       t.hidden = !!b.hidden;
       break;
     }
+    // Construcción: casillas sueltas (pincel, rectángulo, módulos) o el nivel completo (generador).
+    case "paint": {
+      if (!dm) fail("Solo el DM construye el nivel.", 403);
+      const n = m.cols * m.rows;
+      for (const name of ["tiles", "props"]) {
+        const edits = b[name];
+        if (edits === undefined) continue;
+        if (!Array.isArray(edits) || edits.length > n) fail("Casillas inválidas.");
+        const cells = layer(m, name).split("");
+        for (const e of edits) {
+          if (!Array.isArray(e) || !Number.isInteger(e[0]) || e[0] < 0 || e[0] >= n || typeof e[1] !== "string" || e[1].length !== 1 || !validLayer(name, e[1])) fail("Pieza inválida.");
+          cells[e[0]] = e[1];
+        }
+        m[name] = cells.join("");
+      }
+      break;
+    }
+    case "layout": {
+      if (!dm) fail("Solo el DM construye el nivel.", 403);
+      for (const name of ["tiles", "props"]) {
+        const v = b[name];
+        if (typeof v !== "string" || (v !== "" && v.length !== m.cols * m.rows) || !validLayer(name, v)) fail("El plano del nivel no es válido.");
+        m[name] = /^\.*$/.test(v) ? "" : v;
+      }
+      if (b.fog === "hide") m.fog = "0".repeat(m.cols * m.rows);
+      // Las fichas que quedaron dentro de una pared se mueven a la casilla libre más cercana.
+      for (const t of m.tokens) if (!walkable(m, t.x, t.y)) { const near = { x: t.x, y: t.y }; t.x = t.y = -9; Object.assign(t, freeCell(m, near)); }
+      if (m.vision) for (const t of m.tokens) if (t.kind === "player") reveal(m, t.x, t.y, VISION);
+      break;
+    }
     case "settings": {
       if (!dm) fail("Solo el DM configura el mapa.", 403);
       if (b.locked !== undefined) m.locked = b.locked ? 1 : 0;
@@ -172,6 +260,8 @@ export async function mapAction(sql, { seat, dm, b, lore, types }) {
         const f = [];
         for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) f.push(x < m.cols && y < m.rows ? m.fog[y * m.cols + x] : "0");
         m.fog = f.join("");
+        m.tiles = resizeLayer(m.tiles, m.cols, m.rows, cols, rows);
+        m.props = resizeLayer(m.props, m.cols, m.rows, cols, rows);
         m.cols = cols;
         m.rows = rows;
         for (const t of m.tokens) if (!inside(m, t.x, t.y)) Object.assign(t, freeCell(m, { x: Math.min(t.x, cols - 1), y: Math.min(t.y, rows - 1) }));
@@ -208,4 +298,24 @@ export async function dropTokens(sql, place, ids) {
     m.tokens = m.tokens.filter((t) => !ids.includes(t.id));
     try { await save(sql, m); return; } catch (error) { if (error.status !== 409) throw error; }
   }
+}
+
+// ---------- módulos guardados por los DM (piezas de nivel reutilizables, compartidas entre DM) ----------
+export async function listModules(sql) {
+  return (await sql("SELECT id,name,w,h,tiles,props,by FROM map_modules ORDER BY name COLLATE NOCASE").all()).results;
+}
+async function moduleAction(sql, { seat, dm, b }) {
+  if (!dm) fail("Solo los DM guardan módulos.", 403);
+  if (b.op === "moduleDelete") {
+    if (!Number.isInteger(b.id)) fail("Módulo inválido.");
+    await sql("DELETE FROM map_modules WHERE id=?", b.id).run();
+    return null;
+  }
+  const name = String(b.name || "").trim().slice(0, 40) || fail("Ponle nombre al módulo.");
+  const w = b.w, h = b.h;
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 30 || h > 30) fail("Un módulo mide de 1×1 a 30×30.");
+  for (const k of ["tiles", "props"]) if (typeof b[k] !== "string" || b[k].length !== w * h || !/^[^\s]*$/.test(b[k]) || !validLayer(k, b[k].replaceAll(" ", "."))) fail("El módulo no es válido.");
+  if ((await sql("SELECT count(*) n FROM map_modules").first()).n >= 200) fail("Ya hay 200 módulos guardados; borra alguno.");
+  await sql("INSERT INTO map_modules(name,w,h,tiles,props,by,updated) VALUES (?,?,?,?,?,?,?)", name, w, h, b.tiles, b.props, seat, Date.now()).run();
+  return null;
 }

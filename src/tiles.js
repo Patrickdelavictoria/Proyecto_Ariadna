@@ -1,0 +1,66 @@
+// Piezas para construir niveles por casillas: el suelo o la pared de cada casilla (capa «tiles»)
+// y un objeto de escenario encima (capa «props»). Cada una es una letra; «.» es «nada».
+// La casilla «.» del suelo deja ver la imagen del nivel, así que los mapas viejos siguen igual.
+// walk: se puede pisar. sight: deja ver a través (para la niebla). light: emite luz.
+export const TILES = {
+  ".": { name: "Sin construir (imagen del nivel)", walk: true, sight: true },
+  a: { name: "Alfombra amarilla", walk: true, sight: true },
+  m: { name: "Moqueta húmeda", walk: true, sight: true },
+  o: { name: "Baldosa de oficina", walk: true, sight: true },
+  c: { name: "Concreto", walk: true, sight: true },
+  b: { name: "Azulejo blanco", walk: true, sight: true },
+  r: { name: "Rejilla de metal", walk: true, sight: true },
+  n: { name: "Pasto", walk: true, sight: true },
+  t: { name: "Tierra", walk: true, sight: true },
+  h: { name: "Agua poco profunda", walk: true, sight: true },
+  p: { name: "Agua profunda", walk: false, sight: true },
+  x: { name: "Vacío", walk: false, sight: true },
+  w: { name: "Pared de papel tapiz", walk: false, sight: false, wall: true },
+  k: { name: "Pared de concreto", walk: false, sight: false, wall: true },
+  l: { name: "Pared de azulejo", walk: false, sight: false, wall: true },
+  q: { name: "Pared de ladrillo", walk: false, sight: false, wall: true },
+  g: { name: "Cristal", walk: false, sight: true, wall: true },
+  d: { name: "Puerta", walk: true, sight: true },
+  e: { name: "Salida", walk: true, sight: true, light: "#7cf08a" }
+};
+export const PROPS = {
+  ".": { name: "Nada", walk: true, sight: true },
+  L: { name: "Lámpara fluorescente", walk: true, sight: true, light: "#fff3b0" },
+  C: { name: "Columna", walk: false, sight: false },
+  D: { name: "Escritorio", walk: false, sight: true },
+  S: { name: "Silla", walk: true, sight: true },
+  A: { name: "Archivero", walk: false, sight: true },
+  P: { name: "Planta", walk: false, sight: true },
+  B: { name: "Cajas", walk: false, sight: true },
+  M: { name: "Máquina expendedora", walk: false, sight: true, light: "#9fd8ff" },
+  E: { name: "Letrero EXIT", walk: true, sight: true, light: "#7cf08a" },
+  T: { name: "Escombros", walk: true, sight: true },
+  W: { name: "Charco", walk: true, sight: true },
+  U: { name: "Tubería", walk: false, sight: true },
+  K: { name: "Escalera", walk: true, sight: true },
+  F: { name: "Faro", walk: false, sight: false, light: "#ffe7a0" }
+};
+const TILE_RE = new RegExp("^[" + Object.keys(TILES).join("").replace(".", "\\.") + "]*$");
+const PROP_RE = new RegExp("^[" + Object.keys(PROPS).join("").replace(".", "\\.") + "]*$");
+export const validLayer = (layer, s) => (layer === "props" ? PROP_RE : TILE_RE).test(s);
+
+// Las capas se guardan como texto de cols×rows letras; vacío = todo «.».
+export const layer = (m, name) => m[name] || ".".repeat(m.cols * m.rows);
+export const tileAt = (m, x, y) => TILES[layer(m, "tiles")[y * m.cols + x]] || TILES["."];
+export const propAt = (m, x, y) => PROPS[layer(m, "props")[y * m.cols + x]] || PROPS["."];
+export const walkable = (m, x, y) => tileAt(m, x, y).walk && propAt(m, x, y).walk;
+export const seeThrough = (m, x, y) => tileAt(m, x, y).sight && propAt(m, x, y).sight;
+
+// Para el cliente: nombre y propiedades de cada pieza (el dibujo se hace en public/tiles.js).
+export const tileDefs = () => ({
+  tiles: Object.entries(TILES).map(([k, v]) => ({ k, ...v })),
+  props: Object.entries(PROPS).map(([k, v]) => ({ k, ...v }))
+});
+
+// Cambia el tamaño de una capa conservando lo que cabe.
+export function resizeLayer(src, oldCols, oldRows, cols, rows) {
+  if (!src) return "";
+  let out = "";
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) out += x < oldCols && y < oldRows ? src[y * oldCols + x] : ".";
+  return out;
+}
