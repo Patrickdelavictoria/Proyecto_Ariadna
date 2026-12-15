@@ -233,3 +233,14 @@ CREATE TABLE IF NOT EXISTS npc_links (
  updated INTEGER NOT NULL,
  PRIMARY KEY(npc, player)
 );
+
+-- Contenido editado por los DM (src/content.js): objetos, criaturas, recetas, ruletas y reglas.
+-- Es una capa sobre lore/*.json: data=NULL oculta el original; borrar la fila lo restaura.
+CREATE TABLE IF NOT EXISTS content (
+ type TEXT NOT NULL,
+ key TEXT NOT NULL,
+ data TEXT,
+ updated INTEGER NOT NULL,
+ by INTEGER,
+ PRIMARY KEY(type, key)
+);

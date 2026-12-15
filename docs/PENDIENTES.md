@@ -4,7 +4,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 ## 1. Decisiones de reglas (necesitan al grupo o a la DM)
 
-- [ ] **Regla de esquiva.** Hoy compara un d100 contra el número de daño, así que los golpes pequeños (12 o menos) se esquivan casi el 90 % de las veces y una pelea de nivel 0 pasa de 30 rondas. Propuesta: que dependa de la Esquiva del defensor contra la Precisión del atacante.
+- [ ] **Regla de esquiva.** Hoy compara un d100 contra el número de daño, así que los golpes pequeños (12 o menos) se esquivan casi el 90 % de las veces y una pelea de nivel 0 pasa de 30 rondas. Propuesta: que dependa de la Esquiva del defensor contra la Precisión del atacante. Ya no hace falta código: cualquier DM puede cambiarla en Catálogo → Reglas («esquiva» y «esquivaMeta») y restaurar la original.
 - [x] **Carteles que no cuadraban:** la Ruleta Especial, la Bolsa / Mochila Olvidada, la Mochila Dorada, la Caja de Cartón y la Caja de Cobre se ajustaron a los porcentajes de su resumen, cambiando solo los números sobrantes (cada tabla dice cuáles en `lore/loot.json`; el 1 y el 100 no se tocaron en las ruletas de loot). El resumen de la Bolsa sumaba 102 %: Vacío quedó en 38 %. Falta actualizar los carteles para que muestren la misma lista.
 - [ ] **Caja de Cartón:** el cartel dice «1–10 monedas de cobre (1d20)»; se usa 1d10.
 - [ ] **Ruletas de loot por definir:** qué criatura es cada Mimic (hoy: Archivoro en el archivero, Cartomimic en el resto; el Mimic de Cobre +3 niveles y el Dorado +5), la tabla de la Caja de Oficina de Plata, los efectos de Maldición y Bendición permanente, y si el coste se cobra aunque salga «Vacío».
@@ -42,13 +42,13 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 ## 3. Contenido y catálogo
 
-- [ ] Editar desde la página el catálogo: criaturas, objetos, recetas, fórmulas y reglas (hoy viven en `lore/maple.json`).
+- [x] Editar desde la página el catálogo: criaturas, objetos, recetas, contenedores, fórmulas y reglas (Catálogo; se guardan en la base de datos encima de `lore/`).
+- [ ] Editar desde la página las razas (`src/catalog.json`) y las 12 hojas importadas de Maple.
 - [ ] Recetas: solo hay una, y su ingrediente «Sustancia (veneno / combustible)» no existe como objeto.
 - [ ] Inventario incompleto en algunas hojas: «Objetos: x15… (los nombres no vienen en el texto exportado)».
 - [ ] Más niveles del mundo (hay arte hasta el 62); las descripciones de los 6 actuales son provisionales.
 - [ ] Facciones (Alianza de Criaturas y otras) y su efecto en el juego.
 - [ ] Catálogo con más objetos por rareza: hoy no hay consumibles comunes ni excepcionales, ni armas excepcionales, así que esos premios salen «por definir».
-- [ ] Editar las tablas de loot desde la página (hoy viven en `lore/loot.json`).
 - [ ] Tienda o comercio entre jugadores.
 
 ## 4. Narración y mesa

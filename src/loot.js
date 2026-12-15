@@ -12,8 +12,9 @@ const EXPLOSION = { pct: 0.2, radius: 3 };
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function loadLoot(file) {
-  const list = JSON.parse(fs.readFileSync(file, "utf8"));
+export const readLoot = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+export const loadLoot = (file) => buildLoot(readLoot(file));
+export function buildLoot(list) {
   return new Map(list.map((t) => {
     const entries = t.entries.map((e) => ({ ...e, effect: effectOf(e.premio, list) }));
     const groups = new Map();

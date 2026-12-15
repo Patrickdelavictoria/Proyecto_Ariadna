@@ -143,3 +143,24 @@ label.inline[hidden]{display:none!important}
 .npc .chip,.npc>div>.chip{display:inline-block;margin:4px 8px 4px 0;padding:2px 10px;border-radius:99px;background:#2b2418;border:1px solid #6a5a2f;color:#f3cf64;font-size:13px}
 .npcImg{cursor:zoom-in}
 #book .npc[hidden]{display:none!important}
+/* Editor del catálogo (public/editor.js) */
+dialog.editor{width:min(880px,96vw);max-height:92vh;overflow:auto;background:#15161a;color:inherit;border:1px solid var(--l);border-radius:12px;padding:20px 22px}
+dialog.editor::backdrop{background:#000a}
+.edgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 14px;margin:8px 0}
+.edgrid label,.editor label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.editor label.inline{flex-direction:row;align-items:center;gap:8px}
+.editor label.wide{grid-column:1/-1}
+.editor input,.editor select,.editor textarea{width:100%;box-sizing:border-box}
+.editor textarea{min-height:52px}
+.edsec{border:1px solid var(--l);border-radius:10px;padding:8px 14px;margin:10px 0}
+.edsec>summary{cursor:pointer;font-weight:600;padding:4px 0}
+.edrow{border-top:1px dashed var(--l);padding:10px 0}
+.edinline{align-items:flex-end;gap:10px;flex-wrap:wrap}
+.edinline label{flex:1;min-width:120px}
+.edimg{align-items:center;gap:14px}
+.edimg img,.edimg .noimg{width:72px;height:72px;object-fit:cover;border-radius:8px}
+.edfoot{position:sticky;bottom:-20px;background:#15161a;padding:12px 0 4px;border-top:1px solid var(--l)}
+.edchip{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;border:1px solid #6a5a2f;color:var(--y);font-size:12px;vertical-align:middle}
+#book code{white-space:pre-wrap;word-break:break-word}
+#edState{flex-basis:100%}#edState:empty{display:none}
+.gear.rule{display:block}.gear.rule small{display:block;margin-bottom:4px}

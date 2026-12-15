@@ -143,6 +143,17 @@ Se dibujan en el navegador con canvas, sin librerías externas (`public/stage.js
   - Resultados: monedas (cobre, plata = 100 C, oro = 10 000 C), objetos del catálogo de la categoría y rareza indicadas (si no hay ninguno, un objeto «por definir» para el DM), mimic (el contenedor se vuelve un enemigo en el mapa), explosión (20 % de la vida máxima a quienes estén a 3 casillas), máquina descompuesta (una semana), maldición o bendición (marca para el DM) y evolución a otro contenedor.
   - Los de una sola apertura quedan «abiertos»; la máquina expendedora se puede usar varias veces.
 
+## Catálogo editable (para los DM)
+
+En **Catálogo** cualquier DM crea, edita y borra **objetos, criaturas, recetas, contenedores de botín y reglas** sin tocar código (`src/content.js`, `public/editor.js`).
+
+- Lo original sigue en `lore/`. Los cambios se guardan en la tabla `content` de la base de datos, encima de lo original: «Restaurar original» deshace cualquier cambio y un original borrado solo se oculta. Por eso **la copia de seguridad de `data/` guarda también el catálogo editado**.
+- Todo se valida en el servidor: fórmulas de daño, bonos, efectos y pasivas (formato de `docs/EFECTOS.md`), tablas del d100 completas (del 1 al 100, sin huecos ni repetidos) y reglas (cada fórmula se prueba y avisa si usa una variable que no existe).
+- No se puede borrar un objeto que alguien tiene, ni una criatura o un contenedor que está en un mapa.
+- Si dos DM editan lo mismo a la vez, el segundo recibe un aviso en vez de pisar los cambios.
+- **Con ayuda de una IA:** en «Avanzado (JSON)» el DM copia las instrucciones, se las pasa a ChatGPT o Claude con la ficha o el cartel, pega el JSON que le devuelve y revisa el formulario antes de guardar. Ahí también se editan efectos y pasivas.
+- Los objetos con efecto programado (caramelos, cartas, dados) se pueden editar, pero su efecto se conserva.
+
 ## Gachas y dados
 
 - **Gachas** (`src/gachas.js`): ruletas de premios con su dado (d100 por defecto) y una tabla número → premio. Cada tirada gasta un vale de ese gacha; el DM entrega los vales desde la ficha del jugador. Los jugadores ven las probabilidades calculadas a partir de la tabla y el cartel del gacha.
@@ -177,6 +188,8 @@ src/gachas.js      Gachas y bandeja de dados
 src/maps.js        Mapas de exploración y niebla
 src/loot.js        Contenedores de loot del mapa
 src/npcs.js        NPCs y relación con cada jugador
+src/content.js     Catálogo editable por los DM (validación y capa sobre lore/)
+src/prompts.js     Instrucciones para convertir fichas en JSON con una IA
 src/catalog.json   Catálogo de razas
 lore/              Lore del grupo importado del proyecto de Maple
 media/             Logo (estandarte), niveles iniciales y gachas

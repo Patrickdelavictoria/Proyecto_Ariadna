@@ -8,7 +8,9 @@ import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice } from "./gachas.js";
 import { readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens } from "./maps.js";
-import { loadLoot, lootSummary, openContainer } from "./loot.js";
+import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
+import { effective, contentAction, editState, tableText, SLOT_TYPES, RAREZAS, RANGOS, RULE_HELP } from "./content.js";
+import { ITEM_PROMPT, CREATURE_PROMPT, RECIPE_PROMPT, LOOT_PROMPT } from "./prompts.js";
 import { listNpcs, npcAction, ensureNpcs, npcImage, RELATIONS } from "./npcs.js";
 import { MAX_IMAGE_BYTES, imageStore, allPlaces, findPlace, publicPlace, placeAdmin } from "./places.js";
 
@@ -23,6 +25,9 @@ let adminEmail = "";
 let images;
 let lore;
 let lootTypes;
+let baseLore;
+let baseLoot;
+let contentEntry;
 
 const mimeTypes = { ".html": "text/html;charset=utf-8", ".css": "text/css;charset=utf-8", ".js": "text/javascript;charset=utf-8" };
 
@@ -38,8 +43,9 @@ function loadAssets(dir) {
 export function createApp({ DB, env, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json") }) {
   adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   assets = loadAssets(assetsDir);
-  lore = loadLore(loreFile, catalog);
-  lootTypes = loadLoot(lootFile);
+  lore = baseLore = loadLore(loreFile, catalog);
+  baseLoot = readLoot(lootFile);
+  lootTypes = buildLoot(baseLoot);
   images = imageStore({ mediaDir, uploadsDir: uploadsDir || path.join(here, "..", "data", "niveles") });
   const context = { waitUntil: (promise) => void Promise.resolve(promise).catch(() => {}) };
   return { fetch: (req) => handle(req, { ...env, DB }, context) };
@@ -433,12 +439,24 @@ async function owner(email) {
 
 // Catálogo para dirección: razas, objetos, criaturas y recetas (resúmenes; se envía solo si cambió).
 function dmCatalog(version) {
+  const mark = (type, key, inBase) => editState(contentEntry, type, String(key), inBase);
   return {
     version, races: catalog.races,
-    items: [...lore.items.values()].map(publicItem),
-    creatures: [...lore.creatures.values()].map((c) => ({ id: c.id, nombre: c.nombre, apodo: c.apodo, img: c.img, nivel: c.nivel, tipo: c.tipo, clasificacion: c.clasificacion, peligrosidad: c.peligrosidad, descripcion: c.descripcion, stats: c.stats, habilidades: c.habilidades.map((h) => h.name), loot: c.loot, resistencias: c.resistencias, debilidades: c.debilidades, inmunidades: c.inmunidades, comportamiento: c.comportamiento })),
-    recipes: [...lore.recipes.values()]
+    items: [...lore.items.values()].map((i) => ({ ...publicItem(i), edit: mark("item", i.id, baseLore.items.has(i.id)) })),
+    creatures: [...lore.creatures.values()].map((c) => ({ id: c.id, nombre: c.nombre, apodo: c.apodo, img: c.img, nivel: c.nivel, tipo: c.tipo, clasificacion: c.clasificacion, peligrosidad: c.peligrosidad, descripcion: c.descripcion, stats: c.stats, habilidades: c.habilidades.map((h) => h.name), loot: c.loot, resistencias: c.resistencias, debilidades: c.debilidades, inmunidades: c.inmunidades, comportamiento: c.comportamiento, edit: mark("creature", c.id, baseLore.creatures.has(c.id)) })),
+    recipes: [...lore.recipes.values()].map((r) => ({ ...r, edit: mark("recipe", r.id, baseLore.recipes.has(r.id)) })),
+    loot: [...lootTypes.values()].map(({ key, name, apparition, description, cost, once, mimic, mimicBonus, note, entries, summary }) => ({ key, name, apparition, description, cost, once, mimic, mimicBonus: mimicBonus || 0, note: note || "", table: tableText(entries), summary, edit: mark("loot", key, baseLoot.some((t) => t.key === key)) })),
+    rules: { formulas: lore.formulas, rules: lore.rules, help: RULE_HELP, edit: mark("rules", "rules", true) },
+    options: { slots: SLOT_TYPES, rarezas: RAREZAS, rangos: RANGOS, prompts: { item: ITEM_PROMPT, creature: CREATURE_PROMPT, recipe: RECIPE_PROMPT, loot: LOOT_PROMPT } }
   };
+}
+
+// Objeto, criatura, receta o reglas completos para abrirlos en el editor.
+function contentData(type, key) {
+  if (type === "item") return lore.items.get(/^\d+$/.test(key) ? Number(key) : key) || null;
+  if (type === "creature") return lore.creatures.get(Number(key)) || null;
+  if (type === "recipe") return lore.recipes.get(Number(key)) || null;
+  return null;
 }
 
 async function templateList(sql) {
@@ -485,7 +503,7 @@ async function placeImage(DB, email, id) {
 async function uploadImage(req, DB, email, origin) {
   if (req.method !== "POST" || req.headers.get("x-mesa") !== "1" || req.headers.get("origin") && req.headers.get("origin") !== origin) return fail("Solicitud inválida", 403);
   const seat = (await DB.prepare("SELECT seat FROM seats WHERE email=?").bind(email).first())?.seat;
-  if (!(seat > 18)) return fail("Solo los DM pueden subir imágenes de niveles.", 403);
+  if (!(seat > 18)) return fail("Solo los DM pueden subir imágenes.", 403);
   const bytes = await req.arrayBuffer();
   if (!bytes.byteLength || bytes.byteLength > MAX_IMAGE_BYTES) return fail("La imagen debe pesar menos de 4 MB.", 413);
   const name = images.save(bytes);
@@ -529,6 +547,9 @@ async function handle(req, env, ctx) {
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Datos inválidos");
   const admin = await owner(email), sql = (q, ...args) => DB.prepare(q).bind(...args);
+  contentEntry = await effective(DB, baseLore, baseLoot);
+  lore = contentEntry.lore;
+  lootTypes = contentEntry.lootTypes;
   await ensureGachas(DB, sql, gachasFile);
   await ensureNpcs(DB, sql, npcsFile);
   if (["invite", "revoke"].includes(b.kind)) return admin ? invitationAdmin(DB, b, url.origin) : fail("Solo administración puede gestionar enlaces.", 403);
@@ -570,6 +591,24 @@ async function handle(req, env, ctx) {
       if (!error.status) throw error;
       return fail(error.message, error.status);
     }
+  } else if (b.kind === "content") {
+    if (b.op === "get") {
+      if (!dm) return fail("Solo los DM editan el catálogo.", 403);
+      const data = contentData(b.type, String(b.id ?? ""));
+      return data ? json({ data }) : fail("Eso ya no existe.", 404);
+    }
+    let saved;
+    try {
+      saved = await contentAction(sql, { dm, seat, b, base: baseLore, baseLoot, entry: contentEntry, images });
+    } catch (error) {
+      if (!error.status) throw error;
+      return fail(error.message, error.status);
+    }
+    contentEntry = await effective(DB, baseLore, baseLoot);
+    lore = contentEntry.lore;
+    lootTypes = contentEntry.lootTypes;
+    b.catalogVersion = undefined;
+    b.saved = saved;
   } else if (b.kind === "npc") {
     try {
       await npcAction(sql, { dm, group, b, images });
@@ -642,7 +681,7 @@ async function handle(req, env, ctx) {
   }
   const places = dm ? await allPlaces(sql) : void 0;
   const place = dm ? void 0 : publicPlace(await findPlace(sql, sheets[seat].place)) || null;
-  const version = catalog.version + "/" + lore.source + "/" + lore.items.size + "/fichas2";
+  const version = catalog.version + "/" + lore.source + "/" + contentEntry.key + "/fichas3";
   const library = dm ? (b.catalogVersion === version ? void 0 : dmCatalog(version)) : { races: catalog.races.filter((r) => sheets[seat].offer.includes(r.id) || sheets[seat].raza === r.name).map(({ id, name, bonus }) => ({ id, name, bonus })) };
   const templates = dm ? await templateList(sql) : void 0;
   const fights = await fightsFor(sql, { seat, dm, group, lore });
@@ -653,5 +692,5 @@ async function handle(req, env, ctx) {
   const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes }) : null;
   const npcs = await listNpcs(sql, { dm, seat, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
-  return json({ sheets, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  return json({ saved: b.saved, sheets, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }
