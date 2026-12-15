@@ -6,15 +6,16 @@ function dieSvg(sides,text,extra=''){
  return `<svg viewBox="0 0 100 100" class="die ${extra}"><polygon points="${pts}" class="face"/>${sides===20||sides===100?'<path d="M7,27 L50,40 L93,27 M50,40 L50,97 M7,73 L50,40 L93,73" class="edge"/>':''}<text x="50" y="${sides===4?64:56}" class="num">${text}</text></svg>`
 }
 // Muestra un dado girando y cae en el resultado. caption: HTML con el premio o el desglose.
-function animateRoll({sides=20,total,caption='',title='',hold=false}){
+function animateRoll({sides=20,total,caption='',title='',hold=false,onLand=null}){
  return new Promise(done=>{
+ sfx('dado')
  let fx=$('diceFx')
  if(!fx){fx=document.createElement('div');fx.id='diceFx';document.body.append(fx)}
  fx.innerHTML=`<div class="fxBox"><small>${esc(title)}</small><div class="fxDie spinning">${dieSvg(sides,'?')}</div><div class="fxCaption"></div><button class="fxClose" hidden>Cerrar</button></div>`
  fx.hidden=false
  const num=fx.querySelector('.num'),box=fx.querySelector('.fxDie'),close=()=>{fx.hidden=true;done()}
  let k=0
- const timer=setInterval(()=>{num.textContent=1+Math.floor(Math.random()*sides);if(++k>16){clearInterval(timer);num.textContent=total;box.classList.remove('spinning');box.classList.add('landed');fx.querySelector('.fxCaption').innerHTML=caption;const b=fx.querySelector('.fxClose');b.hidden=false;b.onclick=close;if(!hold)setTimeout(()=>{if(!fx.hidden)close()},2600)}},65)
+ const timer=setInterval(()=>{num.textContent=1+Math.floor(Math.random()*sides);if(++k>16){clearInterval(timer);num.textContent=total;sfx('dadoCae');if(onLand)onLand();else if(sides===20&&total===20)sfx('critico');else if(sides===20&&total===1)sfx('pifia');box.classList.remove('spinning');box.classList.add('landed');fx.querySelector('.fxCaption').innerHTML=caption;const b=fx.querySelector('.fxClose');b.hidden=false;b.onclick=close;if(!hold)setTimeout(()=>{if(!fx.hidden)close()},2600)}},65)
  fx.onclick=e=>{if(e.target===fx&&!box.classList.contains('spinning'))close()}
  })
 }
@@ -62,7 +63,7 @@ function receiveDice(list){
  if(diceSeen&&fresh.length){
  const d=fresh[0],toast=document.createElement('div');toast.className='toast'
  toast.innerHTML=dieSvg(20,d.total,'mini')+'<span><b>'+esc(nameOf(d.seat))+'</b> · '+esc(d.label||'Tirada')+'<br>'+esc(d.expr)+' = <b>'+d.total+'</b></span>'
- document.body.append(toast);setTimeout(()=>toast.remove(),5000)
+ document.body.append(toast);setTimeout(()=>toast.remove(),5000);sfx('aviso')
  }
  diceSeen=Math.max(diceSeen,...list.map(d=>d.id),0)
  drawDiceHistory()

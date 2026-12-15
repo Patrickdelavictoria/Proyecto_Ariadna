@@ -24,11 +24,13 @@ function gachaView(g,s){
  <section>${g.banner?'<article class="banner"><img alt="Cartel del gacha" src="'+(g.banner.startsWith('up-')?'/banner/'+g.banner:g.banner)+'" onclick="window.open(this.src)"><p class="muted small">El cartel es ilustrativo: las probabilidades válidas son las de la tabla.</p></article>':''}</section></div>`
 }
 const compactNumbers=ns=>{const out=[];let a=ns[0],b=ns[0];for(const n of ns.slice(1).concat([null])){if(n===b+1){b=n;continue}out.push(a===b?a:a+'–'+b);a=b=n}return out.join(', ')}
+// Rareza del premio que salió (para el sonido): la de su fila en la tabla de probabilidades.
+const gachaRareza=(g,last)=>g.summary.find(x=>x.numbers.includes(last.roll))?.rareza||'Común'
 async function pullGacha(id){
  const s=sheets[seat],g=gachas.find(x=>x.id===id),before=s.lastGacha?.at
  gachaKey='';await sync({kind:'sheet',player:seat,rev:s.rev,op:'gacha',gacha:id})
  const last=sheets[seat].lastGacha
- if(last&&last.at!==before)await animateRoll({sides:g.die===100?100:20,total:last.roll,title:g.name+' · d'+g.die,hold:true,caption:'<div class="prizeReveal">'+prizeIcon(last.img,last.hue)+'<b>'+esc(last.nombre)+' ×'+last.cant+'</b>'+(last.cantRoll?'<span class="muted">'+esc(last.cantRoll)+'</span>':'')+'</div>'})
+ if(last&&last.at!==before)await animateRoll({onLand:()=>sfx('premio',gachaRareza(g,last)),sides:g.die===100?100:20,total:last.roll,title:g.name+' · d'+g.die,hold:true,caption:'<div class="prizeReveal">'+prizeIcon(last.img,last.hue)+'<b>'+esc(last.nombre)+' ×'+last.cant+'</b>'+(last.cantRoll?'<span class="muted">'+esc(last.cantRoll)+'</span>':'')+'</div>'})
  gachaKey='';openGachas()
 }
 async function rerollGacha(id){
@@ -36,7 +38,7 @@ async function rerollGacha(id){
  const g=gachas.find(x=>x.id===id),before=sheets[seat].lastGacha?.at
  gachaKey='';await sync({kind:'sheet',player:seat,rev:sheets[seat].rev,op:'reroll',gacha:id})
  const last=sheets[seat].lastGacha
- if(last&&last.at!==before)await animateRoll({sides:g.die===100?100:20,total:last.roll,title:'Segunda jugada · '+g.name,hold:true,caption:'<div class="prizeReveal">'+prizeIcon(last.img,last.hue)+'<b>'+esc(last.nombre)+' ×'+last.cant+'</b></div>'})
+ if(last&&last.at!==before)await animateRoll({onLand:()=>sfx('premio',gachaRareza(g,last)),sides:g.die===100?100:20,total:last.roll,title:'Segunda jugada · '+g.name,hold:true,caption:'<div class="prizeReveal">'+prizeIcon(last.img,last.hue)+'<b>'+esc(last.nombre)+' ×'+last.cant+'</b></div>'})
  gachaKey='';openGachas()
 }
 function gachaAdminView(g){

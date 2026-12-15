@@ -8,8 +8,9 @@ import { compile, evaluate } from "./formula.js";
 import { STATS, SLOTS, uid } from "./rules.js";
 import { buildLoot } from "./loot.js";
 import { cleanPiece, cleanSprite, PIECE_ID } from "./chibi.js";
+import { cleanSound } from "./sound.js";
 
-export const TYPES = ["item", "creature", "recipe", "loot", "rules", "piece"];
+export const TYPES = ["item", "creature", "recipe", "loot", "rules", "piece", "sound"];
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 
 // ---------- utilidades de limpieza ----------
@@ -257,6 +258,7 @@ export function overlay(base, baseLoot, rows) {
   for (const r of rows) {
     const data = r.data == null ? null : JSON.parse(r.data);
     if (r.type === "rules") { if (data) Object.assign(lore, { formulas: data.formulas, rules: data.rules }); continue; }
+    if (r.type === "sound") { lore.sound = data; continue; }
     if (r.type === "loot") { if (data) loot.set(r.key, data); else loot.delete(r.key); continue; }
     const m = maps[r.type];
     if (!m) continue;
@@ -300,7 +302,7 @@ async function mapTokens(sql, test) {
 }
 
 // Operación del DM: save (crear o editar), delete (ocultar) o restore (volver al original).
-export async function contentAction(sql, { dm, seat, b, base, baseLoot, entry, images }) {
+export async function contentAction(sql, { dm, seat, b, base, baseLoot, entry, images, audio, placeIds }) {
   if (!dm) fail("Solo los DM editan el catálogo.", 403);
   const type = b.type;
   if (!TYPES.includes(type)) fail("Tipo de contenido desconocido.");
@@ -309,20 +311,20 @@ export async function contentAction(sql, { dm, seat, b, base, baseLoot, entry, i
   const maps = { item: lore.items, creature: lore.creatures, recipe: lore.recipes, piece: lore.chibi?.pieces || new Map() };
   const baseMaps = { item: base.items, creature: base.creatures, recipe: base.recipes, piece: base.chibi?.pieces || new Map() };
   const kf = (k) => (type === "piece" ? k : idFromKey(k));
-  const key = type === "rules" ? "rules" : type === "loot" ? str(b.key, 40) : String(b.id ?? "");
+  const key = type === "rules" ? "rules" : type === "sound" ? "config" : type === "loot" ? str(b.key, 40) : String(b.id ?? "");
   const row = key ? await sql("SELECT updated FROM content WHERE type=? AND key=?", type, key).first() : null;
   const checkRev = () => { if (b.updated !== undefined && (row?.updated ?? 0) !== b.updated) fail("Otro DM cambió esto mientras lo editabas. Vuelve a abrirlo.", 409); };
   const write = (k, data) => sql("INSERT INTO content(type,key,data,updated,by) VALUES(?,?,?,?,?) ON CONFLICT(type,key) DO UPDATE SET data=excluded.data,updated=excluded.updated,by=excluded.by", type, k, data == null ? null : JSON.stringify(data), Math.max(now, (row?.updated ?? 0) + 1), seat).run();
 
   if (b.op === "restore") {
     checkRev();
-    const exists = type === "rules" ? true : type === "loot" ? baseLoot.some((t) => t.key === key) : baseMaps[type].has(kf(key));
+    const exists = type === "rules" || type === "sound" ? true : type === "loot" ? baseLoot.some((t) => t.key === key) : baseMaps[type].has(kf(key));
     if (!exists) fail("Esto lo creó un DM: no hay original al que volver. Puedes borrarlo.");
     await sql("DELETE FROM content WHERE type=? AND key=?", type, key).run();
     return;
   }
   if (b.op === "delete") {
-    if (type === "rules") fail("Las reglas no se borran; puedes restaurar las originales.");
+    if (type === "rules" || type === "sound") fail("Esto no se borra; puedes restaurar lo original.");
     checkRev();
     if (type === "loot") {
       if (!lootTypes.has(key)) fail("Ese contenedor ya no existe.", 404);
@@ -355,6 +357,11 @@ export async function contentAction(sql, { dm, seat, b, base, baseLoot, entry, i
   if (type === "rules") {
     checkRev();
     await write("rules", cleanRules(data, lore));
+    return;
+  }
+  if (type === "sound") {
+    checkRev();
+    await write("config", cleanSound(data, audio, placeIds));
     return;
   }
   if (type === "loot") {

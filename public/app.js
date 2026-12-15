@@ -80,6 +80,7 @@ async function sync(body={kind:'state'}){
  $('presence').textContent=director?assigned.filter(online).length+' de '+assigned.length+' jugadores en línea':'Tu director · '+nameOf(myDM)+(online(myDM)?' · En línea':roster.some(x=>x.seat===myDM)?' · Desconectado':' · Plaza libre')
  library=s.catalog||library
  ensureKit(s.chibi)
+ soundButton()
  templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=s.map||null;lootTypes=s.loot||lootTypes;npcs=s.npcs||[];relations=s.relations||relations;if(director&&worldMap)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
  sheets=s.sheets
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
@@ -92,6 +93,7 @@ async function sync(body={kind:'state'}){
  $('tabs').hidden=false
  health=s.health
  showBook()
+ updateSound(s)
  const next=JSON.stringify([seat,roster.map(x=>[x.seat,x.username]),s.turns,s.health,Object.entries(sheets).map(([k,x])=>[k,x.rev,x.director]),fights.map(f=>[f.id,f.status])])
  if(signature===next)return
  const focused=document.activeElement,fields=[...$('view').querySelectorAll('textarea,input')].map(el=>[el.id,el.value])

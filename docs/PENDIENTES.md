@@ -68,3 +68,4 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] Enviar solo las fichas que cambiaron (hoy se envían completas en cada consulta).
 - [ ] Pasar `desarrollo` a `main` cuando el grupo lo apruebe.
 - [ ] **Permiso del grupo:** el repositorio es público y ahora incluye las hojas, el arte y el lore del grupo de Maple. Pedir permiso a Maple y a la DM, o hacer el repositorio privado.
+- [ ] Subir las pistas de audio definitivas (pelea, jefe, gachas, victoria y ambiente de cada nivel) en Catálogo → Sonido, o quedarse con la música generada.

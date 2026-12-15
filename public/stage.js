@@ -59,7 +59,7 @@ class MapScene extends Stage{
  for(const t of data.tokens){
  const p=this.pos[t.id]
  if(!p)this.pos[t.id]={x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0}
- else if(p.tx!==t.x||p.ty!==t.y){const cur=this.at(p,now);{const dx=t.x-p.tx,dy=t.y-p.ty;p.dir=Math.abs(dx)>=Math.abs(dy)?(dx<0?'izquierda':'derecha'):(dy<0?'arriba':'abajo')}Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now})}
+ else if(p.tx!==t.x||p.ty!==t.y){const cur=this.at(p,now);{const dx=t.x-p.tx,dy=t.y-p.ty;p.dir=Math.abs(dx)>=Math.abs(dy)?(dx<0?'izquierda':'derecha'):(dy<0?'arriba':'abajo')}Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now});if(t.kind==='player'){sfx('paso');setTimeout(()=>sfx('paso'),170)}}
  }
  this.data=data;this.dm=dm;this.bg=bg
  if(!dm&&!this.sel)this.sel=data.tokens.find(t=>t.mine)?.id||null
@@ -236,6 +236,7 @@ class BattleScene extends Stage{
  else this.text('Ronda '+this.f.round,W/2,22,{size:15,color:'#f3cf64',weight:'bold'})
  }
  start(e,now){
+ sfx({attack:e.magic?'magia':null,hit:e.crit?'golpeCritico':'golpe',miss:'falla',dodge:'esquiva',heal:'cura',cast:'magia',summon:'invoca',fall:'cae',flee:'huye',rescue:'rescate'}[e.type])
  const dur={attack:420,hit:380,dodge:420,miss:300,heal:520,fall:420,cast:420,summon:420,flee:350,rescue:500}[e.type]||300
  this.anim={e,t0:now,dur}
  const add=(text,color,size=18)=>this.floats.push({to:e.to,text,color,size,t0:now+(e.type==='attack'?0:0)})

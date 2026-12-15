@@ -162,6 +162,12 @@ En **Catálogo** cualquier DM crea, edita y borra **objetos, criaturas, recetas,
 - **Jefes**: una criatura puede tener tiras de animación en pixel art (Catálogo → Bestiario → «Animación dibujada»). Las demás siguen con su imagen.
 - Guía para dibujar y plantillas de Clip Studio: `docs/CHIBI.md` y `python3 scripts/chibi-plantillas.py CARPETA`.
 
+## Sonido
+
+- **Sin archivos de audio en el repositorio**: los efectos (dados, gachas según la rareza del premio, golpes, críticos, esquivas, curas, magia, caídas, pasos, cofres, monedas, mimics, explosiones, subida de nivel, victoria y derrota) y la música de respaldo (ambiente de cada nivel, pelea, jefe y gachas, en estilo chiptune) se generan en el navegador con Web Audio (`public/sound.js`).
+- **Pistas propias**: en Catálogo → Sonido el DM sube pistas (MP3, OGG, WAV, M4A, WEBM o FLAC; hasta 20 MB) para la pelea, la pelea contra un jefe (una criatura con animación dibujada), las gachas, la victoria, el ambiente por defecto y el ambiente de cada nivel. Se guardan junto a la base de datos en `data/sonidos/` (fuera de Git) y solo se sirven con sesión (`/sonido/...`, con rangos). Los jugadores solo reciben la pista de su nivel.
+- Cada usuario controla su volumen (general, música y efectos) con el botón 🔊; se guarda en su navegador. El navegador solo deja sonar audio después del primer clic.
+
 ## Gachas y dados
 
 - **Gachas** (`src/gachas.js`): ruletas de premios con su dado (d100 por defecto) y una tabla número → premio. Cada tirada gasta un vale de ese gacha; el DM entrega los vales desde la ficha del jugador. Los jugadores ven las probabilidades calculadas a partir de la tabla y el cartel del gacha.
@@ -198,6 +204,7 @@ src/loot.js        Contenedores de loot del mapa
 src/npcs.js        NPCs y relación con cada jugador
 src/content.js     Catálogo editable por los DM (validación y capa sobre lore/)
 src/prompts.js     Instrucciones para convertir fichas en JSON con una IA
+src/sound.js       Pistas de audio subidas por los DM y configuración de sonido
 src/chibi.js       Chibis en pixel art por piezas, avatar de cada ficha y animaciones de jefes
 src/catalog.json   Catálogo de razas
 lore/              Lore del grupo importado del proyecto de Maple

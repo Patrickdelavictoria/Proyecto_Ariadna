@@ -33,7 +33,7 @@ async function setup() {
   await DB.prepare("INSERT INTO seats(seat,email) VALUES(1,'discord:2')").run();
   const p1 = await login("discord:2", "2");
   const cat = async () => (await api(dm, { kind: "state" })).data.catalog;
-  return { api, dm, p1, cat };
+  return { api, dm, p1, cat, app };
 }
 
 test("catálogo: el DM crea, edita, borra y restaura objetos; el jugador no puede", async () => {
@@ -129,4 +129,41 @@ test("catálogo: criaturas, recetas, contenedores y reglas", async () => {
 test("catálogo: la tabla del d100 se lee y se vuelve a escribir igual", () => {
   const t = "1: Mimic\n2-40: Nada\n41-100: Consumible Común (1)";
   assert.equal(tableText(parseTable(t)), t);
+});
+
+test("sonido: el DM sube pistas y las asigna; los jugadores solo reciben la de su nivel", async () => {
+  const { api, dm, p1, app } = await setup();
+  const mesa = origin;
+  // Una cabecera de MP3 mínima basta para reconocer el formato.
+  const mp3 = new Uint8Array([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0, ...new Array(200).fill(0)]);
+  const up = async (cookie, body) => {
+    const res = await app.fetch(new Request(mesa + "/api/audio", { method: "POST", headers: { "Content-Type": "audio/mpeg", "X-Mesa": "1", Origin: mesa, Cookie: cookie }, body }));
+    return { status: res.status, data: await res.json() };
+  };
+  assert.equal((await up(p1, mp3)).status, 403);
+  assert.equal((await up(dm, new Uint8Array([1, 2, 3, 4]))).status, 400);
+  const ok = await up(dm, mp3);
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  const file = ok.data.audio;
+  assert.match(file, /^snd-[0-9a-f]{24}\.mp3$/);
+  // Se sirve con rangos y solo con sesión.
+  const part = await app.fetch(new Request(mesa + "/sonido/" + file, { headers: { Cookie: p1, Range: "bytes=0-9" } }));
+  assert.equal(part.status, 206);
+  assert.equal((await part.arrayBuffer()).byteLength, 10);
+  const anon = await app.fetch(new Request(mesa + "/sonido/" + file));
+  assert.ok(!(anon.headers.get("content-type") || "").startsWith("audio/"), "sin sesión no se entrega el audio");
+
+  const state = (await api(dm, { kind: "state" })).data;
+  const place = state.places[0].id, other = state.places[1].id;
+  assert.match((await api(dm, { kind: "content", op: "save", type: "sound", data: { pistas: { pelea: "snd-" + "0".repeat(24) + ".mp3" } } })).data.error, /no está disponible/);
+  const saved = await api(dm, { kind: "content", op: "save", type: "sound", data: { pistas: { pelea: file, gachas: "" }, niveles: { [place]: file, [other]: file, 999999: file }, nombres: { [file]: "Batalla.mp3" }, volumen: { [file]: 0.5 } } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  assert.equal(saved.data.sound.pistas.pelea.url, "/sonido/" + file);
+  assert.equal(saved.data.sound.pistas.pelea.vol, 0.5);
+  assert.deepEqual(Object.keys(saved.data.sound.config.niveles).sort(), [String(place), String(other)].sort());
+  // El jugador (sin nivel asignado) no recibe la lista de niveles ni la configuración.
+  const mine = (await api(p1, { kind: "state" })).data.sound;
+  assert.equal(mine.config, undefined);
+  assert.deepEqual(mine.niveles, {});
+  assert.equal(mine.pistas.pelea.url, "/sonido/" + file);
 });

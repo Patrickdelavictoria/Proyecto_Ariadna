@@ -55,7 +55,7 @@ const server = http.createServer(async (req, res) => {
       else if (value !== undefined) headers.set(name, value);
     }
     const hasBody = !["GET", "HEAD"].includes(req.method);
-    const request = new Request(url, { method: req.method, headers, body: hasBody ? await readBody(req, url.pathname === "/api/imagen" ? 4 * 1024 * 1024 + 1 : 1024 * 1024) : undefined });
+    const request = new Request(url, { method: req.method, headers, body: hasBody ? await readBody(req, url.pathname === "/api/imagen" ? 4 * 1024 * 1024 + 1 : url.pathname === "/api/audio" ? 20 * 1024 * 1024 + 1 : 1024 * 1024) : undefined });
     const response = (dev && (await dev.handle(request))) || (await app.fetch(request));
     const cookies = response.headers.getSetCookie();
     for (const [name, value] of response.headers) if (name !== "set-cookie") res.setHeader(name, value);

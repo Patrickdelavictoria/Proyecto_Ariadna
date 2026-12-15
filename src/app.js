@@ -9,6 +9,7 @@ import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice } from "./gachas.js";
 import { readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens } from "./maps.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
+import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
 import { loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./chibi.js";
 import { effective, contentAction, editState, tableText, SLOT_TYPES, RAREZAS, RANGOS, RULE_HELP } from "./content.js";
 import { ITEM_PROMPT, CREATURE_PROMPT, RECIPE_PROMPT, LOOT_PROMPT } from "./prompts.js";
@@ -24,6 +25,7 @@ const npcMedia = path.join(here, "..", "media", "npcs");
 let assets = {};
 let adminEmail = "";
 let images;
+let audio;
 let lore;
 let lootTypes;
 let baseLore;
@@ -49,6 +51,7 @@ export function createApp({ DB, env, assetsDir, mediaDir = path.join(here, "..",
   baseLoot = readLoot(lootFile);
   lootTypes = buildLoot(baseLoot);
   images = imageStore({ mediaDir, uploadsDir: uploadsDir || path.join(here, "..", "data", "niveles") });
+  audio = audioStore(path.join(path.dirname(uploadsDir || path.join(here, "..", "data", "niveles")), "sonidos"));
   const context = { waitUntil: (promise) => void Promise.resolve(promise).catch(() => {}) };
   return { fetch: (req) => handle(req, { ...env, DB }, context) };
 }
@@ -529,6 +532,16 @@ async function uploadImage(req, DB, email, origin) {
   return name ? json({ image: name }) : fail("Formato no admitido. Usa WebP, PNG o JPG.");
 }
 
+async function uploadAudio(req, DB, email, origin) {
+  if (req.method !== "POST" || req.headers.get("x-mesa") !== "1" || req.headers.get("origin") && req.headers.get("origin") !== origin) return fail("Solicitud inválida", 403);
+  const seat = (await DB.prepare("SELECT seat FROM seats WHERE email=?").bind(email).first())?.seat;
+  if (!(seat > 18)) return fail("Solo los DM pueden subir pistas de audio.", 403);
+  const bytes = await req.arrayBuffer();
+  if (!bytes.byteLength || bytes.byteLength > MAX_AUDIO_BYTES) return fail("La pista debe pesar menos de 20 MB.", 413);
+  const name = audio.save(bytes);
+  return name ? json({ audio: name }) : fail("Formato no admitido. Usa MP3, OGG, WAV, M4A, WEBM o FLAC.");
+}
+
 // Recursos públicos (logo, favicon, íconos y carteles de gachas): se ven también en la pantalla de acceso.
 const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp)|vistas\/[a-z0-9-]+\.(?:png|webp))$/;
 function media(p) {
@@ -550,6 +563,8 @@ async function handle(req, env, ctx) {
   if (Object.hasOwn(assets, path)) return new Response(assets[path].body, { headers: { ...headers, "Content-Type": assets[path].type } });
   if (/^\/nivel\/\d{1,9}$/.test(path)) return placeImage(DB, email, Number(path.slice(7)));
   if (path === "/api/imagen") return uploadImage(req, DB, email, url.origin);
+  if (path === "/api/audio") return uploadAudio(req, DB, email, url.origin);
+  if (/^\/sonido\/snd-[0-9a-f]{24}\.(mp3|ogg|wav|m4a|webm|flac)$/.test(path)) return audio.response(path.slice(8), req.headers.get("range"), headers) || fail("Pista no disponible.", 404);
   if (path.startsWith("/lore/")) return loreImage(path.slice(6));
   if (/^\/npc\/\d{1,9}$/.test(path)) {
     const seatRow = await DB.prepare("SELECT seat FROM seats WHERE email=?").bind(email).first();
@@ -623,7 +638,7 @@ async function handle(req, env, ctx) {
     }
     let saved;
     try {
-      saved = await contentAction(sql, { dm, seat, b, base: baseLore, baseLoot, entry: contentEntry, images });
+      saved = await contentAction(sql, { dm, seat, b, base: baseLore, baseLoot, entry: contentEntry, images, audio, placeIds: new Set((await allPlaces(sql)).map((p) => p.id)) });
     } catch (error) {
       if (!error.status) throw error;
       return fail(error.message, error.status);
@@ -717,5 +732,5 @@ async function handle(req, env, ctx) {
   if (map) await dressTokens(sql, map, mapRow);
   const npcs = await listNpcs(sql, { dm, seat, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
-  return json({ saved: b.saved, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  return json({ saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }
