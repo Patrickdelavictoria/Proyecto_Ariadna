@@ -4,11 +4,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore } from "./rules.js";
+import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems } from "./rules.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice } from "./gachas.js";
 import { readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens } from "./maps.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
+import { loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./chibi.js";
 import { effective, contentAction, editState, tableText, SLOT_TYPES, RAREZAS, RANGOS, RULE_HELP } from "./content.js";
 import { ITEM_PROMPT, CREATURE_PROMPT, RECIPE_PROMPT, LOOT_PROMPT } from "./prompts.js";
 import { listNpcs, npcAction, ensureNpcs, npcImage, RELATIONS } from "./npcs.js";
@@ -40,10 +41,11 @@ function loadAssets(dir) {
   return loaded;
 }
 
-export function createApp({ DB, env, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json") }) {
+export function createApp({ DB, env, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json") }) {
   adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   assets = loadAssets(assetsDir);
   lore = baseLore = loadLore(loreFile, catalog);
+  baseLore.chibi = loadKit(kitFile);
   baseLoot = readLoot(lootFile);
   lootTypes = buildLoot(baseLoot);
   images = imageStore({ mediaDir, uploadsDir: uploadsDir || path.join(here, "..", "data", "niveles") });
@@ -447,8 +449,24 @@ function dmCatalog(version) {
     recipes: [...lore.recipes.values()].map((r) => ({ ...r, edit: mark("recipe", r.id, baseLore.recipes.has(r.id)) })),
     loot: [...lootTypes.values()].map(({ key, name, apparition, description, cost, once, mimic, mimicBonus, note, entries, summary }) => ({ key, name, apparition, description, cost, once, mimic, mimicBonus: mimicBonus || 0, note: note || "", table: tableText(entries), summary, edit: mark("loot", key, baseLoot.some((t) => t.key === key)) })),
     rules: { formulas: lore.formulas, rules: lore.rules, help: RULE_HELP, edit: mark("rules", "rules", true) },
-    options: { slots: SLOT_TYPES, rarezas: RAREZAS, rangos: RANGOS, prompts: { item: ITEM_PROMPT, creature: CREATURE_PROMPT, recipe: RECIPE_PROMPT, loot: LOOT_PROMPT } }
+    pieces: lore.chibi ? [...lore.chibi.pieces.values()].map((p) => ({ id: p.id, name: p.name, slot: p.slot, razas: p.razas || [], layers: p.layers.length, edit: mark("piece", p.id, baseLore.chibi.pieces.has(p.id)), usedBy: [...lore.items.values()].filter((i) => i.pieza === p.id).map((i) => i.nombre) })) : [],
+    options: { spriteAnims: SPRITE_ANIMS, slots: SLOT_TYPES, rarezas: RAREZAS, rangos: RANGOS, prompts: { item: ITEM_PROMPT, creature: CREATURE_PROMPT, recipe: RECIPE_PROMPT, loot: LOOT_PROMPT } }
   };
+}
+
+// Aspecto de las fichas del mapa: chibi de cada jugador y animación dibujada de las criaturas que la tengan.
+async function dressTokens(sql, map, mapRow) {
+  const seats = map.tokens.filter((t) => t.kind === "player" && Number.isInteger(t.seat)).map((t) => t.seat);
+  if (seats.length) {
+    const rows = (await sql("SELECT player,sheet FROM character_events e WHERE rev=(SELECT max(rev) FROM character_events WHERE player=e.player) AND player IN (" + seats.map(() => "?").join(",") + ")", ...seats).all()).results;
+    const bySeat = new Map(rows.map((r) => [r.player, JSON.parse(r.sheet)]));
+    for (const t of map.tokens) if (t.kind === "player") {
+      const sh = bySeat.get(t.seat);
+      t.look = sh ? lookOf(sh, lore, equippedItems(sh, lore)) : null;
+    }
+  }
+  const raw = new Map(mapRow.tokens.map((t) => [t.id, t]));
+  for (const t of map.tokens) if (t.kind === "enemy") t.sprite = spriteForClient(lore.creatures.get(raw.get(t.id)?.creature)?.sprite);
 }
 
 // Objeto, criatura, receta o reglas completos para abrirlos en el editor.
@@ -456,6 +474,7 @@ function contentData(type, key) {
   if (type === "item") return lore.items.get(/^\d+$/.test(key) ? Number(key) : key) || null;
   if (type === "creature") return lore.creatures.get(Number(key)) || null;
   if (type === "recipe") return lore.recipes.get(Number(key)) || null;
+  if (type === "piece") return lore.chibi?.pieces.get(key) || null;
   return null;
 }
 
@@ -511,7 +530,7 @@ async function uploadImage(req, DB, email, origin) {
 }
 
 // Recursos públicos (logo, favicon, íconos y carteles de gachas): se ven también en la pantalla de acceso.
-const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp)$/;
+const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp))$/;
 function media(p) {
   try {
     const body = fs.readFileSync(path.join(here, "..", p));
@@ -541,6 +560,11 @@ async function handle(req, env, ctx) {
   if (/^\/banner\/up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(path)) {
     const file = images.read(path.slice(8));
     return file ? new Response(file.body, { headers: { ...headers, "Content-Type": file.type, "Cache-Control": "private, max-age=86400" } }) : fail("Imagen no disponible.", 404);
+  }
+  if (path === "/chibi/kit") {
+    contentEntry = await effective(DB, baseLore, baseLoot);
+    lore = contentEntry.lore;
+    return json(lore.chibi ? kitForClient(lore.chibi) : null);
   }
   if (path != "/api") return fail("Ruta desconocida", 404);
   if (req.method !== "POST" || req.headers.get("x-mesa") !== "1" || req.headers.get("origin") && req.headers.get("origin") !== url.origin) return fail("Solicitud inválida", 403);
@@ -690,7 +714,8 @@ async function handle(req, env, ctx) {
   const mapPlace = dm ? (Number.isSafeInteger(b.mapPlace) ? b.mapPlace : group.map((p) => sheets[p]?.place).find(Boolean)) : sheets[seat]?.place;
   const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
   const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes }) : null;
+  if (map) await dressTokens(sql, map, mapRow);
   const npcs = await listNpcs(sql, { dm, seat, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
-  return json({ saved: b.saved, sheets, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  return json({ saved: b.saved, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }

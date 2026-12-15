@@ -154,6 +154,14 @@ En **Catálogo** cualquier DM crea, edita y borra **objetos, criaturas, recetas,
 - **Con ayuda de una IA:** en «Avanzado (JSON)» el DM copia las instrucciones, se las pasa a ChatGPT o Claude con la ficha o el cartel, pega el JSON que le devuelve y revisa el formulario antes de guardar. Ahí también se editan efectos y pasivas.
 - Los objetos con efecto programado (caramelos, cartas, dados) se pueden editar, pero su efecto se conserva.
 
+## Chibis y animaciones de jefes
+
+- **Jugadores con chibi por piezas** (`src/chibi.js`, `public/chibi.js`): cada jugador arma su chibi en su ficha (cuerpo, ojos, pelo, ropa, armas y seis colores). Se mueve con un esqueleto y animaciones por código (quieto, caminar, atacar, magia, golpe, esquiva, caer y victoria) en el mapa y en las peleas. Sin chibi, se usa el retrato.
+- **El equipo se ve**: un objeto con «pieza» cambia el chibi al equiparlo (ejemplo: Botas Excalibur).
+- **Piezas**: las originales están en `media/chibi/` (`kit.json` + PNG; las actuales son provisionales, generadas con `scripts/chibi-provisional.py`). Los DM suben piezas nuevas en Catálogo → Chibi.
+- **Jefes**: una criatura puede tener tiras de animación dibujadas (Catálogo → Bestiario → «Animación dibujada»). Las demás siguen con su imagen animada.
+- Guía para dibujar y plantillas de Clip Studio: `docs/CHIBI.md` y `python3 scripts/chibi-plantillas.py CARPETA`.
+
 ## Gachas y dados
 
 - **Gachas** (`src/gachas.js`): ruletas de premios con su dado (d100 por defecto) y una tabla número → premio. Cada tirada gasta un vale de ese gacha; el DM entrega los vales desde la ficha del jugador. Los jugadores ven las probabilidades calculadas a partir de la tabla y el cartel del gacha.
@@ -190,6 +198,7 @@ src/loot.js        Contenedores de loot del mapa
 src/npcs.js        NPCs y relación con cada jugador
 src/content.js     Catálogo editable por los DM (validación y capa sobre lore/)
 src/prompts.js     Instrucciones para convertir fichas en JSON con una IA
+src/chibi.js       Chibis por piezas, avatar de cada ficha y animaciones de jefes
 src/catalog.json   Catálogo de razas
 lore/              Lore del grupo importado del proyecto de Maple
 media/             Logo (estandarte), niveles iniciales y gachas

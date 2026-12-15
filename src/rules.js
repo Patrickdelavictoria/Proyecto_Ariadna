@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { evaluate } from "./formula.js";
+import { cleanAvatar, lookOf } from "./chibi.js";
 
 export const STATS = ["FUE", "CON", "AGI", "DES", "INT", "SAB", "CAR"];
 export const STAT_NAMES = { FUE: "Fuerza", CON: "Constitución", AGI: "Agilidad", DES: "Destreza", INT: "Inteligencia", SAB: "Sabiduría", CAR: "Carisma" };
@@ -67,7 +68,7 @@ export const GACHA_ITEMS = Object.fromEntries([
       propiedades: "Requiere supervisión del DM / Narrador. Vinculada al alma: permanece contigo aunque mueras, hasta que la uses. No es transferible ni negociable. Carta luminiscente con siluetas de varias razas, un símbolo de ADN y el código «Error 404»."
     }),
   {
-    id: "botas_excalibur", nombre: "Botas Excalibur", img: "/media/items/botas-excalibur.webp", ficha: "/media/items/ficha-botas-excalibur.webp",
+    id: "botas_excalibur", nombre: "Botas Excalibur", img: "/media/items/botas-excalibur.webp", ficha: "/media/items/ficha-botas-excalibur.webp", pieza: "botas-excalibur",
     descripcion: "Botas legendarias forjadas para quienes pueden devolver la ofensiva con sus propios pies. Canalizan la técnica «Excalibur», una maniobra de contraataque capaz de interceptar y regresar ataques a distancia con una patada de fuerza concentrada, digna del poder de un rey.",
     tipo: "Botas", subtipo: "Contraataque", clasificacion: "Equipo / Reflejo / Proyectiles", identificador: "EQ-RAR-0318",
     rareza: "Raro", rango: "SS", slot: "botas", peso: "Ligero", elemento: "Física / Reflejo",
@@ -249,10 +250,11 @@ export function present(s, lore, { dm }) {
     hp: s.cur.pv, recetas: s.recetas.map((id) => lore.recipes.get(id)).filter(Boolean), usable: abilitiesOf(s, lore).map((a) => a.name)
   };
   if (!dm) delete out.notes;
+  out.look = lookOf(s, lore, equippedItems(s, lore));
   return out;
 }
 
-export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, ficha: it.ficha || "", identificador: it.identificador || "", descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.consumible || null } : { nombre: "Objeto desconocido" });
+export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, ficha: it.ficha || "", pieza: it.pieza || "", identificador: it.identificador || "", descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.consumible || null } : { nombre: "Objeto desconocido" });
 
 function addItem(s, item, cant) {
   const same = !item.slot && s.inv.find((r) => r.item === item.id);
@@ -408,6 +410,13 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     if (res) addItem(s, res, rec.resultado.cant);
     else s.inv.push({ uid: uid(), item: "custom", cant: rec.resultado.cant, custom: { id: "custom", nombre: rec.resultado.objeto, descripcion: "Fabricado con " + rec.nombre, tipo: "Fabricado", slot: "", bonos: [], habilidades: [], pasivas: [] } });
     return "Fabrica " + rec.resultado.objeto + " ×" + rec.resultado.cant;
+  }
+
+  // Chibi: lo arma el jugador (o su DM). Es solo apariencia, así que se puede cambiar también en pelea.
+  if (op === "avatar") {
+    if (!lore.chibi) fail("No hay juego de piezas chibi.");
+    s.avatar = cleanAvatar(b.avatar, lore.chibi);
+    return s.avatar ? "Actualiza su chibi" : "Vuelve a usar su retrato";
   }
 
   if (!dm) throw Object.assign(Error("Operación no disponible para esta ficha."), { status: 403 });

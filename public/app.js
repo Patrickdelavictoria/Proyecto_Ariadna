@@ -79,6 +79,7 @@ async function sync(body={kind:'state'}){
  const myDM=s.sheets[seat]?.director
  $('presence').textContent=director?assigned.filter(online).length+' de '+assigned.length+' jugadores en línea':'Tu director · '+nameOf(myDM)+(online(myDM)?' · En línea':roster.some(x=>x.seat===myDM)?' · Desconectado':' · Plaza libre')
  library=s.catalog||library
+ ensureKit(s.chibi)
  templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=s.map||null;lootTypes=s.loot||lootTypes;npcs=s.npcs||[];relations=s.relations||relations;if(director&&worldMap)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
  sheets=s.sheets
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director

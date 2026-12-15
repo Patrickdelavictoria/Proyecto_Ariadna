@@ -38,7 +38,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Mapa de exploración por nivel con niebla, y escena de combate animada.
 - [ ] Posiciones del mapa dentro de la pelea (alcance, cobertura, movimiento en combate).
 - [ ] Mapas propios por nivel (hoy la cuadrícula va sobre la ilustración del nivel) y muros que bloqueen el paso o la visión.
-- [ ] Sprites o animaciones propias por personaje y criatura (hoy se animan sus retratos).
+- [x] Chibis por piezas para los jugadores y animaciones dibujadas para jefes (falta el arte: las piezas actuales son provisionales; guía en `docs/CHIBI.md`).
+- [ ] Dibujar la prueba mínima de piezas chibi y confirmar el ángulo (tres cuartos mirando a la derecha).
 
 ## 3. Contenido y catálogo
 

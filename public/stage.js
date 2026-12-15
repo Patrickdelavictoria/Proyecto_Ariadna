@@ -59,7 +59,7 @@ class MapScene extends Stage{
  for(const t of data.tokens){
  const p=this.pos[t.id]
  if(!p)this.pos[t.id]={x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0}
- else if(p.tx!==t.x||p.ty!==t.y){const cur=this.at(p,now);Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now})}
+ else if(p.tx!==t.x||p.ty!==t.y){const cur=this.at(p,now);if(t.x!==p.tx)p.dir=t.x<p.tx?-1:1;Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now})}
  }
  this.data=data;this.dm=dm;this.bg=bg
  if(!dm&&!this.sel)this.sel=data.tokens.find(t=>t.mine)?.id||null
@@ -122,7 +122,8 @@ class MapScene extends Stage{
  else if(this.hover&&sel&&this.reachable(this.hover.x,this.hover.y)){c.strokeStyle='#f3cf64';c.lineWidth=2;c.strokeRect(this.hover.x*s+1,this.hover.y*s+1,s-2,s-2)}
  // fichas
  const pulse=.5+.5*Math.sin(now/300)
- for(const t of d.tokens){
+ for(const t of [...d.tokens].sort((a,b)=>a.y-b.y)){
+ const P=this.pos[t.id],seed=[...t.id].reduce((n,ch)=>n+ch.charCodeAt(0)*37,0)%5000
  const p=this.at(this.pos[t.id]||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),cx=(p.x+.5)*s,cy=(p.y+.5)*s,r=s*.42
  const ring=t.kind==='player'?(t.mine?'#ffe08a':'#d8b560'):t.kind==='enemy'?'#e05656':'#62a8e6'
  const chosen=t.id===this.sel
@@ -130,6 +131,15 @@ class MapScene extends Stage{
  const k=t.container,broken=k.brokenUntil&&k.brokenUntil>Date.now(),col=k.opened?'#7d7a72':broken?'#b04b4b':'#d9a441'
  c.save();c.globalAlpha=t.hidden?.45:1;c.shadowColor=col;c.shadowBlur=k.opened?0:8+6*pulse;c.fillStyle=col;c.fillRect(cx-r*.75,cy-r*.45,r*1.5,r*1.05);c.shadowBlur=0;c.fillStyle='#00000055';c.fillRect(cx-r*.75,cy-r*.45,r*1.5,r*.3);c.fillStyle='#fff3cf';c.fillRect(cx-r*.12,cy-r*.2,r*.24,r*.3);if(broken){c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(cx-r*.5,cy-r*.3);c.lineTo(cx+r*.5,cy+r*.5);c.moveTo(cx+r*.5,cy-r*.3);c.lineTo(cx-r*.5,cy+r*.5);c.stroke()}c.restore()}
  else if(t.kind==='object'){c.save();c.globalAlpha=t.hidden?.45:1;c.translate(cx,cy);c.rotate(Math.PI/4);c.fillStyle='#62a8e6';c.shadowColor='#62a8e6';c.shadowBlur=10;c.fillRect(-r*.55,-r*.55,r*1.1,r*1.1);c.restore()}
+ else if(t.look&&chibiKit){
+ const moving=P&&P.at&&now-P.at<380,flip=((P?.dir||1)<0)!==!!t.look.flip
+ groundRing(c,cx,cy+s*.36,r*.85,ring,chosen?14+10*pulse:t.mine?6:0)
+ drawChibi(c,t.look,cx,cy+s*.38,s*1.5,{anim:moving?'caminar':'quieto',t:now+seed,flip,alpha:t.hidden?.45:1})
+ }
+ else if(t.sprite){
+ groundRing(c,cx,cy+s*.36,r*.85,ring,chosen?14+10*pulse:0)
+ drawSprite(c,t.sprite,cx,cy+s*.38,s*1.4,{t:now+seed,alpha:t.hidden?.45:1})
+ }
  else this.portrait(pic(t.img),cx,cy,r,ring,{alpha:t.hidden?.45:1,dashed:t.hidden,glow:chosen?14+10*pulse:t.mine?6:0,label:t.name})
  if(s>=26||chosen||(this.hover&&this.hover.x===t.x&&this.hover.y===t.y))this.text(t.name,cx,cy+r+9,{size:Math.max(10,Math.min(13,s*.3)),color:t.kind==='enemy'?'#ffb3b3':'#fff3cf'})
  }
@@ -174,8 +184,9 @@ class BattleScene extends Stage{
  const a=this.anim,k=a?Math.min(1,(now-a.t0)/a.dur):1
  if(a&&k>=1)this.anim=null
  const L=this.layout(),byId=Object.fromEntries(L.map(l=>[l.f.fid,l])),pulse=.5+.5*Math.sin(now/260)
- for(const l of L){
- let{x,y}=l;const f=l.f
+ const late=[]
+ for(const l of [...L].sort((a,b)=>a.y-b.y)){
+ let{x,y}=l;const f=l.f,seed=(f.fid.charCodeAt(0)*131+f.fid.charCodeAt(1)*7)%4000
  if(a&&k<1){
  const from=byId[a.e.from],to=byId[a.e.to]
  if(a.e.type==='attack'&&!a.e.magic&&f.fid===a.e.from&&to){const m=Math.sin(Math.PI*k)*.42;x=lerp(x,to.x,m);y=lerp(y,to.y,m)}
@@ -186,13 +197,31 @@ class BattleScene extends Stage{
  const ring=f.side==='A'?'#e9c46a':'#e05656',turn=this.f.turn===f.fid&&this.f.status==='combat'
  if(this.pickable.has(f.fid)){c.save();c.strokeStyle='rgba(255,255,255,.35)';c.setLineDash([5,5]);c.beginPath();c.arc(x,y,l.r+6,0,Math.PI*2);c.stroke();c.restore()}
  if(this.picked===f.fid){c.save();c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(x,y,l.r+7,0,Math.PI*2);c.stroke();c.restore()}
- this.portrait(pic(f.img),x,y,l.r,ring,{alpha:f.fled?.2:f.dead?.55:1,gray:f.dead,glow:turn?16+14*pulse:0,label:f.name})
- const bw=l.r*2,by=y+l.r+7
- c.fillStyle='#000a';c.fillRect(x-bw/2,by,bw,5);c.fillStyle=this.hp[f.fid]>.5?'#5fbf7f':this.hp[f.fid]>.25?'#e0b23a':'#d9534f';c.fillRect(x-bw/2,by,bw*Math.max(0,this.hp[f.fid]),5)
- this.text(f.name,x,by+15,{size:Math.max(10,Math.min(13,l.r*.32)),color:f.dead?'#999':'#f4efe0'})
- if(f.st?.length)this.text(f.st.slice(0,2).join(' · '),x,y-l.r-9,{size:10,color:'#c8a8ff'})
- if(f.dead)this.text('✝',x+l.r*.7,y-l.r*.7,{size:l.r*.5,color:'#ddd'})
+ const look=f.look&&chibiKit?f.look:null,spr=f.sprite
+ l.top=look||spr?y-l.r*2.3:y-l.r
+ if(look||spr){
+ let anim='quieto',ak=0
+ if(f.dead){const falling=a&&k<1&&a.e.type==='fall'&&a.e.to===f.fid;anim=falling?'caer':'caido';ak=falling?k:1}
+ else if(a&&k<1){const e=a.e;ak=k
+  if(e.from===f.fid&&e.type==='attack')anim=e.magic?'magia':'ataque'
+  else if(e.from===f.fid&&['cast','summon','heal'].includes(e.type))anim='magia'
+  else if(e.to===f.fid&&e.type==='hit')anim='golpe'
+  else if(e.to===f.fid&&e.type==='dodge')anim='esquiva'}
+ groundRing(c,x,y+l.r*.95,l.r*.95,ring,turn?16+14*pulse:0)
+ const o={anim,k:ak,t:now+seed,alpha:f.fled?.2:1,gray:f.dead&&anim==='caido'}
+ if(look)drawChibi(c,look,x,y+l.r,l.r*3.3,{...o,flip:f.side==='B'})
+ else drawSprite(c,spr,x,y+l.r,l.r*3.3,{...o,anim:anim==='caido'?'caer':anim,flip:f.side==='A'})
  }
+ else this.portrait(pic(f.img),x,y,l.r,ring,{alpha:f.fled?.2:f.dead?.55:1,gray:f.dead,glow:turn?16+14*pulse:0,label:f.name})
+ const bw=l.r*2,by=y+l.r+7,hpv=this.hp[f.fid],top=l.top,chibi=look||spr
+ late.push(()=>{ // barras y nombres encima de todos los personajes
+ c.fillStyle='#000a';c.fillRect(x-bw/2,by,bw,5);c.fillStyle=hpv>.5?'#5fbf7f':hpv>.25?'#e0b23a':'#d9534f';c.fillRect(x-bw/2,by,bw*Math.max(0,hpv),5)
+ this.text(f.name,x,by+15,{size:Math.max(10,Math.min(13,l.r*.32)),color:f.dead?'#999':'#f4efe0'})
+ if(f.st?.length)this.text(f.st.slice(0,2).join(' · '),x,top-9,{size:10,color:'#c8a8ff'})
+ if(f.dead&&!chibi)this.text('✝',x+l.r*.7,y-l.r*.7,{size:l.r*.5,color:'#ddd'})
+ })
+ }
+ for(const fn of late)fn()
  // proyectil mágico / chispa
  if(a&&k<1){
  const from=byId[a.e.from],to=byId[a.e.to]
@@ -202,7 +231,7 @@ class BattleScene extends Stage{
  }
  // números flotantes
  this.floats=this.floats.filter(fl=>now-fl.t0<1100)
- for(const fl of this.floats){const l=byId[fl.to];if(!l)continue;const q=(now-fl.t0)/1100;this.text(fl.text,l.x,l.y-l.r-14-q*34,{size:fl.size,color:fl.color,weight:'bold',alpha:1-q*q})}
+ for(const fl of this.floats){const l=byId[fl.to];if(!l)continue;const q=(now-fl.t0)/1100;this.text(fl.text,l.x,(l.top??l.y-l.r)-14-q*34,{size:fl.size,color:fl.color,weight:'bold',alpha:1-q*q})}
  if(this.f.status!=='combat')this.text(this.f.defeat?'Derrota':this.f.fled?'Huida':this.f.status==='end'?'Pelea terminada':'¡Victoria!',W/2,28,{size:22,color:'#f3cf64',weight:'bold'})
  else this.text('Ronda '+this.f.round,W/2,22,{size:15,color:'#f3cf64',weight:'bold'})
  }

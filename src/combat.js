@@ -9,7 +9,8 @@
 // (o activa «sin revisión» para que actúen solos).
 import crypto from "node:crypto";
 import { evaluate } from "./formula.js";
-import { derive, abilitiesOf, bonosOf, pasivasOf, present, addItem, dropItem, findItemByName, uid, BASIC } from "./rules.js";
+import { derive, abilitiesOf, bonosOf, pasivasOf, present, addItem, dropItem, findItemByName, uid, BASIC, equippedItems } from "./rules.js";
+import { lookOf, spriteForClient } from "./chibi.js";
 
 const MAX_LOG = 300;
 const MAX_FIGHTERS = 40;
@@ -244,7 +245,7 @@ function engine(f, lore) {
 
   function spawn(cr, name, side, extra = {}) {
     const e = {
-      name, img: cr.img || "", nivel: extra.nivel ?? cr.nivel, stats: extra.stats || cr.stats, bonos: [], st: [],
+      name, img: cr.img || "", sprite: cr.sprite || null, nivel: extra.nivel ?? cr.nivel, stats: extra.stats || cr.stats, bonos: [], st: [],
       abilities: [...(cr.habilidades || []).filter((h) => !h.pasiva), BASIC], pasivas: cr.pasivas || [],
       res: (cr.resistencias || []).join(", "), deb: (cr.debilidades || []).join(", "), inm: (cr.inmunidades || []).join(", "),
       dadosEsq: cr.dadosEsq || 1, mult: cr.recursos_mult || 1, dead: false
@@ -397,7 +398,7 @@ function engine(f, lore) {
 function playerFighter(seat, sheet, lore) {
   present(sheet, lore, { dm: true });
   const e = {
-    name: sheet.name || "Explorador " + String(seat).padStart(2, "0"), img: sheet.img || "", nivel: sheet.nivel, stats: sheet.stats,
+    name: sheet.name || "Explorador " + String(seat).padStart(2, "0"), img: sheet.img || "", look: lookOf(sheet, lore, equippedItems(sheet, lore)), nivel: sheet.nivel, stats: sheet.stats,
     bonos: bonosOf(sheet, lore), pasivas: pasivasOf(sheet, lore), st: [], abilities: abilitiesOf(sheet, lore).filter((a) => !a.pasiva),
     res: sheet.res || "", deb: sheet.deb || "", inm: sheet.inm || "", dadosEsq: sheet.dadosEsq || 1, mult: 1,
     cur: { ...sheet.cur, pa: 0, pm: 0 }, dead: sheet.cur.pv <= 0, used: {}
@@ -411,7 +412,7 @@ function view(f, lore, { seat, dm }) {
   const mine = (x) => dm || x.seat === seat;
   const fighters = S.fighters.map((x) => {
     const d = eng.D(x.e);
-    const base = { fid: x.fid, side: x.side, seat: x.seat || null, name: x.e.name, img: x.e.img, dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre) };
+    const base = { fid: x.fid, side: x.side, seat: x.seat || null, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: spriteForClient(x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre) };
     if (!mine(x)) return base;
     return {
       ...base, pma: x.e.cur.pma, maxPma: d.PMA, pe: x.e.cur.pe, maxPe: d.PE, pa: x.e.cur.pa, pm: x.e.cur.pm,

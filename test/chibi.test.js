@@ -1,0 +1,105 @@
+// Chibis por piezas y animaciones dibujadas de criaturas.
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { openDatabase } from "../src/d1.js";
+import { createApp } from "../src/app.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const origin = "https://mesa.test";
+const sha = (t) => crypto.createHash("sha256").update(t).digest("base64url");
+const png = fs.readFileSync(path.join(root, "media/chibi/pelo-corto/pelo_frente.png"));
+
+async function setup() {
+  const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-chibi-"));
+  const DB = openDatabase(":memory:", fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
+  const app = createApp({ DB, env: { ADMIN_EMAIL: "admin@example.com" }, assetsDir: path.join(root, "public"), uploadsDir });
+  const login = async (email, id) => {
+    const token = crypto.randomBytes(32).toString("base64url");
+    await DB.prepare("INSERT OR IGNORE INTO members(email,discord_id) VALUES(?,?)").bind(email, id).run();
+    await DB.prepare("INSERT INTO sessions(digest,discord_id,email,expires) VALUES(?,?,?,?)").bind(sha(token), id, email, Date.now() + 3600e3).run();
+    return "__Host-mesa=" + token;
+  };
+  const req = (cookie, p, init = {}) => app.fetch(new Request(origin + p, { ...init, headers: { "X-Mesa": "1", Origin: origin, Cookie: cookie, ...(init.headers || {}) } }));
+  const api = async (cookie, body) => {
+    const res = await req(cookie, "/api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return { status: res.status, data: await res.json() };
+  };
+  const upload = async (cookie) => (await (await req(cookie, "/api/imagen", { method: "POST", headers: { "Content-Type": "image/png" }, body: png })).json()).image;
+  const dm = await login("admin@example.com", "1");
+  await api(dm, { kind: "assign", target: 19, self: true });
+  await DB.prepare("INSERT INTO seats(seat,email) VALUES(1,'discord:2')").run();
+  const p1 = await login("discord:2", "2");
+  const sheet = async (who) => (await api(who, { kind: "state" })).data.sheets[1];
+  return { api, req, dm, p1, upload, sheet };
+}
+
+test("chibi: el jugador arma su chibi y el equipo cambia su aspecto", async () => {
+  const { api, req, dm, p1, sheet } = await setup();
+  const kitRes = await req(p1, "/chibi/kit");
+  const kit = await kitRes.json();
+  assert.ok(kit.pieces.length >= 10 && kit.layers.length > 20);
+  assert.match(kit.pieces[0].layers[0].url, /^\/media\/chibi\//);
+  assert.equal((await req("", "/media/chibi/pelo-corto/pelo_frente.png")).status, 200);
+
+  let s = await sheet(p1);
+  assert.equal(s.look, null);
+  // Falta una ranura obligatoria.
+  assert.match((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cuerpo: "cuerpo-humano" } } })).data.error, /ojos/i);
+  // Pieza en la ranura equivocada.
+  assert.equal((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cuerpo: "cuerpo-humano", ojos: "pelo-corto" } } })).status, 400);
+  const ok = await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { ...kit.default, cola: "cola-neko" }, colors: { pelo: "#FF0000", piel: "nope" } } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  s = ok.data.sheets[1];
+  assert.equal(s.look.parts.cola, "cola-neko");
+  assert.equal(s.look.colors.pelo, "#ff0000");
+  assert.equal(s.look.colors.piel, "#f1c9a5");
+
+  // Al equipar las Botas Excalibur, el chibi las lleva puestas.
+  const given = await api(dm, { kind: "sheet", player: 1, rev: s.rev, op: "give", item: "botas_excalibur", cant: 1 });
+  s = given.data.sheets[1];
+  const boots = s.inv.find((i) => i.id === "botas_excalibur");
+  const eq = await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "equip", uid: boots.uid });
+  assert.equal(eq.data.sheets[1].look.parts.calzado, "botas-excalibur");
+  // Volver al retrato.
+  s = eq.data.sheets[1];
+  assert.equal((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: null })).data.sheets[1].look, null);
+});
+
+test("chibi: el DM sube piezas y tiras de jefe; no se borra lo que está en uso", async () => {
+  const { api, dm, p1, upload, sheet } = await setup();
+  const img = await upload(dm);
+  assert.match(img, /^up-/);
+  assert.equal((await api(p1, { kind: "content", op: "save", type: "piece", data: { name: "X", slot: "pelo", layers: [{ layer: "pelo_frente", file: img }] } })).status, 403);
+  assert.match((await api(dm, { kind: "content", op: "save", type: "piece", data: { name: "Mal", slot: "pelo", layers: [{ layer: "torso", file: img }] } })).data.error, /no corresponde/);
+  const made = await api(dm, { kind: "content", op: "save", type: "piece", data: { name: "Coleta alta", slot: "pelo", razas: "Neko’s", layers: [{ layer: "pelo_frente", file: img, tint: "pelo" }, { layer: "pelo_atras", file: img, tint: "inventado" }] } });
+  assert.equal(made.status, 200, JSON.stringify(made.data));
+  const id = made.data.saved;
+  assert.equal(id, "dm-coleta-alta");
+  const cat = made.data.catalog;
+  const piece = cat.pieces.find((p) => p.id === id);
+  assert.ok(piece.edit.created && piece.layers === 2);
+
+  let s = await sheet(p1);
+  const kitDefault = { cuerpo: "cuerpo-humano", ojos: "ojos-grandes" };
+  s = (await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { ...kitDefault, pelo: id } } })).data.sheets[1];
+  assert.equal(s.look.parts.pelo, id);
+  assert.equal((await api(dm, { kind: "content", op: "delete", type: "piece", id })).status, 409);
+
+  // Una pieza original se puede ocultar si nadie la usa, y restaurar.
+  assert.equal((await api(dm, { kind: "content", op: "delete", type: "piece", id: "capa-viaje" })).status, 200);
+  assert.equal((await api(dm, { kind: "content", op: "restore", type: "piece", id: "capa-viaje" })).status, 200);
+  // Un objeto ligado a una pieza que no existe se rechaza.
+  assert.match((await api(dm, { kind: "content", op: "save", type: "item", data: { nombre: "Sombrero raro", slot: "casco", pieza: "no-existe" } })).data.error, /no existe/);
+
+  // Animación dibujada para un jefe.
+  const cr = await api(dm, { kind: "content", op: "save", type: "creature", data: { nombre: "Rey Mimic", nivel: 10, stats: { FUE: 30 }, sprite: { escala: 1.5, anims: { quieto: { img, frames: 4, fps: 6 }, ataque: { img, frames: 6, fps: 12 } } } } });
+  assert.equal(cr.status, 200, JSON.stringify(cr.data));
+  const full = (await api(dm, { kind: "content", op: "get", type: "creature", id: cr.data.saved })).data.data;
+  assert.deepEqual(Object.keys(full.sprite.anims), ["quieto", "ataque"]);
+  assert.match((await api(dm, { kind: "content", op: "save", type: "creature", data: { nombre: "Sin quieto", sprite: { anims: { ataque: { img, frames: 6 } } } } })).data.error, /quieto/);
+});

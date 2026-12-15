@@ -1,0 +1,637 @@
+{
+ "version": 1,
+ "size": [
+  512,
+  640
+ ],
+ "ground": 620,
+ "note": "Juego de piezas PROVISIONAL generado por scripts/chibi-provisional.py. Ver docs/CHIBI.md.",
+ "bones": {
+  "raiz": {
+   "parent": null,
+   "pivot": [
+    256,
+    620
+   ]
+  },
+  "cuerpo": {
+   "parent": "raiz",
+   "pivot": [
+    256,
+    500
+   ]
+  },
+  "cabeza": {
+   "parent": "cuerpo",
+   "pivot": [
+    256,
+    410
+   ]
+  },
+  "brazo_frente": {
+   "parent": "cuerpo",
+   "pivot": [
+    224,
+    428
+   ]
+  },
+  "brazo_atras": {
+   "parent": "cuerpo",
+   "pivot": [
+    290,
+    424
+   ]
+  },
+  "pierna_frente": {
+   "parent": "raiz",
+   "pivot": [
+    236,
+    500
+   ]
+  },
+  "pierna_atras": {
+   "parent": "raiz",
+   "pivot": [
+    278,
+    500
+   ]
+  },
+  "cola": {
+   "parent": "cuerpo",
+   "pivot": [
+    206,
+    492
+   ]
+  }
+ },
+ "layers": [
+  {
+   "key": "cola",
+   "bone": "cola",
+   "label": "Cola"
+  },
+  {
+   "key": "pelo_atras",
+   "bone": "cabeza",
+   "label": "Pelo (parte de atrás)"
+  },
+  {
+   "key": "capa",
+   "bone": "cuerpo",
+   "label": "Capa o alas"
+  },
+  {
+   "key": "brazo_atras",
+   "bone": "brazo_atras",
+   "label": "Brazo de atrás (piel)"
+  },
+  {
+   "key": "brazo_atras_ropa",
+   "bone": "brazo_atras",
+   "label": "Manga del brazo de atrás"
+  },
+  {
+   "key": "escudo",
+   "bone": "brazo_atras",
+   "label": "Escudo u objeto en la mano de atrás"
+  },
+  {
+   "key": "brazo_atras_extra",
+   "bone": "brazo_atras",
+   "label": "Guante del brazo de atrás"
+  },
+  {
+   "key": "pierna_atras",
+   "bone": "pierna_atras",
+   "label": "Pierna de atrás (piel)"
+  },
+  {
+   "key": "pierna_atras_ropa",
+   "bone": "pierna_atras",
+   "label": "Pantalón de la pierna de atrás"
+  },
+  {
+   "key": "calzado_atras",
+   "bone": "pierna_atras",
+   "label": "Calzado del pie de atrás"
+  },
+  {
+   "key": "torso",
+   "bone": "cuerpo",
+   "label": "Torso (piel)"
+  },
+  {
+   "key": "pierna_frente",
+   "bone": "pierna_frente",
+   "label": "Pierna de enfrente (piel)"
+  },
+  {
+   "key": "pierna_frente_ropa",
+   "bone": "pierna_frente",
+   "label": "Pantalón de la pierna de enfrente"
+  },
+  {
+   "key": "calzado_frente",
+   "bone": "pierna_frente",
+   "label": "Calzado del pie de enfrente"
+  },
+  {
+   "key": "torso_ropa_abajo",
+   "bone": "cuerpo",
+   "label": "Cadera del pantalón o falda"
+  },
+  {
+   "key": "torso_ropa",
+   "bone": "cuerpo",
+   "label": "Camisa o armadura del torso"
+  },
+  {
+   "key": "torso_extra",
+   "bone": "cuerpo",
+   "label": "Cinturón, collar o accesorio del torso"
+  },
+  {
+   "key": "cabeza",
+   "bone": "cabeza",
+   "label": "Cabeza y cara (piel)"
+  },
+  {
+   "key": "orejas",
+   "bone": "cabeza",
+   "label": "Orejas de raza"
+  },
+  {
+   "key": "ojos",
+   "bone": "cabeza",
+   "label": "Ojos"
+  },
+  {
+   "key": "boca",
+   "bone": "cabeza",
+   "label": "Boca"
+  },
+  {
+   "key": "cara_extra",
+   "bone": "cabeza",
+   "label": "Lentes, máscara o marcas"
+  },
+  {
+   "key": "pelo_frente",
+   "bone": "cabeza",
+   "label": "Pelo (fleco y frente)"
+  },
+  {
+   "key": "sombrero",
+   "bone": "cabeza",
+   "label": "Sombrero, casco o corona"
+  },
+  {
+   "key": "arma",
+   "bone": "brazo_frente",
+   "label": "Arma en la mano de enfrente"
+  },
+  {
+   "key": "brazo_frente",
+   "bone": "brazo_frente",
+   "label": "Brazo de enfrente (piel)"
+  },
+  {
+   "key": "brazo_frente_ropa",
+   "bone": "brazo_frente",
+   "label": "Manga del brazo de enfrente"
+  },
+  {
+   "key": "brazo_frente_extra",
+   "bone": "brazo_frente",
+   "label": "Guante del brazo de enfrente"
+  }
+ ],
+ "slots": [
+  {
+   "key": "cuerpo",
+   "label": "Cuerpo",
+   "required": true,
+   "layers": [
+    "cabeza",
+    "torso",
+    "brazo_frente",
+    "brazo_atras",
+    "pierna_frente",
+    "pierna_atras"
+   ]
+  },
+  {
+   "key": "ojos",
+   "label": "Ojos",
+   "required": true,
+   "layers": [
+    "ojos"
+   ]
+  },
+  {
+   "key": "boca",
+   "label": "Boca",
+   "required": false,
+   "layers": [
+    "boca"
+   ]
+  },
+  {
+   "key": "pelo",
+   "label": "Pelo",
+   "required": false,
+   "layers": [
+    "pelo_atras",
+    "pelo_frente"
+   ]
+  },
+  {
+   "key": "orejas",
+   "label": "Orejas",
+   "required": false,
+   "layers": [
+    "orejas"
+   ]
+  },
+  {
+   "key": "cola",
+   "label": "Cola",
+   "required": false,
+   "layers": [
+    "cola"
+   ]
+  },
+  {
+   "key": "camisa",
+   "label": "Camisa o torso",
+   "required": false,
+   "layers": [
+    "torso_ropa",
+    "brazo_frente_ropa",
+    "brazo_atras_ropa"
+   ]
+  },
+  {
+   "key": "pantalon",
+   "label": "Pantalón o falda",
+   "required": false,
+   "layers": [
+    "torso_ropa_abajo",
+    "pierna_frente_ropa",
+    "pierna_atras_ropa"
+   ]
+  },
+  {
+   "key": "calzado",
+   "label": "Calzado",
+   "required": false,
+   "layers": [
+    "calzado_frente",
+    "calzado_atras"
+   ]
+  },
+  {
+   "key": "guantes",
+   "label": "Guantes",
+   "required": false,
+   "layers": [
+    "brazo_frente_extra",
+    "brazo_atras_extra"
+   ]
+  },
+  {
+   "key": "accesorio",
+   "label": "Accesorio del torso",
+   "required": false,
+   "layers": [
+    "torso_extra"
+   ]
+  },
+  {
+   "key": "cara",
+   "label": "Lentes o máscara",
+   "required": false,
+   "layers": [
+    "cara_extra"
+   ]
+  },
+  {
+   "key": "sombrero",
+   "label": "Sombrero o casco",
+   "required": false,
+   "layers": [
+    "sombrero"
+   ]
+  },
+  {
+   "key": "capa",
+   "label": "Capa o alas",
+   "required": false,
+   "layers": [
+    "capa"
+   ]
+  },
+  {
+   "key": "arma",
+   "label": "Arma",
+   "required": false,
+   "layers": [
+    "arma"
+   ]
+  },
+  {
+   "key": "escudo",
+   "label": "Escudo",
+   "required": false,
+   "layers": [
+    "escudo"
+   ]
+  }
+ ],
+ "tints": [
+  {
+   "key": "piel",
+   "label": "Piel",
+   "default": "#f1c9a5"
+  },
+  {
+   "key": "pelo",
+   "label": "Pelo",
+   "default": "#4a3560"
+  },
+  {
+   "key": "ojos",
+   "label": "Ojos",
+   "default": "#8a55e0"
+  },
+  {
+   "key": "ropa",
+   "label": "Ropa principal",
+   "default": "#3d5a80"
+  },
+  {
+   "key": "ropa2",
+   "label": "Ropa secundaria",
+   "default": "#2e2e38"
+  },
+  {
+   "key": "extra",
+   "label": "Detalles",
+   "default": "#c9a227"
+  }
+ ],
+ "default": {
+  "cuerpo": "cuerpo-humano",
+  "ojos": "ojos-grandes",
+  "boca": "boca-sonrisa",
+  "pelo": "pelo-corto",
+  "camisa": "camisa-basica",
+  "pantalon": "pantalon-basico",
+  "calzado": "botas-basicas"
+ },
+ "pieces": [
+  {
+   "id": "cuerpo-humano",
+   "name": "Cuerpo humano (provisional)",
+   "slot": "cuerpo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "brazo_atras",
+     "file": "cuerpo-humano/brazo_atras.png",
+     "tint": "piel"
+    },
+    {
+     "layer": "pierna_atras",
+     "file": "cuerpo-humano/pierna_atras.png",
+     "tint": "piel"
+    },
+    {
+     "layer": "torso",
+     "file": "cuerpo-humano/torso.png",
+     "tint": "piel"
+    },
+    {
+     "layer": "pierna_frente",
+     "file": "cuerpo-humano/pierna_frente.png",
+     "tint": "piel"
+    },
+    {
+     "layer": "cabeza",
+     "file": "cuerpo-humano/cabeza.png",
+     "tint": "piel"
+    },
+    {
+     "layer": "brazo_frente",
+     "file": "cuerpo-humano/brazo_frente.png",
+     "tint": "piel"
+    }
+   ]
+  },
+  {
+   "id": "ojos-grandes",
+   "name": "Ojos grandes (provisional)",
+   "slot": "ojos",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "ojos",
+     "file": "ojos-grandes/ojos.png",
+     "tint": "ojos"
+    },
+    {
+     "layer": "ojos",
+     "file": "ojos-grandes/ojos-brillo.png",
+     "tint": ""
+    }
+   ]
+  },
+  {
+   "id": "boca-sonrisa",
+   "name": "Sonrisa",
+   "slot": "boca",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "boca",
+     "file": "boca-sonrisa/boca.png",
+     "tint": ""
+    }
+   ]
+  },
+  {
+   "id": "pelo-corto",
+   "name": "Pelo corto (provisional)",
+   "slot": "pelo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "pelo-corto/pelo_atras.png",
+     "tint": "pelo"
+    },
+    {
+     "layer": "pelo_frente",
+     "file": "pelo-corto/pelo_frente.png",
+     "tint": "pelo"
+    }
+   ]
+  },
+  {
+   "id": "pelo-largo",
+   "name": "Pelo largo (provisional)",
+   "slot": "pelo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "pelo-largo/pelo_atras.png",
+     "tint": "pelo"
+    },
+    {
+     "layer": "pelo_frente",
+     "file": "pelo-largo/pelo_frente.png",
+     "tint": "pelo"
+    }
+   ]
+  },
+  {
+   "id": "orejas-neko",
+   "name": "Orejas de gato",
+   "slot": "orejas",
+   "razas": [
+    "Neko’s"
+   ],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "orejas-neko/orejas.png",
+     "tint": "pelo"
+    }
+   ]
+  },
+  {
+   "id": "cola-neko",
+   "name": "Cola de gato",
+   "slot": "cola",
+   "razas": [
+    "Neko’s"
+   ],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "cola-neko/cola.png",
+     "tint": "pelo"
+    }
+   ]
+  },
+  {
+   "id": "camisa-basica",
+   "name": "Camisa básica (provisional)",
+   "slot": "camisa",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "torso_ropa",
+     "file": "camisa-basica/torso_ropa.png",
+     "tint": "ropa"
+    },
+    {
+     "layer": "brazo_frente_ropa",
+     "file": "camisa-basica/brazo_frente_ropa.png",
+     "tint": "ropa"
+    },
+    {
+     "layer": "brazo_atras_ropa",
+     "file": "camisa-basica/brazo_atras_ropa.png",
+     "tint": "ropa"
+    }
+   ]
+  },
+  {
+   "id": "pantalon-basico",
+   "name": "Pantalón básico (provisional)",
+   "slot": "pantalon",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "torso_ropa_abajo",
+     "file": "pantalon-basico/torso_ropa_abajo.png",
+     "tint": "ropa2"
+    },
+    {
+     "layer": "pierna_frente_ropa",
+     "file": "pantalon-basico/pierna_frente_ropa.png",
+     "tint": "ropa2"
+    },
+    {
+     "layer": "pierna_atras_ropa",
+     "file": "pantalon-basico/pierna_atras_ropa.png",
+     "tint": "ropa2"
+    }
+   ]
+  },
+  {
+   "id": "botas-basicas",
+   "name": "Botas básicas (provisional)",
+   "slot": "calzado",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "calzado_frente",
+     "file": "botas-basicas/calzado_frente.png",
+     "tint": "extra"
+    },
+    {
+     "layer": "calzado_atras",
+     "file": "botas-basicas/calzado_atras.png",
+     "tint": "extra"
+    }
+   ]
+  },
+  {
+   "id": "botas-excalibur",
+   "name": "Botas Excalibur (provisional)",
+   "slot": "calzado",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "calzado_frente",
+     "file": "botas-excalibur/calzado_frente.png",
+     "tint": ""
+    },
+    {
+     "layer": "calzado_atras",
+     "file": "botas-excalibur/calzado_atras.png",
+     "tint": ""
+    }
+   ]
+  },
+  {
+   "id": "espada-simple",
+   "name": "Espada simple (provisional)",
+   "slot": "arma",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "arma",
+     "file": "espada-simple/arma.png",
+     "tint": ""
+    }
+   ]
+  },
+  {
+   "id": "capa-viaje",
+   "name": "Capa de viaje (provisional)",
+   "slot": "capa",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "capa",
+     "file": "capa-viaje/capa.png",
+     "tint": "ropa"
+    }
+   ]
+  }
+ ]
+}
