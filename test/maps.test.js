@@ -16,6 +16,8 @@ const sha = (t) => crypto.createHash("sha256").update(t).digest("base64url");
 test("mapa: fichas automáticas, niebla, movimiento, enemigos escondidos y pelea", async () => {
   const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-mapa-"));
   const DB = openDatabase(":memory:", fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
+  // Estas pruebas usan la cuadrícula vacía de 24 × 14: se le quita al Lobby su plano oficial (lore/niveles/0.json).
+  await DB.prepare("UPDATE places SET code='0-prueba' WHERE id=1").run();
   const app = createApp({ DB, env: { ADMIN_EMAIL: "admin@example.com" }, assetsDir: path.join(root, "public"), uploadsDir });
   const login = async (email, id) => {
     const token = crypto.randomBytes(32).toString("base64url");

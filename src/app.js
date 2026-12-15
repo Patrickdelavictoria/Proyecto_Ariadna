@@ -740,7 +740,7 @@ async function handle(req, env, ctx) {
   const mapPlace = dm ? (Number.isSafeInteger(b.mapPlace) ? b.mapPlace : group.map((p) => sheets[p]?.place).find(Boolean)) : sheets[seat]?.place;
   const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
   const knownNpcs = !dm && mapRow?.tokens.some((t) => t.kind === "npc") ? new Set((await sql("SELECT npc FROM npc_links WHERE player=?", seat).all()).results.map((r) => r.npc)) : void 0;
-  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0 }) : null;
+  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0, code: dm ? (await sql("SELECT code FROM places WHERE id=?", mapRow.place).first())?.code : void 0 }) : null;
   if (map) await dressTokens(sql, map, mapRow);
   const npcs = await listNpcs(sql, { dm, seat, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });

@@ -40,6 +40,9 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Mapas propios por nivel y muros que bloquean el paso y la visión: constructor de niveles por casillas con módulos y generador por tema; personajes del tamaño de una casilla y movimiento con WASD.
 - [ ] Diseñar los niveles reales del mundo con el constructor (el Lobby de la demostración sale del generador) y, si se quiere, arte propio para suelos y paredes en lugar del pixel art generado.
 - [ ] NPCs que deambulen solos por el mapa (hoy el DM los coloca y los mueve).
+- [ ] **Lobby (sede de la Alianza), por confirmar con la DM:** el documento de la facción deja pendiente la distribución de la sede, así que el plano es una propuesta.
+  - Supuestos del plano: el Árbol de las Esencias está en la sede, en un invernadero de cristal con acceso restringido; la Recepción de recién llegados (manzana y paquete de ayuda) está en el Lobby; hay seis umbrales y tres portones.
+  - Falta: escudo, bandera y sello como imágenes, por si se quieren usar en el mapa; NPCs para Sharaak, Morrath y el personal; y qué hay detrás de cada umbral.
 - [x] Chibis en pixel art (48 × 48, 4 direcciones, paletas fijas) por piezas y tiras de animación para jefes (falta el arte: las piezas actuales son provisionales; guía en `docs/CHIBI.md`).
 - [ ] Dibujar la prueba mínima de piezas chibi y confirmar la paleta base (colores clave) antes de dibujar todo.
 - [ ] Reemplazar los sprites y vistas de ejemplo de Dranx, Vincere, Sakury y Shiro Lin (generados con IA y reducidos) por los definitivos, y hacer los de las otras 8 fichas: Maple, Blue the Star, Richard, Mirec, tapsy, Wallers, Yanj y Kitzuri Devil.

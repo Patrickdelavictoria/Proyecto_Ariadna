@@ -1,0 +1,80 @@
+{
+ "code": "0",
+ "name": "El Lobby — Primera sede de la Alianza de Criaturas",
+ "note": "Plano de partida generado por scripts/plano-lobby.py.",
+ "cols": 50,
+ "rows": 34,
+ "tiles": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaawwaaaaamaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaawaaaaaawwaaaammaaaaaawaaaaaaaaaamaaaaawwwwaaaaaaaawaaaaaawwaaaamaaaaaaawaaaaaaaaammaaawwammmwammaaaaaaaaaaawwawaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaawwaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaawwaaaawaaaauuuuuuuuuuuuuuuuuuuuuuuuuuuuuuaaaaawaaawwaaaawaaaaujjjjjjjujggggggggggjuooooooouaaaaawaaawwaaaawaaaaujjjjjjjujgnnnnnnnngjuooooooouaaaaawaaawwaaaawaaaaujjjjjjjujgnnnnnnnngjuooooooouaawwwaaaawwaaaaaaaaaujjjjjjjujgnnnnnnnngjuooooooouaaaawaaaawwaaaaaawaaujjjjjjjujgnnnnnnnngjuooooooouaawawaaaawwaamaaaaaaujjjjjjjujggggddggggjuooooooouaawwammaawwaaaaaaaaaujjjjjjjujjjjjffjjjjjuooooooouaaaaammaawwaaaaaaaaauuuuduuuujjjjjffjjjjjuuuuduuuuaaaawwaaawwaaaaaaaaayffffffffffffffffffffffffffffyaaaaaaaaawwaaawaaaaayffffffffffffffffffffffffffffyaaaaaaaaawwaaawaaaaauuuuduuuuuuuuuffuuuuuuuuuduuuuaaaaaaaaawwaawwaaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaawaaawwaaawmaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaawaawwaaammaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaawwwwwaaaaaaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaaaaawwaaaaaaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaaaaawwaamaaaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaaamawwaaaaaaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaamaawwaaaaaaaaauuuuuuuuuuuuuuyyuuuuuuuuuuuuuuaaaaaaammwwaaawaaaaaaaaaaaaaaaaajjjjjjaaaaaaaaaaaaaaaaaaammwwaaawaaaaaaaaaaaaaaaaajjjjjjaaaaaaaaaaaaaaawaaaaawwaammaaaaaaaaaaaamaaaawwmmawwwwaaaawaaaaaaawaaaaawwaamaaaaaaaaaaamwwaaaaaammaaawaawwwwaaaaaaaaaaaaawwaaaaaaawwwaaaaaaaaaaaaaaaaaawaaaamwaaaaaaaaaaaaawwaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaawwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+ "props": "..................................................................W.......O...........................O...L...L...L...L...L...L...L...L...L.......LO............................................................................................................................................................L....L...L...L...L...L...L...L...L......L...L..............................................................L.....L..............AA...AA..............W........HH.HH....P......P......L................L...L.................RR....................L.W.............HH.HH.......RR........SXS..................................P......P.................................HH.HH.....................................L....G............G....G............G...LT..L...............................................................L.......L........L.......L................................................................L...L...................................L...L............G.......P.B..........B.Y.Y.Y.Y.G.....................D..D...B.L......L.B...............................S..S....NNN....NNN.....L..................L.........L.............................L...L.............D..D........I........Z.Z.Z........................S..S....QQ......QQ...............................A.....A.P..........P.......G.............L...L...................................L...L............L...L...L...LG..L.G.L...L...L....................................................................................................................L...L...L.......L...L...L.......L...L...L...L...O............................................O...........................O..........................................................................",
+ "labels": [
+  {
+   "x": 5,
+   "y": 2,
+   "text": "Umbral"
+  },
+  {
+   "x": 44,
+   "y": 2,
+   "text": "Umbral"
+  },
+  {
+   "x": 5,
+   "y": 31,
+   "text": "Umbral"
+  },
+  {
+   "x": 44,
+   "y": 31,
+   "text": "Umbral"
+  },
+  {
+   "x": 24,
+   "y": 28,
+   "text": "Sede de la Alianza"
+  },
+  {
+   "x": 6,
+   "y": 16,
+   "text": "Puesto de seguridad"
+  },
+  {
+   "x": 43,
+   "y": 16,
+   "text": "Puesto de seguridad"
+  },
+  {
+   "x": 14,
+   "y": 10,
+   "text": "Archivos de los Backrooms"
+  },
+  {
+   "x": 14,
+   "y": 19,
+   "text": "Administración"
+  },
+  {
+   "x": 35,
+   "y": 13,
+   "text": "Inteligencia · Morrath"
+  },
+  {
+   "x": 35,
+   "y": 25,
+   "text": "Cuartel · Sharaak"
+  },
+  {
+   "x": 24,
+   "y": 14,
+   "text": "Árbol de las Esencias"
+  },
+  {
+   "x": 24,
+   "y": 22,
+   "text": "Recepción de recién llegados"
+  }
+ ],
+ "spawn": {
+  "x": 2,
+  "y": 16
+ }
+}

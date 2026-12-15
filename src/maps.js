@@ -4,20 +4,36 @@
 // Cada jugador mueve su ficha; el DM mueve todo, coloca enemigos y objetos, y revela la niebla.
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
 import crypto from "node:crypto";
+import fs from "node:fs";
 import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs } from "./tiles.js";
 
 export const MOVE = 6;      // casillas por movimiento de un jugador
 export const VISION = 2;    // radio que se revela alrededor de los jugadores (si la visión automática está activa)
 const MAX_TOKENS = 80;
+const MAX_LABELS = 80;
+
+// Planos oficiales de los niveles (lore/niveles/<número>.json): un mapa nuevo de ese nivel empieza con su plano
+// y el DM puede volver a cargarlo desde el constructor.
+const TEMPLATES = new Map();
+try {
+  const dir = new URL("../lore/niveles/", import.meta.url);
+  for (const f of fs.readdirSync(dir)) if (f.endsWith(".json")) { const t = JSON.parse(fs.readFileSync(new URL(f, dir), "utf8")); TEMPLATES.set(String(t.code), t); }
+} catch {}
+export const levelTemplate = (code) => TEMPLATES.get(String(code)) || null;
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 const id = () => crypto.randomBytes(5).toString("hex");
 const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 async function load(sql, place) {
   const row = await sql("SELECT * FROM maps WHERE place=?", place).first();
-  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", tokens: JSON.parse(row.tokens), fresh: false };
+  const code = (await sql("SELECT code FROM places WHERE id=?", place).first())?.code;
+  const t = levelTemplate(code);
+  // spawn: dónde aparecen los recién llegados al nivel (si el plano oficial lo indica).
+  const spawn = t?.spawn && row && t.cols === row.cols && t.rows === row.rows ? t.spawn : !row ? t?.spawn : null;
+  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), spawn, fresh: false };
+  if (t) return { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], spawn, locked: 0, vision: 1, rev: 0, fresh: true };
   const cols = 24, rows = 14;
-  return { place, cols, rows, fog: "0".repeat(cols * rows), tiles: "", props: "", tokens: [], locked: 0, vision: 1, rev: 0, fresh: true };
+  return { place, cols, rows, fog: "0".repeat(cols * rows), tiles: "", props: "", labels: [], tokens: [], locked: 0, vision: 1, rev: 0, fresh: true };
 }
 
 export async function saveMap(sql, m) {
@@ -26,11 +42,11 @@ export async function saveMap(sql, m) {
 async function save(sql, m) {
   const now = Date.now();
   if (m.fresh) {
-    const r = await sql("INSERT OR IGNORE INTO maps(place,cols,rows,fog,tiles,props,tokens,locked,vision,rev,updated) VALUES(?,?,?,?,?,?,?,?,?,1,?)", m.place, m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.tokens), m.locked, m.vision, now).run();
+    const r = await sql("INSERT OR IGNORE INTO maps(place,cols,rows,fog,tiles,props,labels,tokens,locked,vision,rev,updated) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)", m.place, m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.labels || []), JSON.stringify(m.tokens), m.locked, m.vision, now).run();
     if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
     return;
   }
-  const r = await sql("UPDATE maps SET cols=?,rows=?,fog=?,tiles=?,props=?,tokens=?,locked=?,vision=?,rev=rev+1,updated=? WHERE place=? AND rev=?", m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.tokens), m.locked, m.vision, now, m.place, m.rev).run();
+  const r = await sql("UPDATE maps SET cols=?,rows=?,fog=?,tiles=?,props=?,labels=?,tokens=?,locked=?,vision=?,rev=rev+1,updated=? WHERE place=? AND rev=?", m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.labels || []), JSON.stringify(m.tokens), m.locked, m.vision, now, m.place, m.rev).run();
   if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
 }
 
@@ -90,7 +106,7 @@ async function syncPlayers(sql, m) {
   const before = m.tokens.length;
   m.tokens = m.tokens.filter((t) => t.kind !== "player" || here.has(t.seat));
   if (m.tokens.length !== before) changed = true;
-  const anchor = m.tokens.find((t) => t.kind === "player") || { x: 1, y: Math.floor(m.rows / 2) };
+  const anchor = m.tokens.find((t) => t.kind === "player") || m.spawn || { x: 1, y: Math.floor(m.rows / 2) };
   for (const [seat, s] of here) {
     let t = m.tokens.find((x) => x.kind === "player" && x.seat === seat);
     const name = s.name || "Explorador " + String(seat).padStart(2, "0"), img = s.img || "";
@@ -123,7 +139,7 @@ export async function readMap(sql, place) {
 }
 
 // Lo que recibe cada quien. Jugadores: solo fichas visibles en zonas reveladas; de los enemigos, nombre e imagen.
-export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules }) {
+export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
     .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined }))
@@ -135,7 +151,8 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules }) 
     if (/^\.*$/.test(src)) return "";
     return dm ? src : [...src].map((ch, i) => (m.fog[i] === "1" ? ch : "?")).join("");
   };
-  return { place: m.place, cols: m.cols, rows: m.rows, fog: m.fog, tiles: shape("tiles"), props: shape("props"), defs: tileDefs(), modules: dm ? modules : undefined, tokens, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE };
+  return { place: m.place, cols: m.cols, rows: m.rows, fog: m.fog, tiles: shape("tiles"), props: shape("props"), defs: tileDefs(), modules: dm ? modules : undefined,
+    labels: (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), template: dm ? !!levelTemplate(code) : undefined, tokens, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE };
 }
 
 export async function mapAction(sql, ctx) {
@@ -250,6 +267,27 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       if (m.vision) for (const t of m.tokens) if (t.kind === "player") reveal(m, t.x, t.y, VISION);
       break;
     }
+    // Rótulos de zona («Recepción», «Archivos»…): se ven en el suelo cuando la casilla está explorada.
+    case "label": {
+      if (!dm) fail("Solo el DM pone rótulos.", 403);
+      if (!inside(m, b.x, b.y)) fail("Esa casilla está fuera del mapa.");
+      const text = String(b.text ?? "").trim().slice(0, 40);
+      m.labels = (m.labels || []).filter((l) => l.x !== b.x || l.y !== b.y);
+      if (text) {
+        if (m.labels.length >= MAX_LABELS) fail("Hay demasiados rótulos en este mapa.");
+        m.labels.push({ x: b.x, y: b.y, text });
+      }
+      break;
+    }
+    case "template": {
+      if (!dm) fail("Solo el DM carga el plano oficial.", 403);
+      const code = (await sql("SELECT code FROM places WHERE id=?", m.place).first())?.code;
+      const t = levelTemplate(code) || fail("Este nivel no tiene plano oficial.", 404);
+      Object.assign(m, { cols: t.cols, rows: t.rows, tiles: t.tiles, props: t.props, labels: t.labels || [], fog: "0".repeat(t.cols * t.rows) });
+      for (const tk of m.tokens) if (!inside(m, tk.x, tk.y) || !walkable(m, tk.x, tk.y)) { const near = { x: Math.min(Math.max(tk.x, 0), t.cols - 1), y: Math.min(Math.max(tk.y, 0), t.rows - 1) }; tk.x = tk.y = -9; Object.assign(tk, freeCell(m, near)); }
+      if (m.vision) for (const tk of m.tokens) if (tk.kind === "player") reveal(m, tk.x, tk.y, VISION);
+      break;
+    }
     case "settings": {
       if (!dm) fail("Solo el DM configura el mapa.", 403);
       if (b.locked !== undefined) m.locked = b.locked ? 1 : 0;
@@ -262,6 +300,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
         m.fog = f.join("");
         m.tiles = resizeLayer(m.tiles, m.cols, m.rows, cols, rows);
         m.props = resizeLayer(m.props, m.cols, m.rows, cols, rows);
+        m.labels = (m.labels || []).filter((l) => l.x < cols && l.y < rows);
         m.cols = cols;
         m.rows = rows;
         for (const t of m.tokens) if (!inside(m, t.x, t.y)) Object.assign(t, freeCell(m, { x: Math.min(t.x, cols - 1), y: Math.min(t.y, rows - 1) }));

@@ -147,6 +147,8 @@ Se dibujan en el navegador con canvas, sin librerías externas (`public/stage.js
   - Lo que no se construye deja ver la imagen del nivel, así que los mapas que ya existían siguen igual.
   - Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
   - El DM también pone NPCs en el mapa (en morado); quien no conoce a un NPC lo ve como «Desconocido».
+- **Rótulos y planos oficiales**: el DM pone rótulos de zona («Recepción», «Archivos»…) con la herramienta Rótulo; los jugadores los ven al explorar esa casilla. Un nivel puede tener un plano oficial en `lore/niveles/<número>.json`: su mapa nace con ese plano y el DM puede volver a cargarlo («Cargar plano oficial del nivel»).
+  - **Nivel 0, El Lobby**: primera sede de la Alianza de Criaturas (`scripts/plano-lobby.py` genera el plano). Pasillos amarillos de siempre alrededor con seis umbrales; en el centro la sede, con portones, puestos de seguridad, Recepción de recién llegados, Invernadero del Árbol de las Esencias, Archivos, Administración, Inteligencia (Morrath) y Cuartel (Sharaak).
 - **Movimiento con teclado y zoom**: los chibis y sprites miden exactamente una casilla. Con W A S D o las flechas tu personaje avanza de casilla en casilla (el DM mueve así la ficha que elija). Los botones Ajustar · 32 · 48 · 64 cambian el tamaño de la casilla; con zoom la cámara sigue a tu personaje y el DM se desplaza con la rueda del ratón.
 - **Combate visual** (pestaña Pelea): escena con el fondo del nivel, retratos, embestidas, proyectiles mágicos, números de daño flotantes, esquivas, curas y caídas. Tocar a un luchador en la escena lo elige como objetivo.
 

@@ -151,6 +151,7 @@ class MapScene extends Stage{
   if(this.dm&&this.mode==='pincel'){this.drag={kind:'pincel',cells:new Map()};this.brushAt(cell);this.canvas.setPointerCapture?.(e.pointerId);return}
   if(this.dm&&['rect','cuarto','copiar'].includes(this.mode)){this.drag={kind:this.mode,a:cell,b:cell};this.canvas.setPointerCapture?.(e.pointerId);return}
   if(this.dm&&this.mode==='modulo'){this.stamp(cell);return}
+  if(this.dm&&this.mode==='rotulo'){this.onLabel?.(cell,(d.labels||[]).find(l=>l.x===cell.x&&l.y===cell.y));return}
   if(this.dm&&this.mode==='enemigo'){if(!tok)this.onAction({op:'add',tokenKind:'enemy',x:cell.x,y:cell.y});return}
   if(this.dm&&this.mode==='npc'){if(!tok)this.onAction({op:'add',tokenKind:'npc',x:cell.x,y:cell.y});return}
   if(this.dm&&this.mode==='objeto'){if(!tok)this.onAction({op:'add',tokenKind:'object',x:cell.x,y:cell.y});return}
@@ -210,7 +211,12 @@ class MapScene extends Stage{
     if(!wall(x,y+1)){c.fillStyle='rgba(60,40,0,.42)';c.fillRect(x*s,y*s+s*.6,s,s*.4);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x*s,y*s+s*.6,s,Math.max(1,s*.05));if(this.inside(x,y+1)){const g=c.createLinearGradient(0,(y+1)*s,0,(y+1.35)*s);g.addColorStop(0,'rgba(0,0,0,.35)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,(y+1)*s,s,s*.35)}}
    }
   }
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const k=this.chr('props',x,y);if(k!=='.'&&k!=='?')c.drawImage(propImg(k),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s))}
+  // Un bloque de 2 × 2 del Árbol de las Esencias se dibuja como un solo árbol grande.
+  const R=(x,y)=>this.inside(x,y)&&this.chr('props',x,y)==='R',big=(x,y)=>R(x,y)&&R(x+1,y)&&R(x,y+1)&&R(x+1,y+1)&&!(R(x-1,y)&&R(x-1,y+1))&&!(R(x,y-1)&&R(x+1,y-1))
+  const inBig=(x,y)=>big(x,y)||big(x-1,y)||big(x,y-1)||big(x-1,y-1)
+  for(let y=Math.max(0,y0-1);y<=y1;y++)for(let x=Math.max(0,x0-1);x<=x1;x++){const k=this.chr('props',x,y);if(k==='.'||k==='?')continue
+   if(k==='R'&&inBig(x,y)){if(big(x,y))c.drawImage(bigTreeImg(),Math.floor(x*s),Math.floor(y*s),Math.ceil(2*s),Math.ceil(2*s));continue}
+   if(x>=x0&&y>=y0)c.drawImage(propImg(k),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s))}
   // Luces: lámparas, letreros y salidas iluminan alrededor (las fluorescentes parpadean de vez en cuando).
   c.save();c.globalCompositeOperation='lighter'
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
@@ -239,6 +245,8 @@ class MapScene extends Stage{
   const x0=Math.max(0,Math.floor(this.cam.x/s)),y0=Math.max(0,Math.floor(this.cam.y/s)),x1=Math.min(d.cols-1,Math.ceil((this.cam.x+this.w)/s)),y1=Math.min(d.rows-1,Math.ceil((this.cam.y+this.h)/s))
   if(img)this.cover(img,0,0,W,H)
   this.drawLayers(c,s,x0,y0,x1,y1,now)
+  // rótulos de zona
+  for(const l of d.labels||[]){c.save();c.font='bold '+Math.round(Math.max(10,Math.min(15,s*.34)))+'px Arial,sans-serif';const tw=c.measureText(l.text).width+12,cx=(l.x+.5)*s,cy=(l.y+.5)*s;c.fillStyle='rgba(15,28,59,.78)';c.fillRect(cx-tw/2,cy-s*.28,tw,s*.56);c.strokeStyle='#d4af37';c.lineWidth=1;c.strokeRect(cx-tw/2+.5,cy-s*.28+.5,tw-1,s*.56-1);c.restore();this.text(l.text,cx,cy+1,{size:Math.round(Math.max(10,Math.min(15,s*.34))),color:'#f3dd86',weight:'bold',stroke:false})}
   // cuadrícula
   c.strokeStyle=d.tiles?'rgba(255,240,200,.07)':'rgba(255,240,200,.14)';c.lineWidth=1;c.beginPath()
   for(let x=1;x<d.cols;x++){c.moveTo(x*s+.5,0);c.lineTo(x*s+.5,H)}

@@ -17,6 +17,7 @@ function openMap(){
  mapScene.onAction=act=>mapAct(act)
  mapScene.onCopy=saveModule
  mapScene.onBuild=paintBuild
+ mapScene.onLabel=(cell,old)=>{const text=prompt(old?'Rótulo (déjalo vacío para quitarlo):':'Texto del rótulo (por ejemplo «Recepción»):',old?.text||'');if(text!==null)mapAct({op:'label',x:cell.x,y:cell.y,text})}
  paintZoom()
  mapScene.onContainer=t=>openBox(t)
  if($('nearBoxes'))$('nearBoxes').innerHTML=nearBoxes()
@@ -51,7 +52,7 @@ function mapShell(){
  <label>Columnas<input type="number" id="mapCols" min="6" max="60" value="${worldMap?.cols||24}"></label><label>Filas<input type="number" id="mapRows" min="4" max="40" value="${worldMap?.rows||14}"></label><button onclick="mapAct({op:'settings',cols:+$('mapCols').value,rows:+$('mapRows').value})">Cambiar cuadrícula</button></div>
  <article class="call"><div class="row"><select id="mapFightMode" aria-label="Modo"><option value="tactica">Táctico</option><option value="declarada">Declarado</option></select><button class="primary" id="mapFightBtn" onclick="mapFight()">⚔ Pelear</button></div><p class="muted small">Entran tus jugadores que están en este nivel contra los enemigos visibles del mapa. Los enemigos salen del mapa al empezar.</p></article>`
 }
-function mapMode(k){mapScene.mode=k;for(const b of document.querySelectorAll('.maptools button'))b.classList.toggle('chosen',b.dataset.mode===k);$('mapSel').textContent={mover:'Toca una ficha y luego una casilla.',revelar:'Arrastra sobre el mapa para revelar.',ocultar:'Arrastra para cubrir con niebla.',enemigo:'Toca una casilla libre para poner la criatura elegida.',objeto:'Escribe el nombre y toca una casilla libre.',contenedor:'Elige el contenedor y toca una casilla libre. Los jugadores lo abren estando al lado.',esconder:'Toca una ficha para esconderla o mostrarla a los jugadores.',borrar:'Toca una ficha para quitarla.',npc:'Elige el NPC y toca una casilla libre. Los jugadores que no lo conocen lo ven como «Desconocido».',pincel:'Pincel: arrastra para pintar.',rect:'Rectángulo: arrastra para rellenar.',cuarto:'Cuarto: arrastra para levantar paredes y suelo.',modulo:'Toca el mapa para estampar el módulo. R lo gira.',copiar:'Arrastra sobre lo construido para guardarlo como módulo.'}[k]||'';if(typeof paintBuild==='function'&&$('buildHint'))paintBuild()}
+function mapMode(k){mapScene.mode=k;for(const b of document.querySelectorAll('.maptools button'))b.classList.toggle('chosen',b.dataset.mode===k);$('mapSel').textContent={mover:'Toca una ficha y luego una casilla.',revelar:'Arrastra sobre el mapa para revelar.',ocultar:'Arrastra para cubrir con niebla.',enemigo:'Toca una casilla libre para poner la criatura elegida.',objeto:'Escribe el nombre y toca una casilla libre.',contenedor:'Elige el contenedor y toca una casilla libre. Los jugadores lo abren estando al lado.',esconder:'Toca una ficha para esconderla o mostrarla a los jugadores.',borrar:'Toca una ficha para quitarla.',npc:'Elige el NPC y toca una casilla libre. Los jugadores que no lo conocen lo ven como «Desconocido».',pincel:'Pincel: arrastra para pintar.',rect:'Rectángulo: arrastra para rellenar.',cuarto:'Cuarto: arrastra para levantar paredes y suelo.',modulo:'Toca el mapa para estampar el módulo. R lo gira.',copiar:'Arrastra sobre lo construido para guardarlo como módulo.',rotulo:'Toca una casilla para poner, cambiar o quitar un rótulo.'}[k]||'';if(typeof paintBuild==='function'&&$('buildHint'))paintBuild()}
 function mapAct(act){
  if(!worldMap)return Promise.resolve()
  const extra={}
@@ -105,13 +106,13 @@ function buildPanel(){
  const floors=defs.tiles.filter(d=>d.walk&&d.k!=='.'),walls=defs.tiles.filter(d=>d.wall)
  const opt=(list,sel)=>list.map(d=>'<option value="'+d.k+'"'+(d.k===sel?' selected':'')+'>'+esc(d.name)+'</option>').join('')
  return `<details class="buildPanel" open><summary><b>Construir el nivel</b> <span class="muted small">suelos, paredes, objetos y módulos</span></summary>
- <div class="maptools">${[['pincel','Pincel'],['rect','Rectángulo'],['cuarto','Cuarto'],['modulo','Módulo'],['copiar','Guardar módulo']].map(([k,l])=>'<button data-mode="'+k+'" onclick="mapMode(\''+k+'\')">'+l+'</button>').join('')}</div>
+ <div class="maptools">${[['pincel','Pincel'],['rect','Rectángulo'],['cuarto','Cuarto'],['modulo','Módulo'],['copiar','Guardar módulo'],['rotulo','Rótulo']].map(([k,l])=>'<button data-mode="'+k+'" onclick="mapMode(\''+k+'\')">'+l+'</button>').join('')}</div>
  <p class="small">Pieza elegida: <b id="brushName"></b></p><p class="muted small" id="buildHint">Elige una pieza y una herramienta. Las paredes no se atraviesan y tapan la vista; los objetos marcados como «no se pasa» bloquean la casilla.</p>
  <h3>Suelos y paredes</h3><div class="swatches">${defs.tiles.map(d=>sw('tiles',d)).join('')}</div>
  <h3>Objetos de escenario</h3><div class="swatches">${defs.props.map(d=>sw('props',d)).join('')}</div>
  <div class="row maptools2"><label>Suelo de cuartos y módulos<select id="bFloor" onchange="mapScene.build.floor=this.value">${opt(floors,b.floor||'a')}</select></label><label>Pared<select id="bWall" onchange="mapScene.build.wall=this.value">${opt(walls,b.wall||'w')}</select></label>
  <label>Módulo<select id="bModule" onchange="mapScene.build.module=+this.value;mapScene.build.rot=0;paintBuild()"></select></label><button onclick="mapScene.build.rot=(mapScene.build.rot+1)%4;paintBuild()">↻ Girar (R)</button><button id="bModuleDel" onclick="deleteModule()" hidden>Borrar módulo guardado</button></div>
- <div class="row maptools2"><label>Generar un nivel nuevo<select id="bTheme">${Object.entries(LEVEL_THEMES).map(([k,t])=>'<option value="'+k+'">'+esc(t.name)+'</option>').join('')}</select></label><label class="inline"><input type="checkbox" id="bFog" checked> Cubrir con niebla</label><button class="primary" onclick="generateMap()">Generar</button><button onclick="clearBuild()">Quitar lo construido</button></div>
+ <div class="row maptools2"><label>Generar un nivel nuevo<select id="bTheme">${Object.entries(LEVEL_THEMES).map(([k,t])=>'<option value="'+k+'">'+esc(t.name)+'</option>').join('')}</select></label><label class="inline"><input type="checkbox" id="bFog" checked> Cubrir con niebla</label><button class="primary" onclick="generateMap()">Generar</button><button onclick="clearBuild()">Quitar lo construido</button>${worldMap.template?'<button onclick="loadTemplate()">Cargar plano oficial del nivel</button>':''}</div>
  <p class="muted small">El generador reemplaza todo lo construido en este nivel (las fichas se quedan y, si caen en una pared, se mueven a la casilla libre más cercana). Lo que no construyas deja ver la imagen del nivel.</p></details>`
 }
 function pickBrush(layer,k){mapScene.build.layer=layer;mapScene.build.k=k;if(!['pincel','rect'].includes(mapScene.mode))mapMode('pincel');paintBuild()}
@@ -120,7 +121,7 @@ function paintBuild(){
  for(const el of document.querySelectorAll('.swatch'))el.classList.toggle('chosen',el.dataset.layer===b.layer&&el.dataset.k===b.k)
  const def=(worldMap?.defs?.[b.layer]||[]).find(d=>d.k===b.k);if($('brushName'))$('brushName').textContent=def?def.name+(def.walk?'':' · no se pasa')+(def.sight?'':' · tapa la vista'):''
  const sel=$('bModule');if(sel){const mods=mapScene.modules||[];if(b.module>=mods.length)b.module=0;sel.innerHTML=mods.map((m,i)=>'<option value="'+i+'"'+(i===b.module?' selected':'')+'>'+esc(m.name)+'</option>').join('');$('bModuleDel').hidden=!mods[b.module]?.saved}
- const hint=$('buildHint');if(hint)hint.textContent={pincel:'Pincel: arrastra sobre el mapa para pintar la pieza elegida.',rect:'Rectángulo: arrastra para rellenar con la pieza elegida.',cuarto:'Cuarto: arrastra para levantar paredes alrededor y poner suelo dentro.',modulo:'Módulo: toca el mapa para estamparlo (su esquina superior izquierda va donde tocas). R lo gira.',copiar:'Guardar módulo: arrastra sobre lo que construiste para guardarlo como módulo para todos los DM.'}[mapScene.mode]||hint.textContent
+ const hint=$('buildHint');if(hint)hint.textContent={pincel:'Pincel: arrastra sobre el mapa para pintar la pieza elegida.',rect:'Rectángulo: arrastra para rellenar con la pieza elegida.',cuarto:'Cuarto: arrastra para levantar paredes alrededor y poner suelo dentro.',modulo:'Módulo: toca el mapa para estamparlo (su esquina superior izquierda va donde tocas). R lo gira.',copiar:'Guardar módulo: arrastra sobre lo que construiste para guardarlo como módulo para todos los DM.',rotulo:'Rótulo: toca una casilla para escribir el nombre de una zona (los jugadores lo ven al explorarla). Tócalo otra vez para cambiarlo o quitarlo.'}[mapScene.mode]||hint.textContent
 }
 async function saveModule(c){
  const name=prompt('Nombre del módulo ('+c.w+' × '+c.h+'):');if(!name)return
@@ -133,3 +134,4 @@ async function generateMap(){
  await mapAct({op:'layout',tiles:g.tiles,props:g.props,spawn:g.spawn,fog:$('bFog').checked?'hide':undefined})
 }
 function clearBuild(){if(confirm('¿Quitar todo lo construido? Vuelve a verse solo la imagen del nivel.'))mapAct({op:'layout',tiles:'',props:''})}
+function loadTemplate(){if(confirm('¿Cargar el plano oficial de este nivel? Reemplaza lo construido y los rótulos, y vuelve a cubrir el mapa con niebla. Las fichas se quedan.'))mapAct({op:'template'})}

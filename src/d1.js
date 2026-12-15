@@ -55,7 +55,7 @@ export function openDatabase(file, schemaSql) {
   db.pragma("busy_timeout = 5000");
   db.exec(schemaSql);
   // Columnas agregadas después de crear la tabla (bases de datos que ya existían).
-  for (const [table, column, type] of [["npcs", "raza", "TEXT NOT NULL DEFAULT ''"], ["maps", "tiles", "TEXT NOT NULL DEFAULT ''"], ["maps", "props", "TEXT NOT NULL DEFAULT ''"]]) {
+  for (const [table, column, type] of [["npcs", "raza", "TEXT NOT NULL DEFAULT ''"], ["maps", "tiles", "TEXT NOT NULL DEFAULT ''"], ["maps", "props", "TEXT NOT NULL DEFAULT ''"], ["maps", "labels", "TEXT NOT NULL DEFAULT ''"]]) {
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table) && !db.prepare("SELECT 1 FROM pragma_table_info(?) WHERE name=?").get(table, column)) {
       db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     }

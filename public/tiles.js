@@ -31,6 +31,10 @@ function paintTile(k,variant){
   case 'g':fill('#8fc6d8');px(2,2,'#d8f2fa',2,9);px(5,2,'#d8f2fa',1,5);px(0,0,'#5b8fa3',16,1);px(0,15,'#5b8fa3',16,1);break
   case 'd':fill('#b39a3e');px(2,0,'#6e4a2b',12,16);px(3,1,'#86603a',10,14);px(4,2,'#6e4a2b',8,5);px(4,9,'#6e4a2b',8,5);px(11,8,'#e1c36b',2,2);break
   case 'e':fill('#1d4026');px(0,0,'#2f6b3a',16,2);px(4,5,'#8df59b',8,6);px(9,3,'#8df59b',2,10);px(11,5,'#8df59b',2,6);break
+  case 'j':fill('#e4e6e3');speck(['#d6d9d6','#eef0ed'],20);px(0,15,'#c4c9c6',16,1);px(15,0,'#c4c9c6',1,16);if(variant===1){px(3,4,'#d4af37',1,1);px(4,5,'#c9b46a',3,1);px(7,6,'#d0c48e',2,1)}if(variant===3){px(9,9,'#cfd3cf',4,1);px(12,10,'#cfd3cf',2,1)}break
+  case 'f':fill('#1f7a53');speck(['#1a6a48','#24875c'],22);px(0,0,'#d4af37',16,1);px(0,15,'#d4af37',16,1);px(0,1,'#155c3e',16,1);px(0,14,'#155c3e',16,1);break
+  case 'u':fill('#1b2f5e');px(0,0,'#2a4580',16,2);px(0,7,'#d4af37',16,1);px(0,8,'#a8892c',16,1);for(let x=2;x<16;x+=5)px(x,10,'#24396d',2,5);px(0,15,'#0f1c3b',16,1);break
+  case 'y':fill('#1f7a53');px(1,0,'#a8892c',14,16);px(2,1,'#d4af37',12,14);px(7,1,'#8a6f22',2,14);px(4,6,'#f3dd86',2,2);px(10,6,'#f3dd86',2,2);break
   default:fill('#16140f')
  }
  return c
@@ -55,10 +59,31 @@ function paintProp(k){
   case 'U':px(0,6,'#6c737a',16,4);px(0,6,'#8d959c',16,1);px(5,5,'#4f555b',2,6);px(12,5,'#4f555b',2,6);break
   case 'K':for(let i=0;i<4;i++)px(2,2+i*4,i%2?'#77746b':'#8f8b80',12,3);px(2,14,'#5b5850',12,2);break
   case 'F':px(5,1,'#f1efe6',6,15);px(5,4,'#c9483b',6,3);px(5,10,'#c9483b',6,3);px(6,0,'#ffe7a0',4,2);break
+  case 'O':g.fillStyle='#6b4fd0';g.beginPath();g.ellipse(8,8,6,7,0,0,7);g.fill();g.fillStyle='#b79cff';g.beginPath();g.ellipse(8,8,4,5.5,0,0,7);g.fill();g.fillStyle='#efe6ff';g.beginPath();g.ellipse(8,8,1.6,3,0,0,7);g.fill();px(7,0,'#d4af37',2,1);px(7,15,'#d4af37',2,1);break
+  case 'R':px(7,9,'#6b4423',3,7);px(5,14,'#6b4423',7,2);g.fillStyle='#2f8a4a';g.beginPath();g.arc(8,6,6.5,0,7);g.fill();g.fillStyle='#3fae5f';g.beginPath();g.arc(6,5,3.5,0,7);g.fill();for(const[x,y,c]of[[4,7,'#e04646'],[10,4,'#f0c93a'],[11,8,'#9b5de5'],[6,2,'#4fc3f7'],[8,8,'#ff8fb1']])px(x,y,c,2,2);break
+  case 'G':px(3,1,'#c0c6cc',1,15);px(2,15,'#8c9399',3,1);px(4,2,'#1f7a53',9,5);px(4,7,'#1b2f5e',9,4);px(4,2,'#d4af37',9,1);px(4,10,'#d4af37',9,1);px(12,2,'#d4af37',1,9);px(7,5,'#d4af37',3,3);break
+  case 'I':g.fillStyle='#d4af37';g.beginPath();g.moveTo(8,1);g.lineTo(14,4);g.lineTo(13,10);g.lineTo(8,15);g.lineTo(3,10);g.lineTo(2,4);g.closePath();g.fill();g.fillStyle='#1b2f5e';g.beginPath();g.moveTo(8,3);g.lineTo(12,5);g.lineTo(11,9);g.lineTo(8,13);g.lineTo(5,9);g.lineTo(4,5);g.closePath();g.fill();px(7,5,'#1f7a53',2,5);px(6,6,'#c0c6cc',4,1);break
+  case 'H':px(1,1,'#5a3b22',14,14);for(let y=2;y<14;y+=4){px(2,y,'#3b2616',12,3);for(let x=2;x<14;x+=2)px(x,y,['#a33b2f','#2f5fa3','#d4af37','#3c8a4f','#c0c6cc'][(x+y)%5],1,3)}break
+  case 'N':px(0,5,'#1b2f5e',16,8);px(0,5,'#d4af37',16,1);px(0,6,'#e4e6e3',16,2);px(0,12,'#0f1c3b',16,1);px(6,9,'#d4af37',4,2);break
+  case 'Q':px(1,7,'#7a5533',14,3);px(1,7,'#93693f',14,1);px(2,10,'#4b331d',2,4);px(12,10,'#4b331d',2,4);break
+  case 'X':px(1,3,'#4b331d',14,10);px(2,4,'#d9c79a',12,8);px(3,5,'#7fae7a',4,3);px(8,7,'#6f9ccc',4,3);px(5,9,'#c9483b',1,1);px(10,5,'#c9483b',1,1);px(2,13,'#3b2616',2,2);px(12,13,'#3b2616',2,2);break
+  case 'Y':px(2,1,'#4b331d',12,15);px(3,2,'#2b2016',10,13);px(4,3,'#c0c6cc',1,10);px(6,3,'#c0c6cc',1,9);px(9,4,'#8c6b3a',1,9);px(11,3,'#c0c6cc',1,10);px(3,12,'#d4af37',10,1);break
+  case 'Z':px(7,4,'#b08a5a',2,11);px(4,6,'#b08a5a',8,2);g.fillStyle='#d8b98a';g.beginPath();g.arc(8,3,2.5,0,7);g.fill();px(5,14,'#6b4423',6,2);px(7,8,'#c9483b',2,2);break
  }
  return c
 }
 const propArt={}
+// Árbol de las Esencias Raciales en grande (32 × 32, para un bloque de 2 × 2 casillas): frutos de muchos colores, uno por esencia.
+let bigTree=null
+function bigTreeImg(){
+ if(bigTree)return bigTree
+ const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),px=(x,y,col,w=1,h=1)=>{g.fillStyle=col;g.fillRect(x,y,w,h)}
+ px(13,18,'#5a3a1e',6,12);px(14,18,'#7a5230',2,12);px(9,28,'#5a3a1e',14,3);px(10,27,'#5a3a1e',3,2);px(19,27,'#5a3a1e',3,2)
+ for(const[x,y,r,col]of[[16,11,11,'#256b3b'],[10,12,7,'#2f8a4a'],[22,12,7,'#2f8a4a'],[16,7,7,'#3fae5f'],[12,9,4,'#4cc070']]){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+ const R=rng(42),cols=['#e04646','#f0c93a','#9b5de5','#4fc3f7','#ff8fb1','#7cf08a','#ff9f43','#c0c6cc','#d4af37']
+ for(let i=0;i<22;i++){const a=R()*6.28,d=Math.sqrt(R())*10;px(Math.round(16+Math.cos(a)*d*1.1),Math.round(11+Math.sin(a)*d*.8),cols[i%cols.length],2,2)}
+ return bigTree=c
+}
 const propImg=k=>propArt[k]||(propArt[k]=paintProp(k))
 // Muestra de una pieza para la paleta del editor.
 function tileSwatch(layer,k){
