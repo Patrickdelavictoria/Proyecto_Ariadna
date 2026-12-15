@@ -68,8 +68,8 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     state = await call(admin, { kind: "state" });
     await call(admin, { kind: "sheet", player: 2, rev: state.sheets[2].rev, op: "xp", amount: 120 });
     // Chibis de ejemplo (piezas provisionales): Vincere con pelo largo y Dranx con orejas y cola de gato. Mira usa su retrato.
-    const kit = { cuerpo: "cuerpo-humano", ojos: "ojos-grandes", boca: "boca-sonrisa", camisa: "camisa-basica", pantalon: "pantalon-basico", calzado: "botas-basicas" };
-    for (const [seat, parts, colors] of [[1, { ...kit, pelo: "pelo-largo", arma: "espada-simple", capa: "capa-viaje" }, { pelo: "#d9d2c5", ojos: "#3f8fd9", ropa: "#7a2e3a" }], [2, { ...kit, pelo: "pelo-corto", orejas: "orejas-neko", cola: "cola-neko" }, { pelo: "#2b2230", ojos: "#e0a030", ropa: "#2f6b4f", piel: "#e2b48f" }]]) {
+    const kit = { cuerpo: "cuerpo-humano", cara: "cara-basica", camisa: "camisa-basica", pantalon: "pantalon-basico", calzado: "botas-basicas" };
+    for (const [seat, parts, colors] of [[1, { ...kit, pelo: "pelo-largo", arma: "espada-simple", capa: "capa-viaje" }, { pelo: "blanco", ojos: "azul", ropa: "rojo" }], [2, { ...kit, pelo: "pelo-corto", orejas: "orejas-neko", cola: "cola-neko" }, { pelo: "negro", ojos: "ambar", ropa: "verde", piel: "media" }]]) {
       await call(tokens[seat === 1 ? "lyra" : "kael"], { kind: "sheet", player: seat, rev: (await call(admin, { kind: "state" })).sheets[seat].rev, op: "avatar", avatar: { parts, colors } });
     }
 

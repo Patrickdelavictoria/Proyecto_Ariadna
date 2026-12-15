@@ -156,10 +156,10 @@ En **Catálogo** cualquier DM crea, edita y borra **objetos, criaturas, recetas,
 
 ## Chibis y animaciones de jefes
 
-- **Jugadores con chibi por piezas** (`src/chibi.js`, `public/chibi.js`): cada jugador arma su chibi en su ficha (cuerpo, ojos, pelo, ropa, armas y seis colores). Se mueve con un esqueleto y animaciones por código (quieto, caminar, atacar, magia, golpe, esquiva, caer y victoria) en el mapa y en las peleas. Sin chibi, se usa el retrato.
+- **Jugadores en pixel art por piezas** (`src/chibi.js`, `public/chibi.js`): sprites de 48 × 48, vista desde arriba en 4 direcciones (quieto y caminar) y animaciones de pelea (ataque, golpe, magia, esquiva, caer y victoria). Cada jugador arma el suyo en su ficha con piezas y paletas fijas (piel, pelo, ojos, ropa, ropa secundaria y detalles). Sin chibi, se usa el retrato.
 - **El equipo se ve**: un objeto con «pieza» cambia el chibi al equiparlo (ejemplo: Botas Excalibur).
-- **Piezas**: las originales están en `media/chibi/` (`kit.json` + PNG; las actuales son provisionales, generadas con `scripts/chibi-provisional.py`). Los DM suben piezas nuevas en Catálogo → Chibi.
-- **Jefes**: una criatura puede tener tiras de animación dibujadas (Catálogo → Bestiario → «Animación dibujada»). Las demás siguen con su imagen animada.
+- **Piezas**: hojas PNG de 288 × 336 (6 × 7 cuadros) en `media/chibi/` con `kit.json` (hoja, animaciones, capas, ranuras y paletas). Las actuales son provisionales (`scripts/chibi-provisional.py`). Los DM suben piezas nuevas en Catálogo → Chibi; los PNG se suben sin recomprimir para no alterar los colores clave.
+- **Jefes**: una criatura puede tener tiras de animación en pixel art (Catálogo → Bestiario → «Animación dibujada»). Las demás siguen con su imagen.
 - Guía para dibujar y plantillas de Clip Studio: `docs/CHIBI.md` y `python3 scripts/chibi-plantillas.py CARPETA`.
 
 ## Gachas y dados
@@ -198,7 +198,7 @@ src/loot.js        Contenedores de loot del mapa
 src/npcs.js        NPCs y relación con cada jugador
 src/content.js     Catálogo editable por los DM (validación y capa sobre lore/)
 src/prompts.js     Instrucciones para convertir fichas en JSON con una IA
-src/chibi.js       Chibis por piezas, avatar de cada ficha y animaciones de jefes
+src/chibi.js       Chibis en pixel art por piezas, avatar de cada ficha y animaciones de jefes
 src/catalog.json   Catálogo de razas
 lore/              Lore del grupo importado del proyecto de Maple
 media/             Logo (estandarte), niveles iniciales y gachas

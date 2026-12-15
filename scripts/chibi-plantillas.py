@@ -1,157 +1,166 @@
-"""Genera las plantillas para dibujar los chibis en Clip Studio Paint (u otro programa que abra PSD).
+"""Genera las plantillas para dibujar los chibis en pixel art en Clip Studio Paint (u otro programa que abra PSD).
 
 Uso:  python3 scripts/chibi-plantillas.py CARPETA_DE_SALIDA
-Necesita: pip install pillow psd-tools numpy
+Necesita: pip install pillow psd-tools
 
 Crea:
-  plantilla-chibi.psd    lienzo de 1024 × 1280 con la guía, la referencia y una capa vacía por cada capa del chibi
-  guia-esqueleto.png     la guía con los puntos de giro, el orden de capas y las ranuras
-  plantilla-jefe.png     tira de 6 cuadros para animaciones dibujadas de jefes
-  ejemplo-capas/         las piezas provisionales exportadas, para ver cómo se nombran y se recortan
+  plantilla-hoja.psd     hoja de 288 × 336 (6 × 7 cuadros de 48 × 48) con una capa vacía por cada capa del chibi,
+                         la cuadrícula, los puntos de apoyo y una referencia transparente
+  guia-hoja.png          la hoja ampliada ×4 con qué va en cada fila y columna, y el orden de capas
+  paleta-clave.png       los colores clave de cada canal (para tomarlos con el cuentagotas)
+  plantilla-jefe.psd     tira de 6 cuadros de 96 × 96 para animaciones de jefes
+  ejemplo-capas/         las piezas provisionales, para ver cómo se ve una hoja terminada
 """
 import json
 import os
 import shutil
 import sys
 
-import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 from psd_tools import PSDImage
 from psd_tools.api.layers import PixelLayer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "plantillas-chibi")
 KIT = json.load(open(os.path.join(ROOT, "media", "chibi", "kit.json"), encoding="utf-8"))
-SC = 2  # se dibuja al doble del tamaño lógico (512 × 640 → 1024 × 1280)
-W, H = KIT["size"][0] * SC, KIT["size"][1] * SC
-GROUND = KIT["ground"] * SC
+FW, FH = KIT["frame"]
+COLS, ROWS = KIT["cols"], KIT["rows"]
+W, H = FW * COLS, FH * ROWS
+FOOT = KIT["foot"]
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 f = lambda size, bold=False: ImageFont.truetype(BOLD if bold else FONT, size)
-COLORS = {"piel": "#f1c9a5", "pelo": "#6b4a8a", "ojos": "#8a55e0", "ropa": "#3d5a80", "ropa2": "#2e2e38", "extra": "#c9a227"}
-BONE_COLORS = {"raiz": "#ffffff", "cuerpo": "#ff5a5a", "cabeza": "#ffd23f", "brazo_frente": "#3fd0ff", "brazo_atras": "#3f8bff", "pierna_frente": "#5fe08a", "pierna_atras": "#2fa860", "cola": "#ff8ad8"}
 os.makedirs(OUT, exist_ok=True)
 
 
-def tint(im, color):
-    c = Image.new("RGBA", im.size, color)
-    m = ImageChops.multiply(im, c)
-    m.putalpha(im.getchannel("A"))
-    return m
+def cell_label(row, col):
+    """Qué va en cada cuadro de la hoja."""
+    names = {v: k for k, v in KIT["dirs"].items()}
+    for name, a in KIT["anims"].items():
+        if a.get("dir"):
+            if row in names and a["col"] <= col < a["col"] + a["frames"]:
+                extra = " (espejo: déjala vacía)" if names[row] == "izquierda" and KIT.get("izquierda") == "espejo" else ""
+                return f"{name} {col - a['col'] + 1}", names[row] + extra
+        elif a["row"] == row and a["col"] <= col < a["col"] + a["frames"]:
+            return f"{name} {col - a['col'] + 1}", "mirando →"
+    return "", ""
 
 
 def reference():
-    """El chibi provisional completo (pelo corto, ropa básica), al doble de tamaño."""
     order = {l["key"]: i for i, l in enumerate(KIT["layers"])}
     pieces = {p["id"]: p for p in KIT["pieces"]}
     draws = []
-    for pid in KIT["default"].values():
+    for pid in KIT["default"]["parts"].values():
         for l in pieces[pid]["layers"]:
-            draws.append((order[l["layer"]], l))
+            draws.append((order[l["layer"]], l["file"]))
     out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    for _, l in sorted(draws, key=lambda x: x[0]):
-        im = Image.open(os.path.join(ROOT, "media", "chibi", l["file"])).convert("RGBA").resize((W, H), Image.LANCZOS)
-        if l["tint"]:
-            im = tint(im, COLORS[l["tint"]])
-        out.alpha_composite(im)
+    for _, file in sorted(draws):
+        out.alpha_composite(Image.open(os.path.join(ROOT, "media", "chibi", file)).convert("RGBA"))
     return out
 
 
-def guide_layer():
-    """Líneas de guía: suelo, centro, cuadrícula, cabeza y puntos de giro de cada hueso."""
-    g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+def grid_layer(w, h, fw, fh, foot):
+    g = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(g)
-    for x in range(0, W, 64):
-        d.line([(x, 0), (x, H)], fill=(120, 160, 255, 40), width=1)
-    for y in range(0, H, 64):
-        d.line([(0, y), (W, y)], fill=(120, 160, 255, 40), width=1)
-    d.line([(W // 2, 0), (W // 2, H)], fill=(120, 160, 255, 140), width=2)
-    d.line([(0, GROUND), (W, GROUND)], fill=(255, 80, 80, 220), width=4)
-    d.text((16, GROUND + 8), "SUELO: los pies tocan esta línea", font=f(26, True), fill=(255, 90, 90, 255))
-    d.ellipse([112 * SC, 128 * SC, 404 * SC, 418 * SC], outline=(255, 210, 63, 150), width=3)
-    d.text((112 * SC, 118 * SC - 34), "Cabeza (guía)", font=f(24), fill=(255, 210, 63, 220))
-    for name, b in KIT["bones"].items():
-        x, y = b["pivot"][0] * SC, b["pivot"][1] * SC
-        col = BONE_COLORS.get(name, "#fff")
-        if b["parent"]:
-            px, py = KIT["bones"][b["parent"]]["pivot"]
-            d.line([(px * SC, py * SC), (x, y)], fill=col, width=3)
-        d.ellipse([x - 12, y - 12, x + 12, y + 12], outline=col, width=5)
-        d.line([(x - 18, y), (x + 18, y)], fill=col, width=2)
-        d.line([(x, y - 18), (x, y + 18)], fill=col, width=2)
+    for x in range(0, w + 1, fw):
+        d.line([(min(x, w - 1), 0), (min(x, w - 1), h)], fill=(243, 207, 100, 200))
+    for y in range(0, h + 1, fh):
+        d.line([(0, min(y, h - 1)), (w, min(y, h - 1))], fill=(243, 207, 100, 200))
+    for cy in range(0, h, fh):
+        for cx in range(0, w, fw):
+            d.line([(cx + 2, cy + foot[1] + 1), (cx + fw - 3, cy + foot[1] + 1)], fill=(255, 80, 80, 150))
+            d.point((cx + foot[0], cy + foot[1] + 1), fill=(255, 255, 255, 255))
+            d.line([(cx + foot[0], cy + 2), (cx + foot[0], cy + 6)], fill=(120, 160, 255, 160))
     return g
 
 
-def label_layer():
-    """Nombre y coordenadas de cada punto de giro, en los márgenes y con una línea hasta el punto."""
-    g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(g)
-    spots = {"cola": ("l", 900), "brazo_frente": ("l", 820), "pierna_frente": ("l", 1010), "cabeza": ("r", 740), "brazo_atras": ("r", 820), "cuerpo": ("r", 900), "pierna_atras": ("r", 1010), "raiz": ("r", 1180)}
-    font = f(22, True)
-    for name, b in KIT["bones"].items():
-        side, ty = spots.get(name, ("r", 60))
-        x, y = b["pivot"][0] * SC, b["pivot"][1] * SC
-        text = f"{name} ({b['pivot'][0] * SC}, {b['pivot'][1] * SC})"
-        tw = d.textlength(text, font=font)
-        tx = 16 if side == "l" else W - tw - 16
-        col = BONE_COLORS.get(name, "#fff")
-        end = (tx + tw + 6, ty + 13) if side == "l" else (tx - 6, ty + 13)
-        d.line([end, (x, y)], fill=col, width=2)
-        d.text((tx, ty), text, font=font, fill=col, stroke_width=3, stroke_fill=(0, 0, 0, 255))
-    return g
-
-
-# ---------- PSD ----------
+# ---------- PSD de la hoja ----------
 ref = reference()
-ref_faint = ref.copy()
-ref_faint.putalpha(ref.getchannel("A").point(lambda v: v * 35 // 100))
+faint = ref.copy()
+faint.putalpha(ref.getchannel("A").point(lambda v: v * 30 // 100))
 psd = PSDImage.new("RGBA", (W, H))
-def add(im, name, visible=True):
-    layer = PixelLayer.frompil(im, psd, name)
+
+
+def add(target, im, name, visible=True):
+    layer = PixelLayer.frompil(im, target, name)
     layer.visible = visible
-    psd.append(layer)
-# En el PSD se agregan de abajo hacia arriba, igual que el orden del chibi.
-add(Image.new("RGBA", (W, H), (58, 56, 66, 255)), "FONDO (ocultar al exportar)")
-add(ref_faint, "REFERENCIA provisional (ocultar al exportar)")
+    target.append(layer)
+
+
+add(psd, Image.new("RGBA", (W, H), (58, 56, 66, 255)), "FONDO (ocultar al exportar)")
+add(psd, faint, "REFERENCIA provisional (ocultar al exportar)")
 blank = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 for l in KIT["layers"]:
-    add(blank, l["key"])
-add(guide_layer(), "GUIA - huesos y suelo (ocultar al exportar)")
-add(label_layer(), "GUIA - textos (ocultar al exportar)")
-psd.save(os.path.join(OUT, "plantilla-chibi.psd"))
+    add(psd, blank, l["key"])
+add(psd, grid_layer(W, H, FW, FH, FOOT), "GUIA cuadros y suelo (ocultar al exportar)")
+psd.save(os.path.join(OUT, "plantilla-hoja.psd"))
 
-# ---------- guía en PNG ----------
-side = 900
-g = Image.new("RGBA", (W + side, H), (30, 29, 36, 255))
-g.alpha_composite(ref, (0, 0))
-g.alpha_composite(guide_layer(), (0, 0))
-g.alpha_composite(label_layer(), (0, 0))
+# ---------- guía ampliada ----------
+Z = 4
+side = 760
+g = Image.new("RGBA", (W * Z + side, max(H * Z, 1500)), (30, 29, 36, 255))
+g.alpha_composite(ref.resize((W * Z, H * Z), Image.NEAREST), (0, 0))
+g.alpha_composite(grid_layer(W, H, FW, FH, FOOT).resize((W * Z, H * Z), Image.NEAREST), (0, 0))
 d = ImageDraw.Draw(g)
-x0, y = W + 40, 36
-d.text((x0, y), "Chibi de Ariadna · guía", font=f(40, True), fill="#f3cf64"); y += 62
-d.text((x0, y), f"Lienzo: {W} × {H} px (o {KIT['size'][0]} × {KIT['size'][1]}). Mira a la derecha.", font=f(24), fill="#eee"); y += 36
-d.text((x0, y), "Cada capa es un PNG del lienzo completo, fondo transparente.", font=f(24), fill="#eee"); y += 36
-d.text((x0, y), "Gris = se tiñe con el color que elige el jugador.", font=f(24), fill="#eee"); y += 52
-d.text((x0, y), "Orden de capas (de atrás hacia adelante):", font=f(28, True), fill="#f3cf64"); y += 44
+for row in range(ROWS):
+    for col in range(COLS):
+        a, b = cell_label(row, col)
+        if a:
+            x, y = col * FW * Z + 6, row * FH * Z + 4
+            d.text((x, y), a, font=f(15, True), fill="#f3cf64", stroke_width=3, stroke_fill="#000")
+            d.text((x, y + 18), b, font=f(13), fill="#ddd", stroke_width=3, stroke_fill="#000")
+x0, y = W * Z + 36, 30
+d.text((x0, y), "Hoja de chibi · pixel art", font=f(34, True), fill="#f3cf64"); y += 52
+for line in [f"Hoja: {W} × {H} px = {COLS} × {ROWS} cuadros de {FW} × {FH}.",
+             f"Pies sobre la línea roja (y = {FOOT[1]} de cada cuadro),",
+             f"centrados en la marca blanca (x = {FOOT[0]}).",
+             "Filas 1–4: quieto (2) y caminar (4) por dirección.",
+             "La fila «izquierda» va vacía: el juego voltea «derecha».",
+             "Filas 5–7: animaciones de pelea, mirando a la derecha.",
+             "Sin antialias: lápiz de píxel, borrador duro.",
+             "Usa solo los colores clave (paleta-clave.png) en",
+             "todo lo que el jugador puede recolorear."]:
+    d.text((x0, y), line, font=f(20), fill="#eee"); y += 30
+y += 20
+d.text((x0, y), "Capas (de atrás hacia adelante):", font=f(24, True), fill="#f3cf64"); y += 38
 for i, l in enumerate(KIT["layers"], 1):
-    col = BONE_COLORS.get(l["bone"], "#fff")
-    d.text((x0, y), f"{i:>2}. {l['key']}", font=f(21, True), fill=col)
-    d.text((x0 + 300, y), l["label"], font=f(20), fill="#ddd")
-    y += 31
-g.convert("RGB").save(os.path.join(OUT, "guia-esqueleto.png"), optimize=True)
+    d.text((x0, y), f"{i:>2}. {l['key']}", font=f(18, True), fill="#cfe3ff")
+    d.text((x0 + 250, y), l["label"], font=f(17), fill="#ddd")
+    y += 27
+g.convert("RGB").save(os.path.join(OUT, "guia-hoja.png"), optimize=True)
 
-# ---------- tira para jefes ----------
-FW, FH, N = 512, 512, 6
-strip = Image.new("RGBA", (FW * N, FH + 70), (36, 34, 42, 255))
-d = ImageDraw.Draw(strip)
-for i in range(N):
-    x = i * FW
-    d.rectangle([x, 0, x + FW - 1, FH - 1], outline=(243, 207, 100, 255), width=3)
-    d.line([(x, FH - 40), (x + FW, FH - 40)], fill=(255, 80, 80, 220), width=3)
-    d.line([(x + FW // 2, 0), (x + FW // 2, FH)], fill=(120, 160, 255, 120), width=2)
-    d.text((x + 14, 10), f"Cuadro {i + 1}", font=f(26, True), fill=(243, 207, 100, 255))
-d.text((14, FH + 16), "Tira de animación de jefe: 6 cuadros de 512 × 512 en fila. Pies en la línea roja, cuerpo centrado en la azul, mirando a la IZQUIERDA. Una tira por animación (quieto, ataque, magia, golpe, esquiva, caer).", font=f(20), fill="#eee")
-strip.convert("RGB").save(os.path.join(OUT, "plantilla-jefe.png"), optimize=True)
+# ---------- paleta clave ----------
+S = 56
+pal = KIT["palettes"]
+rows = len(pal) + 2
+pw = 260 + S * 4 + 40
+p_img = Image.new("RGB", (pw + 330, rows * (S + 22) + 80), (30, 29, 36))
+d = ImageDraw.Draw(p_img)
+d.text((16, 14), "Colores clave: dibuja con estos (el juego los cambia por la paleta del jugador)", font=f(18, True), fill="#f3cf64")
+y = 60
+for ch, p in pal.items():
+    d.text((16, y + S // 2 - 12), p["label"], font=f(20, True), fill="#eee")
+    for i, c in enumerate(p["presets"][0]["colors"]):
+        x = 260 + i * (S + 8)
+        d.rectangle([x, y, x + S, y + S], fill=c)
+        d.text((x, y + S + 1), c, font=f(11), fill="#bbb")
+    y += S + 22
+d.text((16, y + S // 2 - 12), "Fijos", font=f(20, True), fill="#eee")
+for i, c in enumerate([KIT["outline"], "#f4f1ea"]):
+    x = 260 + i * (S + 8)
+    d.rectangle([x, y, x + S, y + S], fill=c, outline="#666")
+    d.text((x, y + S + 1), c, font=f(11), fill="#bbb")
+d.text((260 + 2 * (S + 8), y + 8), "contorno y brillo: no cambian", font=f(16), fill="#bbb")
+d.text((pw + 10, 60), "De oscuro a claro.\nOjos usa 3 tonos.\nCualquier otro color\n(metal, oro, madera)\nse queda tal cual.", font=f(18), fill="#ddd")
+p_img.save(os.path.join(OUT, "paleta-clave.png"), optimize=True)
+
+# ---------- tira de jefe ----------
+BF, N = 96, 6
+boss = PSDImage.new("RGBA", (BF * N, BF))
+add(boss, Image.new("RGBA", (BF * N, BF), (58, 56, 66, 255)), "FONDO (ocultar al exportar)")
+add(boss, Image.new("RGBA", (BF * N, BF), (0, 0, 0, 0)), "jefe")
+add(boss, grid_layer(BF * N, BF, BF, BF, (BF // 2, BF - 4)), "GUIA cuadros y suelo (ocultar al exportar)")
+boss.save(os.path.join(OUT, "plantilla-jefe.psd"))
 
 # ---------- ejemplos ----------
 ex = os.path.join(OUT, "ejemplo-capas")

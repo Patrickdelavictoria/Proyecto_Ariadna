@@ -59,7 +59,7 @@ class MapScene extends Stage{
  for(const t of data.tokens){
  const p=this.pos[t.id]
  if(!p)this.pos[t.id]={x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0}
- else if(p.tx!==t.x||p.ty!==t.y){const cur=this.at(p,now);if(t.x!==p.tx)p.dir=t.x<p.tx?-1:1;Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now})}
+ else if(p.tx!==t.x||p.ty!==t.y){const cur=this.at(p,now);{const dx=t.x-p.tx,dy=t.y-p.ty;p.dir=Math.abs(dx)>=Math.abs(dy)?(dx<0?'izquierda':'derecha'):(dy<0?'arriba':'abajo')}Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now})}
  }
  this.data=data;this.dm=dm;this.bg=bg
  if(!dm&&!this.sel)this.sel=data.tokens.find(t=>t.mine)?.id||null
@@ -132,9 +132,9 @@ class MapScene extends Stage{
  c.save();c.globalAlpha=t.hidden?.45:1;c.shadowColor=col;c.shadowBlur=k.opened?0:8+6*pulse;c.fillStyle=col;c.fillRect(cx-r*.75,cy-r*.45,r*1.5,r*1.05);c.shadowBlur=0;c.fillStyle='#00000055';c.fillRect(cx-r*.75,cy-r*.45,r*1.5,r*.3);c.fillStyle='#fff3cf';c.fillRect(cx-r*.12,cy-r*.2,r*.24,r*.3);if(broken){c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(cx-r*.5,cy-r*.3);c.lineTo(cx+r*.5,cy+r*.5);c.moveTo(cx+r*.5,cy-r*.3);c.lineTo(cx-r*.5,cy+r*.5);c.stroke()}c.restore()}
  else if(t.kind==='object'){c.save();c.globalAlpha=t.hidden?.45:1;c.translate(cx,cy);c.rotate(Math.PI/4);c.fillStyle='#62a8e6';c.shadowColor='#62a8e6';c.shadowBlur=10;c.fillRect(-r*.55,-r*.55,r*1.1,r*1.1);c.restore()}
  else if(t.look&&chibiKit){
- const moving=P&&P.at&&now-P.at<380,flip=((P?.dir||1)<0)!==!!t.look.flip
+ const moving=P&&P.at&&now-P.at<380
  groundRing(c,cx,cy+s*.36,r*.85,ring,chosen?14+10*pulse:t.mine?6:0)
- drawChibi(c,t.look,cx,cy+s*.38,s*1.5,{anim:moving?'caminar':'quieto',t:now+seed,flip,alpha:t.hidden?.45:1})
+ drawChibi(c,t.look,cx,cy+s*.4,s*1.25,{anim:moving?'caminar':'quieto',dir:P?.dir||'abajo',t:now+seed,alpha:t.hidden?.45:1})
  }
  else if(t.sprite){
  groundRing(c,cx,cy+s*.36,r*.85,ring,chosen?14+10*pulse:0)
@@ -209,7 +209,7 @@ class BattleScene extends Stage{
   else if(e.to===f.fid&&e.type==='dodge')anim='esquiva'}
  groundRing(c,x,y+l.r*.95,l.r*.95,ring,turn?16+14*pulse:0)
  const o={anim,k:ak,t:now+seed,alpha:f.fled?.2:1,gray:f.dead&&anim==='caido'}
- if(look)drawChibi(c,look,x,y+l.r,l.r*3.3,{...o,flip:f.side==='B'})
+ if(look)drawChibi(c,look,x,y+l.r,l.r*3.3,{...o,dir:f.side==='B'?'izquierda':'derecha'})
  else drawSprite(c,spr,x,y+l.r,l.r*3.3,{...o,anim:anim==='caido'?'caer':anim,flip:f.side==='A'})
  }
  else this.portrait(pic(f.img),x,y,l.r,ring,{alpha:f.fled?.2:f.dead?.55:1,gray:f.dead,glow:turn?16+14*pulse:0,label:f.name})

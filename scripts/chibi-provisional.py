@@ -1,247 +1,380 @@
-"""Genera el juego de piezas chibi PROVISIONAL (formas simples) y media/chibi/kit.json.
+"""Genera el juego de piezas PROVISIONAL en pixel art (48 × 48, 4 direcciones) y media/chibi/kit.json.
 
-Sirve para que el sistema funcione mientras se dibuja el arte de verdad, y como
-referencia de tamaño y posición. Cuando lleguen las piezas dibujadas, se suben
-desde la página (Catálogo → Chibi) o se reemplazan los PNG de media/chibi/.
+Sirve para que el sistema funcione mientras se dibuja el arte de verdad, y como referencia de
+posición. Cada pieza es una hoja de 6 × 7 cuadros; ver docs/CHIBI.md.
 
 Uso:  python3 scripts/chibi-provisional.py
 """
+import colorsys
 import json
-import math
 import os
+import shutil
+
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "media", "chibi")
-W, H, SS = 512, 640, 3  # lienzo lógico y supermuestreo
+F = 48            # tamaño del cuadro
+COLS, ROWS = 6, 7
+FOOT = (24, 45)   # punto donde el personaje toca el suelo dentro del cuadro
 
-# ---------- esqueleto (coordenadas en el lienzo de 512 × 640) ----------
-BONES = {
-    "raiz": {"parent": None, "pivot": [256, 620]},
-    "cuerpo": {"parent": "raiz", "pivot": [256, 500]},
-    "cabeza": {"parent": "cuerpo", "pivot": [256, 410]},
-    "brazo_frente": {"parent": "cuerpo", "pivot": [224, 428]},
-    "brazo_atras": {"parent": "cuerpo", "pivot": [290, 424]},
-    "pierna_frente": {"parent": "raiz", "pivot": [236, 500]},
-    "pierna_atras": {"parent": "raiz", "pivot": [278, 500]},
-    "cola": {"parent": "cuerpo", "pivot": [206, 492]},
+# ---------- hoja: qué hay en cada fila y columna ----------
+DIRS = {"abajo": 0, "arriba": 1, "derecha": 2, "izquierda": 3}
+ANIMS = {
+    "quieto": {"dir": True, "col": 0, "frames": 2, "fps": 2, "loop": True, "label": "Quieto (respira)"},
+    "caminar": {"dir": True, "col": 2, "frames": 4, "fps": 8, "loop": True, "label": "Caminar"},
+    "ataque": {"row": 4, "col": 0, "frames": 4, "fps": 10, "label": "Ataque (mirando a la derecha)"},
+    "golpe": {"row": 4, "col": 4, "frames": 2, "fps": 8, "label": "Recibe un golpe"},
+    "magia": {"row": 5, "col": 0, "frames": 4, "fps": 8, "label": "Magia o habilidad"},
+    "esquiva": {"row": 5, "col": 4, "frames": 2, "fps": 8, "label": "Esquiva"},
+    "caer": {"row": 6, "col": 0, "frames": 3, "fps": 6, "label": "Cae derrotado (el último cuadro se queda)"},
+    "victoria": {"row": 6, "col": 3, "frames": 3, "fps": 6, "loop": True, "label": "Victoria"},
 }
-# Capas de atrás hacia adelante: [clave, hueso, nombre para el artista]
+
+# ---------- capas (de atrás hacia adelante) y ranuras ----------
 LAYERS = [
-    ["cola", "cola", "Cola"],
-    ["pelo_atras", "cabeza", "Pelo (parte de atrás)"],
-    ["capa", "cuerpo", "Capa o alas"],
-    ["brazo_atras", "brazo_atras", "Brazo de atrás (piel)"],
-    ["brazo_atras_ropa", "brazo_atras", "Manga del brazo de atrás"],
-    ["escudo", "brazo_atras", "Escudo u objeto en la mano de atrás"],
-    ["brazo_atras_extra", "brazo_atras", "Guante del brazo de atrás"],
-    ["pierna_atras", "pierna_atras", "Pierna de atrás (piel)"],
-    ["pierna_atras_ropa", "pierna_atras", "Pantalón de la pierna de atrás"],
-    ["calzado_atras", "pierna_atras", "Calzado del pie de atrás"],
-    ["torso", "cuerpo", "Torso (piel)"],
-    ["pierna_frente", "pierna_frente", "Pierna de enfrente (piel)"],
-    ["pierna_frente_ropa", "pierna_frente", "Pantalón de la pierna de enfrente"],
-    ["calzado_frente", "pierna_frente", "Calzado del pie de enfrente"],
-    ["torso_ropa_abajo", "cuerpo", "Cadera del pantalón o falda"],
-    ["torso_ropa", "cuerpo", "Camisa o armadura del torso"],
-    ["torso_extra", "cuerpo", "Cinturón, collar o accesorio del torso"],
-    ["cabeza", "cabeza", "Cabeza y cara (piel)"],
-    ["orejas", "cabeza", "Orejas de raza"],
-    ["ojos", "cabeza", "Ojos"],
-    ["boca", "cabeza", "Boca"],
-    ["cara_extra", "cabeza", "Lentes, máscara o marcas"],
-    ["pelo_frente", "cabeza", "Pelo (fleco y frente)"],
-    ["sombrero", "cabeza", "Sombrero, casco o corona"],
-    ["arma", "brazo_frente", "Arma en la mano de enfrente"],
-    ["brazo_frente", "brazo_frente", "Brazo de enfrente (piel)"],
-    ["brazo_frente_ropa", "brazo_frente", "Manga del brazo de enfrente"],
-    ["brazo_frente_extra", "brazo_frente", "Guante del brazo de enfrente"],
+    ["cola", "Cola (detrás del cuerpo)"], ["capa_atras", "Capa o alas, detrás"], ["pelo_atras", "Pelo largo, detrás"],
+    ["arma_atras", "Arma detrás del cuerpo (mirando arriba)"], ["escudo_atras", "Escudo detrás del cuerpo"],
+    ["cuerpo", "Cuerpo y piel"], ["cara", "Ojos y boca"], ["calzado", "Calzado"], ["pantalon", "Pantalón o falda"],
+    ["camisa", "Camisa o armadura"], ["guantes", "Guantes"], ["accesorio", "Cinturón o collar"], ["orejas", "Orejas de raza"],
+    ["pelo", "Pelo"], ["lentes", "Lentes o máscara"], ["sombrero", "Sombrero o casco"], ["cola_frente", "Cola, delante (mirando arriba)"],
+    ["capa_frente", "Capa o alas, delante (mirando arriba)"], ["escudo", "Escudo"], ["arma", "Arma"],
 ]
-# Ranuras que elige el jugador y las capas que puede llenar cada una.
 SLOTS = [
-    ["cuerpo", "Cuerpo", True, ["cabeza", "torso", "brazo_frente", "brazo_atras", "pierna_frente", "pierna_atras"]],
-    ["ojos", "Ojos", True, ["ojos"]],
-    ["boca", "Boca", False, ["boca"]],
-    ["pelo", "Pelo", False, ["pelo_atras", "pelo_frente"]],
-    ["orejas", "Orejas", False, ["orejas"]],
-    ["cola", "Cola", False, ["cola"]],
-    ["camisa", "Camisa o torso", False, ["torso_ropa", "brazo_frente_ropa", "brazo_atras_ropa"]],
-    ["pantalon", "Pantalón o falda", False, ["torso_ropa_abajo", "pierna_frente_ropa", "pierna_atras_ropa"]],
-    ["calzado", "Calzado", False, ["calzado_frente", "calzado_atras"]],
-    ["guantes", "Guantes", False, ["brazo_frente_extra", "brazo_atras_extra"]],
-    ["accesorio", "Accesorio del torso", False, ["torso_extra"]],
-    ["cara", "Lentes o máscara", False, ["cara_extra"]],
-    ["sombrero", "Sombrero o casco", False, ["sombrero"]],
-    ["capa", "Capa o alas", False, ["capa"]],
-    ["arma", "Arma", False, ["arma"]],
-    ["escudo", "Escudo", False, ["escudo"]],
-]
-TINTS = [
-    ["piel", "Piel", "#f1c9a5"], ["pelo", "Pelo", "#4a3560"], ["ojos", "Ojos", "#8a55e0"],
-    ["ropa", "Ropa principal", "#3d5a80"], ["ropa2", "Ropa secundaria", "#2e2e38"], ["extra", "Detalles", "#c9a227"],
+    ["cuerpo", "Cuerpo", True, ["cuerpo"]], ["cara", "Ojos y cara", True, ["cara"]], ["pelo", "Pelo", False, ["pelo_atras", "pelo"]],
+    ["orejas", "Orejas", False, ["orejas"]], ["cola", "Cola", False, ["cola", "cola_frente"]], ["camisa", "Camisa o torso", False, ["camisa"]],
+    ["pantalon", "Pantalón o falda", False, ["pantalon"]], ["calzado", "Calzado", False, ["calzado"]], ["guantes", "Guantes", False, ["guantes"]],
+    ["accesorio", "Accesorio", False, ["accesorio"]], ["lentes", "Lentes o máscara", False, ["lentes"]], ["sombrero", "Sombrero o casco", False, ["sombrero"]],
+    ["capa", "Capa o alas", False, ["capa_atras", "capa_frente"]], ["arma", "Arma", False, ["arma_atras", "arma"]], ["escudo", "Escudo", False, ["escudo_atras", "escudo"]],
 ]
 
-LINE = (34, 30, 38, 255)
-FILL = (238, 238, 238, 255)
-SHADE = (196, 196, 196, 255)
-LW = 5
+
+# ---------- paletas ----------
+def ramp(hex_mid, n=4, spread=(0.42, 0.22, 0, -0.22)):
+    """Rampa de oscuro a claro a partir del tono medio."""
+    r, g, b = (int(hex_mid[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    out = []
+    for d in spread[:n] if n == 4 else (0.32, 0, -0.24):
+        hue = (h + (0.012 if d > 0 else -0.006 if d < 0 else 0)) % 1  # sombras un poco más cálidas
+        ll = max(0.04, min(0.95, l - d * (l if d > 0 else (1 - l))))
+        rr, gg, bb = colorsys.hls_to_rgb(hue, ll, min(1, s * (0.9 if d > 0.3 else 1.0 if d > 0 else 0.92)))
+        out.append("#%02x%02x%02x" % (round(rr * 255), round(gg * 255), round(bb * 255)))
+    return out
 
 
-def canvas():
-    im = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
-    return im, ImageDraw.Draw(im)
+CHANNELS = [
+    ["piel", "Piel", 4, [["clara", "Clara", "#e8a97e"], ["media", "Media", "#c98856"], ["morena", "Morena", "#9a6038"], ["oscura", "Oscura", "#6b3e24"], ["palida", "Pálida", "#f2cfb5"], ["verde", "Verde", "#7fb069"], ["azul", "Azul", "#6f8fc9"], ["gris", "Gris metal", "#8d939c"]]],
+    ["pelo", "Pelo", 4, [["morado", "Morado", "#6d4aa0"], ["negro", "Negro", "#3a3346"], ["castano", "Castaño", "#7a4a2b"], ["rubio", "Rubio", "#d8b04c"], ["rojo", "Rojo", "#b8402f"], ["blanco", "Blanco", "#d9d6e0"], ["rosa", "Rosa", "#e07aa8"], ["azul", "Azul", "#3f7fc4"], ["verde", "Verde", "#4f9a5a"]]],
+    ["ojos", "Ojos", 3, [["violeta", "Violeta", "#8a55e0"], ["cafe", "Café", "#7a4a2b"], ["azul", "Azul", "#3f8fd9"], ["verde", "Verde", "#3fa55a"], ["ambar", "Ámbar", "#e0a030"], ["rojo", "Rojo", "#d23c3c"], ["gris", "Gris", "#8c8c99"]]],
+    ["ropa", "Ropa principal", 4, [["azul", "Azul", "#3d66a3"], ["rojo", "Rojo", "#a33d4a"], ["verde", "Verde", "#3d8a5a"], ["morado", "Morado", "#6d4aa0"], ["negro", "Negro", "#3b3a45"], ["blanco", "Blanco", "#c9c6d2"], ["naranja", "Naranja", "#c9702f"], ["amarillo", "Amarillo", "#c9a227"]]],
+    ["ropa2", "Ropa secundaria", 4, [["gris", "Gris oscuro", "#4b4659"], ["cafe", "Café", "#6e4a30"], ["azul", "Azul marino", "#2f3d66"], ["negro", "Negro", "#2a2830"], ["beige", "Beige", "#a8936e"], ["rojo", "Vino", "#6b2a33"]]],
+    ["extra", "Detalles", 4, [["dorado", "Dorado", "#c9952a"], ["plata", "Plata", "#9aa3b0"], ["cobre", "Cobre", "#b0623a"], ["negro", "Negro", "#3a3640"], ["verde", "Jade", "#3fa57a"]]],
+]
+PALETTES = {}
+KEYS = {}
+for key, label, n, presets in CHANNELS:
+    PALETTES[key] = {"label": label, "presets": [{"id": pid, "name": name, "colors": ramp(mid, n)} for pid, name, mid in presets]}
+    KEYS[key] = PALETTES[key]["presets"][0]["colors"]  # la primera paleta de cada canal son los colores clave
+allkeys = [c for v in KEYS.values() for c in v]
+assert len(allkeys) == len(set(allkeys)), "Hay colores clave repetidos entre canales"
+OUTLINE = "#1a1420"
+WHITE = "#f4f1ea"
+STEEL = ["#4a5060", "#8e96a6", "#d0d6e0"]
+WOOD = ["#5a3a22", "#8a5a34"]
+assert not set(STEEL + WOOD + [OUTLINE, WHITE]) & set(allkeys)
 
 
-def s(v):
-    return [round(x * SS) for x in v]
+def k(ch, i):
+    return KEYS[ch][i]
 
 
-def ellipse(d, box, fill=FILL, line=LINE, lw=LW):
-    d.ellipse(s(box), fill=fill, outline=line, width=lw * SS)
+# ---------- poses ----------
+def pose_for(row, col):
+    p = {"dir": "abajo", "bob": 0, "legs": (0, 0), "arm": "side", "dx": 0, "dy": 0, "eyes": "open", "lying": False, "spark": False}
+    if row in (0, 1, 2, 3):
+        p["dir"] = ["abajo", "arriba", "derecha", "derecha"][row]
+        if row == 3:
+            return None  # izquierda: el juego la hace en espejo
+        if col < 2:
+            p["bob"] = [0, 1][col]
+        else:
+            w = col - 2
+            p["legs"] = [(0, 0), (-2, 2), (0, 0), (2, -2)][w]
+            p["bob"] = [0, -1, 0, -1][w]
+        return p
+    p["dir"] = "derecha"
+    if row == 4 and col < 4:
+        p["arm"] = ["back", "back", "forward", "side"][col]
+        p["dx"] = [0, -1, 2, 1][col]
+        p["legs"] = [(0, 0), (-1, 1), (2, -2), (1, -1)][col]
+    elif row == 4:
+        p.update(dx=[-2, -1][col - 4], eyes="closed", arm="side")
+    elif row == 5 and col < 4:
+        p["arm"] = ["side", "up", "up", "side"][col]
+        p["bob"] = [0, -1, -2, 0][col]
+        p["spark"] = col in (1, 2)
+    elif row == 5:
+        p.update(dx=[-3, -2][col - 4], dy=[-4, 0][col - 4], legs=[(-2, 2), (0, 0)][col - 4])
+    elif row == 6 and col < 3:
+        if col == 0:
+            p.update(dx=-2, eyes="closed")
+        elif col == 1:
+            p.update(dy=4, eyes="closed", legs=(2, 2))
+        else:
+            p.update(lying=True, eyes="closed")
+    else:
+        p.update(arm="up", bob=[0, -2, 0][col - 3])
+    return p
 
 
-def poly(d, pts, fill=FILL, line=LINE, lw=LW):
-    d.polygon([tuple(s(p)) for p in pts], fill=fill, outline=line, width=lw * SS)
+# ---------- dibujo de un cuadro ----------
+class Px:
+    def __init__(self, img, ox, oy, p):
+        self.d = ImageDraw.Draw(img)
+        self.ox, self.oy, self.p = ox, oy, p
+
+    def rect(self, x0, y0, x1, y1, fill, outline=True, upper=True):
+        """Rectángulo en coordenadas del cuadro; upper=True aplica el balanceo del torso."""
+        dy = self.p["dy"] + (self.p["bob"] if upper else 0)
+        dx = self.p["dx"]
+        box = [self.ox + x0 + dx, self.oy + y0 + dy, self.ox + x1 + dx, self.oy + y1 + dy]
+        if outline:
+            self.d.rectangle(box, fill=OUTLINE)
+            if x1 - x0 >= 2 and y1 - y0 >= 2:
+                self.d.rectangle([box[0] + 1, box[1] + 1, box[2] - 1, box[3] - 1], fill=fill)
+        else:
+            self.d.rectangle(box, fill=fill)
+
+    def px(self, x, y, color, upper=True):
+        dy = self.p["dy"] + (self.p["bob"] if upper else 0)
+        self.d.point((self.ox + x + self.p["dx"], self.oy + y + dy), fill=color)
 
 
-def rrect(d, box, r, fill=FILL, line=LINE, lw=LW):
-    d.rounded_rectangle(s(box), radius=r * SS, fill=fill, outline=line, width=lw * SS)
+def legs_rects(p):
+    a, b = p["legs"]
+    if p["dir"] == "derecha":
+        return [(21 + a, 36, 24 + a, 44, "atras"), (24 + b, 36, 27 + b, 44, "frente")]
+    return [(19, 36 + min(0, a), 22, 44 + min(0, a) , "izq"), (25, 36 + min(0, b), 28, 44 + min(0, b), "der")]
 
 
-def capsule(d, a, b, w, fill=FILL, line=LINE, lw=LW):
-    ax, ay = a
-    bx, by = b
-    ang = math.atan2(by - ay, bx - ax)
-    nx, ny = -math.sin(ang) * w / 2, math.cos(ang) * w / 2
-    for (x, y), extra in (((ax, ay), 0), ((bx, by), 0)):
-        ellipse(d, [x - w / 2 - extra, y - w / 2, x + w / 2, y + w / 2], fill, line, lw)
-    poly(d, [(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny), (ax - nx, ay - ny)], fill, None, 0)
-    d.line([tuple(s((ax + nx, ay + ny))), tuple(s((bx + nx, by + ny)))], fill=line, width=lw * SS)
-    d.line([tuple(s((ax - nx, ay - ny))), tuple(s((bx - nx, by - ny)))], fill=line, width=lw * SS)
+def arm_rects(p):
+    """Brazos: (x0, y0, x1, y1, cuál)."""
+    if p["dir"] != "derecha":
+        if p["arm"] == "up":
+            return [(15, 18, 17, 27, "izq"), (30, 18, 32, 27, "der")]
+        return [(15, 27, 17, 34, "izq"), (30, 27, 32, 34, "der")]
+    return {"side": [(23, 27, 26, 34, "frente")], "back": [(18, 27, 21, 33, "frente")], "forward": [(25, 28, 33, 31, "frente")], "up": [(23, 17, 26, 27, "frente")]}[p["arm"]]
 
 
-def save(im, piece, layer, suffix=""):
-    folder = os.path.join(OUT, piece)
-    os.makedirs(folder, exist_ok=True)
-    name = layer + suffix + ".png"
-    im.resize((W, H), Image.LANCZOS).save(os.path.join(folder, name), optimize=True)
-    return piece + "/" + name
+def hand_of(p):
+    r = arm_rects(p)[-1]
+    if p["dir"] == "derecha" and p["arm"] == "forward":
+        return (r[2], r[1] + 1)
+    if p["arm"] == "up":
+        return (r[0] + 1, r[1])
+    return (r[0] + 1, r[3])
 
 
+def draw_piece(piece, layer, img, ox, oy, p):
+    g = Px(img, ox, oy, p)
+    d = p["dir"]
+    if piece == "cuerpo-humano" and layer == "cuerpo":
+        for x0, y0, x1, y1, _ in legs_rects(p):
+            g.rect(x0, y0, x1, y1, k("piel", 1), upper=False)
+        g.rect(18 if d != "derecha" else 19, 26, 29 if d != "derecha" else 28, 37, k("piel", 2))
+        g.rect(13, 9, 34, 27, k("piel", 2))
+        g.rect(15, 11, 32, 13, k("piel", 3), outline=False)
+        if d == "abajo":
+            g.rect(16, 22, 17, 23, k("piel", 1), outline=False)
+            g.rect(30, 22, 31, 23, k("piel", 1), outline=False)
+        for x0, y0, x1, y1, _ in arm_rects(p):
+            g.rect(x0, y0, x1, y1, k("piel", 2))
+    elif piece == "cara-basica" and layer == "cara":
+        if d == "arriba":
+            return
+        closed = p["eyes"] == "closed"
+        eyes = [(18, 17), (27, 17)] if d == "abajo" else [(27, 17)]
+        for ex, ey in eyes:
+            if closed:
+                g.rect(ex, ey + 3, ex + 3, ey + 3, OUTLINE, outline=False)
+            else:
+                g.rect(ex, ey, ex + 3, ey + 4, OUTLINE, outline=False)
+                g.rect(ex + 1, ey + 1, ex + 2, ey + 4, k("ojos", 1), outline=False)
+                g.px(ex + 1, ey + 1, WHITE)
+                g.px(ex + 2, ey + 4, k("ojos", 2))
+        mx = 23 if d == "abajo" else 30
+        g.rect(mx, 23, mx + 1, 23, OUTLINE, outline=False)
+    elif piece in ("pelo-corto", "pelo-largo"):
+        long = piece == "pelo-largo"
+        if layer == "pelo_atras" and long and d != "arriba":
+            g.rect(12 if d == "abajo" else 12, 14, 35 if d == "abajo" else 24, 35, k("pelo", 1))
+        if layer == "pelo":
+            if d == "arriba":
+                g.rect(12, 7, 35, 27 if not long else 35, k("pelo", 2))
+                g.rect(14, 9, 33, 10, k("pelo", 3), outline=False)
+            elif d == "abajo":
+                g.rect(12, 7, 35, 16, k("pelo", 2))
+                g.rect(12, 14, 15, 24 if not long else 30, k("pelo", 2))
+                g.rect(32, 14, 35, 24 if not long else 30, k("pelo", 2))
+                for x in (17, 22, 27):
+                    g.rect(x, 16, x + 3, 17, k("pelo", 2), outline=False)
+                g.rect(15, 9, 26, 10, k("pelo", 3), outline=False)
+            else:
+                g.rect(12, 7, 35, 15, k("pelo", 2))
+                g.rect(12, 13, 22, 24 if not long else 30, k("pelo", 2))
+                g.rect(30, 15, 34, 17, k("pelo", 2), outline=False)
+                g.rect(16, 9, 30, 10, k("pelo", 3), outline=False)
+    elif piece == "orejas-neko" and layer == "orejas":
+        spots = [(13, 2), (29, 2)] if d != "derecha" else [(17, 2), (25, 3)]
+        for x, y in spots:
+            g.rect(x, y + 3, x + 5, y + 7, k("pelo", 2))
+            g.rect(x + 1, y + 1, x + 4, y + 3, k("pelo", 2))
+            g.rect(x + 2, y, x + 3, y, OUTLINE, outline=False)
+            if d != "arriba":
+                g.rect(x + 2, y + 4, x + 3, y + 6, k("piel", 3), outline=False)
+    elif piece == "cola-neko":
+        want = "cola_frente" if d == "arriba" else "cola"
+        if layer == want:
+            if d == "derecha":
+                g.rect(11, 30, 19, 33, k("pelo", 2))
+                g.rect(9, 24, 12, 32, k("pelo", 2))
+            else:
+                g.rect(31, 31, 38, 34, k("pelo", 2))
+                g.rect(36, 24, 39, 33, k("pelo", 2))
+    elif piece == "camisa-basica" and layer == "camisa":
+        g.rect(17 if d != "derecha" else 18, 26, 30 if d != "derecha" else 29, 37, k("ropa", 2))
+        g.rect(19 if d != "derecha" else 20, 27, 28 if d != "derecha" else 27, 28, k("ropa", 3), outline=False)
+        if d == "abajo":
+            g.rect(23, 28, 24, 36, k("ropa", 1), outline=False)
+        for x0, y0, x1, y1, _ in arm_rects(p):
+            if p["arm"] == "forward" and d == "derecha":
+                g.rect(x0, y0, x0 + 4, y1, k("ropa", 2))
+            elif p["arm"] == "up":
+                g.rect(x0, y1 - 4, x1, y1, k("ropa", 2))
+            else:
+                g.rect(x0, y0, x1, y0 + 4, k("ropa", 2))
+    elif piece == "pantalon-basico" and layer == "pantalon":
+        g.rect(18 if d != "derecha" else 19, 34, 29 if d != "derecha" else 28, 38, k("ropa2", 2))
+        for x0, y0, x1, y1, _ in legs_rects(p):
+            g.rect(x0, y0 + 1, x1, y1 - 3, k("ropa2", 2), upper=False)
+    elif piece in ("botas-basicas", "botas-excalibur") and layer == "calzado":
+        exc = piece == "botas-excalibur"
+        for x0, y0, x1, y1, _ in legs_rects(p):
+            top = y1 - (6 if exc else 3)
+            fwd = 2 if d == "derecha" else 0
+            g.rect(x0 - (0 if d == "derecha" else 1), top, x1 + fwd, y1 + 1, "#3550b0" if exc else k("extra", 1), upper=False)
+            if exc:
+                g.rect(x0, top - 2, x1, top, "#e9ecf4", upper=False)
+                g.rect(x0 + 1, top + 1, x1 - 1, top + 1, "#f0c040", outline=False, upper=False)
+            else:
+                g.rect(x0, top + 1, x1 - 1, top + 1, k("extra", 2), outline=False, upper=False)
+    elif piece == "espada-simple":
+        hx, hy = hand_of(p)
+        if d == "arriba":
+            if layer == "arma_atras":
+                g.rect(32, 14, 34, 30, STEEL[1])
+                g.rect(30, 29, 36, 30, WOOD[1])
+            return
+        if layer != "arma":
+            return
+        if d == "abajo":
+            g.rect(31, 24, 33, 40, STEEL[1])
+            g.rect(32, 25, 32, 38, STEEL[2], outline=False)
+            g.rect(29, 33, 35, 34, WOOD[1])
+        elif p["arm"] == "forward":
+            g.rect(hx, hy - 1, hx + 13, hy + 1, STEEL[1])
+            g.rect(hx + 1, hy, hx + 12, hy, STEEL[2], outline=False)
+            g.rect(hx - 1, hy - 3, hx, hy + 3, WOOD[1])
+        elif p["arm"] == "back":
+            g.rect(hx - 9, hy - 13, hx - 7, hy - 1, STEEL[1])
+            g.rect(hx - 10, hy - 1, hx - 5, hy, WOOD[1])
+        else:
+            g.rect(hx, hy - 15, hx + 2, hy, STEEL[1])
+            g.rect(hx + 1, hy - 14, hx + 1, hy - 2, STEEL[2], outline=False)
+            g.rect(hx - 2, hy - 2, hx + 4, hy - 1, WOOD[1])
+    elif piece == "capa-viaje":
+        want = "capa_frente" if d == "arriba" else "capa_atras"
+        if layer == want:
+            if d == "derecha":
+                g.rect(14, 26, 23, 40, k("ropa", 1))
+            else:
+                g.rect(16, 26, 31, 41, k("ropa", 1 if d == "abajo" else 2))
+    if layer == "cuerpo" and piece == "cuerpo-humano" and p["spark"]:
+        sx, sy = hand_of(p)
+        for dx, dy in ((0, -3), (-2, -1), (2, -1), (0, -5)):
+            g.px(sx + dx, sy + dy, "#bfe8ff")
+
+
+PIECES = [
+    ["cuerpo-humano", "Cuerpo humano (provisional)", "cuerpo", ["cuerpo"], []],
+    ["cara-basica", "Cara básica (provisional)", "cara", ["cara"], []],
+    ["pelo-corto", "Pelo corto (provisional)", "pelo", ["pelo"], []],
+    ["pelo-largo", "Pelo largo (provisional)", "pelo", ["pelo_atras", "pelo"], []],
+    ["orejas-neko", "Orejas de gato", "orejas", ["orejas"], ["Neko’s"]],
+    ["cola-neko", "Cola de gato", "cola", ["cola", "cola_frente"], ["Neko’s"]],
+    ["camisa-basica", "Camisa básica (provisional)", "camisa", ["camisa"], []],
+    ["pantalon-basico", "Pantalón básico (provisional)", "pantalon", ["pantalon"], []],
+    ["botas-basicas", "Botas básicas (provisional)", "calzado", ["calzado"], []],
+    ["botas-excalibur", "Botas Excalibur (provisional)", "calzado", ["calzado"], []],
+    ["espada-simple", "Espada simple (provisional)", "arma", ["arma_atras", "arma"], []],
+    ["capa-viaje", "Capa de viaje (provisional)", "capa", ["capa_atras", "capa_frente"], []],
+]
+
+
+def sheet(piece, layer):
+    img = Image.new("RGBA", (F * COLS, F * ROWS), (0, 0, 0, 0))
+    for row in range(ROWS):
+        for col in range(COLS):
+            p = pose_for(row, col)
+            if not p:
+                continue
+            if p["lying"]:
+                tmp = Image.new("RGBA", (F, F), (0, 0, 0, 0))
+                q = dict(p, lying=False)
+                draw_piece(piece, layer, tmp, 0, 0, q)
+                tmp = tmp.rotate(90, expand=False)  # cae hacia atrás: la cabeza queda a la izquierda
+                # mismo desplazamiento para todas las capas, para que sigan alineadas: el cuerpo queda en el suelo
+                tmp = tmp.transform(tmp.size, Image.AFFINE, (1, 0, 0, 0, 1, -10))
+                img.alpha_composite(tmp, (col * F, row * F))
+            else:
+                draw_piece(piece, layer, img, col * F, row * F, p)
+    return img
+
+
+if os.path.isdir(OUT):
+    for name in os.listdir(OUT):
+        full = os.path.join(OUT, name)
+        if os.path.isdir(full):
+            shutil.rmtree(full)
+os.makedirs(OUT, exist_ok=True)
 pieces = []
-
-
-def piece(pid, name, slot, layers, razas=None):
-    pieces.append({"id": pid, "name": name, "slot": slot, "razas": razas or [], "layers": layers})
-
-
-# ---------- cuerpo humano (piel, teñible) ----------
-L = []
-im, d = canvas(); capsule(d, (290, 424), (304, 530), 34); ellipse(d, [286, 520, 326, 560]); L.append({"layer": "brazo_atras", "file": save(im, "cuerpo-humano", "brazo_atras"), "tint": "piel"})
-im, d = canvas(); capsule(d, (278, 500), (282, 606), 40); L.append({"layer": "pierna_atras", "file": save(im, "cuerpo-humano", "pierna_atras"), "tint": "piel"})
-im, d = canvas(); rrect(d, [204, 398, 308, 512], 28); L.append({"layer": "torso", "file": save(im, "cuerpo-humano", "torso"), "tint": "piel"})
-im, d = canvas(); capsule(d, (236, 500), (232, 608), 42); L.append({"layer": "pierna_frente", "file": save(im, "cuerpo-humano", "pierna_frente"), "tint": "piel"})
-im, d = canvas()
-ellipse(d, [112, 128, 404, 418])
-ellipse(d, [150, 330, 200, 360], fill=(214, 214, 214, 255), line=None, lw=0)  # rubor
-ellipse(d, [306, 330, 356, 360], fill=(214, 214, 214, 255), line=None, lw=0)
-L.append({"layer": "cabeza", "file": save(im, "cuerpo-humano", "cabeza"), "tint": "piel"})
-im, d = canvas(); capsule(d, (224, 428), (212, 532), 36); ellipse(d, [190, 520, 234, 562]); L.append({"layer": "brazo_frente", "file": save(im, "cuerpo-humano", "brazo_frente"), "tint": "piel"})
-piece("cuerpo-humano", "Cuerpo humano (provisional)", "cuerpo", L)
-
-# ---------- ojos ----------
-im, d = canvas()
-for cx in (222, 314):
-    ellipse(d, [cx - 22, 262, cx + 22, 330], fill=(150, 150, 150, 255))
-    ellipse(d, [cx - 12, 282, cx + 12, 318], fill=(70, 70, 70, 255), line=None, lw=0)
-iris = save(im, "ojos-grandes", "ojos")
-im, d = canvas()
-for cx in (222, 314):
-    ellipse(d, [cx - 2, 270, cx + 14, 288], fill=(255, 255, 255, 255), line=None, lw=0)
-glint = save(im, "ojos-grandes", "ojos", "-brillo")
-piece("ojos-grandes", "Ojos grandes (provisional)", "ojos", [{"layer": "ojos", "file": iris, "tint": "ojos"}, {"layer": "ojos", "file": glint, "tint": ""}])
-
-# ---------- boca ----------
-im, d = canvas(); d.arc(s([252, 338, 290, 366]), 20, 160, fill=LINE, width=LW * SS)
-piece("boca-sonrisa", "Sonrisa", "boca", [{"layer": "boca", "file": save(im, "boca-sonrisa", "boca"), "tint": ""}])
-
-# ---------- pelo ----------
-im, d = canvas(); ellipse(d, [96, 112, 420, 470]); pa = save(im, "pelo-corto", "pelo_atras")
-im, d = canvas()
-pts = [(110, 250), (120, 170), (170, 118), (256, 100), (340, 116), (396, 170), (408, 250), (370, 214), (344, 252), (312, 206), (276, 246), (244, 204), (206, 246), (176, 210), (142, 258)]
-poly(d, pts)
-pf = save(im, "pelo-corto", "pelo_frente")
-piece("pelo-corto", "Pelo corto (provisional)", "pelo", [{"layer": "pelo_atras", "file": pa, "tint": "pelo"}, {"layer": "pelo_frente", "file": pf, "tint": "pelo"}])
-
-im, d = canvas(); poly(d, [(110, 200), (150, 120), (256, 92), (362, 120), (404, 200), (430, 520), (360, 470), (300, 530), (210, 530), (150, 470), (82, 520)]); pa = save(im, "pelo-largo", "pelo_atras")
-im, d = canvas(); poly(d, [(108, 270), (118, 170), (180, 112), (256, 96), (336, 112), (398, 172), (410, 300), (372, 230), (330, 200), (262, 236), (196, 204), (146, 236)]); pf = save(im, "pelo-largo", "pelo_frente")
-piece("pelo-largo", "Pelo largo (provisional)", "pelo", [{"layer": "pelo_atras", "file": pa, "tint": "pelo"}, {"layer": "pelo_frente", "file": pf, "tint": "pelo"}])
-
-# ---------- orejas y cola neko ----------
-im, d = canvas(); poly(d, [(140, 190), (150, 80), (220, 140)]); poly(d, [(296, 132), (366, 74), (378, 190)])
-poly(d, [(156, 170), (160, 108), (200, 142)], fill=SHADE, line=None, lw=0); poly(d, [(312, 136), (358, 98), (364, 168)], fill=SHADE, line=None, lw=0)
-piece("orejas-neko", "Orejas de gato", "orejas", [{"layer": "orejas", "file": save(im, "orejas-neko", "orejas"), "tint": "pelo"}], ["Neko’s"])
-im, d = canvas()
-pts = [(206 - 60 * t + 30 * math.sin(t * 5), 492 - 150 * t) for t in [i / 20 for i in range(21)]]
-for i in range(len(pts) - 1):
-    capsule(d, pts[i], pts[i + 1], 26)
-piece("cola-neko", "Cola de gato", "cola", [{"layer": "cola", "file": save(im, "cola-neko", "cola"), "tint": "pelo"}], ["Neko’s"])
-
-# ---------- ropa ----------
-L = []
-im, d = canvas(); rrect(d, [196, 394, 316, 500], 26); d.line([tuple(s((256, 404))), tuple(s((256, 496)))], fill=(150, 150, 150, 255), width=4 * SS); L.append({"layer": "torso_ropa", "file": save(im, "camisa-basica", "torso_ropa"), "tint": "ropa"})
-im, d = canvas(); capsule(d, (224, 428), (220, 474), 46); L.append({"layer": "brazo_frente_ropa", "file": save(im, "camisa-basica", "brazo_frente_ropa"), "tint": "ropa"})
-im, d = canvas(); capsule(d, (290, 424), (294, 470), 44); L.append({"layer": "brazo_atras_ropa", "file": save(im, "camisa-basica", "brazo_atras_ropa"), "tint": "ropa"})
-piece("camisa-basica", "Camisa básica (provisional)", "camisa", L)
-
-L = []
-im, d = canvas(); rrect(d, [200, 470, 312, 522], 14); L.append({"layer": "torso_ropa_abajo", "file": save(im, "pantalon-basico", "torso_ropa_abajo"), "tint": "ropa2"})
-im, d = canvas(); capsule(d, (236, 500), (233, 586), 48); L.append({"layer": "pierna_frente_ropa", "file": save(im, "pantalon-basico", "pierna_frente_ropa"), "tint": "ropa2"})
-im, d = canvas(); capsule(d, (278, 500), (281, 584), 46); L.append({"layer": "pierna_atras_ropa", "file": save(im, "pantalon-basico", "pierna_atras_ropa"), "tint": "ropa2"})
-piece("pantalon-basico", "Pantalón básico (provisional)", "pantalon", L)
-
-L = []
-im, d = canvas(); rrect(d, [208, 582, 262, 624], 14); L.append({"layer": "calzado_frente", "file": save(im, "botas-basicas", "calzado_frente"), "tint": "extra"})
-im, d = canvas(); rrect(d, [256, 580, 306, 620], 14); L.append({"layer": "calzado_atras", "file": save(im, "botas-basicas", "calzado_atras"), "tint": "extra"})
-piece("botas-basicas", "Botas básicas (provisional)", "calzado", L)
-
-# Botas Excalibur (a color, sin teñir): ejemplo de pieza ligada a un objeto.
-WHITE, BLUE, GOLD = (236, 238, 248, 255), (52, 78, 170, 255), (232, 186, 60, 255)
-L = []
-for side, x0, x1 in (("frente", 206, 266), ("atras", 254, 308)):
-    im, d = canvas()
-    rrect(d, [x0 + 4, 538, x1 - 4, 600], 10, fill=WHITE)
-    rrect(d, [x0 - 2, 586, x1 + 14, 626], 14, fill=BLUE)
-    rrect(d, [x0 + 2, 540, x1 - 2, 556], 6, fill=GOLD)
-    rrect(d, [x0 + 2, 576, x1 - 2, 590], 6, fill=GOLD)
-    L.append({"layer": "calzado_" + side, "file": save(im, "botas-excalibur", "calzado_" + side), "tint": ""})
-piece("botas-excalibur", "Botas Excalibur (provisional)", "calzado", L)
-
-# ---------- arma y capa ----------
-im, d = canvas()
-# Hoja diagonal hacia atrás y arriba, para no tapar la cara; el empuñe queda en la mano (212, 541).
-hx, hy, ang = 212, 541, math.radians(-128)
-ux, uy = math.cos(ang), math.sin(ang)
-px, py = -uy, ux
-blade = [(hx + ux * 20 + px * 11, hy + uy * 20 + py * 11), (hx + ux * 190 + px * 11, hy + uy * 190 + py * 11), (hx + ux * 220, hy + uy * 220), (hx + ux * 190 - px * 11, hy + uy * 190 - py * 11), (hx + ux * 20 - px * 11, hy + uy * 20 - py * 11)]
-poly(d, blade, fill=(230, 230, 236, 255))
-poly(d, [(hx + ux * 14 + px * 32, hy + uy * 14 + py * 32), (hx + ux * 26 + px * 32, hy + uy * 26 + py * 32), (hx + ux * 26 - px * 32, hy + uy * 26 - py * 32), (hx + ux * 14 - px * 32, hy + uy * 14 - py * 32)], fill=(180, 140, 70, 255))
-piece("espada-simple", "Espada simple (provisional)", "arma", [{"layer": "arma", "file": save(im, "espada-simple", "arma"), "tint": ""}])
-im, d = canvas(); poly(d, [(214, 404), (300, 404), (340, 600), (256, 586), (172, 600)])
-piece("capa-viaje", "Capa de viaje (provisional)", "capa", [{"layer": "capa", "file": save(im, "capa-viaje", "capa"), "tint": "ropa"}])
+for pid, name, slot, layers, razas in PIECES:
+    files = []
+    for layer in layers:
+        im = sheet(pid, layer)
+        if not im.getbbox():
+            continue
+        os.makedirs(os.path.join(OUT, pid), exist_ok=True)
+        im.save(os.path.join(OUT, pid, layer + ".png"), optimize=True)
+        files.append({"layer": layer, "file": pid + "/" + layer + ".png"})
+    pieces.append({"id": pid, "name": name, "slot": slot, "razas": razas, "layers": files})
 
 kit = {
-    "version": 1,
-    "size": [W, H],
-    "ground": 620,
-    "note": "Juego de piezas PROVISIONAL generado por scripts/chibi-provisional.py. Ver docs/CHIBI.md.",
-    "bones": BONES,
-    "layers": [{"key": k, "bone": b, "label": l} for k, b, l in LAYERS],
-    "slots": [{"key": k, "label": l, "required": r, "layers": ls} for k, l, r, ls in SLOTS],
-    "tints": [{"key": k, "label": l, "default": c} for k, l, c in TINTS],
-    "default": {"cuerpo": "cuerpo-humano", "ojos": "ojos-grandes", "boca": "boca-sonrisa", "pelo": "pelo-corto", "camisa": "camisa-basica", "pantalon": "pantalon-basico", "calzado": "botas-basicas"},
+    "version": 2,
+    "style": "pixel",
+    "note": "Juego de piezas PROVISIONAL generado por scripts/chibi-provisional.py. Guía: docs/CHIBI.md.",
+    "frame": [F, F], "cols": COLS, "rows": ROWS, "foot": list(FOOT),
+    "dirs": DIRS, "izquierda": "espejo",
+    "anims": ANIMS,
+    "layers": [{"key": k_, "label": l} for k_, l in LAYERS],
+    "slots": [{"key": k_, "label": l, "required": r, "layers": ls} for k_, l, r, ls in SLOTS],
+    "outline": OUTLINE,
+    "palettes": PALETTES,
+    "default": {"parts": {"cuerpo": "cuerpo-humano", "cara": "cara-basica", "pelo": "pelo-corto", "camisa": "camisa-basica", "pantalon": "pantalon-basico", "calzado": "botas-basicas"},
+                "colors": {c: PALETTES[c]["presets"][0]["id"] for c in PALETTES}},
     "pieces": pieces,
 }
-with open(os.path.join(OUT, "kit.json"), "w", encoding="utf-8") as f:
-    json.dump(kit, f, ensure_ascii=False, indent=1)
+with open(os.path.join(OUT, "kit.json"), "w", encoding="utf-8") as fh:
+    json.dump(kit, fh, ensure_ascii=False, indent=1)
 print(len(pieces), "piezas en", OUT)

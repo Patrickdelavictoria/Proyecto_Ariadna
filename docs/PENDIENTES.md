@@ -38,8 +38,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Mapa de exploración por nivel con niebla, y escena de combate animada.
 - [ ] Posiciones del mapa dentro de la pelea (alcance, cobertura, movimiento en combate).
 - [ ] Mapas propios por nivel (hoy la cuadrícula va sobre la ilustración del nivel) y muros que bloqueen el paso o la visión.
-- [x] Chibis por piezas para los jugadores y animaciones dibujadas para jefes (falta el arte: las piezas actuales son provisionales; guía en `docs/CHIBI.md`).
-- [ ] Dibujar la prueba mínima de piezas chibi y confirmar el ángulo (tres cuartos mirando a la derecha).
+- [x] Chibis en pixel art (48 × 48, 4 direcciones, paletas fijas) por piezas y tiras de animación para jefes (falta el arte: las piezas actuales son provisionales; guía en `docs/CHIBI.md`).
+- [ ] Dibujar la prueba mínima de piezas chibi y confirmar la paleta base (colores clave) antes de dibujar todo.
 
 ## 3. Contenido y catálogo
 

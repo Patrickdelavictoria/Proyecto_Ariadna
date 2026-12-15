@@ -1,5 +1,6 @@
-// Chibis por piezas (jugadores) y animaciones dibujadas (jefes).
-// El juego de piezas vive en media/chibi/kit.json (esqueleto, capas, ranuras y colores) más las piezas
+// Chibis en pixel art por piezas (jugadores) y animaciones dibujadas (jefes).
+// Cada pieza es una hoja de cuadros de 48 × 48 (4 direcciones y las animaciones de pelea) y los colores
+// se cambian por paletas fijas. El juego de piezas vive en media/chibi/kit.json (hoja, capas, ranuras y paletas) más las piezas
 // que suben los DM desde la página (tabla content, tipo «piece»). Cada jugador guarda en su ficha qué
 // pieza lleva en cada ranura y sus colores; lo que tiene equipado puede cambiar su aspecto (campo «pieza»
 // de los objetos). Formato y guía para dibujar: docs/CHIBI.md.
@@ -7,7 +8,6 @@ import fs from "node:fs";
 
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 const str = (v, n = 200) => String(v ?? "").slice(0, n).trim();
-const HEX = /^#[0-9a-f]{6}$/i;
 export const PIECE_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 // Archivos de pieza: los del repositorio (carpeta/capa.png) o los subidos por un DM (up-….png).
 const repoFile = /^[a-z0-9-]{1,48}\/[a-z0-9_-]{1,64}\.(png|webp)$/;
@@ -22,12 +22,11 @@ export const slotOf = (kit, key) => kit.slots.find((s) => s.key === key);
 
 export function cleanPiece(i, old, id, kit, images) {
   const slot = slotOf(kit, i.slot) || fail("Elige la ranura de la pieza.");
-  const tints = kit.tints.map((t) => t.key);
   const layers = (Array.isArray(i.layers) ? i.layers : []).slice(0, 16).map((l) => {
     const file = str(l?.file, 120);
     if (!slot.layers.includes(l?.layer)) fail("La capa «" + str(l?.layer, 40) + "» no corresponde a la ranura " + slot.label + ".");
     if (!(repoFile.test(file) || (upFile.test(file) && (!images || images.exists(file))))) fail("Falta la imagen de la capa «" + l.layer + "». Vuelve a subirla.");
-    return { layer: l.layer, file, tint: tints.includes(l.tint) ? l.tint : "" };
+    return { layer: l.layer, file };
   });
   if (!layers.length) fail("La pieza necesita al menos una capa con imagen.");
   return {
@@ -36,7 +35,8 @@ export function cleanPiece(i, old, id, kit, images) {
   };
 }
 
-// Lo que el jugador eligió para su chibi. Las ranuras obligatorias (cuerpo, ojos) no pueden quedar vacías.
+// Lo que el jugador eligió para su chibi: una pieza por ranura y una paleta por canal de color.
+// Las ranuras obligatorias (cuerpo y cara) no pueden quedar vacías.
 export function cleanAvatar(a, kit) {
   if (a === null) return null;
   if (!a || typeof a !== "object") fail("Datos del chibi inválidos.");
@@ -51,7 +51,10 @@ export function cleanAvatar(a, kit) {
     if (!piece || piece.slot !== slot.key) fail("La pieza «" + id + "» ya no existe en " + slot.label.toLowerCase() + ".");
     parts[slot.key] = id;
   }
-  for (const t of kit.tints) colors[t.key] = HEX.test(a.colors?.[t.key] || "") ? a.colors[t.key].toLowerCase() : t.default;
+  for (const [ch, pal] of Object.entries(kit.palettes)) {
+    const want = str(a.colors?.[ch], 40);
+    colors[ch] = pal.presets.some((p) => p.id === want) ? want : kit.default.colors[ch];
+  }
   return { parts, colors, flip: !!a.flip };
 }
 
@@ -72,7 +75,8 @@ export function lookOf(sheet, lore, equipped = []) {
 export const fileUrl = (f) => (upFile.test(f) ? "/banner/" + f : "/media/chibi/" + f);
 export function kitForClient(kit) {
   return {
-    version: kit.version, size: kit.size, ground: kit.ground, bones: kit.bones, layers: kit.layers, slots: kit.slots, tints: kit.tints, default: kit.default,
+    version: kit.version, frame: kit.frame, cols: kit.cols, rows: kit.rows, foot: kit.foot, dirs: kit.dirs, izquierda: kit.izquierda,
+    anims: kit.anims, layers: kit.layers, slots: kit.slots, palettes: kit.palettes, outline: kit.outline, default: kit.default,
     pieces: [...kit.pieces.values()].map((p) => ({ ...p, layers: p.layers.map((l) => ({ ...l, url: fileUrl(l.file) })) }))
   };
 }

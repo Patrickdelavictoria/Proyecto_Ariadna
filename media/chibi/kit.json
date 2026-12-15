@@ -1,209 +1,165 @@
 {
- "version": 1,
- "size": [
-  512,
-  640
+ "version": 2,
+ "style": "pixel",
+ "note": "Juego de piezas PROVISIONAL generado por scripts/chibi-provisional.py. Guía: docs/CHIBI.md.",
+ "frame": [
+  48,
+  48
  ],
- "ground": 620,
- "note": "Juego de piezas PROVISIONAL generado por scripts/chibi-provisional.py. Ver docs/CHIBI.md.",
- "bones": {
-  "raiz": {
-   "parent": null,
-   "pivot": [
-    256,
-    620
-   ]
+ "cols": 6,
+ "rows": 7,
+ "foot": [
+  24,
+  45
+ ],
+ "dirs": {
+  "abajo": 0,
+  "arriba": 1,
+  "derecha": 2,
+  "izquierda": 3
+ },
+ "izquierda": "espejo",
+ "anims": {
+  "quieto": {
+   "dir": true,
+   "col": 0,
+   "frames": 2,
+   "fps": 2,
+   "loop": true,
+   "label": "Quieto (respira)"
   },
-  "cuerpo": {
-   "parent": "raiz",
-   "pivot": [
-    256,
-    500
-   ]
+  "caminar": {
+   "dir": true,
+   "col": 2,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "label": "Caminar"
   },
-  "cabeza": {
-   "parent": "cuerpo",
-   "pivot": [
-    256,
-    410
-   ]
+  "ataque": {
+   "row": 4,
+   "col": 0,
+   "frames": 4,
+   "fps": 10,
+   "label": "Ataque (mirando a la derecha)"
   },
-  "brazo_frente": {
-   "parent": "cuerpo",
-   "pivot": [
-    224,
-    428
-   ]
+  "golpe": {
+   "row": 4,
+   "col": 4,
+   "frames": 2,
+   "fps": 8,
+   "label": "Recibe un golpe"
   },
-  "brazo_atras": {
-   "parent": "cuerpo",
-   "pivot": [
-    290,
-    424
-   ]
+  "magia": {
+   "row": 5,
+   "col": 0,
+   "frames": 4,
+   "fps": 8,
+   "label": "Magia o habilidad"
   },
-  "pierna_frente": {
-   "parent": "raiz",
-   "pivot": [
-    236,
-    500
-   ]
+  "esquiva": {
+   "row": 5,
+   "col": 4,
+   "frames": 2,
+   "fps": 8,
+   "label": "Esquiva"
   },
-  "pierna_atras": {
-   "parent": "raiz",
-   "pivot": [
-    278,
-    500
-   ]
+  "caer": {
+   "row": 6,
+   "col": 0,
+   "frames": 3,
+   "fps": 6,
+   "label": "Cae derrotado (el último cuadro se queda)"
   },
-  "cola": {
-   "parent": "cuerpo",
-   "pivot": [
-    206,
-    492
-   ]
+  "victoria": {
+   "row": 6,
+   "col": 3,
+   "frames": 3,
+   "fps": 6,
+   "loop": true,
+   "label": "Victoria"
   }
  },
  "layers": [
   {
    "key": "cola",
-   "bone": "cola",
-   "label": "Cola"
+   "label": "Cola (detrás del cuerpo)"
+  },
+  {
+   "key": "capa_atras",
+   "label": "Capa o alas, detrás"
   },
   {
    "key": "pelo_atras",
-   "bone": "cabeza",
-   "label": "Pelo (parte de atrás)"
+   "label": "Pelo largo, detrás"
   },
   {
-   "key": "capa",
-   "bone": "cuerpo",
-   "label": "Capa o alas"
+   "key": "arma_atras",
+   "label": "Arma detrás del cuerpo (mirando arriba)"
   },
   {
-   "key": "brazo_atras",
-   "bone": "brazo_atras",
-   "label": "Brazo de atrás (piel)"
+   "key": "escudo_atras",
+   "label": "Escudo detrás del cuerpo"
   },
   {
-   "key": "brazo_atras_ropa",
-   "bone": "brazo_atras",
-   "label": "Manga del brazo de atrás"
+   "key": "cuerpo",
+   "label": "Cuerpo y piel"
   },
   {
-   "key": "escudo",
-   "bone": "brazo_atras",
-   "label": "Escudo u objeto en la mano de atrás"
+   "key": "cara",
+   "label": "Ojos y boca"
   },
   {
-   "key": "brazo_atras_extra",
-   "bone": "brazo_atras",
-   "label": "Guante del brazo de atrás"
+   "key": "calzado",
+   "label": "Calzado"
   },
   {
-   "key": "pierna_atras",
-   "bone": "pierna_atras",
-   "label": "Pierna de atrás (piel)"
+   "key": "pantalon",
+   "label": "Pantalón o falda"
   },
   {
-   "key": "pierna_atras_ropa",
-   "bone": "pierna_atras",
-   "label": "Pantalón de la pierna de atrás"
+   "key": "camisa",
+   "label": "Camisa o armadura"
   },
   {
-   "key": "calzado_atras",
-   "bone": "pierna_atras",
-   "label": "Calzado del pie de atrás"
+   "key": "guantes",
+   "label": "Guantes"
   },
   {
-   "key": "torso",
-   "bone": "cuerpo",
-   "label": "Torso (piel)"
-  },
-  {
-   "key": "pierna_frente",
-   "bone": "pierna_frente",
-   "label": "Pierna de enfrente (piel)"
-  },
-  {
-   "key": "pierna_frente_ropa",
-   "bone": "pierna_frente",
-   "label": "Pantalón de la pierna de enfrente"
-  },
-  {
-   "key": "calzado_frente",
-   "bone": "pierna_frente",
-   "label": "Calzado del pie de enfrente"
-  },
-  {
-   "key": "torso_ropa_abajo",
-   "bone": "cuerpo",
-   "label": "Cadera del pantalón o falda"
-  },
-  {
-   "key": "torso_ropa",
-   "bone": "cuerpo",
-   "label": "Camisa o armadura del torso"
-  },
-  {
-   "key": "torso_extra",
-   "bone": "cuerpo",
-   "label": "Cinturón, collar o accesorio del torso"
-  },
-  {
-   "key": "cabeza",
-   "bone": "cabeza",
-   "label": "Cabeza y cara (piel)"
+   "key": "accesorio",
+   "label": "Cinturón o collar"
   },
   {
    "key": "orejas",
-   "bone": "cabeza",
    "label": "Orejas de raza"
   },
   {
-   "key": "ojos",
-   "bone": "cabeza",
-   "label": "Ojos"
+   "key": "pelo",
+   "label": "Pelo"
   },
   {
-   "key": "boca",
-   "bone": "cabeza",
-   "label": "Boca"
-  },
-  {
-   "key": "cara_extra",
-   "bone": "cabeza",
-   "label": "Lentes, máscara o marcas"
-  },
-  {
-   "key": "pelo_frente",
-   "bone": "cabeza",
-   "label": "Pelo (fleco y frente)"
+   "key": "lentes",
+   "label": "Lentes o máscara"
   },
   {
    "key": "sombrero",
-   "bone": "cabeza",
-   "label": "Sombrero, casco o corona"
+   "label": "Sombrero o casco"
+  },
+  {
+   "key": "cola_frente",
+   "label": "Cola, delante (mirando arriba)"
+  },
+  {
+   "key": "capa_frente",
+   "label": "Capa o alas, delante (mirando arriba)"
+  },
+  {
+   "key": "escudo",
+   "label": "Escudo"
   },
   {
    "key": "arma",
-   "bone": "brazo_frente",
-   "label": "Arma en la mano de enfrente"
-  },
-  {
-   "key": "brazo_frente",
-   "bone": "brazo_frente",
-   "label": "Brazo de enfrente (piel)"
-  },
-  {
-   "key": "brazo_frente_ropa",
-   "bone": "brazo_frente",
-   "label": "Manga del brazo de enfrente"
-  },
-  {
-   "key": "brazo_frente_extra",
-   "bone": "brazo_frente",
-   "label": "Guante del brazo de enfrente"
+   "label": "Arma"
   }
  ],
  "slots": [
@@ -212,28 +168,15 @@
    "label": "Cuerpo",
    "required": true,
    "layers": [
-    "cabeza",
-    "torso",
-    "brazo_frente",
-    "brazo_atras",
-    "pierna_frente",
-    "pierna_atras"
+    "cuerpo"
    ]
   },
   {
-   "key": "ojos",
-   "label": "Ojos",
+   "key": "cara",
+   "label": "Ojos y cara",
    "required": true,
    "layers": [
-    "ojos"
-   ]
-  },
-  {
-   "key": "boca",
-   "label": "Boca",
-   "required": false,
-   "layers": [
-    "boca"
+    "cara"
    ]
   },
   {
@@ -242,7 +185,7 @@
    "required": false,
    "layers": [
     "pelo_atras",
-    "pelo_frente"
+    "pelo"
    ]
   },
   {
@@ -258,7 +201,8 @@
    "label": "Cola",
    "required": false,
    "layers": [
-    "cola"
+    "cola",
+    "cola_frente"
    ]
   },
   {
@@ -266,9 +210,7 @@
    "label": "Camisa o torso",
    "required": false,
    "layers": [
-    "torso_ropa",
-    "brazo_frente_ropa",
-    "brazo_atras_ropa"
+    "camisa"
    ]
   },
   {
@@ -276,9 +218,7 @@
    "label": "Pantalón o falda",
    "required": false,
    "layers": [
-    "torso_ropa_abajo",
-    "pierna_frente_ropa",
-    "pierna_atras_ropa"
+    "pantalon"
    ]
   },
   {
@@ -286,8 +226,7 @@
    "label": "Calzado",
    "required": false,
    "layers": [
-    "calzado_frente",
-    "calzado_atras"
+    "calzado"
    ]
   },
   {
@@ -295,24 +234,23 @@
    "label": "Guantes",
    "required": false,
    "layers": [
-    "brazo_frente_extra",
-    "brazo_atras_extra"
+    "guantes"
    ]
   },
   {
    "key": "accesorio",
-   "label": "Accesorio del torso",
+   "label": "Accesorio",
    "required": false,
    "layers": [
-    "torso_extra"
+    "accesorio"
    ]
   },
   {
-   "key": "cara",
+   "key": "lentes",
    "label": "Lentes o máscara",
    "required": false,
    "layers": [
-    "cara_extra"
+    "lentes"
    ]
   },
   {
@@ -328,7 +266,8 @@
    "label": "Capa o alas",
    "required": false,
    "layers": [
-    "capa"
+    "capa_atras",
+    "capa_frente"
    ]
   },
   {
@@ -336,6 +275,7 @@
    "label": "Arma",
    "required": false,
    "layers": [
+    "arma_atras",
     "arma"
    ]
   },
@@ -344,50 +284,484 @@
    "label": "Escudo",
    "required": false,
    "layers": [
+    "escudo_atras",
     "escudo"
    ]
   }
  ],
- "tints": [
-  {
-   "key": "piel",
+ "outline": "#1a1420",
+ "palettes": {
+  "piel": {
    "label": "Piel",
-   "default": "#f1c9a5"
+   "presets": [
+    {
+     "id": "clara",
+     "name": "Clara",
+     "colors": [
+      "#a96527",
+      "#dc883b",
+      "#e4aa82",
+      "#eaba9e"
+     ]
+    },
+    {
+     "id": "media",
+     "name": "Media",
+     "colors": [
+      "#7a542d",
+      "#aa7136",
+      "#c4895b",
+      "#d1a07f"
+     ]
+    },
+    {
+     "id": "morena",
+     "name": "Morena",
+     "colors": [
+      "#563c23",
+      "#78502c",
+      "#96613c",
+      "#bc7d58"
+     ]
+    },
+    {
+     "id": "oscura",
+     "name": "Oscura",
+     "colors": [
+      "#3c2717",
+      "#53341c",
+      "#683f27",
+      "#a35f3d"
+     ]
+    },
+    {
+     "id": "palida",
+     "name": "Pálida",
+     "colors": [
+      "#c87a2d",
+      "#e4a566",
+      "#f0cfb7",
+      "#f3d8c7"
+     ]
+    },
+    {
+     "id": "verde",
+     "name": "Verde",
+     "colors": [
+      "#46683b",
+      "#5c904c",
+      "#80ad6c",
+      "#9ebf8c"
+     ]
+    },
+    {
+     "id": "azul",
+     "name": "Azul",
+     "colors": [
+      "#354a7f",
+      "#4262b1",
+      "#7390c5",
+      "#91abd2"
+     ]
+    },
+    {
+     "id": "gris",
+     "name": "Gris metal",
+     "colors": [
+      "#51545c",
+      "#6c717c",
+      "#8e939b",
+      "#a7abb1"
+     ]
+    }
+   ]
   },
-  {
-   "key": "pelo",
+  "pelo": {
    "label": "Pelo",
-   "default": "#4a3560"
+   "presets": [
+    {
+     "id": "morado",
+     "name": "Morado",
+     "colors": [
+      "#432d5a",
+      "#5a3a7d",
+      "#6e4d9d",
+      "#8a6fb8"
+     ]
+    },
+    {
+     "id": "negro",
+     "name": "Negro",
+     "colors": [
+      "#221e28",
+      "#2e2837",
+      "#3a3445",
+      "#625876"
+     ]
+    },
+    {
+     "id": "castano",
+     "name": "Castaño",
+     "colors": [
+      "#442e1b",
+      "#5f3e22",
+      "#774b2e",
+      "#ae6943"
+     ]
+    },
+    {
+     "id": "rubio",
+     "name": "Rubio",
+     "colors": [
+      "#867124",
+      "#bb9c29",
+      "#d2ae52",
+      "#dcbc78"
+     ]
+    },
+    {
+     "id": "rojo",
+     "name": "Rojo",
+     "colors": [
+      "#672d1f",
+      "#903a25",
+      "#b34434",
+      "#ce6157"
+     ]
+    },
+    {
+     "id": "blanco",
+     "name": "Blanco",
+     "colors": [
+      "#7b6f8f",
+      "#a89fb7",
+      "#d9d6e0",
+      "#e1dfe7"
+     ]
+    },
+    {
+     "id": "rosa",
+     "name": "Rosa",
+     "colors": [
+      "#9d2c57",
+      "#d23c75",
+      "#dc7ea8",
+      "#e49abe"
+     ]
+    },
+    {
+     "id": "azul",
+     "name": "Azul",
+     "colors": [
+      "#27456f",
+      "#2f5b9b",
+      "#447fbf",
+      "#6d9fcd"
+     ]
+    },
+    {
+     "id": "verde",
+     "name": "Verde",
+     "colors": [
+      "#305739",
+      "#3e784a",
+      "#52975c",
+      "#73b37a"
+     ]
+    }
+   ]
   },
-  {
-   "key": "ojos",
+  "ojos": {
    "label": "Ojos",
-   "default": "#8a55e0"
+   "presets": [
+    {
+     "id": "violeta",
+     "name": "Violeta",
+     "colors": [
+      "#6328aa",
+      "#8b5bda",
+      "#a482e3"
+     ]
+    },
+    {
+     "id": "cafe",
+     "name": "Café",
+     "colors": [
+      "#503620",
+      "#774b2e",
+      "#b26c45"
+     ]
+    },
+    {
+     "id": "azul",
+     "name": "Azul",
+     "colors": [
+      "#265999",
+      "#458fd3",
+      "#72aedd"
+     ]
+    },
+    {
+     "id": "verde",
+     "name": "Verde",
+     "colors": [
+      "#2e6d43",
+      "#43a15c",
+      "#68c07c"
+     ]
+    },
+    {
+     "id": "ambar",
+     "name": "Ámbar",
+     "colors": [
+      "#9a761f",
+      "#d99e37",
+      "#e2b167"
+     ]
+    },
+    {
+     "id": "rojo",
+     "name": "Rojo",
+     "colors": [
+      "#8f3028",
+      "#cc4242",
+      "#d86f73"
+     ]
+    },
+    {
+     "id": "gris",
+     "name": "Gris",
+     "colors": [
+      "#5f5e69",
+      "#8d8d98",
+      "#a8a8b1"
+     ]
+    }
+   ]
   },
-  {
-   "key": "ropa",
+  "ropa": {
    "label": "Ropa principal",
-   "default": "#3d5a80"
+   "presets": [
+    {
+     "id": "azul",
+     "name": "Azul",
+     "colors": [
+      "#26385c",
+      "#304a7f",
+      "#41679f",
+      "#618abe"
+     ]
+    },
+    {
+     "id": "rojo",
+     "name": "Rojo",
+     "colors": [
+      "#5c2629",
+      "#7f3034",
+      "#9f414d",
+      "#be6170"
+     ]
+    },
+    {
+     "id": "verde",
+     "name": "Verde",
+     "colors": [
+      "#264e38",
+      "#306c4b",
+      "#40875b",
+      "#5bb178"
+     ]
+    },
+    {
+     "id": "morado",
+     "name": "Morado",
+     "colors": [
+      "#432d5a",
+      "#5a3a7d",
+      "#6e4d9d",
+      "#8a6fb8"
+     ]
+    },
+    {
+     "id": "negro",
+     "name": "Negro",
+     "colors": [
+      "#232228",
+      "#2f2d36",
+      "#3b3a45",
+      "#626172"
+     ]
+    },
+    {
+     "id": "blanco",
+     "name": "Blanco",
+     "colors": [
+      "#726a83",
+      "#9b94aa",
+      "#c9c6d2",
+      "#d5d3dc"
+     ]
+    },
+    {
+     "id": "naranja",
+     "name": "Naranja",
+     "colors": [
+      "#704720",
+      "#9d6025",
+      "#c37135",
+      "#d38c5e"
+     ]
+    },
+    {
+     "id": "amarillo",
+     "name": "Amarillo",
+     "colors": [
+      "#70621b",
+      "#9d871e",
+      "#c39f2d",
+      "#d7b354"
+     ]
+    }
+   ]
   },
-  {
-   "key": "ropa2",
+  "ropa2": {
    "label": "Ropa secundaria",
-   "default": "#2e2e38"
+   "presets": [
+    {
+     "id": "gris",
+     "name": "Gris oscuro",
+     "colors": [
+      "#2c2933",
+      "#3c3745",
+      "#4b4758",
+      "#6f6983"
+     ]
+    },
+    {
+     "id": "cafe",
+     "name": "Café",
+     "colors": [
+      "#3e2e1e",
+      "#563d25",
+      "#6c4a32",
+      "#a06c4b"
+     ]
+    },
+    {
+     "id": "azul",
+     "name": "Azul marino",
+     "colors": [
+      "#1d223a",
+      "#252c50",
+      "#313e64",
+      "#4b6299"
+     ]
+    },
+    {
+     "id": "negro",
+     "name": "Negro",
+     "colors": [
+      "#19171c",
+      "#211f25",
+      "#2a2830",
+      "#565362"
+     ]
+    },
+    {
+     "id": "beige",
+     "name": "Beige",
+     "colors": [
+      "#63583e",
+      "#887851",
+      "#a69270",
+      "#b9a990"
+     ]
+    },
+    {
+     "id": "rojo",
+     "name": "Vino",
+     "colors": [
+      "#3c1a1d",
+      "#532124",
+      "#682d35",
+      "#a04454"
+     ]
+    }
+   ]
   },
-  {
-   "key": "extra",
+  "extra": {
    "label": "Detalles",
-   "default": "#c9a227"
+   "presets": [
+    {
+     "id": "dorado",
+     "name": "Dorado",
+     "colors": [
+      "#705b1d",
+      "#9d7d21",
+      "#c39330",
+      "#d6a858"
+     ]
+    },
+    {
+     "id": "plata",
+     "name": "Plata",
+     "colors": [
+      "#555c6a",
+      "#717c90",
+      "#9ba3af",
+      "#b1b8c1"
+     ]
+    },
+    {
+     "id": "cobre",
+     "name": "Cobre",
+     "colors": [
+      "#633e25",
+      "#89532d",
+      "#ab643f",
+      "#c58061"
+     ]
+    },
+    {
+     "id": "negro",
+     "name": "Negro",
+     "colors": [
+      "#222025",
+      "#2e2a32",
+      "#3a3640",
+      "#645e6e"
+     ]
+    },
+    {
+     "id": "verde",
+     "name": "Jade",
+     "colors": [
+      "#275d4a",
+      "#318165",
+      "#43a179",
+      "#64be95"
+     ]
+    }
+   ]
   }
- ],
+ },
  "default": {
-  "cuerpo": "cuerpo-humano",
-  "ojos": "ojos-grandes",
-  "boca": "boca-sonrisa",
-  "pelo": "pelo-corto",
-  "camisa": "camisa-basica",
-  "pantalon": "pantalon-basico",
-  "calzado": "botas-basicas"
+  "parts": {
+   "cuerpo": "cuerpo-humano",
+   "cara": "cara-basica",
+   "pelo": "pelo-corto",
+   "camisa": "camisa-basica",
+   "pantalon": "pantalon-basico",
+   "calzado": "botas-basicas"
+  },
+  "colors": {
+   "piel": "clara",
+   "pelo": "morado",
+   "ojos": "violeta",
+   "ropa": "azul",
+   "ropa2": "gris",
+   "extra": "dorado"
+  }
  },
  "pieces": [
   {
@@ -397,65 +771,20 @@
    "razas": [],
    "layers": [
     {
-     "layer": "brazo_atras",
-     "file": "cuerpo-humano/brazo_atras.png",
-     "tint": "piel"
-    },
-    {
-     "layer": "pierna_atras",
-     "file": "cuerpo-humano/pierna_atras.png",
-     "tint": "piel"
-    },
-    {
-     "layer": "torso",
-     "file": "cuerpo-humano/torso.png",
-     "tint": "piel"
-    },
-    {
-     "layer": "pierna_frente",
-     "file": "cuerpo-humano/pierna_frente.png",
-     "tint": "piel"
-    },
-    {
-     "layer": "cabeza",
-     "file": "cuerpo-humano/cabeza.png",
-     "tint": "piel"
-    },
-    {
-     "layer": "brazo_frente",
-     "file": "cuerpo-humano/brazo_frente.png",
-     "tint": "piel"
+     "layer": "cuerpo",
+     "file": "cuerpo-humano/cuerpo.png"
     }
    ]
   },
   {
-   "id": "ojos-grandes",
-   "name": "Ojos grandes (provisional)",
-   "slot": "ojos",
+   "id": "cara-basica",
+   "name": "Cara básica (provisional)",
+   "slot": "cara",
    "razas": [],
    "layers": [
     {
-     "layer": "ojos",
-     "file": "ojos-grandes/ojos.png",
-     "tint": "ojos"
-    },
-    {
-     "layer": "ojos",
-     "file": "ojos-grandes/ojos-brillo.png",
-     "tint": ""
-    }
-   ]
-  },
-  {
-   "id": "boca-sonrisa",
-   "name": "Sonrisa",
-   "slot": "boca",
-   "razas": [],
-   "layers": [
-    {
-     "layer": "boca",
-     "file": "boca-sonrisa/boca.png",
-     "tint": ""
+     "layer": "cara",
+     "file": "cara-basica/cara.png"
     }
    ]
   },
@@ -466,14 +795,8 @@
    "razas": [],
    "layers": [
     {
-     "layer": "pelo_atras",
-     "file": "pelo-corto/pelo_atras.png",
-     "tint": "pelo"
-    },
-    {
-     "layer": "pelo_frente",
-     "file": "pelo-corto/pelo_frente.png",
-     "tint": "pelo"
+     "layer": "pelo",
+     "file": "pelo-corto/pelo.png"
     }
    ]
   },
@@ -485,13 +808,11 @@
    "layers": [
     {
      "layer": "pelo_atras",
-     "file": "pelo-largo/pelo_atras.png",
-     "tint": "pelo"
+     "file": "pelo-largo/pelo_atras.png"
     },
     {
-     "layer": "pelo_frente",
-     "file": "pelo-largo/pelo_frente.png",
-     "tint": "pelo"
+     "layer": "pelo",
+     "file": "pelo-largo/pelo.png"
     }
    ]
   },
@@ -505,8 +826,7 @@
    "layers": [
     {
      "layer": "orejas",
-     "file": "orejas-neko/orejas.png",
-     "tint": "pelo"
+     "file": "orejas-neko/orejas.png"
     }
    ]
   },
@@ -520,8 +840,11 @@
    "layers": [
     {
      "layer": "cola",
-     "file": "cola-neko/cola.png",
-     "tint": "pelo"
+     "file": "cola-neko/cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "cola-neko/cola_frente.png"
     }
    ]
   },
@@ -532,19 +855,8 @@
    "razas": [],
    "layers": [
     {
-     "layer": "torso_ropa",
-     "file": "camisa-basica/torso_ropa.png",
-     "tint": "ropa"
-    },
-    {
-     "layer": "brazo_frente_ropa",
-     "file": "camisa-basica/brazo_frente_ropa.png",
-     "tint": "ropa"
-    },
-    {
-     "layer": "brazo_atras_ropa",
-     "file": "camisa-basica/brazo_atras_ropa.png",
-     "tint": "ropa"
+     "layer": "camisa",
+     "file": "camisa-basica/camisa.png"
     }
    ]
   },
@@ -555,19 +867,8 @@
    "razas": [],
    "layers": [
     {
-     "layer": "torso_ropa_abajo",
-     "file": "pantalon-basico/torso_ropa_abajo.png",
-     "tint": "ropa2"
-    },
-    {
-     "layer": "pierna_frente_ropa",
-     "file": "pantalon-basico/pierna_frente_ropa.png",
-     "tint": "ropa2"
-    },
-    {
-     "layer": "pierna_atras_ropa",
-     "file": "pantalon-basico/pierna_atras_ropa.png",
-     "tint": "ropa2"
+     "layer": "pantalon",
+     "file": "pantalon-basico/pantalon.png"
     }
    ]
   },
@@ -578,14 +879,8 @@
    "razas": [],
    "layers": [
     {
-     "layer": "calzado_frente",
-     "file": "botas-basicas/calzado_frente.png",
-     "tint": "extra"
-    },
-    {
-     "layer": "calzado_atras",
-     "file": "botas-basicas/calzado_atras.png",
-     "tint": "extra"
+     "layer": "calzado",
+     "file": "botas-basicas/calzado.png"
     }
    ]
   },
@@ -596,14 +891,8 @@
    "razas": [],
    "layers": [
     {
-     "layer": "calzado_frente",
-     "file": "botas-excalibur/calzado_frente.png",
-     "tint": ""
-    },
-    {
-     "layer": "calzado_atras",
-     "file": "botas-excalibur/calzado_atras.png",
-     "tint": ""
+     "layer": "calzado",
+     "file": "botas-excalibur/calzado.png"
     }
    ]
   },
@@ -614,9 +903,12 @@
    "razas": [],
    "layers": [
     {
+     "layer": "arma_atras",
+     "file": "espada-simple/arma_atras.png"
+    },
+    {
      "layer": "arma",
-     "file": "espada-simple/arma.png",
-     "tint": ""
+     "file": "espada-simple/arma.png"
     }
    ]
   },
@@ -627,9 +919,12 @@
    "razas": [],
    "layers": [
     {
-     "layer": "capa",
-     "file": "capa-viaje/capa.png",
-     "tint": "ropa"
+     "layer": "capa_atras",
+     "file": "capa-viaje/capa_atras.png"
+    },
+    {
+     "layer": "capa_frente",
+     "file": "capa-viaje/capa_frente.png"
     }
    ]
   }

@@ -1,172 +1,158 @@
-# Chibis de Ariadna: guía para dibujar y subir piezas
+# Chibis de Ariadna: guía de pixel art
 
-Cada jugador arma su chibi con **piezas** (cuerpo, ojos, pelo, ropa, armas…). El juego las mueve con un esqueleto sencillo (cabeza, cuerpo, brazos, piernas y cola), así que **cada pieza se dibuja una sola vez** y sirve para todos los personajes y todas las animaciones (quieto, caminar, atacar, magia, recibir golpe, esquivar, caer y victoria).
+Los personajes de los jugadores son **sprites de pixel art de 48 × 48** (estilo 16 bits), vistos **desde arriba en 4 direcciones**, armados **por piezas** (cuerpo, cara, pelo, ropa, armas…) y con **paletas fijas** que elige cada jugador.
 
 - Los jugadores arman su chibi en **Ficha → Chibi**. Si no tienen uno, se sigue usando su retrato.
 - Los DM suben piezas nuevas en **Catálogo → Chibi**, sin tocar código.
 - Un objeto puede cambiar el chibi al equiparse (campo «Se ve en el chibi al equiparlo»). Ejemplo: las Botas Excalibur.
-- Las criaturas comunes siguen usando su imagen animada. Los **jefes** pueden tener **animaciones dibujadas** (tiras de cuadros; ver el final).
+- Las criaturas comunes siguen usando su imagen. Los **jefes** pueden tener **tiras de animación** en pixel art (sección 10).
 
-Las piezas que vienen ahora son **provisionales** (formas simples hechas por código) para que todo funcione mientras llega el arte de verdad.
+Las piezas que vienen ahora son **provisionales** (hechas por código) para que todo funcione mientras llega el arte de verdad.
 
 ## 1. Archivos de trabajo
 
-En la carpeta de plantillas (se generan con `python3 scripts/chibi-plantillas.py CARPETA`):
+Se generan con `python3 scripts/chibi-plantillas.py CARPETA`:
 
 | Archivo | Para qué sirve |
 |---|---|
-| `plantilla-chibi.psd` | Ábrelo en Clip Studio. Tiene una capa vacía con el nombre exacto de cada capa del chibi, la guía del esqueleto y una referencia transparente. |
-| `guia-esqueleto.png` | La guía impresa: puntos de giro, suelo y orden de capas. |
-| `plantilla-jefe.png` | Tira de 6 cuadros para animaciones de jefes. |
-| `ejemplo-capas/` | Las piezas provisionales exportadas: muestran cómo se ve un PNG de capa. |
+| plantilla-hoja.psd | La hoja de 288 × 336 con una capa vacía por cada capa del chibi, la cuadrícula, la línea del suelo y una referencia transparente. |
+| guia-hoja.png | La hoja ampliada ×4: qué animación y dirección va en cada cuadro, y el orden de capas. |
+| paleta-clave.png | Los colores clave de cada canal, para tomarlos con el cuentagotas. |
+| plantilla-jefe.psd | Tira de 6 cuadros de 96 × 96 para jefes. |
+| ejemplo-capas | Las piezas provisionales: muestran cómo se ve una hoja terminada. |
 
-## 2. Lienzo
+## 2. La hoja
 
-- **1024 × 1280 px** (proporción 4:5). También funciona 512 × 640; cualquier tamaño 4:5 se ajusta solo.
-- El personaje **mira hacia la derecha** (hacia los enemigos), en tres cuartos.
-- **Los pies tocan la línea del suelo** (y = 1240). El cuerpo va centrado en x = 512.
-- Proporción chibi: la cabeza es casi la mitad de la altura. Respeta el círculo de la guía para que todas las piezas de cabeza encajen.
-- **Cada capa se exporta como PNG del lienzo completo con fondo transparente**, sin recortar ni mover. La posición dentro del lienzo es lo que hace que encaje.
+Cada capa de cada pieza es **una hoja PNG de 288 × 336 px**: **6 columnas × 7 filas** de cuadros de **48 × 48**.
 
-## 3. Esqueleto: puntos de giro
-
-Cada parte gira alrededor de su punto. Dibuja cada parte **como si colgara de ese punto**: el brazo nace en el hombro, la pierna en la cadera, la cabeza se apoya en el cuello. Deja un poco de «carne» extra que quede escondida en la unión, para que no se vea un hueco al girar.
-
-| Hueso | Punto (en 1024 × 1280) | Qué mueve |
+| Fila | Columnas 1–2 | Columnas 3–6 |
 |---|---|---|
-| raiz | 512, 1240 | Todo el cuerpo (caer, saltar, esquivar) |
-| cuerpo | 512, 1000 | Torso, cabeza y brazos (respirar, inclinarse) |
-| cabeza | 512, 820 | Cabeza, pelo, cara y sombrero |
-| brazo_frente | 448, 856 | El brazo cercano a quien mira, y el arma |
-| brazo_atras | 580, 848 | El brazo lejano (detrás del cuerpo), y el escudo |
-| pierna_frente | 472, 1000 | Pierna cercana y su calzado |
-| pierna_atras | 556, 1000 | Pierna lejana y su calzado |
-| cola | 412, 984 | Cola (se mece sola) |
+| 1 | Quieto mirando abajo (2 cuadros) | Caminar abajo (4) |
+| 2 | Quieto mirando arriba | Caminar arriba |
+| 3 | Quieto mirando a la derecha | Caminar a la derecha |
+| 4 | Izquierda: **déjala vacía** (el juego voltea la derecha) | — |
+| 5 | Ataque (cuadros 1–4) | Recibe golpe (cuadros 5–6) |
+| 6 | Magia (cuadros 1–4) | Esquiva (cuadros 5–6) |
+| 7 | Caer (cuadros 1–3; el último se queda) | Victoria (cuadros 4–6) |
 
-## 4. Capas y su orden
+- Las filas 5 a 7 son de pelea y van **mirando a la derecha**; para los enemigos el juego las voltea.
+- **Los pies tocan la línea roja** (fila de píxeles 45 de cada cuadro) y el cuerpo se centra en la columna 24.
+- Velocidades: quieto 2 cuadros por segundo, caminar 8, ataque 10, golpe y esquiva 8, magia 8, caer y victoria 6. Si necesitas otras, se cambian en `media/chibi/kit.json`.
 
-De atrás hacia adelante. **El nombre de la capa en Clip Studio debe ser exactamente la clave** (por ejemplo `pelo_frente`), así el PNG exportado se reconoce solo al subirlo.
+## 3. Reglas de pixel art
 
-| # | Capa | Qué se dibuja | Hueso |
-|---|---|---|---|
-| 1 | cola | Cola | cola |
-| 2 | pelo_atras | Pelo que queda detrás de la cabeza | cabeza |
-| 3 | capa | Capa o alas | cuerpo |
-| 4 | brazo_atras | Brazo de atrás (piel) | brazo_atras |
-| 5 | brazo_atras_ropa | Manga del brazo de atrás | brazo_atras |
-| 6 | escudo | Escudo u objeto en la mano de atrás | brazo_atras |
-| 7 | brazo_atras_extra | Guante del brazo de atrás | brazo_atras |
-| 8 | pierna_atras | Pierna de atrás (piel) | pierna_atras |
-| 9 | pierna_atras_ropa | Pantalón de la pierna de atrás | pierna_atras |
-| 10 | calzado_atras | Calzado del pie de atrás | pierna_atras |
-| 11 | torso | Torso (piel) | cuerpo |
-| 12 | pierna_frente | Pierna de enfrente (piel) | pierna_frente |
-| 13 | pierna_frente_ropa | Pantalón de la pierna de enfrente | pierna_frente |
-| 14 | calzado_frente | Calzado del pie de enfrente | pierna_frente |
-| 15 | torso_ropa_abajo | Cadera del pantalón o falda | cuerpo |
-| 16 | torso_ropa | Camisa o armadura del torso | cuerpo |
-| 17 | torso_extra | Cinturón, collar o accesorio | cuerpo |
-| 18 | cabeza | Cabeza y cara (piel) | cabeza |
-| 19 | orejas | Orejas de raza | cabeza |
-| 20 | ojos | Ojos | cabeza |
-| 21 | boca | Boca | cabeza |
-| 22 | cara_extra | Lentes, máscara o marcas | cabeza |
-| 23 | pelo_frente | Fleco y pelo del frente | cabeza |
-| 24 | sombrero | Sombrero, casco o corona | cabeza |
-| 25 | arma | Arma en la mano de enfrente | brazo_frente |
-| 26 | brazo_frente | Brazo de enfrente (piel) | brazo_frente |
-| 27 | brazo_frente_ropa | Manga del brazo de enfrente | brazo_frente |
-| 28 | brazo_frente_extra | Guante del brazo de enfrente | brazo_frente |
+- Dibuja **a tamaño real** (48 × 48 por cuadro), con **lápiz de un píxel sin antialias** y borrador duro. El juego amplía ×2, ×3 o ×4 sin suavizar.
+- **Silueta primero**: que el personaje se reconozca solo por su forma (pelo, sombrero, arma, orejas). Es lo que le da personalidad a 48 px.
+- Contorno de 1 px con el color fijo de contorno (#1a1420). Puede romperse en zonas de luz.
+- Proporción chibi: la cabeza ocupa casi la mitad de la altura (unos 18–20 px de los ~38 del cuerpo).
+- Al caminar, sube y baja 1 px el torso y la cabeza en los cuadros 2 y 4.
+- **Cada capa se exporta como la hoja completa** (288 × 336, fondo transparente), sin recortar ni mover.
 
-## 5. Ranuras: qué elige el jugador
+## 4. Colores: paletas fijas
 
-Una **pieza** llena una o varias capas de su ranura. Por ejemplo, un pelo trae `pelo_atras` y `pelo_frente`; una camisa trae el torso y las dos mangas.
+El jugador elige una **paleta** para cada canal: **piel, pelo, ojos, ropa principal, ropa secundaria y detalles**. El juego cambia cada **color clave** por el color de la paleta elegida, píxel por píxel.
 
-| Ranura | Capas que puede llenar | Color sugerido |
+- Todo lo que el jugador puede recolorear se dibuja **solo con los colores clave** de `paleta-clave.png` (4 tonos por canal, de oscuro a claro; los ojos usan 3).
+- **Cualquier otro color se queda tal cual**: metal, oro, madera, el blanco de los ojos, el contorno. Así una pieza puede mezclar partes recoloreables y fijas (por ejemplo, una camisa con botones dorados).
+- No uses un color clave «por casualidad» en algo que no debe cambiar.
+- Los colores clave y las paletas están en `media/chibi/kit.json`. Si prefieres tu propia paleta base, se puede cambiar antes de dibujar: después habría que redibujar.
+
+## 5. Capas y su orden
+
+De atrás hacia adelante. **El nombre de la capa en Clip Studio debe ser exactamente la clave** (por ejemplo `pelo_atras`), así el PNG exportado se reconoce solo al subirlo.
+
+| # | Capa | Qué se dibuja |
 |---|---|---|
-| Cuerpo (obligatoria) | cabeza, torso, brazo_frente, brazo_atras, pierna_frente, pierna_atras | piel |
-| Ojos (obligatoria) | ojos | ojos |
-| Boca | boca | — |
-| Pelo | pelo_atras, pelo_frente | pelo |
-| Orejas | orejas | pelo o piel |
-| Cola | cola | pelo |
-| Camisa o torso | torso_ropa, brazo_frente_ropa, brazo_atras_ropa | ropa |
-| Pantalón o falda | torso_ropa_abajo, pierna_frente_ropa, pierna_atras_ropa | ropa2 |
-| Calzado | calzado_frente, calzado_atras | extra |
-| Guantes | brazo_frente_extra, brazo_atras_extra | extra |
-| Accesorio del torso | torso_extra | extra |
-| Lentes o máscara | cara_extra | — |
-| Sombrero o casco | sombrero | — |
-| Capa o alas | capa | ropa |
-| Arma | arma | — |
-| Escudo | escudo | — |
+| 1 | cola | Cola, detrás del cuerpo |
+| 2 | capa_atras | Capa o alas, detrás |
+| 3 | pelo_atras | Pelo largo que queda detrás |
+| 4 | arma_atras | Arma cuando queda detrás del cuerpo (mirando arriba) |
+| 5 | escudo_atras | Escudo detrás del cuerpo |
+| 6 | cuerpo | Cuerpo y piel |
+| 7 | cara | Ojos y boca |
+| 8 | calzado | Calzado |
+| 9 | pantalon | Pantalón o falda |
+| 10 | camisa | Camisa o armadura |
+| 11 | guantes | Guantes |
+| 12 | accesorio | Cinturón o collar |
+| 13 | orejas | Orejas de raza |
+| 14 | pelo | Pelo |
+| 15 | lentes | Lentes o máscara |
+| 16 | sombrero | Sombrero o casco |
+| 17 | cola_frente | Cola, delante (mirando arriba) |
+| 18 | capa_frente | Capa o alas, delante (mirando arriba) |
+| 19 | escudo | Escudo |
+| 20 | arma | Arma |
 
-Una capa puede tener **más de un PNG** (por ejemplo, el iris teñible y el brillo blanco encima, en dos archivos de la misma capa).
+**Lo que cambia de lado según la dirección** (capa, cola, arma, escudo, pelo largo) tiene dos capas, una detrás y otra delante del cuerpo. En cada fila dibujas los píxeles en la que corresponde: por ejemplo, la capa va en `capa_atras` en las filas de abajo y derecha, y en `capa_frente` en la fila de arriba.
 
-## 6. Colores que elige el jugador (teñido)
+## 6. Ranuras: qué elige el jugador
 
-El jugador escoge seis colores: **piel, pelo, ojos, ropa, ropa2 y extra**. El juego los aplica **multiplicando**:
+| Ranura | Capas |
+|---|---|
+| Cuerpo (obligatoria) | cuerpo |
+| Ojos y cara (obligatoria) | cara |
+| Pelo | pelo_atras, pelo |
+| Orejas | orejas |
+| Cola | cola, cola_frente |
+| Camisa o torso | camisa |
+| Pantalón o falda | pantalon |
+| Calzado | calzado |
+| Guantes | guantes |
+| Accesorio | accesorio |
+| Lentes o máscara | lentes |
+| Sombrero o casco | sombrero |
+| Capa o alas | capa_atras, capa_frente |
+| Arma | arma_atras, arma |
+| Escudo | escudo_atras, escudo |
 
-- Dibuja las partes teñibles **en escala de grises**: el relleno casi blanco (90–95 % de luz) y las sombras en grises medios. El blanco toma el color elegido; el gris, una versión más oscura.
-- **Las líneas negras se quedan negras**, así que el lineart puede ir en la misma capa.
-- Lo que tiene color fijo (brillos, metal dorado, un emblema) va **en otro PNG de la misma capa** marcado «sin teñir», o en una pieza que no se tiñe.
-- Una pieza a todo color (como las Botas Excalibur) se sube «sin teñir» y se ve tal cual.
+Una pieza solo trae las capas que usa (un pelo corto puede traer solo `pelo`).
 
 ## 7. Razas que no son humanas
 
-- **Orejas y cola** son ranuras propias: las de gato de las Neko’s, cuernos, aletas… Al subirlas, escribe la raza en «Razas sugeridas» para que les salgan primero a esos jugadores.
-- Si una raza necesita **otro cuerpo** (escamas de Wani, piezas de Ex-Machina), es otra pieza de la ranura «Cuerpo». Todos los cuerpos usan **los mismos puntos de giro**, para que la ropa y el pelo sigan encajando.
-- Si una raza no puede usar la ropa común (por ejemplo, un cuerpo mucho más ancho), conviene dibujarle su propia ropa y anotarlo en el nombre de la pieza.
+- **Orejas y cola** son ranuras propias (orejas de gato de las Neko’s, cuernos, aletas…). Al subirlas, escribe la raza en «Razas sugeridas» para que les salgan primero a esos jugadores.
+- Si una raza necesita **otro cuerpo** (escamas de Wani, piezas de Ex-Machina), es otra pieza de la ranura «Cuerpo». Mantén los pies en el mismo lugar y una silueta parecida, para que la ropa y el pelo sigan encajando.
+- Si un cuerpo es muy distinto (mucho más ancho o bajo), dibújale su propia ropa y anótalo en el nombre de la pieza.
 
-## 8. Prueba mínima (lo primero que conviene dibujar)
+## 8. Prueba mínima
 
-Antes de hacer el juego completo, dibuja esto y súbelo para comprobar que todo encaja y se mueve bien:
+Antes de hacer el juego completo, dibuja esto y súbelo para comprobar que todo encaja:
 
-1. Un **cuerpo** (las 6 capas de piel).
-2. Unos **ojos** (iris en gris y brillo aparte).
-3. Una **boca**.
-4. **Dos pelos** distintos (`pelo_atras` y `pelo_frente` cada uno).
-5. Una **camisa** (torso y dos mangas) y un **pantalón**.
-6. Un **calzado**.
-7. Un **arma** (en la mano de enfrente, inclinada hacia atrás y arriba para no tapar la cara).
+1. Un **cuerpo** (hoja completa).
+2. Una **cara** (ojos y boca; en la fila de arriba no se ve).
+3. **Dos pelos** distintos.
+4. Una **camisa** y un **pantalón**.
+5. Un **calzado**.
+6. Un **arma**.
 
-Revisa en la vista previa del editor que los brazos giren en el hombro sin huecos, que la cabeza no se separe del cuello y que los pies toquen el suelo.
+Revisa en la vista previa del armador las 4 direcciones al caminar y las animaciones de pelea.
 
-## 9. Exportar desde Clip Studio
+## 9. Exportar desde Clip Studio y subir
 
-1. Oculta las capas de guía, referencia y fondo.
-2. Exporta cada capa como **PNG del lienzo completo con transparencia**, con su nombre de capa como nombre de archivo (`pelo_frente.png`).
-   - Si tu versión de Clip Studio tiene exportación de capas por lotes, úsala con el nombre de cada capa.
-   - Si no, deja visible solo una capa y usa la exportación a PNG con fondo transparente. El nombre del menú puede variar un poco según la versión.
-3. Guarda las capas de cada pieza en su propia carpeta (`pelo-coleta/pelo_atras.png`, `pelo-coleta/pelo_frente.png`).
+1. Crea el lienzo con `plantilla-hoja.psd` (288 × 336, sin antialias).
+2. Oculta las capas de guía, referencia y fondo.
+3. Exporta cada capa como **PNG de la hoja completa con transparencia**, con su nombre de capa como nombre de archivo (`pelo.png`, `pelo_atras.png`).
+   - Si tu versión de Clip Studio exporta capas por lotes, úsala con el nombre de cada capa.
+   - Si no, deja visible solo una capa y exporta a PNG con fondo transparente. El nombre del menú puede variar un poco según la versión.
+   - **Siempre PNG**: JPG o un WebP con pérdida cambian los colores clave y la paleta deja de funcionar.
+4. En Ariadna: **Catálogo → Chibi → Nueva pieza** (solo DM), escribe el nombre, elige la ranura, pulsa **«Subir varios PNG»** y selecciona los PNG: cada archivo se asigna solo a su capa por el nombre. Revisa la vista previa y **Guardar**.
 
-## 10. Subir piezas a Ariadna
+Para que un objeto cambie el chibi: **Catálogo → Objetos → Editar → «Se ve en el chibi al equiparlo»**.
 
-1. **Catálogo → Chibi → Nueva pieza** (solo DM).
-2. Escribe el nombre y elige la ranura.
-3. Pulsa **«Subir varios PNG»** y selecciona todos los PNG de esa pieza: cada archivo se asigna solo a su capa por el nombre.
-4. En cada capa elige el **color** (qué color del jugador la tiñe, o «sin teñir»).
-5. Revisa la vista previa y **Guardar**. Las piezas originales se pueden reemplazar editándolas, y siempre se puede **restaurar** la versión original.
+Si prefieres reemplazar las piezas en el servidor: los PNG están en `media/chibi/<pieza>/<capa>.png` y la lista en `media/chibi/kit.json`.
 
-Para que un objeto cambie el chibi: **Catálogo → Objetos → Editar → «Se ve en el chibi al equiparlo»**, y elige la pieza.
+## 10. Jefes: tiras de animación
 
-Si prefieres reemplazar las piezas provisionales en el servidor: los PNG están en `media/chibi/<pieza>/<capa>.png` y la lista en `media/chibi/kit.json`.
-
-## 11. Jefes: animaciones dibujadas
-
-Para criaturas especiales que merecen animación cuadro por cuadro:
-
-- Cada animación es **una tira horizontal** de cuadros **del mismo tamaño** (por ejemplo, 512 × 512 cada uno), en PNG transparente.
-- El jefe **mira a la izquierda** (hacia los jugadores), con **los pies en la parte de abajo** del cuadro y centrado.
+- Cada animación es **una tira horizontal** de cuadros del mismo tamaño (sugerido **96 × 96**), en PNG transparente y pixel art.
+- El jefe **mira a la izquierda** (hacia los jugadores), con **los pies en la parte de abajo** y centrado.
 - Animaciones: `quieto` (obligatoria, se repite), `ataque`, `magia`, `golpe`, `esquiva` y `caer`. Las que falten usan `quieto`.
-- Sugerencia: quieto 4–6 cuadros a 6–8 por segundo; ataque 6–8 a 12; magia 6 a 10; golpe 3 a 10; esquiva 4 a 10; caer 5 a 8.
-- Se suben en **Catálogo → Bestiario → Editar → «Animación dibujada»**: la tira, cuántos cuadros tiene y cuántos por segundo. «Tamaño» agranda al jefe (1,5 = una vez y media).
+- Se suben en **Catálogo → Bestiario → Editar → «Animación dibujada»**: la tira, cuántos cuadros tiene y cuántos por segundo. «Tamaño» agranda al jefe.
 
-## 12. Lista de revisión de cada pieza
+## 11. Lista de revisión de cada pieza
 
-- [ ] Lienzo 4:5 completo, fondo transparente, sin recortar.
-- [ ] Nombre de archivo igual a la capa (`calzado_frente.png`).
-- [ ] Partes teñibles en gris claro con líneas oscuras.
-- [ ] Cada parte nace en su punto de giro y tiene un poco de margen escondido.
-- [ ] Los pies en la línea del suelo.
-- [ ] Probada en la vista previa con «Atacar», «Caminar» y «Caer».
+- Hoja completa de 288 × 336, fondo transparente, sin recortar.
+- Nombre de archivo igual a la capa.
+- Sin antialias; solo colores clave en lo recoloreable.
+- Pies en la línea del suelo en todos los cuadros.
+- Fila de la izquierda vacía.
+- Probada en el armador: 4 direcciones, caminar y animaciones de pelea.

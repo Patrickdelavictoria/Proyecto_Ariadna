@@ -79,6 +79,12 @@ function rulesForm(){
 function fFile(p,label,accept='image/png,image/webp',multiple=false){return `<label>${label}<input type="file" accept="${accept}" onchange="edPick('${p}',this.files[0])"></label>`}
 function edPick(p,file){edGather();if(!file)return;edFiles[p]=file;edPreview[p]=URL.createObjectURL(file);setP(edDraft,p,'pendiente');edRender()}
 const edUrl=(p,f=getP(edDraft,p))=>edPreview[p]||(!f||f==='pendiente'?'':/^up-/.test(f)?'/banner/'+f:/^[a-z0-9-]+\/[a-z0-9_-]+\.(png|webp)$/.test(f)?'/media/chibi/'+f:pic(f))
+// Pixel art: se sube el PNG tal cual (sin escalar ni comprimir con pérdida) para no tocar los colores clave.
+async function edUploadRaw(file){
+ if(!/^image\/(png|webp)$/.test(file.type))throw Error('usa PNG')
+ const r=await fetch('/api/imagen',{method:'POST',headers:{'Content-Type':file.type,'X-Mesa':'1'},body:file}),d=await r.json()
+ if(!r.ok)throw Error(d.error);return d.image
+}
 async function edUpload(file,maxW){
  const bitmap=await createImageBitmap(file),scale=Math.min(1,maxW/bitmap.width)
  const c=document.createElement('canvas');c.width=Math.round(bitmap.width*scale);c.height=Math.round(bitmap.height*scale);c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height)
@@ -90,22 +96,21 @@ async function edUpload(file,maxW){
 // ---------- animación dibujada de criaturas ----------
 function spriteRows(){
  const d=edDraft;d.sprite||={escala:1,anims:{}};d.sprite.anims||={}
- return `<p class="muted small">Para jefes: cada animación es una tira horizontal de cuadros del mismo tamaño, mirando a la izquierda, con los pies en la parte de abajo. Si no hay tiras, la criatura usa su imagen como siempre. Guía: docs/CHIBI.md.</p>${grid(fIn('sprite.escala','Tamaño (1 = normal, 2 = el doble)',{num:1}))}`
+ return `<p class="muted small">Para jefes: cada animación es una tira horizontal de cuadros de pixel art del mismo tamaño (por ejemplo 96 × 96), mirando a la izquierda, con los pies en la parte de abajo. Si no hay tiras, la criatura usa su imagen como siempre. Guía: docs/CHIBI.md.</p>${grid(fIn('sprite.escala','Tamaño (1 = normal, 2 = el doble)',{num:1}))}`
  +opts().spriteAnims.map(([k,l])=>{const p='sprite.anims.'+k,a=d.sprite.anims[k],url=edUrl(p+'.img',a?.img)
   return `<div class="edrow"><div class="row"><b>${esc(l)}</b>${a?.img?`<button onclick="edGather();delete edDraft.sprite.anims['${k}'];delete edFiles['${p}.img'];edRender()">Quitar</button>`:''}</div>${url?'<img class="strip" alt="" src="'+ea(url)+'">':''}${grid(fFile(p+'.img','Tira (PNG)'),fIn(p+'.frames','Cuadros',{num:1}),fIn(p+'.fps','Cuadros por segundo',{num:1}))}</div>`}).join('')
 }
 
 // ---------- piezas de chibi ----------
-const SLOT_TINT={cuerpo:'piel',ojos:'ojos',pelo:'pelo',orejas:'pelo',cola:'pelo',camisa:'ropa',capa:'ropa',pantalon:'ropa2',calzado:'extra',guantes:'extra',accesorio:'extra'}
 function pieceForm(){
  const k=chibiKit;if(!k)return '<p>Cargando el juego de piezas…</p>'
  const d=edDraft,slot=k.slots.find(x=>x.key===d.slot)||k.slots[0];d.slot=slot.key;d.layers||=[]
- const layerOpts=slot.layers.map(x=>[x,k.layers.find(l=>l.key===x)?.label||x]),tintOpts=[['','Sin teñir (color fijo)'],...k.tints.map(t=>[t.key,'Teñir con: '+t.label])]
+ const layerOpts=slot.layers.map(x=>[x,k.layers.find(l=>l.key===x)?.label||x])
  return `<div class="armgrid"><div><canvas id="edPiecePrev" class="chibiPrev big"></canvas><p class="muted small">Vista previa sobre el chibi base.</p></div><div>`
  +sec('Pieza',grid(fIn('name','Nombre',{max:60}),fSel('slot','Ranura',k.slots.map(x=>[x.key,x.label])),fIn('razas','Razas sugeridas (separadas por coma)',{list:1,wide:1})))
- +sec('Capas',`<p class="muted small">Esta ranura usa: ${slot.layers.map(x=>'<code>'+x+'</code>').join(' ')}. Puedes subir varios PNG a la vez si cada archivo se llama como su capa (por ejemplo <code>pelo_frente.png</code>).</p>`
-  +d.layers.map((l,i)=>{const p='layers.'+i,u=edUrl(p+'.file',l.file);return `<div class="row edinline">${u?'<img class="layerThumb" alt="" src="'+ea(u)+'">':'<div class="layerThumb noimg"></div>'}${fSel(p+'.layer','Capa',layerOpts)}${fSel(p+'.tint','Color',tintOpts)}${fFile(p+'.file','Imagen')}<button onclick="edDrop('layers',${i})">Quitar</button></div>`}).join('')
-  +`<div class="row"><button onclick="edList('layers',{layer:'${slot.layers[0]}',tint:'${SLOT_TINT[slot.key]||''}',file:''})">Agregar capa</button><button onclick="this.nextElementSibling.click()">Subir varios PNG</button><input type="file" multiple accept="image/png,image/webp" hidden onchange="edBulk(this.files)"></div>`)
+ +sec('Capas',`<p class="muted small">Esta ranura usa: ${slot.layers.map(x=>'<code>'+x+'</code>').join(' ')}. Cada capa es una hoja PNG de 288 × 336 (6 × 7 cuadros de 48 × 48). Puedes subir varios PNG a la vez si cada archivo se llama como su capa (por ejemplo <code>pelo.png</code> y <code>pelo_atras.png</code>).</p>`
+  +d.layers.map((l,i)=>{const p='layers.'+i,u=edUrl(p+'.file',l.file);return `<div class="row edinline">${u?'<img class="layerThumb" alt="" src="'+ea(u)+'">':'<div class="layerThumb noimg"></div>'}${fSel(p+'.layer','Capa',layerOpts)}${fFile(p+'.file','Imagen')}<button onclick="edDrop('layers',${i})">Quitar</button></div>`}).join('')
+  +`<div class="row"><button onclick="edList('layers',{layer:'${slot.layers[0]}',file:''})">Agregar capa</button><button onclick="this.nextElementSibling.click()">Subir varios PNG</button><input type="file" multiple accept="image/png,image/webp" hidden onchange="edBulk(this.files)"></div>`)
  +`</div></div>`
 }
 function edBulk(files){
@@ -116,12 +121,12 @@ function edBulk(files){
   const key=keys.find(x=>n===x||n.endsWith(x)||n.includes(x))
   if(!key){miss.push(f.name);continue}
   const i=edDraft.layers.length,p='layers.'+i+'.file'
-  edDraft.layers.push({layer:key,tint:SLOT_TINT[slot.key]||'',file:'pendiente'});edFiles[p]=f;edPreview[p]=URL.createObjectURL(f)
+  edDraft.layers.push({layer:key,file:'pendiente'});edFiles[p]=f;edPreview[p]=URL.createObjectURL(f)
  }
  edRender();if(miss.length)$('edState').textContent='No reconocí la capa de: '+miss.join(', ')+'. Cámbiales el nombre o agrégalas a mano.'
 }
 function piecePreviewLook(){
- const k=chibiKit,d=edDraft,base={parts:{...k.default},colors:Object.fromEntries(k.tints.map(t=>[t.key,t.default]))}
+ const k=chibiKit,d=edDraft,base={parts:{...k.default.parts},colors:{...k.default.colors}}
  const piece={id:'__draft',slot:d.slot,layers:(d.layers||[]).map((l,i)=>({...l,url:edUrl('layers.'+i+'.file',l.file)})).filter(l=>l.url)}
  base.parts[d.slot]='__draft';base.pieces={__draft:piece};return base
 }
@@ -178,7 +183,7 @@ async function edSave(){
  }
  for(const [p,file] of Object.entries(edFiles)){
   if(getP(edDraft,p)!=='pendiente'){delete edFiles[p];continue}
-  try{setP(edDraft,p,await edUpload(file,/^sprite\./.test(p)?8192:1600));delete edFiles[p]}
+  try{setP(edDraft,p,await (/^(layers|sprite)\./.test(p)?edUploadRaw(file):edUpload(file,1600)));delete edFiles[p]}
   catch(e){$('edState').textContent='No se subió '+file.name+': '+e.message;return}
  }
  const key=edType==='loot'?{key:edKey}:edKey!=null?{id:edKey}:{}

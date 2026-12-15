@@ -12,7 +12,7 @@ import { createApp } from "../src/app.js";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const origin = "https://mesa.test";
 const sha = (t) => crypto.createHash("sha256").update(t).digest("base64url");
-const png = fs.readFileSync(path.join(root, "media/chibi/pelo-corto/pelo_frente.png"));
+const png = fs.readFileSync(path.join(root, "media/chibi/pelo-corto/pelo.png"));
 
 async function setup() {
   const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-chibi-"));
@@ -42,22 +42,24 @@ test("chibi: el jugador arma su chibi y el equipo cambia su aspecto", async () =
   const { api, req, dm, p1, sheet } = await setup();
   const kitRes = await req(p1, "/chibi/kit");
   const kit = await kitRes.json();
-  assert.ok(kit.pieces.length >= 10 && kit.layers.length > 20);
+  assert.ok(kit.pieces.length >= 10 && kit.layers.length >= 20);
+  assert.deepEqual(kit.frame, [48, 48]);
+  assert.equal(kit.anims.caminar.frames, 4);
   assert.match(kit.pieces[0].layers[0].url, /^\/media\/chibi\//);
-  assert.equal((await req("", "/media/chibi/pelo-corto/pelo_frente.png")).status, 200);
+  assert.equal((await req("", "/media/chibi/pelo-corto/pelo.png")).status, 200);
 
   let s = await sheet(p1);
   assert.equal(s.look, null);
   // Falta una ranura obligatoria.
-  assert.match((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cuerpo: "cuerpo-humano" } } })).data.error, /ojos/i);
+  assert.match((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cuerpo: "cuerpo-humano" } } })).data.error, /cara/i);
   // Pieza en la ranura equivocada.
-  assert.equal((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cuerpo: "cuerpo-humano", ojos: "pelo-corto" } } })).status, 400);
-  const ok = await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { ...kit.default, cola: "cola-neko" }, colors: { pelo: "#FF0000", piel: "nope" } } });
+  assert.equal((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cuerpo: "cuerpo-humano", cara: "pelo-corto" } } })).status, 400);
+  const ok = await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { ...kit.default.parts, cola: "cola-neko" }, colors: { pelo: "rojo", piel: "nope" } } });
   assert.equal(ok.status, 200, JSON.stringify(ok.data));
   s = ok.data.sheets[1];
   assert.equal(s.look.parts.cola, "cola-neko");
-  assert.equal(s.look.colors.pelo, "#ff0000");
-  assert.equal(s.look.colors.piel, "#f1c9a5");
+  assert.equal(s.look.colors.pelo, "rojo");
+  assert.equal(s.look.colors.piel, "clara");
 
   // Al equipar las Botas Excalibur, el chibi las lleva puestas.
   const given = await api(dm, { kind: "sheet", player: 1, rev: s.rev, op: "give", item: "botas_excalibur", cant: 1 });
@@ -74,9 +76,9 @@ test("chibi: el DM sube piezas y tiras de jefe; no se borra lo que está en uso"
   const { api, dm, p1, upload, sheet } = await setup();
   const img = await upload(dm);
   assert.match(img, /^up-/);
-  assert.equal((await api(p1, { kind: "content", op: "save", type: "piece", data: { name: "X", slot: "pelo", layers: [{ layer: "pelo_frente", file: img }] } })).status, 403);
-  assert.match((await api(dm, { kind: "content", op: "save", type: "piece", data: { name: "Mal", slot: "pelo", layers: [{ layer: "torso", file: img }] } })).data.error, /no corresponde/);
-  const made = await api(dm, { kind: "content", op: "save", type: "piece", data: { name: "Coleta alta", slot: "pelo", razas: "Neko’s", layers: [{ layer: "pelo_frente", file: img, tint: "pelo" }, { layer: "pelo_atras", file: img, tint: "inventado" }] } });
+  assert.equal((await api(p1, { kind: "content", op: "save", type: "piece", data: { name: "X", slot: "pelo", layers: [{ layer: "pelo", file: img }] } })).status, 403);
+  assert.match((await api(dm, { kind: "content", op: "save", type: "piece", data: { name: "Mal", slot: "pelo", layers: [{ layer: "camisa", file: img }] } })).data.error, /no corresponde/);
+  const made = await api(dm, { kind: "content", op: "save", type: "piece", data: { name: "Coleta alta", slot: "pelo", razas: "Neko’s", layers: [{ layer: "pelo", file: img }, { layer: "pelo_atras", file: img }] } });
   assert.equal(made.status, 200, JSON.stringify(made.data));
   const id = made.data.saved;
   assert.equal(id, "dm-coleta-alta");
@@ -85,7 +87,7 @@ test("chibi: el DM sube piezas y tiras de jefe; no se borra lo que está en uso"
   assert.ok(piece.edit.created && piece.layers === 2);
 
   let s = await sheet(p1);
-  const kitDefault = { cuerpo: "cuerpo-humano", ojos: "ojos-grandes" };
+  const kitDefault = { cuerpo: "cuerpo-humano", cara: "cara-basica" };
   s = (await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { ...kitDefault, pelo: id } } })).data.sheets[1];
   assert.equal(s.look.parts.pelo, id);
   assert.equal((await api(dm, { kind: "content", op: "delete", type: "piece", id })).status, 409);
