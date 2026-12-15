@@ -8,5 +8,14 @@
    "colors": {}
   },
   "vista": "/media/vistas/dranx.png"
+ },
+ "72": {
+  "avatar": {
+   "parts": {
+    "cuerpo": "vincere"
+   },
+   "colors": {}
+  },
+  "vista": "/media/vistas/vincere.png"
  }
 }

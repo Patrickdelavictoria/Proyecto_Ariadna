@@ -134,7 +134,7 @@ class MapScene extends Stage{
  else if(t.look&&chibiKit){
  const moving=P&&P.at&&now-P.at<380
  groundRing(c,cx,cy+s*.36,r*.85,ring,chosen?14+10*pulse:t.mine?6:0)
- drawChibi(c,t.look,cx,cy+s*.4,s*1.25,{anim:moving?'caminar':'quieto',dir:P?.dir||'abajo',t:now+seed,alpha:t.hidden?.45:1})
+ drawChibi(c,t.look,cx,cy+s*.4,0,{scale:Math.max(1,Math.round(s/30)),anim:moving?'caminar':'quieto',dir:P?.dir||'abajo',t:now+seed,alpha:t.hidden?.45:1})
  }
  else if(t.sprite){
  groundRing(c,cx,cy+s*.36,r*.85,ring,chosen?14+10*pulse:0)

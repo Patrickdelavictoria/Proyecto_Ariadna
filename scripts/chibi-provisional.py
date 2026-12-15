@@ -356,6 +356,7 @@ for pid, name, slot, layers, razas in PIECES:
 # Hojas dibujadas que viven en lore/sprites/<pieza>/<capa>.png; se copian a media/chibi tal cual.
 ART = [
     ["dranx", "Dranx (Morfeus) · sprite completo", "cuerpo", ["Tora"], ["cuerpo"]],
+    ["vincere", "Vincere (Patrick) · sprite completo", "cuerpo", ["Ex-Machina"], ["cuerpo"]],
 ]
 for pid, name, slot, razas, layers in ART:
     os.makedirs(os.path.join(OUT, pid), exist_ok=True)

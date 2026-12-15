@@ -966,6 +966,20 @@
      "file": "dranx/cuerpo.png"
     }
    ]
+  },
+  {
+   "id": "vincere",
+   "name": "Vincere (Patrick) · sprite completo",
+   "slot": "cuerpo",
+   "razas": [
+    "Ex-Machina"
+   ],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "vincere/cuerpo.png"
+    }
+   ]
   }
  ]
 }

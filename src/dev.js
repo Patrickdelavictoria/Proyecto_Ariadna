@@ -67,10 +67,10 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     await call(admin, { kind: "sheet", player: 3, rev: mira.rev, op: "profile", name: people.mira.character, notes: people.mira.notes, pv: mira.cur.pv, pma: mira.cur.pma, pe: mira.cur.pe });
     state = await call(admin, { kind: "state" });
     await call(admin, { kind: "sheet", player: 2, rev: state.sheets[2].rev, op: "xp", amount: 120 });
-    // Sprites de ejemplo: Vincere armado con piezas provisionales; Dranx trae el suyo desde su hoja (lore/apariencias.json). Mira usa su retrato.
+    // Sprites de ejemplo: Vincere y Dranx traen el suyo desde su hoja (lore/apariencias.json); Mira se arma con piezas provisionales.
     const kit = { cuerpo: "cuerpo-humano", cara: "cara-basica", camisa: "camisa-basica", pantalon: "pantalon-basico", calzado: "botas-basicas" };
-    for (const [seat, parts, colors] of [[1, { ...kit, pelo: "pelo-largo", arma: "espada-simple", capa: "capa-viaje" }, { pelo: "blanco", ojos: "azul", ropa: "rojo" }]]) {
-      await call(tokens[seat === 1 ? "lyra" : "kael"], { kind: "sheet", player: seat, rev: (await call(admin, { kind: "state" })).sheets[seat].rev, op: "avatar", avatar: { parts, colors } });
+    for (const [seat, parts, colors] of [[3, { ...kit, pelo: "pelo-largo", arma: "espada-simple", capa: "capa-viaje" }, { pelo: "blanco", ojos: "azul", ropa: "rojo" }]]) {
+      await call(tokens.mira, { kind: "sheet", player: seat, rev: (await call(admin, { kind: "state" })).sheets[seat].rev, op: "avatar", avatar: { parts, colors } });
     }
 
     // Niveles del mundo: Vincere y Dranx en El Lobby, Mira en las Oficinas Abandonadas.
