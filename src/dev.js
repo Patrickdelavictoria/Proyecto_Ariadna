@@ -79,6 +79,13 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     state = await call(admin, { kind: "state" });
     await call(admin, { kind: "sheet", player: people.lyra.seat, rev: state.sheets[1].rev, op: "progress", level: 3, rank: 1, steps: 2 });
 
+    // Niveles del mundo: Lyra y Kael en El Lobby, Mira en las Oficinas Abandonadas.
+    for (const [key, place] of [["lyra", 1], ["kael", 1], ["mira", 2]]) {
+      const seat = people[key].seat;
+      state = await call(admin, { kind: "state" });
+      await call(admin, { kind: "sheet", player: seat, rev: state.sheets[seat].rev, op: "move", place });
+    }
+
     // Turnos: dos esperan revisión y uno ya fue resuelto.
     const play = async (key, action) => {
       let data = await call(tokens[key], { kind: "act", action, last: 0 });

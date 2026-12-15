@@ -10,13 +10,14 @@ function changePage(p,n){
  showBook()
 }
 function showBook(){
- if(!director&&['audit','races'].includes(page))page='mesa'
+ if(!director&&['audit','races','places'].includes(page))page='mesa'
  const mesa=page==='mesa'
  $('view').hidden=document.querySelector('.hero').hidden=!mesa
  $('book').hidden=mesa
  for(const el of $('tabs').children)el.className=el.dataset.page===page?'chosen':''
  if(mesa||!library){$('book').replaceChildren();bookKey='';return}
  if(page==='audit'){openAudit();return}
+ if(page==='places'){openPlaces();return}
  const n=director?selected:seat,s=sheets[n]
  if((!s||director&&!assigned.includes(n))&&page==='sheet'){$('book').innerHTML='<article>Los jugadores aparecerán aquí cuando acepten su invitación.</article>';bookKey='';return}
  const key=[seat,page,n,s?.rev,hp(n),assigned.join(),roster.map(x=>x.username).join(),s?.director].join('/')

@@ -25,12 +25,11 @@ const dbFile = path.resolve(root, env.DATABASE_FILE || (demo ? "data/demo.db" : 
 
 fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 const DB = openDatabase(dbFile, fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
-const app = createApp({ DB, env, assetsDir: path.join(root, "public") });
+const app = createApp({ DB, env, assetsDir: path.join(root, "public"), mediaDir: path.join(root, "media/niveles"), uploadsDir: path.join(path.dirname(dbFile), "niveles") });
 const dev = demo ? await setupDemo({ DB, app, origin: publicUrl.origin, adminEmail: env.ADMIN_EMAIL }) : null;
 
-const maxBody = 1024 * 1024;
-
-async function readBody(req) {
+// Las imágenes de niveles (/api/imagen) admiten hasta 4 MB; el resto de solicitudes, 1 MB.
+async function readBody(req, maxBody) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -56,7 +55,7 @@ const server = http.createServer(async (req, res) => {
       else if (value !== undefined) headers.set(name, value);
     }
     const hasBody = !["GET", "HEAD"].includes(req.method);
-    const request = new Request(url, { method: req.method, headers, body: hasBody ? await readBody(req) : undefined });
+    const request = new Request(url, { method: req.method, headers, body: hasBody ? await readBody(req, url.pathname === "/api/imagen" ? 4 * 1024 * 1024 + 1 : 1024 * 1024) : undefined });
     const response = (dev && (await dev.handle(request))) || (await app.fetch(request));
     const cookies = response.headers.getSetCookie();
     for (const [name, value] of response.headers) if (name !== "set-cookie") res.setHeader(name, value);

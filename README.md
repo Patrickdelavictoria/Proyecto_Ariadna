@@ -76,11 +76,12 @@ El servidor escucha en HTTP local; pon delante un proxy con certificado. Con Cad
 
 ## Datos y copias de seguridad
 
-Todo el estado vive en un único archivo SQLite (`data/mesa.db`, más `-wal` y `-shm` mientras corre).
+El estado vive en un archivo SQLite (`data/mesa.db`, más `-wal` y `-shm` mientras corre) y las imágenes de niveles que suben los DM, en `data/niveles/`.
 Para una copia consistente con el servidor encendido:
 
 ```bash
 sqlite3 data/mesa.db ".backup 'copia-$(date +%F).db'"
+tar czf niveles-$(date +%F).tgz data/niveles
 ```
 
 El esquema está en [`db/schema.sql`](db/schema.sql) y se aplica solo al arrancar (es idempotente).
@@ -99,7 +100,15 @@ La base de ejemplo vive aparte (`data/demo.db`). Este modo solo se activa con `n
 (`DEV_LOGIN=1`), únicamente en `localhost` y nunca con `NODE_ENV=production`, así que no existe en el
 servidor real ni en la imagen de Docker.
 
-## Niveles y experiencia
+## Niveles del mundo
+
+- Los DM tienen la pestaña **Niveles**: ven todos los niveles, los crean o editan (número, nombre, descripción e imagen) y mueven a sus jugadores entre ellos.
+- Cada jugador solo ve el nivel donde está: su imagen, nombre y descripción aparecen en la cabecera de su mesa. El servidor no le envía los demás niveles y la imagen de un nivel (`/nivel/<id>`) solo se sirve a los DM y a quien está en él.
+- Los traslados quedan en la actividad de la ficha y en el registro general.
+- Las seis imágenes iniciales están en `media/niveles/`. Las que suben los DM se guardan junto a la base de datos, en `data/niveles/` (o `/data/niveles` con Docker), así que entran en la copia de seguridad de esa carpeta.
+- Al subir una imagen, el navegador la reduce a 1600 px de ancho; el servidor acepta WebP, PNG o JPG de hasta 4 MB.
+
+## Niveles de personaje y experiencia
 
 - La curva es `50 · n · (n − 1)` XP acumulada: nivel 2 = 100, nivel 3 = 300, nivel 4 = 600, nivel 5 = 1000 (máximo nivel 100).
 - Al elegir raza el personaje queda en nivel 1, 0 XP y sin bonos raciales.

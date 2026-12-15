@@ -36,3 +36,19 @@
 @media(max-width:850px){#book .auditGrid{grid-template-columns:1fr}#book .auditGrid>article{grid-row:1}#tabs button{flex:auto}}
 
 #transfer{width:min(92%,480px);background:#191b18;color:#eee;border:1px solid #726439;border-radius:12px;padding:24px}#transfer::backdrop{background:#000a}
+
+/* Niveles del mundo */
+.hero>img{object-position:center}
+#book .places{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:16px;margin-top:18px}
+#book .place{padding:0;overflow:hidden;margin:0;display:flex;flex-direction:column}
+#book .place img,#book .place .noimg{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#111210}
+#book .place .noimg{display:grid;place-items:center;color:#8d8c84}
+#book .place .body{padding:18px;display:flex;flex-direction:column;gap:10px;flex:1}
+#book .place .row{margin-top:auto;justify-content:flex-start}
+#book .moves .gear{gap:10px}
+#book .moves select{max-width:100%}
+#placeDialog{width:min(94%,620px);background:#191b18;color:#eee;border:1px solid #726439;border-radius:12px;padding:24px}
+#placeDialog::backdrop{background:#000b}
+#placeDialog label{display:grid;gap:6px;margin:10px 0}
+#placeDialog input{width:auto}
+#pdPreview{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-top:8px}

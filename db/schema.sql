@@ -127,3 +127,30 @@ END;
 CREATE TRIGGER IF NOT EXISTS close_invite AFTER INSERT ON seats BEGIN
  DELETE FROM invitations WHERE player=NEW.seat AND claim IS NULL;
 END;
+
+-- Niveles del mundo. Los seis primeros se crean una sola vez (marcador en meta).
+CREATE TABLE IF NOT EXISTS places (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ code TEXT NOT NULL,
+ name TEXT NOT NULL,
+ description TEXT NOT NULL DEFAULT '',
+ image TEXT,
+ updated INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS meta (
+ key TEXT PRIMARY KEY,
+ value TEXT
+);
+
+INSERT OR IGNORE INTO places(id,code,name,description,image,updated)
+SELECT column1,column2,column3,column4,column5,1 FROM (VALUES
+ (1,'0','El Lobby','Pasillos interminables de papel tapiz amarillo, alfombra húmeda y el zumbido constante de los fluorescentes.','nivel-0.webp'),
+ (2,'4','Oficinas Abandonadas','Cubículos vacíos, cajas selladas y papeles por el suelo. Los letreros señalan una zona de entrenamiento, el Campamento A y la cafetería.','nivel-4.webp'),
+ (3,'6','La Cafetería Infinita','Un diner de neón que se repite hasta perderse de vista. La rocola sigue sonando, aunque no hay nadie.','nivel-6.webp'),
+ (4,'8','Sistema de cuevas','Galerías húmedas iluminadas por hongos violetas. Un río oscuro corre entre las rocas y algo observa desde el fondo.','nivel-8.webp'),
+ (5,'12','El Santuario de las Mareas Celestiales','Una catedral de vitrales bajo una aurora. Ballenas de luz nadan por el cielo y el agua cubre el suelo.','nivel-12.webp'),
+ (6,'62','El Faro de las Promesas','Una isla bajo la luna llena. Siluetas de luz recorren los senderos hacia el faro.','nivel-62.webp')
+) WHERE NOT EXISTS(SELECT 1 FROM meta WHERE key='places_seeded');
+
+INSERT OR IGNORE INTO meta(key,value) VALUES('places_seeded','1');

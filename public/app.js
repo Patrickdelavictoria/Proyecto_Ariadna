@@ -5,7 +5,7 @@ let seat=0,id=1,director=false,turns=[],health=[],signature='',busy=false,lastPu
 const nameOf=n=>n>18?'DM '+(n-18):'Explorador '+String(n).padStart(2,'0')
 const hp=n=>sheets[n]?.hp??100
 const mine=()=>turns
-let historySeats=[],routes={},adminReady=false,assigned=[]
+let historySeats=[],routes={},adminReady=false,assigned=[],places=[],myPlace=null
 for(let n=1;n<=21;n++){
  $('target').add(new Option(nameOf(n),n))
  $(n>18?'dmSlot':'playerSlot').add(new Option(nameOf(n),n))
@@ -21,7 +21,7 @@ function assign(self){
 $('self').onclick=()=>assign(true)
 $('assignment').onsubmit=e=>{e.preventDefault();assign(false)}
 function clearGame(){
- library=null;seat=0;turns=[];sheets={};health=[];signature='';bookKey='';page='mesa';edited.clear()
+ library=null;seat=0;turns=[];places=[];myPlace=null;sheets={};health=[];signature='';bookKey='';page='mesa';edited.clear()
  $('tabs').hidden=$('book').hidden=document.querySelector('.hero').hidden=true
  $('book').replaceChildren();$('view').replaceChildren();$('role').textContent=$('presence').textContent=''
 }
@@ -58,7 +58,7 @@ async function sync(body={kind:'state'}){
  const s=await r.json()
  if(!r.ok){$('notice').textContent=s.error||'Error de conexión';if(r.status===401){clearGame();location.replace("/")};return}
  if(pulse)lastPulse=Date.now()
- if(body.kind!=='state')$('notice').textContent=body.kind==='assign'?'Plaza actualizada.':body.kind==='route'?'Director actualizado.':body.kind==='sheet'?'Ficha guardada.':''
+ if(body.kind!=='state')$('notice').textContent=body.kind==='assign'?'Plaza actualizada.':body.kind==='route'?'Director actualizado.':body.kind==='sheet'?(body.op==='move'?'Jugador trasladado.':'Ficha guardada.'):body.kind==='place'?'Nivel guardado.':''
  $('status').textContent='En línea · '+(s.ai?'OpenAI activo · Se envían acción y hasta 3 resoluciones previas':'Asistente local · Sin API externa')
  administration(s,body)
  if(s.waiting){
@@ -80,7 +80,8 @@ async function sync(body={kind:'state'}){
  $('presence').textContent=director?assigned.filter(online).length+' de '+assigned.length+' jugadores en línea':'Tu director · '+nameOf(myDM)+(online(myDM)?' · En línea':roster.some(x=>x.seat===myDM)?' · Desconectado':' · Plaza libre')
  library=s.catalog||library
  sheets=s.sheets
- $('raceTab').hidden=$('auditTab').hidden=!director
+ $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
+ places=s.places||[];myPlace=s.place||null;drawHero()
  $('tabs').hidden=false
  health=s.health
  showBook()
@@ -111,7 +112,7 @@ function render(){
  const history=list.filter(x=>x.final).reverse()
  $('view').innerHTML=`<div class="grid"><section><article><h2>${icon('pen')} Tu turno</h2>${t&&!t.final?info(t)+(t.roll?'<hr>En espera de revisión. Tu director recibirá la tirada automáticamente.':'<button class="primary" onclick="roll()">'+icon('die')+' Lanzar D20</button>'):`<textarea id="action" aria-label="Tu acción" maxlength="600" placeholder="¿Qué haces? Describe tu acción…" oninput="$('count').textContent=this.value.length"></textarea><div class="row"><span class="muted"><span id="count">0</span> / 600</span><button class="primary" onclick="act()">${icon('die')} Enviar acción</button></div>`}</article>
  <details ${history.length?'open':''}><summary>${icon('book')} Historial (${history.length})</summary>${history.map(x=>'<hr>'+info(x)+'<p>DM '+x.dm+' · '+esc(x.final)+(x.damage?' (−'+x.damage+' HP)':'')+'</p>').join('')||'<p>Aquí aparecerán las acciones resueltas por el director.</p>'}</details></section>
- <article><h2>${icon('user')} ${nameOf(id)}</h2><div class="row">Salud <b>${hp(id)} / 100</b></div><div class="bar"><div style="width:${hp(id)}%"></div></div><hr><div class="row"><small>Inventario</small><button onclick="changePage('sheet')">Abrir ficha</button></div><p class="muted">${esc(raceOf(sheets[id].race)?.name||'Sin raza elegida')}${sheets[id].race&&sheets[id].level?' · Nivel '+sheets[id].level:''}</p>${Object.keys(names).map((k,i)=>'<div class="row item"><span>'+icon(['lamp','bag','water','die'][i])+names[k]+'</span><span class="muted">× '+sheets[id].items[k]+'</span></div>').join('')}</article></div>`
+ <article><h2>${icon('user')} ${nameOf(id)}</h2><p class="muted">${myPlace?'Ubicación · Nivel '+esc(myPlace.code)+' · '+esc(myPlace.name):'Sin nivel asignado'}</p><br><div class="row">Salud <b>${hp(id)} / 100</b></div><div class="bar"><div style="width:${hp(id)}%"></div></div><hr><div class="row"><small>Inventario</small><button onclick="changePage('sheet')">Abrir ficha</button></div><p class="muted">${esc(raceOf(sheets[id].race)?.name||'Sin raza elegida')}${sheets[id].race&&sheets[id].level?' · Nivel '+sheets[id].level:''}</p>${Object.keys(names).map((k,i)=>'<div class="row item"><span>'+icon(['lamp','bag','water','die'][i])+names[k]+'</span><span class="muted">× '+sheets[id].items[k]+'</span></div>').join('')}</article></div>`
 }
 sync();setInterval(()=>{if(!document.hidden)sync()},2000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()})
 let links=[],freshLink=null
