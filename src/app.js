@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { MAX_LEVEL, MAX_XP_GRANT, xpForLevel, levelFromXp, sheetXp, levelInfo } from "./levels.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = JSON.parse(fs.readFileSync(path.join(here, "catalog.json"), "utf8"));
@@ -309,7 +310,9 @@ async function updateSheet(sql, seat, b, email) {
   } else if (!dm && b.op === "choose" && s.offer.includes(b.race) && !s.race) {
     s.race = b.race;
     s.offer = [];
-    message = "Raza elegida · " + catalog.races.find((r) => r.id === s.race).name;
+    s.level = s.level || 1;
+    s.xp = Math.max(sheetXp(s), xpForLevel(s.level));
+    message = "Raza elegida · " + catalog.races.find((r) => r.id === s.race).name + " · Nivel " + s.level;
   } else if (!dm && b.op === "drink" && s.items.water > 0) {
     s.items.water--;
     message = "Agua consumida × 1";
@@ -334,6 +337,21 @@ async function updateSheet(sql, seat, b, email) {
     s.items[b.item] = n;
     if (!s.items.lamp) s.lit = false;
     message = gear[b.item] + " · " + (n - b.delta) + " → " + n;
+  } else if (dm && b.op === "xp") {
+    if (!s.race) return fail("El personaje necesita una raza antes de recibir experiencia.", 409);
+    const amount = b.amount;
+    if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > MAX_XP_GRANT) return fail("Indica una cantidad entera de experiencia, distinta de cero y de hasta " + MAX_XP_GRANT + ".");
+    const level = s.level || 1;
+    const before = Math.max(sheetXp(s), xpForLevel(level));
+    const after = before + amount;
+    if (after < xpForLevel(level)) return fail("La experiencia no puede bajar del inicio del nivel actual (" + xpForLevel(level) + " XP).");
+    if (after > xpForLevel(MAX_LEVEL)) return fail("La experiencia máxima es " + xpForLevel(MAX_LEVEL) + ".");
+    const newLevel = Math.max(level, levelFromXp(after));
+    const gained = newLevel - level;
+    s.xp = after;
+    s.level = newLevel;
+    s.steps = Math.min(newLevel, s.steps + gained);
+    message = "Experiencia " + (amount > 0 ? "+" : "−") + Math.abs(amount) + " → " + after + " XP" + (gained ? " · Sube a nivel " + newLevel + " (+" + gained + (gained === 1 ? " bono racial)" : " bonos raciales)") : "");
   } else if (dm && b.op === "progress" && s.race) {
     const { level, rank, steps } = b;
     if (![level, rank, steps].every((n) => Number.isInteger(n) && n >= 0 && n <= 9999) || rank > 6 || steps > level || level < (s.level || 0) || rank < (s.rank || 0) || steps < s.steps) return fail("Revisa el avance. El rango máximo es 6 y los bonos no pueden superar el nivel.");
@@ -341,6 +359,7 @@ async function updateSheet(sql, seat, b, email) {
     s.level = level || null;
     s.rank = rank || null;
     s.steps = steps;
+    if (s.level) s.xp = Math.max(sheetXp(s), xpForLevel(s.level));
     message = "Nivel " + (s.level ?? "—") + " · Rango " + (s.rank ?? "—") + " · Bonos aplicados " + steps;
   } else return fail("Operación no disponible para esta ficha.", 403);
   const change = await sql("INSERT OR IGNORE INTO character_events(player,rev,sheet,message,actor,created) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM seats WHERE seat=? AND email=?) AND EXISTS(SELECT 1 FROM seats WHERE seat=?) AND (?=0 OR " + routeSQL(String(p)) + "=?) AND (? IS NULL OR (SELECT coalesce(sum(damage),0) FROM turns WHERE id=?)=?)", p, rev + 1, JSON.stringify(s), message, seat, Date.now(), seat, email, p, dm ? seat : 0, seat, expectedDamage, p, expectedDamage).run();
@@ -490,7 +509,7 @@ async function handle(req, env, ctx) {
     const total = h.results.find((x) => x.id === player)?.total || 0;
     sheet.hp = Math.min(100, Math.max(0, 100 - total + (sheet.adjustment || 0)));
     delete sheet.adjustment;
-    sheets[player] = { ...sheet, rev: rows[0]?.rev || 0, log: rows.map(({ message, actor, created }) => ({ message, actor, created })) };
+    sheets[player] = { ...sheet, ...levelInfo(sheet), rev: rows[0]?.rev || 0, log: rows.map(({ message, actor, created }) => ({ message, actor, created })) };
   }
   if (dm) for (const turn of t.results) {
     const local = interpret(turn.action, turn.roll);

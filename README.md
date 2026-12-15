@@ -99,6 +99,15 @@ La base de ejemplo vive aparte (`data/demo.db`). Este modo solo se activa con `n
 (`DEV_LOGIN=1`), únicamente en `localhost` y nunca con `NODE_ENV=production`, así que no existe en el
 servidor real ni en la imagen de Docker.
 
+## Niveles y experiencia
+
+- La curva es `50 · n · (n − 1)` XP acumulada: nivel 2 = 100, nivel 3 = 300, nivel 4 = 600, nivel 5 = 1000 (máximo nivel 100).
+- Al elegir raza el personaje queda en nivel 1, 0 XP y sin bonos raciales.
+- Cada nivel ganado aplica automáticamente un paso de bono racial.
+- Solo la dirección (DM) otorga XP; un valor negativo corrige un error sin bajar del inicio del nivel actual.
+- "Registrar avance" sigue disponible y sincroniza la XP con el nivel indicado.
+- Las constantes están en `src/levels.js`.
+
 ## Pruebas
 
 ```bash

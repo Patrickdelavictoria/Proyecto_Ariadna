@@ -71,7 +71,12 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
       const sheet = state.sheets[seat];
       await call(admin, { kind: "sheet", player: seat, rev: sheet.rev, op: "profile", name: character, notes, hp: sheet.hp, previousHP: sheet.hp });
     }
-    const state = await call(admin, { kind: "state" });
+    // Experiencia: Lyra sube a nivel 3 (con sus dos bonos raciales) y Kael a nivel 2.
+    let state = await call(admin, { kind: "state" });
+    await call(admin, { kind: "sheet", player: people.lyra.seat, rev: state.sheets[1].rev, op: "xp", amount: 350 });
+    state = await call(admin, { kind: "state" });
+    await call(admin, { kind: "sheet", player: people.kael.seat, rev: state.sheets[2].rev, op: "xp", amount: 120 });
+    state = await call(admin, { kind: "state" });
     await call(admin, { kind: "sheet", player: people.lyra.seat, rev: state.sheets[1].rev, op: "progress", level: 3, rank: 1, steps: 2 });
 
     // Turnos: dos esperan revisión y uno ya fue resuelto.

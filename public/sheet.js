@@ -32,7 +32,7 @@ function showBook(){
  ${offer?`<section class="offer"><small>Elección única · Fuera de la narración</small><h2>Elige una de tus cinco razas</h2><p>Estas opciones se conservan al salir. La elección es permanente para esta ficha.</p><div class="cards">${s.offer.map(k=>card(raceOf(k),true)).join('')}</div></section>`:''}
  <div class="grid"><section>${profile(s)}<article><div class="row"><small>Raza · ${r?esc(r.name):'Sin elegir'}</small><b>${hp(n)} / 100 HP</b></div>
  <div class="traits">${[['Nivel',s.level],['Rango',s.rank],['Bonos aplicados',s.steps]].map(([l,v])=>'<div>'+l+'<b>'+(v??'—')+'</b></div>').join('')}</div>
- ${r?`<h2>Bonos acumulados</h2><div class="traits">${labels.map((l,i)=>'<div>'+l+'<b>+'+r.bonus[i]*s.steps+'</b><span class="muted">+'+r.bonus[i]+' por nivel</span></div>').join('')}</div><p class="muted">Solo bonos raciales. Las estadísticas base quedan pendientes.</p><hr><small>${s.rank===6?'Rango 6 alcanzado':'Evolución · Rango 6'}</small><p>La habilidad final y las tres rutas de evolución según la raíz espiritual están pendientes de definición.</p>${director?`<hr><h2>Registrar avance</h2><p class="muted">Indica los totales autorizados. Cero deja nivel o rango sin definir. Cada bono aplica una vez la distribución racial.</p><br><div class="row">${['Nivel','Rango','Bonos'].map((l,i)=>'<label>'+l+'<input type="number" min="0" max="'+(i===1?6:9999)+'" id="v'+i+'" value="'+([s.level,s.rank,s.steps][i]||0)+'"></label>').join('')}<button class="primary" onclick="advance()">Registrar</button></div>`:''}`:`<p>${offer?'Elige una raza para ver sus atributos.':s.items.apple?'La manzana del inventario abre cinco opciones aleatorias.':'Elección del jugador pendiente.'}</p>`}
+ ${r?`${xpBar(s)}<h2>Bonos acumulados</h2><div class="traits">${labels.map((l,i)=>'<div>'+l+'<b>+'+r.bonus[i]*s.steps+'</b><span class="muted">+'+r.bonus[i]+' por nivel</span></div>').join('')}</div><p class="muted">Solo bonos raciales. Las estadísticas base quedan pendientes.</p><hr><small>${s.rank===6?'Rango 6 alcanzado':'Evolución · Rango 6'}</small><p>La habilidad final y las tres rutas de evolución según la raíz espiritual están pendientes de definición.</p>${director?`${xpForm()}<hr><h2>Registrar avance</h2><p class="muted">Indica los totales autorizados. Cero deja nivel o rango sin definir. Cada bono aplica una vez la distribución racial.</p><br><div class="row">${['Nivel','Rango','Bonos'].map((l,i)=>'<label>'+l+'<input type="number" min="0" max="'+(i===1?6:9999)+'" id="v'+i+'" value="'+([s.level,s.rank,s.steps][i]||0)+'"></label>').join('')}<button class="primary" onclick="advance()">Registrar</button></div>`:''}`:`<p>${offer?'Elige una raza para ver sus atributos.':s.items.apple?'La manzana del inventario abre cinco opciones aleatorias.':'Elección del jugador pendiente.'}</p>`}
  </article><article><h2>Actividad de la ficha</h2>${s.log.map(x=>'<div class="gear">'+esc(x.message)+'<div class="muted">'+nameOf(x.actor)+' · '+new Date(x.created).toLocaleString('es-MX')+'</div></div>').join('')||'<p class="muted">Sin cambios registrados.</p>'}</article></section>
  <article><h2>Inventario</h2><p class="muted">Equipo inicial de prueba</p>${['apple','lamp','bag','water'].map(k=>itemRow(s,k)).join('')}</article></div>`
  if(director){
@@ -65,6 +65,18 @@ function modify(op,args={}){
  sync({kind:'sheet',player,rev:sheets[player].rev,op,...args})
 }
 function pick(race){if(confirm('¿Elegir '+raceOf(race).name+' definitivamente?'))modify('choose',{race})}
+function xpBar(s){
+ const span=s.xpNext===null?0:s.xpNext-s.xpFloor,pct=span?Math.min(100,Math.round((s.xp-s.xpFloor)/span*100)):100
+ return `<div class="row"><small>Experiencia · Nivel ${s.level||1}</small><b>${s.xp}${s.xpNext!==null?' / '+s.xpNext+' XP':' XP · nivel máximo'}</b></div><div class="bar xp"><div style="width:${pct}%"></div></div>`
+}
+function xpForm(){
+ return `<hr><h2>Otorgar experiencia</h2><p class="muted">Suma XP al personaje. Al llegar al siguiente nivel sube solo y aplica un bono racial. Usa un número negativo para corregir un error (sin bajar del inicio del nivel actual).</p><br><div class="row"><label>Experiencia<input type="number" id="xpAmount" min="-100000" max="100000" step="10" value="100"></label><button class="primary" onclick="giveXp()">Otorgar</button></div>`
+}
+function giveXp(){
+ const amount=Number($('xpAmount').value)
+ if(!Number.isInteger(amount)||amount===0){$('notice').textContent='Escribe una cantidad entera distinta de cero.';return}
+ modify('xp',{amount})
+}
 function advance(){
  const [level,rank,steps]=[0,1,2].map(i=>Number($('v'+i).value))
  if(confirm('¿Registrar nivel '+level+', rango '+rank+' y '+steps+' bonos totales? Esta acción solo permite avances.'))modify('progress',{level,rank,steps})
