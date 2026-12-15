@@ -994,6 +994,20 @@
      "file": "sakury/cuerpo.png"
     }
    ]
+  },
+  {
+   "id": "shiro-lin",
+   "name": "Shiro Lin (Diana) · sprite completo",
+   "slot": "cuerpo",
+   "razas": [
+    "Buki"
+   ],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "shiro-lin/cuerpo.png"
+    }
+   ]
   }
  ]
 }

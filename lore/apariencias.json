@@ -26,5 +26,14 @@
    "colors": {}
   },
   "vista": "/media/vistas/sakury.png"
+ },
+ "68": {
+  "avatar": {
+   "parts": {
+    "cuerpo": "shiro-lin"
+   },
+   "colors": {}
+  },
+  "vista": "/media/vistas/shiro-lin.png"
  }
 }

@@ -41,7 +41,33 @@ def without_background(path, tol=40):
         for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
             if 0 <= ny < h and 0 <= nx < w and not isbg[ny, nx]:
                 q.append((ny, nx))
+    # Huecos encerrados (por ejemplo, dentro de un aro o un halo): se quitan si son casi del color del fondo.
+    isbg |= dist <= tol // 2
     return Image.fromarray(np.dstack([a, np.where(isbg, 0, 255)]).astype(np.uint8), "RGBA")
+
+
+def drop_specks(im, min_px=8):
+    """Quita manchitas sueltas (ruido de la imagen original) de menos de min_px píxeles."""
+    a = np.asarray(im).copy()
+    on = a[:, :, 3] > 0
+    seen = np.zeros_like(on)
+    h, w = on.shape
+    for y in range(h):
+        for x in range(w):
+            if on[y, x] and not seen[y, x]:
+                comp, q = [], deque([(y, x)])
+                seen[y, x] = True
+                while q:
+                    cy, cx = q.popleft()
+                    comp.append((cy, cx))
+                    for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
+                        if 0 <= ny < h and 0 <= nx < w and on[ny, nx] and not seen[ny, nx]:
+                            seen[ny, nx] = True
+                            q.append((ny, nx))
+                if len(comp) < min_px:
+                    for cy, cx in comp:
+                        a[cy, cx, 3] = 0
+    return Image.fromarray(a)
 
 
 def groups(mask_1d, gap=15):
@@ -77,14 +103,14 @@ def sheet(path):
             cell = im.crop((cx - half, y1 - tall + 3, cx + half, y1 + 3))
             cell = hard_alpha(cell.resize((round(cell.width * scale), TALL), Image.LANCZOS))
             out.alpha_composite(cell, (c * F + F // 2 - cell.width // 2, r * F))
-    return out
+    return drop_specks(out)
 
 
 def vista(path, factor=4.4):
     im = without_background(path)
     bb = im.getbbox()
     im = im.crop((bb[0] - 8, bb[1] - 8, bb[2] + 8, bb[3] + 8))
-    return hard_alpha(im.resize((round(im.width / factor), round(im.height / factor)), Image.LANCZOS), 128)
+    return drop_specks(hard_alpha(im.resize((round(im.width / factor), round(im.height / factor)), Image.LANCZOS), 128))
 
 
 def preview_gif(name, sh, vi, path):
