@@ -357,6 +357,7 @@ for pid, name, slot, layers, razas in PIECES:
 ART = [
     ["dranx", "Dranx (Morfeus) · sprite completo", "cuerpo", ["Tora"], ["cuerpo"]],
     ["vincere", "Vincere (Patrick) · sprite completo", "cuerpo", ["Ex-Machina"], ["cuerpo"]],
+    ["sakury", "Sakury (Sofy) · sprite completo", "cuerpo", ["Ninfa"], ["cuerpo"]],
 ]
 for pid, name, slot, razas, layers in ART:
     os.makedirs(os.path.join(OUT, pid), exist_ok=True)

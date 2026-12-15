@@ -40,7 +40,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] Mapas propios por nivel (hoy la cuadrícula va sobre la ilustración del nivel) y muros que bloqueen el paso o la visión.
 - [x] Chibis en pixel art (48 × 48, 4 direcciones, paletas fijas) por piezas y tiras de animación para jefes (falta el arte: las piezas actuales son provisionales; guía en `docs/CHIBI.md`).
 - [ ] Dibujar la prueba mínima de piezas chibi y confirmar la paleta base (colores clave) antes de dibujar todo.
-- [ ] Reemplazar los sprites y vistas de ejemplo de Dranx y Vincere (generados con IA y reducidos) por los definitivos, y hacer los de las otras 10 fichas.
+- [ ] Reemplazar los sprites y vistas de ejemplo de Dranx, Vincere y Sakury (generados con IA y reducidos) por los definitivos, y hacer los de las otras 9 fichas.
 
 ## 3. Contenido y catálogo
 

@@ -980,6 +980,20 @@
      "file": "vincere/cuerpo.png"
     }
    ]
+  },
+  {
+   "id": "sakury",
+   "name": "Sakury (Sofy) · sprite completo",
+   "slot": "cuerpo",
+   "razas": [
+    "Ninfa"
+   ],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "sakury/cuerpo.png"
+    }
+   ]
   }
  ]
 }
