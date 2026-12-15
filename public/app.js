@@ -1,4 +1,6 @@
 const $=id=>document.getElementById(id),esc=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+// Monedas del lore: C, P, O, Pt, E y D; cada una vale 100 de la anterior. El dinero se guarda en cobre.
+const COINS=['C','P','O','Pt','E','D'],coinText=n=>{n=Math.trunc(+n||0);if(!n)return '0 C';const neg=n<0;n=Math.abs(n);const out=[];for(let i=0;i<COINS.length&&n;i++){const v=i<COINS.length-1?n%100:n;if(v)out.unshift(v+' '+COINS[i]);n=i<COINS.length-1?Math.floor(n/100):0}return (neg?'−':'')+out.join(' · ')}
 const paths={book:'M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21',user:'M4 21V18Q4 14 12 14T20 18V21ZM16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7',die:'M12 1L22 7V17L12 23L2 17V7ZM2 7H22L12 23ZM12 1L7 15H17ZM2 17L7 15M17 15L22 17',bag:'M4 21V10Q4 5 9 5V2H15V5Q20 5 20 10V21ZM9 5H15M7 21V13H17V21M8 9H16',water:'M12 2Q5 11 5 15A7 7 0 0 0 19 15Q19 11 12 2Z',lamp:'M4 16L13 7V4L16 1L23 8L20 11H17L8 20ZM13 7L17 11',pen:'M3 21L5 15L18 2L22 6L9 19ZM15 5L19 9'}
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 let seat=0,id=1,director=false,turns=[],health=[],signature='',busy=false,lastPulse=0,roster=[]
@@ -54,7 +56,7 @@ async function sync(body={kind:'state'}){
  busy=true
  const pulse=Date.now()-lastPulse>15000
  try{
- const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({...body,activeSeat:seat,pulse,catalogVersion:director?library?.version:undefined,mapPlace:director&&mapPlace?mapPlace:undefined}),signal:AbortSignal.timeout(10000)})
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({...body,activeSeat:seat,pulse,catalogVersion:director?library?.version:undefined,mapPlace:director&&mapPlace?mapPlace:undefined,known:Object.fromEntries(Object.entries(sheets||{}).filter(([,x])=>x?.key).map(([p,x])=>[p,x.key]))}),signal:AbortSignal.timeout(10000)})
  const s=await r.json()
  if(!r.ok){$('notice').textContent=s.error||'Error de conexión';if(r.status===401){clearGame();location.replace("/")};return}
  if(pulse)lastPulse=Date.now()
@@ -82,6 +84,7 @@ async function sync(body={kind:'state'}){
  ensureKit(s.chibi)
  soundButton()
  templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=s.map||null;lootTypes=s.loot||lootTypes;npcs=s.npcs||[];relations=s.relations||relations;if(director&&worldMap)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
+ for(const p of s.same||[])if(sheets[p])s.sheets[p]=sheets[p] // fichas sin cambios: se conservan
  sheets=s.sheets
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
  $('fightTab').hidden=!director&&!fights.length

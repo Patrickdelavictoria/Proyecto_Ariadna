@@ -185,6 +185,22 @@ CREATE TABLE IF NOT EXISTS gachas (
  updated INTEGER NOT NULL
 );
 
+-- Historial de tiradas de gacha (para el jugador y las estadísticas del DM).
+CREATE TABLE IF NOT EXISTS gacha_pulls (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ player INTEGER NOT NULL,
+ gacha INTEGER NOT NULL,
+ gacha_name TEXT NOT NULL,
+ roll INTEGER NOT NULL,
+ item TEXT NOT NULL,
+ nombre TEXT NOT NULL,
+ rareza TEXT NOT NULL DEFAULT '',
+ cant INTEGER NOT NULL,
+ reroll INTEGER NOT NULL DEFAULT 0,
+ created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS gacha_pulls_player ON gacha_pulls(player,id);
+
 -- Tiradas de dados de la bandeja (públicas para el grupo o privadas del DM).
 CREATE TABLE IF NOT EXISTS dice (
  id INTEGER PRIMARY KEY AUTOINCREMENT,

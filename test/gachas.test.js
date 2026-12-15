@@ -80,6 +80,17 @@ test("gachas: probabilidades, vales, premios con efecto, segunda jugada y bandej
   }
   sheet = (await api(p1, { kind: "state" })).data.sheets[1];
   assert.equal(sheet.vales[especial.id], 1);
+  // Historial: el jugador ve sus 29 tiradas más la segunda jugada; el DM, las estadísticas de su grupo.
+  r = await api(p1, { kind: "gachaLog" });
+  assert.equal(r.status, 200, r.data.error);
+  assert.equal(r.data.pulls.length, 30);
+  assert.equal(r.data.pulls.filter((p) => p.reroll).length, 1);
+  assert.equal(r.data.stats, null, "el jugador no recibe estadísticas");
+  assert.ok(r.data.pulls.every((p) => p.player === 1 && p.gacha === especial.id && p.nombre));
+  r = await api(dm, { kind: "gachaLog", gacha: especial.id });
+  assert.equal(r.data.stats.total, 30);
+  assert.equal(r.data.stats.byPlayer[0].n, 30);
+  assert.equal(r.data.stats.byRareza.reduce((t, x) => t + x.n, 0), 30);
   const candy = sheet.inv.find((i) => i.efecto?.stat);
   if (candy) {
     const before = sheet.derived[candy.efecto.stat];

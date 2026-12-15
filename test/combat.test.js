@@ -205,3 +205,56 @@ test("pelea declarada: todos declaran y el DM resuelve la ronda", async () => {
   assert.equal(r.status, 200, r.data.error);
   fs.rmSync(uploadsDir, { recursive: true, force: true });
 });
+
+test("consumibles en pelea: cuestan PA (Reglas → consumoPA), curan a quien los usa y se gastan al cerrar", async () => {
+  const { api, dm, p1, p2, uploadsDir } = await setup();
+  const pud = [...lore.creatures.values()].find((c) => c.nombre === "Pudercerdo");
+  let r = await api(dm, { kind: "fight", op: "create", name: "Curitas", mode: "tactica", players: [1, 2], enemies: [{ creature: pud.id, n: 1 }] });
+  assert.equal(r.status, 200, r.data.error);
+  const who = { 1: p1, 2: p2 };
+  let fight, used = false;
+  for (let step = 0; step < 200 && !used; step++) {
+    fight = (await api(dm, { kind: "state" })).data.fights[0];
+    assert.equal(fight.status, "combat");
+    if (fight.pending) { const t = fight.fighters.find((x) => x.fid === fight.pending.tgt); r = await api(t.seat ? who[t.seat] : dm, { kind: "fight", op: "dodge", fight: fight.id, esquivar: false }); continue; }
+    const cur = fight.fighters.find((x) => x.fid === fight.turn);
+    if (cur.side === "B") { r = await api(dm, { kind: "fight", op: "enemy", fight: fight.id }); continue; }
+    if (cur.seat !== 1) { r = await api(who[cur.seat], { kind: "fight", op: "end", fight: fight.id }); continue; }
+    const me = (await api(p1, { kind: "state" })).data.fights[0].fighters.find((x) => x.fid === cur.fid);
+    const cur1 = me.abilities.find((a) => a.tipo === "consumo" && a.name.startsWith("Usar Curitas"));
+    assert.ok(cur1, "las curitas aparecen como acción");
+    assert.equal(cur1.pa, 1);
+    assert.match(cur1.desc, /\+15 PV/);
+    const pa = me.pa;
+    r = await api(p1, { kind: "fight", op: "use", fight: fight.id, ab: cur1.i });
+    assert.equal(r.status, 200, r.data.error);
+    const after = r.data.fights[0].fighters.find((x) => x.fid === cur.fid);
+    assert.equal(after.pa, pa - 1);
+    assert.ok(r.data.fights[0].log.some((l) => /Vincere usa Curitas/.test(l.text)));
+    used = true;
+  }
+  assert.ok(used, "Vincere llegó a su turno");
+  const before = (await api(dm, { kind: "state" })).data.sheets[1].inv.filter((i) => i.nombre?.startsWith("Curitas")).reduce((t, i) => t + i.cant, 0);
+  r = await api(dm, { kind: "fight", op: "finish", fight: fight.id });
+  assert.equal(r.status, 200, r.data.error);
+  r = await api(dm, { kind: "fight", op: "close", fight: fight.id, xp: 0 });
+  assert.equal(r.status, 200, r.data.error);
+  const left = r.data.sheets[1].inv.filter((i) => i.nombre?.startsWith("Curitas")).reduce((t, i) => t + i.cant, 0);
+  assert.equal(left, before - 1, "la curita usada se descuenta de la ficha");
+  fs.rmSync(uploadsDir, { recursive: true, force: true });
+});
+
+test("la consulta solo envía las fichas que cambiaron", async () => {
+  const { api, dm, uploadsDir } = await setup();
+  let r = await api(dm, { kind: "state" });
+  const known = Object.fromEntries(Object.entries(r.data.sheets).map(([p, x]) => [p, x.key]));
+  assert.ok(Object.keys(known).length >= 2);
+  r = await api(dm, { kind: "state", known });
+  assert.deepEqual(Object.keys(r.data.sheets), [], "nada cambió: no viaja ninguna ficha");
+  assert.deepEqual(r.data.same.sort(), Object.keys(known).map(Number).sort());
+  r = await api(dm, { kind: "sheet", player: 1, rev: r.data.same.includes(1) ? (await api(dm, { kind: "state" })).data.sheets[1].rev : 0, op: "xp", amount: 10, known });
+  assert.equal(r.status, 200, r.data.error);
+  assert.deepEqual(Object.keys(r.data.sheets), ["1"], "solo viaja la ficha que cambió");
+  assert.equal(r.data.sheets[1].xp % 100, 10);
+  fs.rmSync(uploadsDir, { recursive: true, force: true });
+});

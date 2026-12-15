@@ -26,11 +26,11 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] **NPCs cargados (20):** sus descripciones son provisionales, escritas a partir de su arte; faltan su historia, su oficio, sus notas secretas y en qué nivel suelen estar (solo Kaien Arashi quedó en el Nivel 62 por el faro de su arte). Sin raza en su cartel: Astrid, Edwin, Kairo, Raegar, Ciel, Orion, Sebastián, Ulfar, Hoshika, Thorgar y Akari.
 - [ ] **Brando:** la «Caja de Galletas de Brando» invoca a alguien que no está en el bestiario; si es Brando, hay que darle estadísticas para que la invocación funcione en pelea.
 - [ ] **Muerte:** Maple tenía tiradas de supervivencia (5 intentos); aquí un personaje a 0 PV solo queda «caído» hasta que el DM lo cure.
-- [ ] **Monedas:** el lore usa C, P, O, Pt, E y D (cada una vale 100 de la anterior); la ficha solo muestra cobre.
+- [x] **Monedas:** la ficha y los costes de los contenedores muestran C, P, O, Pt, E y D (cada una vale 100 de la anterior; «12345» se ve «1 O · 23 P · 45 C»). Se siguen guardando en cobre y el DM las entrega en cobre.
 
 ## 2. Combate
 
-- [ ] Usar consumibles normales (curitas, pociones) durante la pelea.
+- [x] Usar consumibles normales (curitas, pociones) durante la pelea: aparecen como acción «Usar …», recuperan PV, maná o energía de quien los usa y se descuentan de la ficha al cerrar la pelea. Cuestan 1 PA como en Maple; cualquier DM lo cambia en Catálogo → Reglas («consumoPA»).
 - [ ] Filas vanguardia / retaguardia (Maple las tenía en los datos pero las desactivó).
 - [ ] Invocaciones: las criaturas que invocan algunos objetos (Espíritu Tiburón, Brando) no están en el bestiario.
 - [ ] Efectos de los niveles del mundo en la pelea (oscuridad, gravedad rara…).
@@ -58,14 +58,14 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] Narrador por voz en Discord (el foco que definiste el 12 de diciembre): aún no existe.
 - [ ] Borradores de narración: las plantillas locales solo describen el Nivel 0.
 - [ ] Chat de la mesa y avisos en tiempo real (hoy la página consulta cada 2 segundos).
-- [ ] Historial de tiradas de gacha por jugador y estadísticas para el DM.
+- [x] Historial de tiradas de gacha: cada jugador ve las suyas en la página de Gachas; el DM ve las de su grupo en cada gacha, con totales por jugador, por rareza y los premios más repetidos (cuenta desde esta versión: las tiradas anteriores no quedaron registradas).
 
 ## 5. Técnico y publicación
 
-- [ ] Probar el acceso real con Discord y la imagen de Docker en el servidor.
+- [ ] Probar el acceso real con Discord y la imagen de Docker en el servidor. Ya se probó la instalación de producción (`npm ci --omit=dev`, arranque con la base nueva, `/healthz`), pero no la imagen: desde el entorno de Claude no se puede descargar la base `node:22-slim` de Docker Hub. Falta `docker compose up --build` en el servidor y entrar con una cuenta real de Discord.
 - [ ] Migrar los datos reales de la base D1 de Cloudflare, si se quieren conservar.
-- [ ] Copias de seguridad automáticas de `data/`.
-- [ ] Enviar solo las fichas que cambiaron (hoy se envían completas en cada consulta).
+- [x] Copias de seguridad automáticas de `data/`: la base cada 24 horas en `data/copias/` (se guardan 14) y los archivos subidos que falten. Falta llevar esa carpeta a otro disco o a la nube de vez en cuando (ver README).
+- [x] Enviar solo las fichas que cambiaron: la consulta cada 2 segundos pasó de unos 103 KB a 46 KB para el DM y de 35 KB a 29 KB para un jugador en el modo demostración.
 - [ ] Pasar `desarrollo` a `main` cuando el grupo lo apruebe.
 - [ ] **Permiso del grupo:** el repositorio es público y ahora incluye las hojas, el arte y el lore del grupo de Maple. Pedir permiso a Maple y a la DM, o hacer el repositorio privado.
 - [ ] Subir las pistas de audio definitivas (pelea, jefe, gachas, victoria y ambiente de cada nivel) en Catálogo → Sonido, o quedarse con la música generada.

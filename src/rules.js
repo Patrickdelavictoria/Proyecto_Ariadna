@@ -200,8 +200,12 @@ export function abilitiesOf(s, lore) {
   const own = s.abilities.filter((a) => s.abEquip.includes(a.id));
   const gear = equippedItems(s, lore).flatMap((it) => [...weaponAttack(it), ...(it.habilidades || [])]);
   const consumables = s.inv.map((r) => [r, itemOf(lore, r)]).filter(([, it]) => it?.consumible && it.habilidades?.length)
-    .flatMap(([r, it]) => it.habilidades.map((h) => ({ ...h, name: h.name + " (" + it.nombre + ")", item: r.uid })));
-  return [...own, ...gear, ...consumables, BASIC];
+    .flatMap(([r, it]) => it.habilidades.map((h) => ({ ...h, name: h.name + " (" + it.nombre + ")", item: r.uid, cant: r.cant })));
+  // Consumibles que solo recuperan PV, maná o energía (curitas, pociones…): en pelea se usan sobre uno mismo.
+  // Lo que cuestan en PA está en Reglas («consumoPA»); combat.js lo pone al crear al luchador.
+  const restore = s.inv.map((r) => [r, itemOf(lore, r)]).filter(([, it]) => it?.consumible && !it.habilidades?.length && (it.consumible.pv > 0 || it.consumible.mana > 0 || it.consumible.energia > 0))
+    .map(([r, it]) => ({ id: "consumo-" + r.uid, name: "Usar " + it.nombre, tipo: "consumo", pa: 1, pm: 0, mana: 0, en: 0, base: "0", dif: 0, golpes: 1, elem: "", desc: [["PV", it.consumible.pv], ["maná", it.consumible.mana], ["energía", it.consumible.energia]].filter(([, v]) => v > 0).map(([k, v]) => "+" + v + " " + k).join(", ") + " · te quedan " + r.cant, lado: "yo", objetivo: "uno", efectos: [], pasivas: [], restore: { pv: it.consumible.pv || 0, pma: it.consumible.mana || 0, pe: it.consumible.energia || 0 }, item: r.uid, cant: r.cant }));
+  return [...own, ...gear, ...consumables, ...restore, BASIC];
 }
 
 export function pasivasOf(s, lore) {

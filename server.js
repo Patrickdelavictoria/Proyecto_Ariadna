@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { openDatabase } from "./src/d1.js";
 import { createApp } from "./src/app.js";
 import { demoAllowed, setupDemo } from "./src/dev.js";
+import { scheduleBackups } from "./src/backup.js";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -26,6 +27,8 @@ const dbFile = path.resolve(root, env.DATABASE_FILE || (demo ? "data/demo.db" : 
 fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 const DB = openDatabase(dbFile, fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
 const app = createApp({ DB, env, assetsDir: path.join(root, "public"), mediaDir: path.join(root, "media/niveles"), uploadsDir: path.join(path.dirname(dbFile), "niveles") });
+// Copias automáticas de data/ (no en el modo demostración). BACKUP_HOURS=0 las desactiva.
+const backups = demo ? null : scheduleBackups({ sqlite: DB.db, dataDir: path.dirname(dbFile), env });
 const dev = demo ? await setupDemo({ DB, app, origin: publicUrl.origin, adminEmail: env.ADMIN_EMAIL }) : null;
 
 // Las imágenes de niveles (/api/imagen) admiten hasta 4 MB; el resto de solicitudes, 1 MB.
@@ -74,6 +77,7 @@ server.listen(port, host, () => {
   console.log(`Ariadna escuchando en http://${host}:${port} (URL pública: ${publicUrl.origin})`);
   if (demo) console.log(`MODO DEMOSTRACIÓN: abre ${publicUrl.origin}/dev para entrar sin Discord.`);
   if (!demo && !/^\d{17,20}$/.test(env.DISCORD_CLIENT_ID || "")) console.warn("Aviso: falta DISCORD_CLIENT_ID; el acceso con Discord no estará disponible.");
+  if (backups) console.log(`Copias de seguridad automáticas en ${backups.dir} (cada ${env.BACKUP_HOURS || 24} h).`);
   if (!env.ADMIN_EMAIL) console.warn("Aviso: falta ADMIN_EMAIL; nadie podrá entrar como administrador.");
 });
 

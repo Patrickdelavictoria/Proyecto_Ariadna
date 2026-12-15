@@ -194,3 +194,4 @@ img.vista{image-rendering:pixelated;max-height:420px;max-width:100%;object-fit:c
 
 #sndPanel details.sndDetalle{margin:8px 0;border-top:1px solid var(--l);padding-top:8px}#sndPanel details.sndDetalle summary{cursor:pointer;font-size:13px}#sndPanel details.sndDetalle h3{font-size:12px;margin:10px 0 2px;color:var(--m,#aaa);text-transform:uppercase;letter-spacing:.05em}#sndPanel details.sndDetalle label{margin:4px 0;display:flex!important;width:100%}
 #sndPanel{max-height:calc(100vh - 90px);overflow:auto}
+#gachaLog h3{font-size:13px;margin:12px 0 6px}.gachaStats{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}.statRow{justify-content:space-between;border-bottom:1px solid var(--l);padding:3px 0;font-size:13px}.tableWrap{overflow-x:auto}table.gachaHist td{vertical-align:middle}

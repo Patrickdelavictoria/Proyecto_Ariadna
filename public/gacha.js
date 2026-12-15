@@ -9,7 +9,21 @@ function openGachas(){
  if(bookKey==='gacha'&&document.activeElement?.closest?.('#gachaForm'))return
  gachaKey=key;bookKey='gacha'
  const tabs=gachas.length>1?'<div class="subtabs">'+gachas.map(x=>'<button class="'+(x.id===g?.id?'chosen':'')+'" onclick="gachaSel='+x.id+';gachaEdit=null;gachaKey=\'\';openGachas()">'+esc(x.name)+(director&&!x.open?' · inactivo':'')+'</button>').join('')+'</div>':''
- $('book').innerHTML='<small>'+(director?'Dirección · Gachas':'Gachas')+'</small><h1>Gachas</h1>'+tabs+(g&&gachaEdit===null?gachaView(g,s):'')+(director?gachaAdminView(g):'')+(!g&&!director?'<article>No hay gachas activos ahora.</article>':'')
+ $('book').innerHTML='<small>'+(director?'Dirección · Gachas':'Gachas')+'</small><h1>Gachas</h1>'+tabs+(g&&gachaEdit===null?gachaView(g,s):'')+(director?gachaAdminView(g):'')+(!g&&!director?'<article>No hay gachas activos ahora.</article>':'')+(g&&gachaEdit===null?'<article id="gachaLog"><p class="muted">Cargando historial…</p></article>':'')
+ if(g&&gachaEdit===null)loadGachaLog(g)
+}
+// Historial: el jugador ve sus tiradas (de todos los gachas); el DM, las de su grupo en este gacha con estadísticas.
+async function loadGachaLog(g){
+ let d
+ try{const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({kind:'gachaLog',gacha:director?g.id:undefined,activeSeat:seat})});d=await r.json();if(!r.ok)throw Error(d.error)}catch(e){const el=$('gachaLog');if(el)el.innerHTML='<p class="muted">No se pudo cargar el historial: '+esc(e.message)+'</p>';return}
+ const el=$('gachaLog');if(!el)return
+ const when=t=>new Date(t).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+ const rows=d.pulls.map(p=>`<tr><td class="muted small">${when(p.created)}</td>${director?`<td>${esc(d.stats?.byPlayer.find(x=>x.k===p.player)?.name||'Plaza '+p.player)}</td>`:`<td>${esc(p.gacha_name)}</td>`}<td>${p.roll}</td><td><b>${esc(p.nombre)}</b> ×${p.cant}${p.reroll?' <span class="muted small">(segunda jugada)</span>':''}</td><td class="muted small">${esc(p.rareza||'')}</td></tr>`).join('')
+ const table=d.pulls.length?`<div class="tableWrap"><table class="probs gachaHist"><tr><th>Fecha</th><th>${director?'Jugador':'Gacha'}</th><th>Dado</th><th>Premio</th><th>Rareza</th></tr>${rows}</table></div>`:'<p class="muted">'+(director?'Nadie de tu grupo ha tirado en este gacha todavía.':'Todavía no has tirado en ningún gacha.')+'</p>'
+ if(!director){el.innerHTML='<h2>Tu historial</h2>'+table;return}
+ const st=d.stats,pct=n=>st.total?Math.round(n*1000/st.total)/10+' %':''
+ const list=(title,arr,label)=>`<div><h3>${title}</h3>${arr.map(x=>`<div class="row statRow"><span>${esc(label(x))}</span><span class="muted">${x.n} · ${pct(x.n)}</span></div>`).join('')||'<p class="muted small">—</p>'}</div>`
+ el.innerHTML=`<h2>Estadísticas de «${esc(g.name)}»</h2><p class="muted">Tiradas de tu grupo en este gacha: <b>${st?.total||0}</b>. Las segundas jugadas cuentan como tirada aparte.</p>`+(st?.total?`<div class="grid gachaStats">${list('Por jugador',st.byPlayer,x=>x.name)}${list('Por rareza',st.byRareza,x=>x.k||'Sin rareza')}${list('Premios más repetidos',st.byItem,x=>x.k)}</div><h3>Últimas tiradas</h3>`:'')+table
 }
 function gachaView(g,s){
  const vales=s?.vales?.[g.id]||0,last=s?.lastGacha?.gacha===g.id?s.lastGacha:null

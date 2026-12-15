@@ -102,7 +102,7 @@ export async function rollGacha(sql, s, b, lore) {
     s.vales[g.id]--;
     const pull = draw(g, s, lore);
     s.lastGacha = { gacha: g.id, ...pull, rerolled: false, at: Date.now() };
-    return { message: "Gacha «" + g.name + "» · d" + g.die + " = " + pull.roll + " → " + pull.nombre + " ×" + pull.cant, result: s.lastGacha };
+    return { pull: logRow(g, pull, false), message: "Gacha «" + g.name + "» · d" + g.die + " = " + pull.roll + " → " + pull.nombre + " ×" + pull.cant, result: s.lastGacha };
   }
   // Segunda jugada: devuelve el premio anterior y vuelve a tirar, una sola vez por tirada.
   const last = s.lastGacha;
@@ -115,7 +115,7 @@ export async function rollGacha(sql, s, b, lore) {
   dropItem(s, s.inv.find((r) => r.item === "dado_segunda"));
   const pull = draw(g, s, lore);
   s.lastGacha = { gacha: g.id, ...pull, rerolled: true, previous: last.roll, at: Date.now() };
-  return { message: "Segunda jugada en «" + g.name + "» · " + last.nombre + " devuelto · d" + g.die + " = " + pull.roll + " → " + pull.nombre + " ×" + pull.cant, result: s.lastGacha };
+  return { pull: logRow(g, pull, true), message: "Segunda jugada en «" + g.name + "» · " + last.nombre + " devuelto · d" + g.die + " = " + pull.roll + " → " + pull.nombre + " ×" + pull.cant, result: s.lastGacha };
 }
 
 function draw(g, s, lore) {
@@ -125,7 +125,27 @@ function draw(g, s, lore) {
   const rolls = [];
   const cant = Math.max(1, Math.floor(evaluate(e.cant, {}, rolls)));
   addItem(s, it, cant);
-  return { roll, item: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, cant, cantRoll: rolls.join(", ") };
+  return { roll, item: it.id, nombre: it.nombre, rareza: it.rareza || "", img: it.img || "", hue: it.hue ?? null, cant, cantRoll: rolls.join(", ") };
+}
+const logRow = (g, p, reroll) => ({ gacha: g.id, gacha_name: g.name, roll: p.roll, item: p.item, nombre: p.nombre, rareza: p.rareza, cant: p.cant, reroll: +reroll });
+
+// Se guarda solo después de escribir la ficha (si la escritura falla, la tirada no cuenta).
+export async function logPull(sql, player, row) {
+  await sql("INSERT INTO gacha_pulls(player,gacha,gacha_name,roll,item,nombre,rareza,cant,reroll,created) VALUES (?,?,?,?,?,?,?,?,?,?)", player, row.gacha, row.gacha_name, row.roll, row.item, row.nombre, row.rareza, row.cant, row.reroll, Date.now()).run();
+}
+
+// Historial: el jugador ve sus tiradas; el DM, las de su grupo con estadísticas por gacha, jugador y rareza.
+export async function gachaLog(sql, { players, dm, gacha, names = {} }) {
+  if (!players.length) return { pulls: [], stats: null };
+  const marks = players.map(() => "?").join(",");
+  const filter = Number.isInteger(gacha) ? " AND gacha=?" : "";
+  const args = Number.isInteger(gacha) ? [...players, gacha] : players;
+  const pulls = (await sql("SELECT id,player,gacha,gacha_name,roll,item,nombre,rareza,cant,reroll,created FROM gacha_pulls WHERE player IN (" + marks + ")" + filter + " ORDER BY id DESC LIMIT " + (dm ? 200 : 50), ...args).all()).results;
+  if (!dm) return { pulls, stats: null };
+  const count = async (col) => (await sql("SELECT " + col + " AS k, count(*) AS n FROM gacha_pulls WHERE player IN (" + marks + ")" + filter + " GROUP BY " + col + " ORDER BY n DESC", ...args).all()).results;
+  const [byPlayer, byRareza, byItem] = await Promise.all([count("player"), count("rareza"), count("nombre")]);
+  const total = byPlayer.reduce((a, x) => a + x.n, 0);
+  return { pulls, stats: { total, byPlayer: byPlayer.map((x) => ({ ...x, name: names[x.k] || "Plaza " + x.k })), byRareza, byItem: byItem.slice(0, 15) } };
 }
 
 // ---------- bandeja de dados ----------

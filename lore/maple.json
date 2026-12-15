@@ -29,7 +29,8 @@
   "esquivaMeta": "B.AGI >= A.AGI ? DMG : 2*DMG",
   "huida": "d(100) + floor(A.AGI/10) >= 60",
   "rescate": "d(100) <= 5",
-  "evento": "d(100) <= 15"
+  "evento": "d(100) <= 15",
+  "consumoPA": "1"
  },
  "items": [
   {

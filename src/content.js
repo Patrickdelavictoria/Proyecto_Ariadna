@@ -207,14 +207,14 @@ export function cleanLoot(i, old, key) {
 
 // ---------- reglas (fórmulas) ----------
 const NEED_F = ["PV", "PMA", "PE", "ATKF", "ATKM", "DEFF", "DEFM", "ESQ", "PREF", "PREM", "INI", "PA", "PM", "HAB"];
-const NEED_R = ["iniciativa", "golpeF", "golpeM", "brutoF", "brutoM", "reducF", "reducM", "esquiva", "esquivaMeta", "huida", "rescate", "evento"];
+const NEED_R = ["iniciativa", "golpeF", "golpeM", "brutoF", "brutoM", "reducF", "reducM", "esquiva", "esquivaMeta", "huida", "rescate", "evento", "consumoPA"];
 export const RULE_HELP = {
   PV: "Vida máxima", PMA: "Maná máximo", PE: "Energía máxima", ATKF: "Ataque físico", ATKM: "Ataque mágico", DEFF: "Defensa física", DEFM: "Defensa mágica",
   ESQ: "Esquiva", PREF: "Precisión física", PREM: "Precisión mágica", INI: "Iniciativa", PA: "PA por ronda", PM: "PM por ronda", HAB: "Habilidades equipables",
   iniciativa: "Tirada de iniciativa (A = quien tira)", golpeF: "¿Acierta un golpe físico? (DIF = dificultad)", golpeM: "¿Acierta un golpe mágico?",
   brutoF: "Daño bruto físico (BASE = daño de la habilidad)", brutoM: "Daño bruto mágico", reducF: "Daño tras la defensa física (DMG = daño bruto, B = objetivo)",
   reducM: "Daño tras la defensa mágica", esquiva: "Tirada de esquiva del objetivo", esquivaMeta: "Lo que la esquiva tiene que superar", huida: "¿Logra huir?",
-  rescate: "¿Llega un rescate al caer?", evento: "¿Ocurre un evento en el turno?"
+  rescate: "¿Llega un rescate al caer?", evento: "¿Ocurre un evento en el turno?", consumoPA: "PA que cuesta usar un consumible en pelea (curitas, pociones…)"
 };
 // Las fórmulas tratan como 0 una variable que no existe; aquí se avisa para que un error de dedo no pase.
 function unknownVars(src, bare, props) {

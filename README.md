@@ -76,12 +76,17 @@ El servidor escucha en HTTP local; pon delante un proxy con certificado. Con Cad
 
 ## Datos y copias de seguridad
 
-El estado vive en un archivo SQLite (`data/mesa.db`, más `-wal` y `-shm` mientras corre) y las imágenes de niveles que suben los DM, en `data/niveles/`.
-Para una copia consistente con el servidor encendido:
+El estado vive en un archivo SQLite (`data/mesa.db`, más `-wal` y `-shm` mientras corre); las imágenes que suben los DM, en `data/niveles/`, y sus pistas de audio, en `data/sonidos/`.
+
+**Copias automáticas:** el servidor copia la base un minuto después de arrancar y luego cada 24 horas en `data/copias/` (`mesa-AAAA-MM-DD-HH-MM.db`) y guarda las 14 más recientes. También copia ahí los archivos subidos que falten (`data/copias/archivos/`). Se ajusta con `BACKUP_HOURS` (0 las desactiva), `BACKUP_KEEP` y `BACKUP_DIR`. Esas copias están en el mismo disco: si el servidor se pierde, se pierden con él, así que conviene llevar `data/copias/` a otro lugar de vez en cuando (otro disco, la nube).
+
+Para restaurar: detén el servidor, reemplaza `data/mesa.db` por la copia elegida, borra `data/mesa.db-wal` y `data/mesa.db-shm` y vuelve a arrancar.
+
+Para una copia manual consistente con el servidor encendido:
 
 ```bash
 sqlite3 data/mesa.db ".backup 'copia-$(date +%F).db'"
-tar czf niveles-$(date +%F).tgz data/niveles
+tar czf archivos-$(date +%F).tgz data/niveles data/sonidos
 ```
 
 El esquema está en [`db/schema.sql`](db/schema.sql) y se aplica solo al arrancar (es idempotente).
@@ -120,6 +125,7 @@ El sistema de juego viene de [maplehugs/backrooms-rpg](https://github.com/mapleh
   - *Táctico*: cada quien actúa en su turno con sus PA; quien recibe un ataque decide si lo recibe con defensa o intenta esquivarlo.
   - *Declarado*: todos declaran su acción y su preferencia de esquiva; el DM resuelve la ronda y el motor tira los dados en orden de iniciativa.
   - Los enemigos proponen su acción automáticamente y el DM la confirma o la cambia (o activa «Enemigos sin revisión»).
+  - Los consumibles que recuperan PV, maná o energía (curitas, barritas, pociones) se usan en el turno como acción «Usar …» sobre uno mismo; cuestan 1 PA (regla «consumoPA», editable en Catálogo → Reglas) y se descuentan de la ficha al cerrar la pelea.
   - Al terminar se reparte el botín (sorteo entre quienes lo marcan), se da experiencia y se guardan en las fichas los PV, maná y energía finales.
   - Los jugadores solo ven las peleas en las que participan, sin las estadísticas ni los planes de los enemigos.
 - Formato de efectos y estados: [`docs/EFECTOS.md`](docs/EFECTOS.md).
@@ -174,6 +180,8 @@ En **Catálogo** cualquier DM crea, edita y borra **objetos, criaturas, recetas,
 - Vienen precargados la **Ruleta Especial** y la **Ruleta Rey Mimic — Diciembre** (`lore/gachas.json`).
 - Premios con efecto: caramelos de atributo (+1 permanente), Caramelo de Punto Libre (punto para asignar), Caramelo de Nivel (+1 nivel) y Dado de la Segunda Jugada (repite una tirada de gacha, una vez).
 - El DM crea, edita, activa y desactiva gachas por temporada o evento, con fechas de inicio y fin y su propio cartel.
+- **Historial**: cada jugador ve sus tiradas en la página de Gachas; el DM ve las de su grupo en cada gacha, con totales por jugador, por rareza y los premios más repetidos (tabla `gacha_pulls`).
+- **Monedas**: el dinero se guarda en cobre y se muestra en las seis monedas del lore (C, P, O, Pt, E y D; cada una vale 100 de la anterior).
 - **Bandeja de dados**: botón flotante para tirar 1–20 dados (d4 a d100) con modificador. La tirada la hace el servidor y se muestra animada. El DM ve las de su grupo; los jugadores ven las suyas y las públicas de su DM. El DM puede tirar en secreto.
 
 Pendientes de reglas y contenido: [`docs/PENDIENTES.md`](docs/PENDIENTES.md).

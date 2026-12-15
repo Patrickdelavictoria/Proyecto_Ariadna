@@ -62,7 +62,7 @@ async function mapFight(){
 // ---------- contenedores (ruletas de loot) ----------
 let lootTypes=[]
 const lootType=k=>lootTypes.find(t=>t.key===k)
-const lootCost=c=>[c?.energia&&c.energia+' energía',c?.mana&&c.mana+' maná',c?.cobre&&c.cobre+' monedas de cobre'].filter(Boolean).join(' · ')||'gratis'
+const lootCost=c=>[c?.energia&&c.energia+' energía',c?.mana&&c.mana+' maná',c?.cobre&&coinText(c.cobre)].filter(Boolean).join(' · ')||'gratis'
 function nearBoxes(){
  const me=worldMap?.tokens.find(t=>t.mine);if(!me)return ''
  const boxes=worldMap.tokens.filter(t=>t.container&&Math.max(Math.abs(t.x-me.x),Math.abs(t.y-me.y))<=1)

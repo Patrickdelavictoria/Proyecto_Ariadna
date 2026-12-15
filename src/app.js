@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems } from "./rules.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
-import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice } from "./gachas.js";
+import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice, logPull, gachaLog } from "./gachas.js";
 import { readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens } from "./maps.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
@@ -324,7 +324,7 @@ async function updateSheet(sql, seat, b, email) {
   const { rev, sheet: s } = await readSheet(sql, p);
   if (b.rev !== rev) return fail("La ficha cambió. Revisa los nuevos valores.", 409);
   const inFight = !!(await activeFightOf(sql, p));
-  let message;
+  let message, pull;
   if (dm && b.op === "move") {
     const target = b.place === null ? null : await findPlace(sql, b.place);
     if (b.place !== null && !target) return fail("Ese nivel ya no existe.", 404);
@@ -335,7 +335,7 @@ async function updateSheet(sql, seat, b, email) {
   } else if (!dm && (b.op === "gacha" || b.op === "reroll")) {
     if (inFight) return fail("No se puede durante una pelea.", 409);
     try {
-      message = (await rollGacha(sql, s, b, lore)).message;
+      ({ message, pull } = await rollGacha(sql, s, b, lore));
     } catch (error) {
       return fail(error.message, error.status || 400);
     }
@@ -358,6 +358,7 @@ async function updateSheet(sql, seat, b, email) {
     }
   }
   if (!await writeSheet(sql, { p, rev, sheet: s, message, seat, email, dm })) return fail("Otro dispositivo actualizó la ficha.", 409);
+  if (pull) await logPull(sql, p, pull);
 }
 
 const samples = [
@@ -603,6 +604,10 @@ async function handle(req, env, ctx) {
     if (!group.includes(b.player)) return fail("Ficha fuera de tu grupo.", 403);
     const error = await updateSheet(sql, seat, b, email);
     if (error) return error;
+  } else if (b.kind === "gachaLog") {
+    const names = {};
+    if (dm) for (const p of group) names[p] = (await readSheet(sql, p)).sheet.name || "Plaza " + p;
+    return json(await gachaLog(sql, { players: group, dm, gacha: b.gacha, names }));
   } else if (b.kind === "gacha") {
     try {
       await gachaAdmin(sql, { dm, b, lore, images });
@@ -710,8 +715,14 @@ async function handle(req, env, ctx) {
     const sheet = present(upgradeSheet(raw, lore, damage), lore, { dm });
     if (dm) sheet.offer = [];
     sheet.director = routes[player];
-    sheets[player] = { ...sheet, rev: rows[0]?.rev || 0, log: rows.map(({ message, actor, created }) => ({ message, actor, created })) };
+    // Huella de lo que ve el cliente: revisión, catálogo editado, DM asignado y modo (DM o jugador).
+    const key = [rows[0]?.rev || 0, contentEntry.key, routes[player], +dm, damage].join("|");
+    sheets[player] = { ...sheet, rev: rows[0]?.rev || 0, key, log: rows.map(({ message, actor, created }) => ({ message, actor, created })) };
   }
+  // Solo viajan las fichas que cambiaron desde la última consulta; las demás, en «same».
+  const known = b.known && typeof b.known === "object" ? b.known : {};
+  const same = group.filter((p) => known[p] === sheets[p].key);
+  const sent = Object.fromEntries(Object.entries(sheets).filter(([p]) => !same.includes(+p)));
   if (dm) for (const turn of t.results) {
     const local = interpret(turn.action, turn.roll);
     turn.intent ||= local.intent;
@@ -732,5 +743,5 @@ async function handle(req, env, ctx) {
   if (map) await dressTokens(sql, map, mapRow);
   const npcs = await listNpcs(sql, { dm, seat, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
-  return json({ saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  return json({ saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets: sent, same, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }

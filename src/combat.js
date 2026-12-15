@@ -294,6 +294,7 @@ function engine(f, lore) {
     if (e.cur.pm < (a.pm ?? 0)) fail("No te alcanzan los PM.");
     if (e.cur.pma < (a.mana ?? 0)) fail("No te alcanza el maná.");
     if (e.cur.pe < (a.en ?? 0)) fail("No te alcanza la energía.");
+    if (a.item && (e.used[a.item] || 0) >= (a.cant ?? Infinity)) fail("Ya no te quedan más.");
     rolls = [];
     const pay = () => {
       e.cur.pa -= a.pa ?? 1; e.cur.pm -= a.pm ?? 0; e.cur.pma -= a.mana ?? 0; e.cur.pe -= a.en ?? 0;
@@ -308,6 +309,17 @@ function engine(f, lore) {
       for (const n of news) fx("summon", { to: n.fid, from: x.fid });
       S.order.push(...news.map((n) => n.fid));
       return log(e.name + " usa " + a.name + ": invoca " + ((a.cantidad || 1) > 1 ? a.cantidad + "× " : "") + cr.nombre);
+    }
+    if (a.tipo === "consumo") {
+      const d = D(e), before = { ...e.cur };
+      pay();
+      e.cur.pv = Math.min(d.PV, e.cur.pv + a.restore.pv);
+      e.cur.pma = Math.min(d.PMA, e.cur.pma + a.restore.pma);
+      e.cur.pe = Math.min(d.PE, e.cur.pe + a.restore.pe);
+      if (e.cur.pv > 0) e.dead = false;
+      const got = [["PV", e.cur.pv - before.pv], ["maná", e.cur.pma - before.pma], ["energía", e.cur.pe - before.pe]].filter(([, v]) => v).map(([k, v]) => "+" + v + " " + k);
+      fx("heal", { to: x.fid, from: x.fid, amount: e.cur.pv - before.pv });
+      return log(e.name + " " + a.name.replace(/^Usar/, "usa") + (got.length ? ": " + got.join(", ") : " (ya estaba al máximo)"));
     }
     const valid = targetsFor(x, a);
     if (!valid.length) fail(a.name + " no tiene a quién llegar.");
@@ -395,11 +407,15 @@ function engine(f, lore) {
 }
 
 // ---------- luchadores ----------
+// PA que cuesta usar un consumible (Reglas → consumoPA; en Maple, 1 PA).
+function consumoPA(lore) {
+  try { return Math.max(0, Math.floor(evaluate(lore.rules?.consumoPA ?? "1", {}))); } catch { return 1; }
+}
 function playerFighter(seat, sheet, lore) {
   present(sheet, lore, { dm: true });
   const e = {
     name: sheet.name || "Explorador " + String(seat).padStart(2, "0"), img: sheet.img || "", look: lookOf(sheet, lore, equippedItems(sheet, lore)), nivel: sheet.nivel, stats: sheet.stats,
-    bonos: bonosOf(sheet, lore), pasivas: pasivasOf(sheet, lore), st: [], abilities: abilitiesOf(sheet, lore).filter((a) => !a.pasiva),
+    bonos: bonosOf(sheet, lore), pasivas: pasivasOf(sheet, lore), st: [], abilities: abilitiesOf(sheet, lore).filter((a) => !a.pasiva).map((a) => (a.tipo === "consumo" ? { ...a, pa: consumoPA(lore) } : a)),
     res: sheet.res || "", deb: sheet.deb || "", inm: sheet.inm || "", dadosEsq: sheet.dadosEsq || 1, mult: 1,
     cur: { ...sheet.cur, pa: 0, pm: 0 }, dead: sheet.cur.pv <= 0, used: {}
   };
@@ -416,7 +432,7 @@ function view(f, lore, { seat, dm }) {
     if (!mine(x)) return base;
     return {
       ...base, pma: x.e.cur.pma, maxPma: d.PMA, pe: x.e.cur.pe, maxPe: d.PE, pa: x.e.cur.pa, pm: x.e.cur.pm,
-      abilities: x.e.abilities.map((a, i) => ({ i, name: a.name, tipo: a.tipo, pa: a.pa ?? 1, pm: a.pm ?? 0, mana: a.mana ?? 0, en: a.en ?? 0, base: a.base, lado: a.lado, objetivo: a.objetivo, desc: String(a.desc || "").slice(0, 280), usable: !a.pasiva && !eng.blocked(x.e, a) && eng.canPay(x.e, a), blocked: eng.blocked(x.e, a) }))
+      abilities: x.e.abilities.map((a, i) => ({ i, name: a.name, tipo: a.tipo, pa: a.pa ?? 1, pm: a.pm ?? 0, mana: a.mana ?? 0, en: a.en ?? 0, base: a.base, lado: a.lado, objetivo: a.objetivo, desc: (a.tipo === "consumo" ? String(a.desc || "").replace(/te quedan \d+/, "te quedan " + Math.max(0, (a.cant ?? 0) - (x.e.used[a.item] || 0))) : String(a.desc || "")).slice(0, 280), usable: !a.pasiva && !eng.blocked(x.e, a) && eng.canPay(x.e, a) && !(a.item && (x.e.used[a.item] || 0) >= (a.cant ?? Infinity)), blocked: eng.blocked(x.e, a) }))
     };
   });
   const pending = S.pending[0] ? { ...S.pending[0], ef: undefined, mine: mine(eng.byId(S.pending[0].tgt)) } : null;
