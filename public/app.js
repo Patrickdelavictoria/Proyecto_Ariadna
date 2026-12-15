@@ -21,7 +21,7 @@ function assign(self){
 $('self').onclick=()=>assign(true)
 $('assignment').onsubmit=e=>{e.preventDefault();assign(false)}
 function clearGame(){
- library=null;seat=0;turns=[];places=[];myPlace=null;fights=[];templates=null;fightKey='';gachas=[];gachaKey='';sheets={};health=[];signature='';bookKey='';page='mesa';edited.clear()
+ library=null;seat=0;turns=[];places=[];myPlace=null;fights=[];templates=null;fightKey='';gachas=[];gachaKey='';worldMap=null;mapPlace=null;mapBuilt='';sheets={};health=[];signature='';bookKey='';page='mesa';edited.clear()
  $('tabs').hidden=$('book').hidden=document.querySelector('.hero').hidden=true
  $('book').replaceChildren();$('view').replaceChildren();$('role').textContent=$('presence').textContent=''
 }
@@ -54,7 +54,7 @@ async function sync(body={kind:'state'}){
  busy=true
  const pulse=Date.now()-lastPulse>15000
  try{
- const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({...body,activeSeat:seat,pulse,catalogVersion:director?library?.version:undefined}),signal:AbortSignal.timeout(10000)})
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({...body,activeSeat:seat,pulse,catalogVersion:director?library?.version:undefined,mapPlace:director&&mapPlace?mapPlace:undefined}),signal:AbortSignal.timeout(10000)})
  const s=await r.json()
  if(!r.ok){$('notice').textContent=s.error||'Error de conexión';if(r.status===401){clearGame();location.replace("/")};return}
  if(pulse)lastPulse=Date.now()
@@ -79,11 +79,12 @@ async function sync(body={kind:'state'}){
  const myDM=s.sheets[seat]?.director
  $('presence').textContent=director?assigned.filter(online).length+' de '+assigned.length+' jugadores en línea':'Tu director · '+nameOf(myDM)+(online(myDM)?' · En línea':roster.some(x=>x.seat===myDM)?' · Desconectado':' · Plaza libre')
  library=s.catalog||library
- templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];receiveDice(s.dice||[]);diceTray()
+ templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=s.map||null;if(director&&worldMap)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
  sheets=s.sheets
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
  $('fightTab').hidden=!director&&!fights.length
  $('gachaTab').hidden=!director&&!gachas.length
+ $('mapTab').hidden=!director&&!worldMap
  $('fightTab').textContent=director?'Peleas':'Pelea'+(fights.some(f=>f.status==='combat')?' ⚔':'')
  places=s.places||[];myPlace=s.place||null;drawHero()
  $('tabs').hidden=false

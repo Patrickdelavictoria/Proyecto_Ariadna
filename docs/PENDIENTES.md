@@ -28,7 +28,10 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] Invocaciones: las criaturas que invocan algunos objetos (Espíritu Tiburón, Brando) no están en el bestiario.
 - [ ] Efectos de los niveles del mundo en la pelea (oscuridad, gravedad rara…).
 - [ ] 10 de las 11 criaturas solo tienen el golpe básico: faltan sus habilidades.
-- [ ] Mapa o tablero táctico con posiciones (opcional).
+- [x] Mapa de exploración por nivel con niebla, y escena de combate animada.
+- [ ] Posiciones del mapa dentro de la pelea (alcance, cobertura, movimiento en combate).
+- [ ] Mapas propios por nivel (hoy la cuadrícula va sobre la ilustración del nivel) y muros que bloqueen el paso o la visión.
+- [ ] Sprites o animaciones propias por personaje y criatura (hoy se animan sus retratos).
 
 ## 3. Contenido y catálogo
 

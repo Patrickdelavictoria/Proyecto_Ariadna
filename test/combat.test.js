@@ -157,6 +157,8 @@ test("pelea táctica completa: turnos, esquiva, enemigos con revisión del DM, b
   }
   assert.equal(fight.status, "loot", "la pelea termina");
   assert.ok(fight.log.some((l) => /Ronda \d/.test(l.text)));
+  assert.ok(fight.fx.some((e) => e.type === "attack") && fight.fx.some((e) => e.type === "hit"), "la pelea registra efectos para animar");
+  assert.ok(fight.fx.every((e, i, all) => i === 0 || e.k > all[i - 1].k), "en orden");
 
   // Botín: marcar y repartir con experiencia.
   for (const l of fight.loot) await api(p1, { kind: "fight", op: "vote", fight: fight.id, loot: l.uid });

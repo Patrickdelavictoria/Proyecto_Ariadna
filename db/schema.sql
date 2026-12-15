@@ -198,3 +198,17 @@ CREATE TABLE IF NOT EXISTS dice (
  created INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS dice_director ON dice(director,id);
+
+-- Mapas de exploración (src/maps.js): una cuadrícula por nivel del mundo.
+-- fog: una cifra por casilla (1 = explorada). tokens: fichas en JSON.
+CREATE TABLE IF NOT EXISTS maps (
+ place INTEGER PRIMARY KEY,
+ cols INTEGER NOT NULL,
+ rows INTEGER NOT NULL,
+ fog TEXT NOT NULL,
+ tokens TEXT NOT NULL,
+ locked INTEGER NOT NULL DEFAULT 0,
+ vision INTEGER NOT NULL DEFAULT 1,
+ rev INTEGER NOT NULL DEFAULT 1,
+ updated INTEGER NOT NULL
+);

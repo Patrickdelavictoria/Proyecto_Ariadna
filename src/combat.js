@@ -42,6 +42,12 @@ function engine(f, lore) {
   const D = (e) => derive(e, formulas);
   const byId = (fid) => S.fighters.find((x) => x.fid === fid);
   const alive = (x) => x && !x.e.dead;
+  // Efectos visuales en orden (los anima la pantalla de pelea): attack, hit, miss, dodge, heal, fall, cast, summon, flee, rescue.
+  const fx = (type, data = {}) => {
+    S.fx ||= [];
+    S.fx.push({ k: (S.fxSeq = (S.fxSeq || 0) + 1), type, ...data });
+    if (S.fx.length > 60) S.fx.shift();
+  };
   const log = (m) => {
     S.log.push({ n: ++S.seq, round: S.round, text: m });
     if (S.log.length > MAX_LOG) S.log.shift();
@@ -66,8 +72,9 @@ function engine(f, lore) {
     return S.fighters.filter((y) => y.side === side && alive(y));
   }
 
-  function hurt(x, dmg) {
+  function hurt(x, dmg, opts = {}) {
     const e = x.e;
+    fx("hit", { to: x.fid, from: opts.from || null, amount: dmg, crit: !!opts.crit });
     e.cur.pv = Math.max(0, e.cur.pv - dmg);
     if (e.cur.pv > 0) return "";
     if (x.seat) {
@@ -78,11 +85,13 @@ function engine(f, lore) {
         if (saved) {
           const a = allies[crypto.randomInt(allies.length)];
           e.cur.pv = 1;
+          fx("rescue", { to: x.fid, from: a.fid });
           return ". ✦ ¡Ayuda inesperada! " + a.e.name + " salva a " + e.name + " en el último momento (queda con 1 PV)";
         }
       }
     }
     e.dead = true;
+    fx("fall", { to: x.fid });
     return ". " + e.name + " cae";
   }
 
@@ -111,10 +120,11 @@ function engine(f, lore) {
         if (act.dano != null) {
           let d = Math.max(0, Math.floor(ev(act.dano, { A, B })));
           if (act.tipo !== "verdadero") d = Math.max(0, Math.floor(ev(rules[act.tipo === "magico" ? "reducM" : "reducF"], { A, B, DMG: d })));
-          out.push(w.name + " recibe " + d + " de daño " + act.tipo + (act.elemento ? " (" + act.elemento + ")" : "") + hurt(who, d));
+          out.push(w.name + " recibe " + d + " de daño " + act.tipo + (act.elemento ? " (" + act.elemento + ")" : "") + hurt(who, d, { from: src.fid }));
         } else if (act.curar != null) {
           const h = Math.max(0, Math.floor(ev(act.curar, { A, B })));
           w.cur.pv = Math.min(B.PV, w.cur.pv + h);
+          fx("heal", { to: who.fid, amount: h });
           out.push(w.name + " +" + h + " PV");
         } else if (act.curar_mana != null) { w.cur.pma = Math.min(B.PMA, w.cur.pma + act.curar_mana); out.push(w.name + " +" + act.curar_mana + " maná"); }
         else if (act.curar_energia != null) { w.cur.pe = Math.min(B.PE, w.cur.pe + act.curar_energia); out.push(w.name + " +" + act.curar_energia + " energía"); }
@@ -294,6 +304,7 @@ function engine(f, lore) {
       pay();
       const news = Array.from({ length: a.cantidad || 1 }, () => spawn(cr, cr.nombre + " de " + e.name, x.side));
       S.fighters.push(...news);
+      for (const n of news) fx("summon", { to: n.fid, from: x.fid });
       S.order.push(...news.map((n) => n.fid));
       return log(e.name + " usa " + a.name + ": invoca " + ((a.cantidad || 1) > 1 ? a.cantidad + "× " : "") + cr.nombre);
     }
@@ -320,11 +331,12 @@ function engine(f, lore) {
     const tipo = a.elem || (F === "F" ? "físico" : "mágico"), parts = [];
     for (const o of results) {
       const te = o.t.e;
-      if (o.efecto) { parts.push(...runEfectos(a.efectos, "al_usar", x, o.t), ...runEfectos(a.efectos, "al_golpear", x, o.t)); continue; }
+      if (o.efecto) { fx("cast", { from: x.fid, to: o.t.fid }); parts.push(...runEfectos(a.efectos, "al_usar", x, o.t), ...runEfectos(a.efectos, "al_golpear", x, o.t)); continue; }
       parts.push(...runEfectos(a.efectos, "al_usar", x, o.t));
-      if (o.heal != null) { te.cur.pv = Math.min(o.max, te.cur.pv + o.heal); if (te.cur.pv > 0) te.dead = false; parts.push(te.name + " +" + o.heal + " PV"); }
-      else if (o.miss) parts.push(te.name + ": falla (dificultad " + a.dif + ")");
+      if (o.heal != null) { te.cur.pv = Math.min(o.max, te.cur.pv + o.heal); if (te.cur.pv > 0) te.dead = false; fx("heal", { to: o.t.fid, from: x.fid, amount: o.heal }); parts.push(te.name + " +" + o.heal + " PV"); }
+      else if (o.miss) { fx("miss", { from: x.fid, to: o.t.fid }); parts.push(te.name + ": falla (dificultad " + a.dif + ")"); }
       else {
+        fx("attack", { from: x.fid, to: o.t.fid, magic: F === "M" });
         S.pending.push({ atk: x.fid, tgt: o.t.fid, ab: a.name, bruto: o.bruto, final: o.final, tipo, ef: a.efectos || [] });
         parts.push(te.name + ": " + o.bruto + " de daño bruto " + tipo + o.nota + " (" + o.final + " tras defensa)");
       }
@@ -339,14 +351,14 @@ function engine(f, lore) {
     const p = S.pending.shift(), t = byId(p.tgt), te = t.e, at = (byId(p.atk) || t).e;
     rolls = [];
     if (te.dead) log(te.name + " ya había caído");
-    else if (!esquivar) { log(te.name + " recibe " + p.final + " de daño" + hurt(t, p.final)); onHit(p, t); }
+    else if (!esquivar) { log(te.name + " recibe " + p.final + " de daño" + hurt(t, p.final, { from: p.atk })); onHit(p, t); }
     else {
       const A = D(at), B = D(te);
       let best = 0;
       for (let i = 0; i < (te.dadosEsq || 1); i++) best = Math.max(best, ev(rules.esquiva, { A, B }));
       const meta = ev(rules.esquivaMeta, { A, B, DMG: p.bruto });
-      if (best > meta) log(te.name + " esquiva (" + best + " > " + meta + ")" + tag());
-      else { log(te.name + " no logra esquivar (" + best + ", necesitaba más de " + meta + ") y recibe " + p.bruto + " sin defensa" + hurt(t, p.bruto) + tag()); onHit(p, t); }
+      if (best > meta) { fx("dodge", { to: t.fid, from: p.atk }); log(te.name + " esquiva (" + best + " > " + meta + ")" + tag()); }
+      else { log(te.name + " no logra esquivar (" + best + ", necesitaba más de " + meta + ") y recibe " + p.bruto + " sin defensa" + hurt(t, p.bruto, { from: p.atk, crit: true }) + tag()); onHit(p, t); }
     }
     checkEnd();
   }
@@ -358,6 +370,7 @@ function engine(f, lore) {
       x.e.st = [];
       S.order = S.order.filter((y) => y !== x.fid);
       S.turn--;
+      fx("flee", { to: x.fid });
       log(x.e.name + " logra huir" + tag());
       if (!S.fighters.some((y) => y.side === "A" && alive(y) && !y.fled)) {
         f.status = "loot"; S.loot = []; S.pending = []; S.fled = true;
@@ -408,7 +421,7 @@ function view(f, lore, { seat, dm }) {
   const pending = S.pending[0] ? { ...S.pending[0], ef: undefined, mine: mine(eng.byId(S.pending[0].tgt)) } : null;
   return {
     id: f.id, rev: f.rev, name: f.name, mode: f.mode, status: f.status, director: f.director, place: f.place, round: S.round, auto: !!S.auto,
-    turn: cur?.fid || null, fighters, pending, log: S.log.slice(-60), loot: S.loot || [], defeat: !!S.defeat, fled: !!S.fled,
+    turn: cur?.fid || null, fighters, pending, fx: (S.fx || []).slice(-30), fxSeq: S.fxSeq || 0, log: S.log.slice(-60), loot: S.loot || [], defeat: !!S.defeat, fled: !!S.fled,
     decl: dm ? S.decl : Object.fromEntries(Object.entries(S.decl || {}).filter(([fid]) => eng.byId(fid)?.seat === seat)),
     declared: Object.keys(S.decl || {}), plan: dm ? S.plan : undefined
   };

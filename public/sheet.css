@@ -122,3 +122,13 @@ table.probs{width:100%;border-collapse:collapse}table.probs td,table.probs th{pa
 .lastPull{display:flex;gap:12px;align-items:center;margin-top:14px;padding:10px;border-radius:8px;background:#111310}
 #logo{border-radius:50%}
 label.inline[hidden]{display:none!important}
+
+/* Mapa y escena de combate */
+.stage{width:100%;margin:12px 0 18px;border-radius:12px;overflow:hidden;border:1px solid #4d4128;background:#0d0c10;box-shadow:0 10px 30px #0006}
+.stage{position:relative}
+.mapStage{overflow-x:auto}
+.stage canvas{display:block;position:static!important;inset:auto!important;max-width:none;touch-action:none;opacity:1!important;filter:none!important}
+.mapStage canvas{cursor:pointer}
+.maptools{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 6px}.maptools button{font-size:14px;padding:8px 12px}.maptools button.chosen{border-color:var(--y);color:var(--y);background:#2b2418}
+.maptools2{margin:8px 0}.maptools2 input:not([type=checkbox]){width:min(280px,100%)}
+#book .call .row button[disabled]{opacity:.45}

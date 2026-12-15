@@ -124,6 +124,17 @@ El sistema de juego viene de [maplehugs/backrooms-rpg](https://github.com/mapleh
   - Los jugadores solo ven las peleas en las que participan, sin las estadísticas ni los planes de los enemigos.
 - Formato de efectos y estados: [`docs/EFECTOS.md`](docs/EFECTOS.md).
 
+## Mapa y combate visual
+
+Se dibujan en el navegador con canvas, sin librerías externas (`public/stage.js`).
+
+- **Mapa** (pestaña Mapa): una cuadrícula sobre la imagen de cada nivel del mundo (`src/maps.js`).
+  - Cada jugador ve solo el mapa de su nivel y mueve su ficha hasta 6 casillas por movimiento; al avanzar revela lo que lo rodea (visión automática, se puede apagar).
+  - El DM revela u oculta zonas arrastrando sobre el mapa, pone enemigos del bestiario y objetos (visibles o escondidos), mueve cualquier ficha, bloquea el movimiento y cambia la cuadrícula.
+  - La niebla se filtra en el servidor: un jugador no recibe las fichas que están en zonas sin explorar ni las escondidas.
+  - Desde el mapa el DM empieza una pelea con sus jugadores del nivel contra los enemigos visibles.
+- **Combate visual** (pestaña Pelea): escena con el fondo del nivel, retratos, embestidas, proyectiles mágicos, números de daño flotantes, esquivas, curas y caídas. Tocar a un luchador en la escena lo elige como objetivo.
+
 ## Gachas y dados
 
 - **Gachas** (`src/gachas.js`): ruletas de premios con su dado (d100 por defecto) y una tabla número → premio. Cada tirada gasta un vale de ese gacha; el DM entrega los vales desde la ficha del jugador. Los jugadores ven las probabilidades calculadas a partir de la tabla y el cartel del gacha.
@@ -155,6 +166,7 @@ src/formula.js     Intérprete seguro de fórmulas y dados
 src/combat.js      Peleas (modo táctico y declarado)
 src/places.js      Niveles del mundo
 src/gachas.js      Gachas y bandeja de dados
+src/maps.js        Mapas de exploración y niebla
 src/catalog.json   Catálogo de razas
 lore/              Lore del grupo importado del proyecto de Maple
 media/             Logo (estandarte), niveles iniciales y gachas

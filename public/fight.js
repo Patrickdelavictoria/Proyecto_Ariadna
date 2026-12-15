@@ -2,8 +2,10 @@
 let fights=[],templates=null,fightSel=null,fightKey=''
 const ui={}
 const hpBar=(cur,max,color)=>'<div class="bar thin"><div style="width:'+(max?Math.max(0,Math.min(100,cur/max*100)):0)+'%;background:'+color+'"></div></div>'
+let battle=null
 function openFights(){
  const f=fights.find(x=>x.id===fightSel)||fights.find(x=>x.status!=='end')||fights[0]
+ if(f){battle||=new BattleScene();battle.set(f,placeImage(f.place))}
  const key=JSON.stringify([f?.id,f?.rev,f?.status,fights.length,assigned,director])
  const editing=document.activeElement?.closest?.('#book')&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)
  if(fightKey===key&&bookKey==='fight')return
@@ -11,9 +13,11 @@ function openFights(){
  for(const el of $('book').querySelectorAll('select[id],input[id]'))ui[el.id]=el.type==='checkbox'?el.checked:el.value
  fightKey=key;bookKey='fight'
  const list=fights.length>1?'<div class="subtabs">'+fights.map(x=>'<button class="'+(x.id===f?.id?'chosen':'')+'" onclick="fightSel='+x.id+';fightKey=\'\';openFights()">'+esc(x.name)+' · '+({combat:'en curso',loot:'botín',end:'terminada'}[x.status])+'</button>').join('')+'</div>':''
- $('book').innerHTML='<small>'+(director?'Dirección · Peleas':'Pelea')+'</small><h1>'+(f?esc(f.name):'Peleas')+'</h1>'+list+(f?renderFight(f):'')+(director?createForm(f):'')
+ $('book').innerHTML='<small>'+(director?'Dirección · Peleas':'Pelea')+'</small><h1>'+(f?esc(f.name):'Peleas')+'</h1>'+list+(f?'<div id="battleSlot"></div>'+renderFight(f):'')+(director?createForm(f):'')
+ if(f)$('battleSlot').append(battle.el)
  for(const [id,v] of Object.entries(ui)){const el=$(id);if(el&&el.closest('#book')){if(el.type==='checkbox')el.checked=v;else if([...(el.options||[])].some(o=>o.value===v)||el.tagName==='INPUT')el.value=v}}
  if(f)for(const el of $('book').querySelectorAll('select[data-ab]'))fillTargets(f,el)
+ if(f)armPicking(f)
 }
 function fighterCard(f,x){
  const turn=f.turn===x.fid&&f.status==='combat',d=f.mode==='declarada'&&f.declared.includes(x.fid)
@@ -43,6 +47,7 @@ function fillTargets(f,sel){
  t.innerHTML=opts.map(y=>'<option value="'+y.fid+'">'+esc(y.name)+' · '+y.pv+' PV</option>').join('')
  if(opts.some(y=>y.fid===keep))t.value=keep
  t.disabled=a.lado==='yo'||a.objetivo==='aleatorio'||['todos','fila'].includes(a.objetivo)
+ if(battle&&f)armPicking(f)
 }
 function tactical(f){
  const p=f.pending,cur=f.fighters.find(x=>x.fid===f.turn)
@@ -62,6 +67,13 @@ function tactical(f){
  return `<article class="call"><h2>Tu turno · ${esc(cur.name)}</h2><p class="muted">Tienes ${cur.pa} PA y ${cur.pm} PM. Puedes usar varias habilidades mientras te alcancen; luego termina el turno.</p>
  <div class="row"><select id="ab_${cur.fid}" data-ab="${cur.fid}" data-target="tg_${cur.fid}" onchange="fillTargets(fights.find(x=>x.id===${f.id}),this)">${abilityOptions(cur,cur.abilities.find(a=>a.usable&&a.lado==='enemigo')?.i)}</select><select id="tg_${cur.fid}" aria-label="Objetivo"></select><button class="primary" onclick="useAbility(${f.id},'${cur.fid}')">Usar</button></div>
  <div class="row"><button onclick="fightAct(${f.id},{op:'end'})">Terminar turno</button><button onclick="if(confirm('¿Intentar huir? Si falla, pierdes el turno.'))fightAct(${f.id},{op:'flee'})">Huir</button></div></article>`
+}
+// Tocar a un luchador en la escena elige el objetivo de la acción que se está preparando.
+function armPicking(f){
+ const sel=[...$('book').querySelectorAll('select[id^="tg_"],select[id^="etg_"],select[id^="dtg_"]')].find(s=>!s.disabled)
+ battle.pickable=new Set(sel?[...sel.options].map(o=>o.value):[]);battle.picked=sel?.value||null
+ battle.onPick=fid=>{if(!sel)return;sel.value=fid;battle.picked=fid;ui[sel.id]=fid}
+ if(sel)sel.addEventListener('change',()=>battle.picked=sel.value)
 }
 function useAbility(id,fid){fightAct(id,{op:'use',ab:+$('ab_'+fid).value,target:$('tg_'+fid).value})}
 function declared(f){

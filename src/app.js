@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore } from "./rules.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice } from "./gachas.js";
+import { readMap, mapView, mapAction, fightFromMap, dropTokens } from "./maps.js";
 import { MAX_IMAGE_BYTES, imageStore, allPlaces, findPlace, publicPlace, placeAdmin } from "./places.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -535,6 +536,19 @@ async function handle(req, env, ctx) {
     } catch (error) {
       return fail(error.message, error.status || 400);
     }
+  } else if (b.kind === "map") {
+    try {
+      if (b.op === "fight") {
+        if (!dm) return fail("Solo el DM empieza peleas.", 403);
+        const { enemies, request } = await fightFromMap(sql, { b, group });
+        const error = await fightAdmin(sql, { seat, dm, group, email, b: request, lore, readSheet, writeSheet });
+        if (error) return error;
+        await dropTokens(sql, b.place, enemies.map((t) => t.id));
+      } else await mapAction(sql, { seat, dm, b, lore });
+    } catch (error) {
+      if (!error.status) throw error;
+      return fail(error.message, error.status);
+    }
   } else if (b.kind === "dice") {
     try {
       await rollDice(sql, { seat, director: dm ? seat : routes[seat], b });
@@ -605,6 +619,10 @@ async function handle(req, env, ctx) {
   const templates = dm ? await templateList(sql) : void 0;
   const fights = await fightsFor(sql, { seat, dm, group, lore });
   const gachas = await listGachas(sql, { dm, lore });
+  // Mapa: el jugador recibe el de su nivel; el DM, el del nivel que está mirando (o el de su primer jugador).
+  const mapPlace = dm ? (Number.isSafeInteger(b.mapPlace) ? b.mapPlace : group.map((p) => sheets[p]?.place).find(Boolean)) : sheets[seat]?.place;
+  const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
+  const map = mapRow ? mapView(mapRow, { dm, seat }) : null;
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
-  return json({ sheets, places, place, templates, fights, gachas, dice, catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  return json({ sheets, places, place, templates, fights, gachas, dice, map, catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }
