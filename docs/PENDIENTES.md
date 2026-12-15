@@ -63,7 +63,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 ## 5. Técnico y publicación
 
 - [ ] Probar el acceso real con Discord y la imagen de Docker en el servidor. Ya se probó la instalación de producción (`npm ci --omit=dev`, arranque con la base nueva, `/healthz`), pero no la imagen: desde el entorno de Claude no se puede descargar la base `node:22-slim` de Docker Hub. Falta `docker compose up --build` en el servidor y entrar con una cuenta real de Discord.
-- [ ] Migrar los datos reales de la base D1 de Cloudflare, si se quieren conservar.
+- [x] Datos de Cloudflare: la base D1 solo tenía pruebas (2 cuentas, una ficha vacía y un turno de prueba), así que no se migró y se eliminó el 15 de diciembre. La mesa nueva empieza con la base limpia.
+- [ ] Borrar el Worker viejo `ariadna-mesa-6b208e` desde el panel de Cloudflare (Workers & Pages → el Worker → Settings → Delete). Sin su base ya no funciona, pero sigue publicado. Revisar también en la aplicación de Discord que la URL de redirección apunte solo al servidor nuevo.
 - [x] Copias de seguridad automáticas de `data/`: la base cada 24 horas en `data/copias/` (se guardan 14) y los archivos subidos que falten. Falta llevar esa carpeta a otro disco o a la nube de vez en cuando (ver README).
 - [x] Enviar solo las fichas que cambiaron: la consulta cada 2 segundos pasó de unos 103 KB a 46 KB para el DM y de 35 KB a 29 KB para un jugador en el modo demostración.
 - [ ] Pasar `desarrollo` a `main` cuando el grupo lo apruebe.
