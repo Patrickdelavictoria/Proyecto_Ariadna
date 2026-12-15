@@ -124,6 +124,16 @@ El sistema de juego viene de [maplehugs/backrooms-rpg](https://github.com/mapleh
   - Los jugadores solo ven las peleas en las que participan, sin las estadísticas ni los planes de los enemigos.
 - Formato de efectos y estados: [`docs/EFECTOS.md`](docs/EFECTOS.md).
 
+## Gachas y dados
+
+- **Gachas** (`src/gachas.js`): ruletas de premios con su dado (d100 por defecto) y una tabla número → premio. Cada tirada gasta un vale de ese gacha; el DM entrega los vales desde la ficha del jugador. Los jugadores ven las probabilidades calculadas a partir de la tabla y el cartel del gacha.
+- Vienen precargados la **Ruleta Especial** y la **Ruleta Rey Mimic — Diciembre** (`lore/gachas.json`).
+- Premios con efecto: caramelos de atributo (+1 permanente), Caramelo de Punto Libre (punto para asignar), Caramelo de Nivel (+1 nivel) y Dado de la Segunda Jugada (repite una tirada de gacha, una vez).
+- El DM crea, edita, activa y desactiva gachas por temporada o evento, con fechas de inicio y fin y su propio cartel.
+- **Bandeja de dados**: botón flotante para tirar 1–20 dados (d4 a d100) con modificador. La tirada la hace el servidor y se muestra animada. El DM ve las de su grupo; los jugadores ven las suyas y las públicas de su DM. El DM puede tirar en secreto.
+
+Pendientes de reglas y contenido: [`docs/PENDIENTES.md`](docs/PENDIENTES.md).
+
 ## Pruebas
 
 ```bash
@@ -144,10 +154,11 @@ src/rules.js       Fichas: estadísticas, equipo, inventario, habilidades, recet
 src/formula.js     Intérprete seguro de fórmulas y dados
 src/combat.js      Peleas (modo táctico y declarado)
 src/places.js      Niveles del mundo
+src/gachas.js      Gachas y bandeja de dados
 src/catalog.json   Catálogo de razas
 lore/              Lore del grupo importado del proyecto de Maple
-media/niveles/     Imágenes de los niveles iniciales
-docs/EFECTOS.md    Formato de efectos y estados
+media/             Logo (estandarte), niveles iniciales y gachas
+docs/              Formato de efectos y lista de pendientes
 db/schema.sql      Esquema de la base de datos
 public/            Interfaz web (HTML, CSS y JavaScript sin dependencias)
 deploy/            Ejemplos de Caddy y systemd

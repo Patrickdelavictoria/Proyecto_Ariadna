@@ -169,3 +169,32 @@ CREATE TABLE IF NOT EXISTS fights (
  updated INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS fight_director ON fights(director,status);
+
+-- Gachas (src/gachas.js): ruletas por temporada o evento. entries = [{n, item, cant}].
+CREATE TABLE IF NOT EXISTS gachas (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ name TEXT NOT NULL,
+ season TEXT NOT NULL DEFAULT '',
+ description TEXT NOT NULL DEFAULT '',
+ banner TEXT,
+ die INTEGER NOT NULL DEFAULT 100,
+ entries TEXT NOT NULL,
+ active INTEGER NOT NULL DEFAULT 0,
+ starts INTEGER,
+ ends INTEGER,
+ updated INTEGER NOT NULL
+);
+
+-- Tiradas de dados de la bandeja (públicas para el grupo o privadas del DM).
+CREATE TABLE IF NOT EXISTS dice (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ seat INTEGER NOT NULL,
+ director INTEGER NOT NULL,
+ label TEXT NOT NULL,
+ expr TEXT NOT NULL,
+ total INTEGER NOT NULL,
+ detail TEXT NOT NULL,
+ private INTEGER NOT NULL DEFAULT 0,
+ created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS dice_director ON dice(director,id);

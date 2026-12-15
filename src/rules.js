@@ -32,13 +32,28 @@ const BUILTIN = {
   water: { id: "water", nombre: "Agua", descripcion: "Una botella de agua.", tipo: "Consumible", rareza: "Común", slot: "", consumible: { pv: 0, mana: 0, energia: 0 }, bonos: [], habilidades: [], pasivas: [], efectos: [] }
 };
 
+// Premios de los gachas (rareza Error404). Efectos: caramelo de atributo = +1 permanente a esa estadística;
+// punto libre = +1 punto para asignar; nivel = +1 nivel; dado de la segunda jugada = repetir una tirada de gacha.
+const candy = (stat, name, hue) => ({ id: "caramelo_" + stat, nombre: "Caramelo de " + name, img: "/media/gachas/r-fuerza.webp", hue, descripcion: "Caramelo anómalo que aumenta " + name + " de forma permanente al consumirlo (+1).", tipo: "Consumible", subtipo: "Caramelo de atributo", rareza: "Error404", slot: "", efecto: { stat }, bonos: [], habilidades: [], pasivas: [], efectos: [] });
+const special = (id, nombre, img, descripcion, efecto = null) => ({ id, nombre, img, descripcion, tipo: "Especial", rareza: "Error404", slot: "", efecto, bonos: [], habilidades: [], pasivas: [], efectos: [] });
+export const GACHA_ITEMS = Object.fromEntries([
+  candy("FUE", "Fuerza", 0), candy("CON", "Constitución", 25), candy("AGI", "Agilidad", 110), candy("DES", "Destreza", 265),
+  candy("INT", "Inteligencia", 200), candy("SAB", "Sabiduría", 50), candy("CAR", "Carisma", 320),
+  special("caramelo_libre", "Caramelo de Punto Libre", "/media/gachas/punto-libre.webp", "Otorga 1 punto de atributo libre para asignar a cualquier estadística.", { libre: 1 }),
+  special("caramelo_nivel", "Caramelo de Nivel", "/media/gachas/r-nivel.webp", "Sube 1 nivel al consumirlo.", { nivel: 1 }),
+  special("dado_segunda", "Dado de la Segunda Jugada", "/media/gachas/dado-segunda.webp", "Permite repetir una tirada de dados de cualquier ruleta una vez (no acumulable). Se usa desde la ruleta, justo después de tirar.", { reroll: true }),
+  special("dado_absoluto", "Dado del Juego Absoluto", "/media/gachas/r-absoluto.webp", "Premio del evento Rey Mimic. Efecto pendiente de definir por dirección."),
+  special("carta_creativa", "Carta creativa de habilidad racial", "/media/gachas/r-carta-creativa.webp", "Premio del evento Rey Mimic. Efecto pendiente de definir por dirección."),
+  special("carta_aprendizaje", "Carta de aprendizaje racial externa adaptativa", "/media/gachas/r-carta-aprendizaje.webp", "Premio del evento Rey Mimic. Efecto pendiente de definir por dirección.")
+].map((i) => [i.id, i]));
+
 // Si alguien no tiene con qué atacar, siempre puede dar un golpe: así ninguna pelea se traba.
 export const BASIC = { id: "golpe-basico", name: "Golpe", tipo: "fisico", pa: 1, pm: 0, mana: 0, en: 0, base: "1d4", dif: 0, golpes: 1, elem: "", desc: "A mano limpia: siempre disponible", lado: "enemigo", objetivo: "uno", efectos: [], pasivas: [], pasiva: false };
 
 export function loadLore(file, catalog) {
   const raw = JSON.parse(fs.readFileSync(file, "utf8"));
   const items = new Map(raw.items.map((i) => [i.id, i]));
-  for (const b of Object.values(BUILTIN)) items.set(b.id, b);
+  for (const b of [...Object.values(BUILTIN), ...Object.values(GACHA_ITEMS)]) items.set(b.id, b);
   return {
     source: raw.source,
     formulas: raw.formulas,
@@ -66,13 +81,17 @@ export function newSheet() {
     res: "", deb: "", inm: "", nivel: 0, xp: 0, xpMax: 100, dinero: 0, dadosEsq: 1,
     stats: Object.fromEntries(STATS.map((s) => [s, 10])), bonos: [], abilities: [], abEquip: [], recetas: [],
     inv: [{ uid: uid(), item: "lamp", cant: 1 }, { uid: uid(), item: "bag", cant: 1 }, { uid: uid(), item: "water", cant: 2 }, { uid: uid(), item: "apple", cant: 1 }],
-    equip: {}, cur: null, st: [], dead: false, offer: [], place: null, template: null, notes: ""
+    equip: {}, cur: null, st: [], dead: false, offer: [], place: null, template: null, notes: "", puntosLibres: 0, vales: {}
   };
 }
 
 // Fichas de la primera versión (raza por id, objetos fijos, salud 100) → versión 2.
 export function upgradeSheet(s, lore, damage = 0) {
-  if (s?.version === 2) return s;
+  if (s?.version === 2) {
+    s.vales ||= {};
+    s.puntosLibres ??= 0;
+    return s;
+  }
   const v2 = newSheet();
   v2.name = s?.name || "";
   v2.notes = s?.notes || "";
@@ -182,7 +201,7 @@ export function present(s, lore, { dm }) {
   return out;
 }
 
-export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.consumible || null } : { nombre: "Objeto desconocido" });
+export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.consumible || null } : { nombre: "Objeto desconocido" });
 
 function addItem(s, item, cant) {
   const same = !item.slot && s.inv.find((r) => r.item === item.id);
@@ -256,6 +275,22 @@ export function applyOp(s, b, { dm, lore, inFight }) {
   if (op === "use") {
     busy();
     const r = ref(b.uid), it = itemOf(lore, r);
+    if (it?.efecto?.reroll) fail("Este dado se usa desde la ruleta, justo después de una tirada.");
+    if (it?.efecto?.stat) {
+      dropItem(s, r);
+      s.bonos.push({ src: it.nombre, stat: it.efecto.stat, val: 1 });
+      return "Consume " + it.nombre + " · " + it.efecto.stat + " +1 permanente";
+    }
+    if (it?.efecto?.libre) {
+      dropItem(s, r);
+      s.puntosLibres = (s.puntosLibres || 0) + it.efecto.libre;
+      return "Consume " + it.nombre + " · " + s.puntosLibres + " punto(s) libre(s) por asignar";
+    }
+    if (it?.efecto?.nivel) {
+      dropItem(s, r);
+      s.nivel += it.efecto.nivel;
+      return "Consume " + it.nombre + " · sube a nivel " + s.nivel;
+    }
     if (!it?.consumible) fail("Ese objeto no se consume así.");
     const c = it.consumible, before = { ...s.cur };
     s.cur.pv = Math.min(d.PV, s.cur.pv + (c.pv || 0));
@@ -265,6 +300,13 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     dropItem(s, r);
     const gained = [["PV", s.cur.pv - before.pv], ["maná", s.cur.pma - before.pma], ["energía", s.cur.pe - before.pe]].filter(([, v]) => v).map(([k, v]) => "+" + v + " " + k);
     return "Usa " + it.nombre + (gained.length ? " · " + gained.join(", ") : "");
+  }
+  if (op === "assign") {
+    if (!(s.puntosLibres > 0)) fail("No tienes puntos libres.");
+    if (!STATS.includes(b.stat)) fail("Elige una estadística.");
+    s.puntosLibres--;
+    s.bonos.push({ src: "Punto libre", stat: b.stat, val: 1 });
+    return "Asigna un punto libre a " + STAT_NAMES[b.stat];
   }
   if (op === "ability") {
     busy();
@@ -381,6 +423,14 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     if (s.recetas.includes(rec.id)) fail("Ya conoce esa receta.");
     s.recetas.push(rec.id);
     return "Aprende la receta " + rec.nombre;
+  }
+  if (op === "vales") {
+    if (typeof b.gacha !== "number" || !clampInt(b.amount, -999, 999) || !b.amount) fail("Cantidad de vales inválida.");
+    s.vales ||= {};
+    const now = (s.vales[b.gacha] || 0) + b.amount;
+    if (now < 0) fail("No tiene tantos vales.");
+    s.vales[b.gacha] = now;
+    return "Vales de " + (b.gachaName || "gacha") + " " + (b.amount > 0 ? "+" : "−") + Math.abs(b.amount) + " → " + now;
   }
   if (op === "rest") {
     busy();

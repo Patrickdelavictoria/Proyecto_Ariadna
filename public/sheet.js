@@ -6,7 +6,7 @@ const CATALOG_ORDER=['FUE','AGI','DES','CON','INT','SAB','CAR']
 const DERIVED=[['PV','Vida'],['PMA','Maná'],['PE','Energía'],['ATKF','Ataque físico'],['ATKM','Ataque mágico'],['DEFF','Defensa física'],['DEFM','Defensa mágica'],['ESQ','Esquiva'],['PREF','Precisión física'],['PREM','Precisión mágica'],['INI','Iniciativa'],['PA','PA por ronda'],['PM','PM por ronda'],['HAB','Habilidades equipables']]
 const SLOT_GROUPS=[['Cabeza',[['casco','Casco'],['cara','Facial']]],['Cuerpo',[['armadura','Armadura'],['capa','Capa'],['hombro_i','Hombrera izq.'],['hombro_d','Hombrera der.'],['guantes','Guantes'],['cinturon','Cinturón'],['piernas','Piernas'],['botas','Botas']]],['Armas',[['mano1','Mano 1'],['mano2','Mano 2'],['pesada','Arma pesada'],['secundaria','Escudo / secundaria']]],['Joyería',[...Array.from({length:8},(_,i)=>['anillo'+(i+1),'Anillo '+(i+1)]),['pulsera1','Pulsera 1'],['pulsera2','Pulsera 2']]],['Especiales',[['foco','Foco / grimorio'],...Array.from({length:5},(_,i)=>['reliquia'+(i+1),'Reliquia '+(i+1)]),...Array.from({length:5},(_,i)=>['talisman'+(i+1),'Talismán '+(i+1)]),...Array.from({length:3},(_,i)=>['especial'+(i+1),'Especial '+(i+1)])]]]
 const raceOf=k=>library?.races?.find(r=>r.id===k)
-const pic=n=>n?'/lore/'+n:''
+const pic=n=>!n?'':n.startsWith('/')?n:n.startsWith('up-')?'/banner/'+n:'/lore/'+n
 const num=v=>Math.round(v*100)/100
 const dirty=new Set()
 function changePage(p,n){
@@ -17,6 +17,7 @@ function changePage(p,n){
 }
 function showBook(){
  if(!director&&['audit','races','places','catalog'].includes(page))page='mesa'
+ if(page==='gacha'&&!gachas.length&&!director)page='mesa'
  if(page==='fight'&&!fights.length&&!director)page='mesa'
  const mesa=page==='mesa'
  $('view').hidden=document.querySelector('.hero').hidden=!mesa
@@ -27,6 +28,7 @@ function showBook(){
  if(page==='places'){openPlaces();return}
  if(page==='fight'){openFights();return}
  if(page==='catalog'){openCatalog();return}
+ if(page==='gacha'){openGachas();return}
  const n=director?selected:seat,s=sheets[n]
  if(!s||director&&!assigned.includes(n)){$('book').innerHTML='<article>Los jugadores aparecerán aquí cuando acepten su invitación.</article>';bookKey='';return}
  const key=[seat,page,n,s.rev,assigned.join(),roster.map(x=>x.username).join(),s.director,JSON.stringify(templates?.map(t=>t.seat)),fights.map(f=>f.status).join()].join('/')
@@ -58,6 +60,7 @@ function renderSheet(n,s){
  <div class="chips">${[s.raza||'Sin raza','Nivel '+s.nivel,s.raiz,s.clases].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')}</div>
  ${bar(s.xp,s.xpMax,'var(--y)','Experiencia')}${bar(s.cur.pv,s.max.pv,'#d9534f','Vida (PV)')}${bar(s.cur.pma,s.max.pma,'#4a90d9','Maná')}${bar(s.cur.pe,s.max.pe,'#e0b23a','Energía')}
  <div class="row muted"><span>Dinero: ${s.dinero} C</span><span>${s.dead?'<b class="down">A 0 PV</b>':''}</span></div></div></article>
+ ${s.puntosLibres>0?`<article class="call"><h2>Puntos libres: ${s.puntosLibres}</h2><p class="muted">Asigna cada punto a una estadística (+1 permanente).</p><div class="row">${STATS.map(k=>`<button onclick="if(confirm('¿Asignar 1 punto a ${STAT_NAMES[k]}?'))modify('assign',{stat:'${k}'})">${STAT_NAMES[k]}</button>`).join('')}</div></article>`:''}
  ${director?dmPanel(n,s):''}
  <article><h2>Estadísticas</h2><table class="stats"><tr><th></th><th>Base</th><th>Bonos</th><th>Total</th></tr>${STATS.map(k=>'<tr><td title="'+STAT_NAMES[k]+'">'+STAT_NAMES[k]+'</td><td>'+s.stats[k]+'</td><td>'+(total(k)-s.stats[k]>=0?'+':'')+num(total(k)-s.stats[k])+'</td><td><b>'+num(total(k))+'</b></td></tr>').join('')}</table>
  <div class="traits">${DERIVED.map(([k,l])=>'<div>'+l+'<b>'+num(d[k]??0)+'</b></div>').join('')}</div>
@@ -75,10 +78,10 @@ function itemRow(s,it,busy){
  if(it.id==='apple'&&!director&&!s.raza&&!s.offer.length)b.push(`<button class="primary" onclick="modify('apple')">Usar manzana</button>`)
  if(it.id==='lamp'&&!director)b.push(`<button onclick="modify('light')">${s.lit?'Apagar':'Encender'}</button>`)
  if(!busy&&it.slot&&!equipped)b.push(`<button onclick="modify('equip',{uid:'${it.uid}'})">Equipar</button>`)
- if(!busy&&it.consumible&&it.id!=='apple')b.push(`<button onclick="modify('use',{uid:'${it.uid}'})">Usar</button>`)
+ if(!busy&&(it.consumible||it.efecto&&!it.efecto.reroll)&&it.id!=='apple')b.push(`<button onclick="modify('use',{uid:'${it.uid}'})">Usar</button>`)
  if(director&&!busy)b.push(`<button onclick="takeItem('${it.uid}',${it.cant})">Retirar</button>`)
  const info=[it.rareza,it.rango&&'Rango '+it.rango,it.tipo,it.slot&&'Casilla: '+it.slot,it.dano_base&&'Daño '+it.dano_base,it.consumible&&[it.consumible.pv&&'+'+it.consumible.pv+' PV',it.consumible.mana&&'+'+it.consumible.mana+' maná',it.consumible.energia&&'+'+it.consumible.energia+' energía'].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
- return `<div class="gear item2">${it.img?'<img alt="" src="'+pic(it.img)+'">':'<div class="noimg"></div>'}<div><div class="row"><b>${esc(it.nombre)} × ${it.cant}${equipped?' · equipado':''}</b></div><p class="muted">${esc(info)}</p><details><summary>Detalles</summary><p>${esc(it.descripcion||'')}</p>${it.efecto_base?'<p><b>Efecto:</b> '+esc(it.efecto_base)+'</p>':''}${it.efectos_secundarios&&it.efectos_secundarios!=='Ninguno.'?'<p>'+esc(it.efectos_secundarios)+'</p>':''}${it.bonos?.length?'<p>Bonos: '+it.bonos.map(x=>x.stat+' '+(x.val>0?'+':'')+x.val).join(', ')+'</p>':''}</details><div class="row">${b.join('')}</div></div></div>`
+ return `<div class="gear item2">${it.img?'<img alt="" src="'+pic(it.img)+'"'+(it.hue!=null?' style="filter:hue-rotate('+it.hue+'deg)"':'')+'>':'<div class="noimg"></div>'}<div><div class="row"><b>${esc(it.nombre)} × ${it.cant}${equipped?' · equipado':''}</b></div><p class="muted">${esc(info)}</p><details><summary>Detalles</summary><p>${esc(it.descripcion||'')}</p>${it.efecto_base?'<p><b>Efecto:</b> '+esc(it.efecto_base)+'</p>':''}${it.efectos_secundarios&&it.efectos_secundarios!=='Ninguno.'?'<p>'+esc(it.efectos_secundarios)+'</p>':''}${it.bonos?.length?'<p>Bonos: '+it.bonos.map(x=>x.stat+' '+(x.val>0?'+':'')+x.val).join(', ')+'</p>':''}</details><div class="row">${b.join('')}</div></div></div>`
 }
 function dmPanel(n,s){
  const tpl=templates||[],free=tpl.filter(t=>t.seat===null)
@@ -93,6 +96,7 @@ function dmPanel(n,s){
  <hr><h2>Progreso</h2><div class="row"><label>Experiencia<input type="number" id="xpAmount" step="10" value="50"></label><button onclick="giveXp()">Otorgar XP</button><label>Dinero (cobre)<input type="number" id="moneyAmount" value="100"></label><button onclick="giveMoney()">Sumar</button></div>
  <p class="muted">Sube de nivel al llegar a ${s.xpMax} XP. ${s.raza?'El bono racial de '+esc(s.raza)+' se aplica con el botón cuando corresponda.':''}</p>
  <div class="row">${s.raza?`<button onclick="if(confirm('¿Aplicar otro avance del bono racial de ${esc(s.raza)}?'))modify('raceStep')">Aplicar bono racial</button>`:`<select id="raceSel" aria-label="Raza">${raceOptions}</select><button onclick="setRace()">Asignar raza</button>`}</div>
+ ${gachas.length?`<hr><h2>Vales de gacha</h2><div class="row"><select id="valeG" aria-label="Gacha">${gachas.map(g=>'<option value="'+g.id+'">'+esc(g.name)+' · tiene '+(s.vales?.[g.id]||0)+'</option>').join('')}</select><input type="number" id="valeN" value="1" aria-label="Vales"><button onclick="giveVales()">Dar vales</button></div>`:''}
  <hr><h2>Dar objeto</h2><div class="row"><select id="giveItem" aria-label="Objeto" style="max-width:100%">${items.map(i=>'<option value="'+i.id+'">'+esc(i.nombre)+' · '+esc(i.rareza||'')+'</option>').join('')}</select><input type="number" id="giveCant" min="1" value="1" aria-label="Cantidad"><button onclick="giveItem()">Dar</button></div>
  ${(library.recipes||[]).length?`<div class="row"><select id="teachSel" aria-label="Receta">${library.recipes.map(r=>'<option value="'+r.id+'">'+esc(r.nombre)+'</option>').join('')}</select><button onclick="modify('teach',{recipe:+$('teachSel').value})">Enseñar receta</button></div>`:''}
  <hr><h2>Estadísticas base</h2><div class="row">${STATS.map(k=>`<label>${k}<input type="number" min="0" id="st_${k}" value="${s.stats[k]}"></label>`).join('')}</div><button onclick="saveStats()">Guardar estadísticas</button>
@@ -106,6 +110,7 @@ function modify(op,args={}){
  sync({kind:'sheet',player,rev:sheets[player].rev,op,...args})
 }
 function pick(race){if(confirm('¿Elegir '+raceOf(race).name+' definitivamente?'))modify('choose',{race})}
+function giveVales(){const n=Number($('valeN').value),g=gachas.find(x=>x.id===+$('valeG').value);if(!Number.isInteger(n)||!n||!g){$('notice').textContent='Cantidad de vales inválida.';return}modify('vales',{gacha:g.id,amount:n,gachaName:g.name})}
 function giveXp(){const amount=Number($('xpAmount').value);if(!Number.isInteger(amount)||!amount){$('notice').textContent='Escribe una cantidad entera distinta de cero.';return}modify('xp',{amount})}
 function giveMoney(){const amount=Number($('moneyAmount').value);if(!Number.isInteger(amount)||!amount){$('notice').textContent='Escribe una cantidad entera distinta de cero.';return}modify('money',{amount})}
 function giveItem(){const it=Number($('giveItem').value)||$('giveItem').value;modify('give',{item:it,cant:Number($('giveCant').value)})}

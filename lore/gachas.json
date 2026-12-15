@@ -1,0 +1,1024 @@
+[
+ {
+  "key": "ruleta-especial",
+  "name": "Ruleta Especial",
+  "season": "Permanente",
+  "die": 100,
+  "banner": "ruleta-especial.webp",
+  "description": "Caramelos de atributo, Caramelo de Punto Libre y Dado de la Segunda Jugada. Todos los premios son de rareza Error404.",
+  "active": true,
+  "entries": [
+   {
+    "n": 1,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 2,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 3,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 4,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 5,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 6,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1"
+   },
+   {
+    "n": 7,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 8,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 9,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 10,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 11,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 12,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 13,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 14,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 15,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 16,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1"
+   },
+   {
+    "n": 17,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 18,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 19,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 20,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 21,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 22,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 23,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 24,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 25,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 26,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 27,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 28,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1"
+   },
+   {
+    "n": 29,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 30,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 31,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 32,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 33,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 34,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 35,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 36,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 37,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 38,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 39,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1"
+   },
+   {
+    "n": 40,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 41,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 42,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 43,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 44,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 45,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 46,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 47,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 48,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1"
+   },
+   {
+    "n": 49,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 50,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 51,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 52,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 53,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 54,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 55,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 56,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 57,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 58,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 59,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 60,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1"
+   },
+   {
+    "n": 61,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 62,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 63,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 64,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 65,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 66,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 67,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 68,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1"
+   },
+   {
+    "n": 69,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 70,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 71,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 72,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 73,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 74,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 75,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 76,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 77,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 78,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1"
+   },
+   {
+    "n": 79,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 80,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 81,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 82,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 83,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 84,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 85,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 86,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 87,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1"
+   },
+   {
+    "n": 88,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 89,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 90,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 91,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 92,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 93,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 94,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 95,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 96,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 97,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 98,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 99,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1"
+   },
+   {
+    "n": 100,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   }
+  ]
+ },
+ {
+  "key": "rey-mimic-diciembre",
+  "name": "Ruleta Rey Mimic — Diciembre",
+  "season": "Diciembre",
+  "die": 100,
+  "banner": "rey-mimic-diciembre.webp",
+  "description": "Evento de diciembre. Todos los premios son de rareza Error 404. JoJoJo entrega 6d7 Dados de la Segunda Jugada.",
+  "active": true,
+  "entries": [
+   {
+    "n": 1,
+    "premio": "Carta de aprendizaje racial externa adaptativa",
+    "cant": "1"
+   },
+   {
+    "n": 2,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 3,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 4,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 5,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 6,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 7,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 8,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 9,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 10,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 11,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 12,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 13,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 14,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 15,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 16,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d10"
+   },
+   {
+    "n": 17,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 18,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 19,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 20,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 21,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 22,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 23,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 24,
+    "premio": "Dado del Juego Absoluto",
+    "cant": "1"
+   },
+   {
+    "n": 25,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 26,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 27,
+    "premio": "Carta creativa de habilidad racial",
+    "cant": "1"
+   },
+   {
+    "n": 28,
+    "premio": "Caramelo de Nivel",
+    "cant": "1"
+   },
+   {
+    "n": 29,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 30,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d10"
+   },
+   {
+    "n": 31,
+    "premio": "Caramelo de Nivel",
+    "cant": "1"
+   },
+   {
+    "n": 32,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 33,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 34,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 35,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 36,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 37,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 38,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 39,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 40,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 41,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 42,
+    "premio": "Dado del Juego Absoluto",
+    "cant": "1"
+   },
+   {
+    "n": 43,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 44,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 45,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 46,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 47,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 48,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 49,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 50,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 51,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 52,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d10"
+   },
+   {
+    "n": 53,
+    "premio": "Caramelo de Nivel",
+    "cant": "1"
+   },
+   {
+    "n": 54,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 55,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 56,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 57,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 58,
+    "premio": "Caramelo de Inteligencia",
+    "cant": "1"
+   },
+   {
+    "n": 59,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 60,
+    "premio": "Caramelo de Destreza",
+    "cant": "1"
+   },
+   {
+    "n": 61,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 62,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 63,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 64,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 65,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 66,
+    "premio": "Caramelo de Carisma",
+    "cant": "1"
+   },
+   {
+    "n": 67,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "6d7"
+   },
+   {
+    "n": 68,
+    "premio": "Dado del Juego Absoluto",
+    "cant": "1"
+   },
+   {
+    "n": 69,
+    "premio": "Dado del Juego Absoluto",
+    "cant": "1"
+   },
+   {
+    "n": 70,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 71,
+    "premio": "Dado del Juego Absoluto",
+    "cant": "1"
+   },
+   {
+    "n": 72,
+    "premio": "Dado del Juego Absoluto",
+    "cant": "1"
+   },
+   {
+    "n": 73,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 74,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 75,
+    "premio": "Caramelo de Nivel",
+    "cant": "1"
+   },
+   {
+    "n": 76,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d10"
+   },
+   {
+    "n": 77,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 78,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 79,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 80,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 81,
+    "premio": "Carta creativa de habilidad racial",
+    "cant": "1"
+   },
+   {
+    "n": 82,
+    "premio": "Caramelo de Nivel",
+    "cant": "1"
+   },
+   {
+    "n": 83,
+    "premio": "Caramelo de Sabiduría",
+    "cant": "1"
+   },
+   {
+    "n": 84,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 85,
+    "premio": "Caramelo de Nivel",
+    "cant": "1"
+   },
+   {
+    "n": 86,
+    "premio": "Caramelo de Nivel",
+    "cant": "1"
+   },
+   {
+    "n": 87,
+    "premio": "Caramelo de Punto Libre",
+    "cant": "1"
+   },
+   {
+    "n": 88,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 89,
+    "premio": "Caramelo de Fuerza",
+    "cant": "1"
+   },
+   {
+    "n": 90,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 91,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d10"
+   },
+   {
+    "n": 92,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 93,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 94,
+    "premio": "Caramelo de Agilidad",
+    "cant": "1"
+   },
+   {
+    "n": 95,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 96,
+    "premio": "Dado de la Segunda Jugada",
+    "cant": "1d4"
+   },
+   {
+    "n": 97,
+    "premio": "Caramelo de Constitución",
+    "cant": "1"
+   },
+   {
+    "n": 98,
+    "premio": "Carta creativa de habilidad racial",
+    "cant": "1"
+   },
+   {
+    "n": 99,
+    "premio": "Carta creativa de habilidad racial",
+    "cant": "1"
+   },
+   {
+    "n": 100,
+    "premio": "Carta de aprendizaje racial externa adaptativa",
+    "cant": "1"
+   }
+  ]
+ }
+]

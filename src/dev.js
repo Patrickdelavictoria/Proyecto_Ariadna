@@ -75,6 +75,18 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
       await call(admin, { kind: "sheet", player: seat, rev: state.sheets[seat].rev, op: "move", place });
     }
 
+    // Vales de gacha y un Dado de la Segunda Jugada para Vincere y Mira.
+    state = await call(admin, { kind: "state" });
+    for (const seat of [1, 3]) {
+      for (const [g, amount] of [[state.gachas.find((x) => x.name === "Ruleta Especial"), 5], [state.gachas.find((x) => x.name.includes("Rey Mimic")), 3]]) {
+        const rev = (await call(admin, { kind: "state" })).sheets[seat].rev;
+        await call(admin, { kind: "sheet", player: seat, rev, op: "vales", gacha: g.id, amount, gachaName: g.name });
+      }
+      await call(admin, { kind: "sheet", player: seat, rev: (await call(admin, { kind: "state" })).sheets[seat].rev, op: "give", item: "dado_segunda", cant: 1 });
+    }
+    await call(tokens.lyra, { kind: "dice", count: 1, sides: 20, label: "Iniciativa" });
+    await call(admin, { kind: "dice", count: 2, sides: 6, mod: 1, label: "Daño del derrumbe" });
+
     // Turnos: dos esperan revisión y uno ya fue resuelto.
     const play = async (key, action) => {
       let data = await call(tokens[key], { kind: "act", action, last: 0 });
@@ -99,7 +111,7 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
 
   const page = () => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modo demostración · Ariadna</title>
 <style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#101110;color:#f4f1e8;font:16px/1.6 system-ui}main{width:min(92vw,560px);padding:40px;border:1px solid #534b30;border-radius:16px;background:#181915}b{color:#f3cf64;letter-spacing:.25em}a{display:block;margin:10px 0;padding:14px 18px;border-radius:8px;background:#f3cf64;color:#161715;font-weight:700;text-decoration:none}small{color:#c3b995}</style>
-<main><b>ARIADNA</b><h1>Modo demostración</h1><p>Entra sin Discord con datos de ejemplo. Solo funciona en tu computadora.</p>
+<main><img src="/media/marca.webp" alt="" width="96" height="96" style="display:block;margin-bottom:12px"><b>ARIADNA</b><h1>Modo demostración</h1><p>Entra sin Discord con datos de ejemplo. Solo funciona en tu computadora.</p>
 ${Object.entries(people).map(([key, p]) => `<a href="/dev/login?as=${key}">${p.label}</a>`).join("")}
 <small>Para borrar los datos de ejemplo ejecuta <code>npm run dev:reset</code>.</small></main></html>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
 

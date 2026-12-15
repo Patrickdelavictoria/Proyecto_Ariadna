@@ -21,7 +21,7 @@ function assign(self){
 $('self').onclick=()=>assign(true)
 $('assignment').onsubmit=e=>{e.preventDefault();assign(false)}
 function clearGame(){
- library=null;seat=0;turns=[];places=[];myPlace=null;fights=[];templates=null;fightKey='';sheets={};health=[];signature='';bookKey='';page='mesa';edited.clear()
+ library=null;seat=0;turns=[];places=[];myPlace=null;fights=[];templates=null;fightKey='';gachas=[];gachaKey='';sheets={};health=[];signature='';bookKey='';page='mesa';edited.clear()
  $('tabs').hidden=$('book').hidden=document.querySelector('.hero').hidden=true
  $('book').replaceChildren();$('view').replaceChildren();$('role').textContent=$('presence').textContent=''
 }
@@ -45,7 +45,7 @@ function administration(s,body){
 }
 
 function act(){if($('action').value.trim())sync({kind:'act',action:$('action').value,last:turns.at(-1)?.seq||0})}
-function roll(){sync({kind:'roll',seq:turns.at(-1).seq})}
+async function roll(){const seq=turns.at(-1).seq;await sync({kind:'roll',seq});const t=turns.find(x=>x.seq===seq);if(t?.roll)animateRoll({sides:20,total:t.roll,title:'Tirada · '+t.skill,caption:t.roll>=10?'<p>Supera la dificultad 10</p>':'<p>No alcanza la dificultad 10</p>'})}
 function resolveTurn(seq,approve){
  sync({kind:'resolve',seq,final:approve?$('f'+seq).value:'El director te pide reformular la acción.',damage:approve?Number($('d'+seq).value):0})
 }
@@ -79,10 +79,11 @@ async function sync(body={kind:'state'}){
  const myDM=s.sheets[seat]?.director
  $('presence').textContent=director?assigned.filter(online).length+' de '+assigned.length+' jugadores en línea':'Tu director · '+nameOf(myDM)+(online(myDM)?' · En línea':roster.some(x=>x.seat===myDM)?' · Desconectado':' · Plaza libre')
  library=s.catalog||library
- templates=s.templates||null;fights=s.fights||[]
+ templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];receiveDice(s.dice||[]);diceTray()
  sheets=s.sheets
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
  $('fightTab').hidden=!director&&!fights.length
+ $('gachaTab').hidden=!director&&!gachas.length
  $('fightTab').textContent=director?'Peleas':'Pelea'+(fights.some(f=>f.status==='combat')?' ⚔':'')
  places=s.places||[];myPlace=s.place||null;drawHero()
  $('tabs').hidden=false

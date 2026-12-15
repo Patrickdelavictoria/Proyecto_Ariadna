@@ -6,10 +6,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore } from "./rules.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
+import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice } from "./gachas.js";
 import { MAX_IMAGE_BYTES, imageStore, allPlaces, findPlace, publicPlace, placeAdmin } from "./places.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = JSON.parse(fs.readFileSync(path.join(here, "catalog.json"), "utf8"));
+const gachasFile = path.join(here, "..", "lore", "gachas.json");
 
 let assets = {};
 let adminEmail = "";
@@ -94,7 +96,7 @@ function invitationPage() {
   const proof = randomKey();
   return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invitación · Ariadna</title>
  <style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#101110;color:#f4f1e8;font:16px/1.6 system-ui}main{width:min(90vw,540px);box-sizing:border-box;padding:clamp(22px,5vw,48px);border:1px solid #534b30;background:linear-gradient(135deg,#302c1a,#181915 65%);border-radius:16px}b{color:#f3cf64;letter-spacing:.23em}h1{line-height:1.15}button{font:inherit;font-weight:bold;background:#f3cf64;padding:12px 18px;border:0;border-radius:7px;cursor:pointer}a{color:#f3cf64}</style>
- <main><b>ARIADNA</b><h1>Invitación de jugador</h1><p>Al aceptar, la plaza quedará vinculada a tu cuenta de Discord. Solo solicitamos tu identidad. La invitación sirve una vez.</p>
+ <main><img src="/media/marca.webp" alt="" width="96" height="96" style="display:block;margin-bottom:12px"><b>ARIADNA</b><h1>Invitación de jugador</h1><p>Al aceptar, la plaza quedará vinculada a tu cuenta de Discord. Solo solicitamos tu identidad. La invitación sirve una vez.</p>
  <form method="post" action="/aceptar"><input type="hidden" name="key"><input type="hidden" name="proof" value="${proof}"><button disabled>Aceptar con Discord</button></form>
  <p>¿Ya aceptaste? <a href="/jugador">Volver a entrar</a></p></main>
  <script>const k=location.hash.slice(1);if(/^[A-Za-z0-9_-]{43}$/.test(k)){document.querySelector('input').value=k;document.querySelector('button').disabled=false}else document.querySelector('form').textContent='Abre el enlace completo de tu invitación.'</script></html>`, { headers: { ...headers, "Set-Cookie": cookie("inviteProof", proof, 1800), "Content-Type": "text/html;charset=utf-8" } });
@@ -116,9 +118,9 @@ function redirect(location, ...cookies) {
 }
 
 function entrance(enabled2, msg = "", status = 200) {
-  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ariadna · Acceso privado</title>
+  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ariadna · Acceso privado</title><link rel="icon" href="/media/favicon.png">
  <style>*{box-sizing:border-box}body{background:#101110;color:#f4f1e8;margin:0;font:16px/1.6 system-ui;display:grid;min-height:100dvh;place-items:center}main{padding:clamp(22px,6vw,60px);width:min(94%,630px);border:1px solid #534b30;background:linear-gradient(135deg,#302c1a,#181915 65%);border-radius:16px}b{letter-spacing:.25em;color:#f3cf64}h1{font-size:clamp(32px,6vw,48px);line-height:1.15;letter-spacing:-.04em}p{color:#d5d4ca}a{display:inline-block;background:#f3cf64;color:#161715;padding:13px 22px;font-weight:700;text-decoration:none;border-radius:7px;margin:10px 0}small{display:block;color:#c3b995;margin-top:16px;font-size:14px}</style>
- <main><b>ARIADNA</b><h1>Mesa privada</h1><p>Si recibiste un enlace de invitación, ábrelo para activar tu plaza. Después puedes volver aquí con la misma cuenta.</p>
+ <main><img src="/media/marca.webp" alt="" width="96" height="96" style="display:block;margin-bottom:12px"><b>ARIADNA</b><h1>Mesa privada</h1><p>Si recibiste un enlace de invitación, ábrelo para activar tu plaza. Después puedes volver aquí con la misma cuenta.</p>
  ${msg ? '<p role="alert">' + msg + "</p>" : ""}
  ${enabled2 ? '<a href="/jugador">Acceso de jugadores invitados</a><br><a href="/login">Administración y acceso por correo</a>' : "<p>Acceso en preparación. Falta conectar la aplicación de Discord.</p>"}
  <small>Ambos accesos usan Discord. Solo la segunda opción solicita el correo. La sesión dura 12 horas.</small></main></html>`, { status, headers: { ...headers, "Content-Type": "text/html;charset=utf-8" } });
@@ -312,6 +314,13 @@ async function updateSheet(sql, seat, b, email) {
     const before = s.place ? await findPlace(sql, s.place) : null;
     s.place = target?.id ?? null;
     message = "Traslado · " + (before ? "Nivel " + before.code + " " + before.name : "Sin nivel") + " → " + (target ? "Nivel " + target.code + " " + target.name : "Sin nivel");
+  } else if (!dm && (b.op === "gacha" || b.op === "reroll")) {
+    if (inFight) return fail("No se puede durante una pelea.", 409);
+    try {
+      message = (await rollGacha(sql, s, b, lore)).message;
+    } catch (error) {
+      return fail(error.message, error.status || 400);
+    }
   } else if (dm && b.op === "adopt") {
     const t = lore.characters.get(b.template);
     if (!t) return fail("Ese personaje no existe.", 404);
@@ -476,20 +485,38 @@ async function uploadImage(req, DB, email, origin) {
   return name ? json({ image: name }) : fail("Formato no admitido. Usa WebP, PNG o JPG.");
 }
 
+// Recursos públicos (logo, favicon, íconos y carteles de gachas): se ven también en la pantalla de acceso.
+const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|gachas\/[a-z0-9-]+\.webp)$/;
+function media(p) {
+  try {
+    const body = fs.readFileSync(path.join(here, "..", p));
+    return new Response(body, { headers: { "Content-Type": p.endsWith(".png") ? "image/png" : "image/webp", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
+  } catch {
+    return fail("No existe.", 404);
+  }
+}
+
 async function handle(req, env, ctx) {
   const { DB } = env;
   const url = new URL(req.url), path = url.pathname === "/" ? "/index.html" : url.pathname;
+  if (req.method === "GET" && mediaFile.test(path)) return media(path);
+  if (path === "/favicon.ico") return media("/media/favicon.png");
   const email = await authenticate(req, env);
   if (email instanceof Response) return email;
   if (Object.hasOwn(assets, path)) return new Response(assets[path].body, { headers: { ...headers, "Content-Type": assets[path].type } });
   if (/^\/nivel\/\d{1,9}$/.test(path)) return placeImage(DB, email, Number(path.slice(7)));
   if (path === "/api/imagen") return uploadImage(req, DB, email, url.origin);
   if (path.startsWith("/lore/")) return loreImage(path.slice(6));
+  if (/^\/banner\/up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(path)) {
+    const file = images.read(path.slice(8));
+    return file ? new Response(file.body, { headers: { ...headers, "Content-Type": file.type, "Cache-Control": "private, max-age=86400" } }) : fail("Imagen no disponible.", 404);
+  }
   if (path != "/api") return fail("Ruta desconocida", 404);
   if (req.method !== "POST" || req.headers.get("x-mesa") !== "1" || req.headers.get("origin") && req.headers.get("origin") !== url.origin) return fail("Solicitud inválida", 403);
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Datos inválidos");
   const admin = await owner(email), sql = (q, ...args) => DB.prepare(q).bind(...args);
+  await ensureGachas(DB, sql, gachasFile);
   if (["invite", "revoke"].includes(b.kind)) return admin ? invitationAdmin(DB, b, url.origin) : fail("Solo administración puede gestionar enlaces.", 403);
   const account = await access(sql, email, admin, b);
   if (account instanceof Response) return account;
@@ -502,6 +529,18 @@ async function handle(req, env, ctx) {
     if (!group.includes(b.player)) return fail("Ficha fuera de tu grupo.", 403);
     const error = await updateSheet(sql, seat, b, email);
     if (error) return error;
+  } else if (b.kind === "gacha") {
+    try {
+      await gachaAdmin(sql, { dm, b, lore, images });
+    } catch (error) {
+      return fail(error.message, error.status || 400);
+    }
+  } else if (b.kind === "dice") {
+    try {
+      await rollDice(sql, { seat, director: dm ? seat : routes[seat], b });
+    } catch (error) {
+      return fail(error.message, error.status || 400);
+    }
   } else if (b.kind === "fight") {
     const error = await fightAdmin(sql, { seat, dm, group, email, b, lore, readSheet, writeSheet });
     if (error) return error;
@@ -565,5 +604,7 @@ async function handle(req, env, ctx) {
   const library = dm ? (b.catalogVersion === version ? void 0 : dmCatalog(version)) : { races: catalog.races.filter((r) => sheets[seat].offer.includes(r.id) || sheets[seat].raza === r.name).map(({ id, name, bonus }) => ({ id, name, bonus })) };
   const templates = dm ? await templateList(sql) : void 0;
   const fights = await fightsFor(sql, { seat, dm, group, lore });
-  return json({ sheets, places, place, templates, fights, catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  const gachas = await listGachas(sql, { dm, lore });
+  const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
+  return json({ sheets, places, place, templates, fights, gachas, dice, catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }
