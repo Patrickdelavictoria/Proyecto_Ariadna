@@ -72,7 +72,7 @@ function nearBoxes(){
 }
 function lootTable(type){
  if(!type)return ''
- return '<p class="muted small">'+esc(type.description||'')+(type.once?' Una sola apertura.':' Se puede usar varias veces.')+'</p><table class="probs">'+type.summary.map(x=>'<tr><td><b>'+esc(x.premio)+'</b></td><td><b>'+x.pct+'%</b></td><td class="muted small">'+compactNumbers(x.numbers)+'</td></tr>').join('')+'</table>'
+ return '<p class="muted small">'+esc(type.description||'')+(type.once?' Una sola apertura.':' Se puede usar varias veces.')+'</p>'+(type.note?'<p class="muted small">'+esc(type.note)+'</p>':'')+'<table class="probs">'+type.summary.map(x=>'<tr><td><b>'+esc(x.premio)+'</b></td><td><b>'+x.pct+'%</b></td><td class="muted small">'+compactNumbers(x.numbers)+'</td></tr>').join('')+'</table>'
 }
 async function openBox(t){
  if(!t)return

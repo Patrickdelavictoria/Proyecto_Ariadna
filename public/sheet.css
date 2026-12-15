@@ -140,3 +140,6 @@ label.inline[hidden]{display:none!important}
 .rel{display:inline-block;margin:6px 0 6px 8px;padding:3px 10px;border-radius:99px;border:1px solid var(--c);color:var(--c);font-size:13px}
 .npc .gear .row input{width:min(240px,100%)}
 @media(max-width:560px){.npc{grid-template-columns:64px 1fr}.npcImg{width:64px;height:64px}}
+.npc .chip,.npc>div>.chip{display:inline-block;margin:4px 8px 4px 0;padding:2px 10px;border-radius:99px;background:#2b2418;border:1px solid #6a5a2f;color:#f3cf64;font-size:13px}
+.npcImg{cursor:zoom-in}
+#book .npc[hidden]{display:none!important}

@@ -733,7 +733,7 @@
    },
    {
     "n": 78,
-    "premio": "Consumible temático (Raro 2)"
+    "premio": "Vacío"
    },
    {
     "n": 79,
@@ -761,7 +761,7 @@
    },
    {
     "n": 85,
-    "premio": "Consumible temático (Raro 2)"
+    "premio": "Monedas de cobre (1d50)"
    },
    {
     "n": 86,
@@ -789,7 +789,7 @@
    },
    {
     "n": 92,
-    "premio": "Arma o armadura (Excepcional 3)"
+    "premio": "Vacío"
    },
    {
     "n": 93,
@@ -797,11 +797,11 @@
    },
    {
     "n": 94,
-    "premio": "Joyería (Excepcional 3)"
+    "premio": "Vacío"
    },
    {
     "n": 95,
-    "premio": "Consumible temático (Raro 2)"
+    "premio": "Vacío"
    },
    {
     "n": 96,
@@ -823,7 +823,8 @@
     "n": 100,
     "premio": "Mochila Dorada (Evolución)"
    }
-  ]
+  ],
+  "note": "Ajustada a los porcentajes del resumen del cartel (la lista del cartel no cuadraba). Números cambiados: 78, 85, 92, 94, 95. El resumen suma 102 %: Vacío baja de 40 % a 38 %."
  },
  {
   "key": "mochila-dorada",
@@ -1143,7 +1144,7 @@
    },
    {
     "n": 77,
-    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 78,
@@ -1151,7 +1152,7 @@
    },
    {
     "n": 79,
-    "premio": "Monedas de oro (1d10)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 80,
@@ -1163,7 +1164,7 @@
    },
    {
     "n": 82,
-    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 83,
@@ -1171,11 +1172,11 @@
    },
    {
     "n": 84,
-    "premio": "Monedas de oro (1d10)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 85,
-    "premio": "Libro de habilidad (Extraordinario 4)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 86,
@@ -1183,7 +1184,7 @@
    },
    {
     "n": 87,
-    "premio": "Monedas de plata (1d30)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 88,
@@ -1191,7 +1192,7 @@
    },
    {
     "n": 89,
-    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 90,
@@ -1199,7 +1200,7 @@
    },
    {
     "n": 91,
-    "premio": "Monedas de oro (1d10)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 92,
@@ -1207,11 +1208,11 @@
    },
    {
     "n": 93,
-    "premio": "Ítem, arma, armadura o joyería (Excepcional 3)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 94,
-    "premio": "Monedas de plata (1d30)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 95,
@@ -1231,13 +1232,14 @@
    },
    {
     "n": 99,
-    "premio": "Monedas de plata (1d30)"
+    "premio": "Monedas de cobre (1d500)"
    },
    {
     "n": 100,
     "premio": "Ítem consumible Superior (5)"
    }
-  ]
+  ],
+  "note": "Ajustada a los porcentajes del resumen del cartel (la lista del cartel no cuadraba). Números cambiados: 77, 79, 82, 84, 85, 87, 89, 91, 93, 94, 99."
  },
  {
   "key": "archivero",
@@ -1995,7 +1997,7 @@
    },
    {
     "n": 84,
-    "premio": "Monedas de cobre (1d10)"
+    "premio": "Vacío"
    },
    {
     "n": 85,
@@ -2039,7 +2041,7 @@
    },
    {
     "n": 95,
-    "premio": "Monedas de cobre (1d10)"
+    "premio": "Arma o armadura (Raro 2)"
    },
    {
     "n": 96,
@@ -2061,7 +2063,8 @@
     "n": 100,
     "premio": "Caja de Cobre de Oficina (Evolución)"
    }
-  ]
+  ],
+  "note": "Ajustada a los porcentajes del resumen del cartel (la lista del cartel no cuadraba). Números cambiados: 84, 95."
  },
  {
   "key": "caja-cobre",
@@ -2337,7 +2340,7 @@
    },
    {
     "n": 66,
-    "premio": "Consumible Raro (2)"
+    "premio": "Monedas de plata (1d30)"
    },
    {
     "n": 67,
@@ -2353,7 +2356,7 @@
    },
    {
     "n": 70,
-    "premio": "Consumible Raro (2)"
+    "premio": "Arma, armadura o joyería (Raro 2)"
    },
    {
     "n": 71,
@@ -2365,7 +2368,7 @@
    },
    {
     "n": 73,
-    "premio": "Consumible Raro (2)"
+    "premio": "Arma, armadura o joyería (Superior 5)"
    },
    {
     "n": 74,
@@ -2381,7 +2384,7 @@
    },
    {
     "n": 77,
-    "premio": "Consumible Raro (2)"
+    "premio": "Monedas de plata (1d30)"
    },
    {
     "n": 78,
@@ -2401,7 +2404,7 @@
    },
    {
     "n": 82,
-    "premio": "Consumible Raro (2)"
+    "premio": "Monedas de plata (1d30)"
    },
    {
     "n": 83,
@@ -2421,7 +2424,7 @@
    },
    {
     "n": 87,
-    "premio": "Consumible Raro (2)"
+    "premio": "Monedas de plata (1d30)"
    },
    {
     "n": 88,
@@ -2441,11 +2444,11 @@
    },
    {
     "n": 92,
-    "premio": "Consumible Raro (2)"
+    "premio": "Monedas de plata (1d30)"
    },
    {
     "n": 93,
-    "premio": "Arma, armadura o joyería (Excepcional 3)"
+    "premio": "Monedas de plata (1d30)"
    },
    {
     "n": 94,
@@ -2457,7 +2460,7 @@
    },
    {
     "n": 96,
-    "premio": "Consumible Raro (2)"
+    "premio": "Monedas de plata (1d30)"
    },
    {
     "n": 97,
@@ -2475,6 +2478,7 @@
     "n": 100,
     "premio": "Caja de Oficina de Plata (Evolución)"
    }
-  ]
+  ],
+  "note": "Ajustada a los porcentajes del resumen del cartel (la lista del cartel no cuadraba). Números cambiados: 66, 70, 73, 77, 82, 87, 92, 93, 96."
  }
 ]

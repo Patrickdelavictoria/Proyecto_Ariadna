@@ -9,12 +9,14 @@ import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice } from "./gachas.js";
 import { readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens } from "./maps.js";
 import { loadLoot, lootSummary, openContainer } from "./loot.js";
-import { listNpcs, npcAction, RELATIONS } from "./npcs.js";
+import { listNpcs, npcAction, ensureNpcs, npcImage, RELATIONS } from "./npcs.js";
 import { MAX_IMAGE_BYTES, imageStore, allPlaces, findPlace, publicPlace, placeAdmin } from "./places.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = JSON.parse(fs.readFileSync(path.join(here, "catalog.json"), "utf8"));
 const gachasFile = path.join(here, "..", "lore", "gachas.json");
+const npcsFile = path.join(here, "..", "lore", "npcs.json");
+const npcMedia = path.join(here, "..", "media", "npcs");
 
 let assets = {};
 let adminEmail = "";
@@ -512,6 +514,12 @@ async function handle(req, env, ctx) {
   if (/^\/nivel\/\d{1,9}$/.test(path)) return placeImage(DB, email, Number(path.slice(7)));
   if (path === "/api/imagen") return uploadImage(req, DB, email, url.origin);
   if (path.startsWith("/lore/")) return loreImage(path.slice(6));
+  if (/^\/npc\/\d{1,9}$/.test(path)) {
+    const seatRow = await DB.prepare("SELECT seat FROM seats WHERE email=?").bind(email).first();
+    const sql = (q, ...args) => DB.prepare(q).bind(...args);
+    const file = await npcImage(sql, { id: Number(path.slice(5)), seat: seatRow?.seat, dm: seatRow?.seat > 18 || await owner(email), images, mediaDir: npcMedia });
+    return file ? new Response(file.body, { headers: { ...headers, "Content-Type": file.type, "Cache-Control": "private, max-age=86400" } }) : fail("Imagen no disponible.", 404);
+  }
   if (/^\/banner\/up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(path)) {
     const file = images.read(path.slice(8));
     return file ? new Response(file.body, { headers: { ...headers, "Content-Type": file.type, "Cache-Control": "private, max-age=86400" } }) : fail("Imagen no disponible.", 404);
@@ -522,6 +530,7 @@ async function handle(req, env, ctx) {
   if (!b || typeof b !== "object") return fail("Datos inválidos");
   const admin = await owner(email), sql = (q, ...args) => DB.prepare(q).bind(...args);
   await ensureGachas(DB, sql, gachasFile);
+  await ensureNpcs(DB, sql, npcsFile);
   if (["invite", "revoke"].includes(b.kind)) return admin ? invitationAdmin(DB, b, url.origin) : fail("Solo administración puede gestionar enlaces.", 403);
   const account = await access(sql, email, admin, b);
   if (account instanceof Response) return account;

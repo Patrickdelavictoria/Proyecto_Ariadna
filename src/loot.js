@@ -24,7 +24,7 @@ export function loadLoot(file) {
 }
 
 // Lo que se envía a la página: datos del contenedor y probabilidades (sin la tabla interna de efectos).
-export const lootSummary = (types) => [...types.values()].map(({ key, name, apparition, description, cost, once, summary }) => ({ key, name, apparition, description, cost, once, summary }));
+export const lootSummary = (types) => [...types.values()].map(({ key, name, apparition, description, cost, once, summary, note }) => ({ key, name, apparition, description, cost, once, summary, note: note || "" }));
 
 // Interpreta el texto del cartel como un efecto de juego.
 export function effectOf(label, list = []) {

@@ -93,16 +93,12 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     await call(admin, { kind: "map", place: 2, op: "fog", cells: [6 * 24 + 4, 6 * 24 + 5, 6 * 24 + 6, 7 * 24 + 4, 7 * 24 + 5], reveal: true });
     await call(admin, { kind: "sheet", player: 3, rev: (await call(admin, { kind: "state" })).sheets[3].rev, op: "money", amount: 50 });
 
-    // NPCs de ejemplo (no canónicos): Mira conoce a la mesera; Vincere conoce a los dos.
-    for (const npc of [
-      { name: "Ramona", title: "Mesera de la Cafetería Infinita", description: "Sirve malteadas que nunca se terminan. Sabe más de lo que dice sobre los visitantes que no volvieron.", secret: "Es un mimic paciente: espera a quien deja propina.", place: 3 },
-      { name: "El Archivista", title: "Cronista del Campamento A", description: "Anota cada llegada al Nivel 0 en libretas húmedas. Cambia información por baterías.", secret: "Tiene el mapa del Nivel 4 completo.", place: 1 }
-    ]) await call(admin, { kind: "npc", op: "create", ...npc });
+    // Relaciones de ejemplo con NPCs del grupo: Mira conoce a Alice; Vincere a Brando y a Lycoris.
     const known = (await call(admin, { kind: "state" })).npcs;
-    const ramona = known.find((n) => n.name === "Ramona"), archivista = known.find((n) => n.name === "El Archivista");
-    await call(admin, { kind: "npc", op: "link", npc: ramona.id, player: 3, relation: "Amistoso", note: "Te regaló una malteada." });
-    await call(admin, { kind: "npc", op: "link", npc: ramona.id, player: 1, relation: "Desconfiado", note: "No le gustó tu pregunta sobre la cocina." });
-    await call(admin, { kind: "npc", op: "link", npc: archivista.id, player: 1, relation: "Aliado", note: "Le llevas baterías a cambio de rumores." });
+    const npc = (name) => known.find((n) => n.name === name).id;
+    await call(admin, { kind: "npc", op: "link", npc: npc("Alice"), player: 3, relation: "Amistoso", note: "Compartieron galletas en el Lobby. (Ejemplo de la demo)" });
+    await call(admin, { kind: "npc", op: "link", npc: npc("Brando"), player: 1, relation: "Aliado", note: "Acude cuando abres su caja de galletas. (Ejemplo de la demo)" });
+    await call(admin, { kind: "npc", op: "link", npc: npc("Lycoris"), player: 1, relation: "Desconfiado", note: "(Ejemplo de la demo)" });
 
     // Vales de gacha y un Dado de la Segunda Jugada para Vincere y Mira.
     state = await call(admin, { kind: "state" });

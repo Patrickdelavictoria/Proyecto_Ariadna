@@ -36,16 +36,20 @@ async function setup(lootFile) {
     const s = await api(dm, { kind: "state" });
     return api(dm, { kind: "sheet", player: seat, rev: s.data.sheets[seat].rev, op: "move", place });
   };
-  return { api, dm, p1, p2, p7, move, uploadsDir };
+  return { api, dm, p1, p2, p7, move, uploadsDir, app };
 }
 
 test("NPCs: cada jugador solo ve los que conoce, con su relación y sin las notas secretas", async () => {
-  const { api, dm, p1, p2, uploadsDir } = await setup();
+  const { api, dm, p1, p2, uploadsDir, app } = await setup();
   let r = await api(p1, { kind: "npc", op: "create", name: "Intruso" });
   assert.equal(r.status, 403);
   r = await api(dm, { kind: "npc", op: "create", name: "Gwen", title: "Encargada del Campamento A", description: "Lleva el registro de los recién llegados.", secret: "Sabe dónde está la salida." });
   assert.equal(r.status, 200, r.data.error);
-  const gwen = r.data.npcs[0];
+  const gwen = r.data.npcs.find((n) => n.name === "Gwen");
+  assert.equal(r.data.npcs.length, 21, "20 NPCs iniciales + el nuevo");
+  const alice = r.data.npcs.find((n) => n.name === "Alice");
+  assert.equal(alice.raza, "Mamútida");
+  assert.match(alice.img, /^\/npc\/\d+\?v=/);
   assert.equal(gwen.secret, "Sabe dónde está la salida.");
   assert.equal((await api(p1, { kind: "state" })).data.npcs.length, 0, "sin conocerla no aparece");
 
@@ -53,6 +57,17 @@ test("NPCs: cada jugador solo ve los que conoce, con su relación y sin las nota
   assert.equal(r.status, 200, r.data.error);
   assert.equal((await api(dm, { kind: "npc", op: "link", npc: gwen.id, player: 7, relation: "Neutral" })).status, 403, "jugador de otro grupo");
   assert.equal((await api(dm, { kind: "npc", op: "link", npc: gwen.id, player: 2, relation: "Enamorado" })).status, 400, "relación inválida");
+
+  // La imagen de un NPC solo la ven dirección y quien lo conoce.
+  const image = (cookie, url) => app.fetch(new Request(origin + url, { headers: { Cookie: cookie } }));
+  assert.equal((await image(dm, alice.img)).status, 200);
+  assert.equal((await image(p1, alice.img)).status, 404, "no conoce a Alice");
+  await api(dm, { kind: "npc", op: "link", npc: alice.id, player: 1, relation: "Neutral" });
+  const pic = await image(p1, alice.img);
+  assert.equal(pic.status, 200);
+  assert.equal(pic.headers.get("content-type"), "image/webp");
+  await api(dm, { kind: "npc", op: "unlink", npc: alice.id, player: 1 });
+  assert.equal((await image(p1, alice.img)).status, 404, "al olvidarla deja de verla");
 
   const seen = (await api(p1, { kind: "state" })).data.npcs;
   assert.equal(seen.length, 1);
@@ -71,7 +86,7 @@ test("NPCs: cada jugador solo ve los que conoce, con su relación y sin las nota
   await api(dm, { kind: "npc", op: "unlink", npc: gwen.id, player: 1 });
   assert.equal((await api(p1, { kind: "state" })).data.npcs.length, 0);
   r = await api(dm, { kind: "npc", op: "delete", id: gwen.id });
-  assert.equal(r.data.npcs.length, 0);
+  assert.equal(r.data.npcs.length, 20);
   fs.rmSync(uploadsDir, { recursive: true, force: true });
 });
 
@@ -168,4 +183,24 @@ test("mimic y explosión", async () => {
   assert.ok(r.data.fights[0].fighters.some((x) => x.side === "B"));
   fs.rmSync(uploadsDir, { recursive: true, force: true });
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("las ruletas que no cuadraban siguen los porcentajes de su resumen", async () => {
+  const { loadLoot } = await import("../src/loot.js");
+  const types = loadLoot(path.join(root, "lore/loot.json"));
+  const pct = (key, premio) => types.get(key).summary.find((x) => x.premio === premio)?.pct;
+  assert.equal(pct("mochila-dorada", "Monedas de cobre (1d500)"), 48);
+  assert.equal(pct("caja-cobre", "Monedas de plata (1d30)"), 50);
+  assert.equal(pct("caja-cobre", "Consumible Raro (2)"), 13);
+  assert.equal(pct("caja-carton", "Monedas de cobre (1d10)"), 9);
+  assert.equal(pct("bolsa-olvidada", "Consumible temático (Raro 2)"), 10);
+  assert.equal(pct("bolsa-olvidada", "Vacío"), 38, "el resumen sumaba 102 %");
+  for (const t of types.values()) {
+    assert.equal(t.entries.length, 100);
+    assert.equal(t.entries[0].effect.type === "mimic" || t.key === "archivero" || t.key === "maquina-expendedora", true, t.key + ": el 1 sigue siendo el mimic");
+  }
+  const especial = JSON.parse(fs.readFileSync(path.join(root, "lore/gachas.json"), "utf8"))[0];
+  const count = (p) => especial.entries.filter((e) => e.premio === p).length;
+  assert.equal(count("Caramelo de Punto Libre"), 20);
+  assert.equal(count("Caramelo de Agilidad"), 10);
 });

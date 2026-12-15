@@ -435,7 +435,7 @@
    },
    {
     "n": 86,
-    "premio": "Caramelo de Agilidad",
+    "premio": "Caramelo de Punto Libre",
     "cant": "1"
    },
    {
@@ -465,7 +465,7 @@
    },
    {
     "n": 92,
-    "premio": "Caramelo de Inteligencia",
+    "premio": "Caramelo de Punto Libre",
     "cant": "1"
    },
    {
@@ -475,17 +475,17 @@
    },
    {
     "n": 94,
-    "premio": "Caramelo de Agilidad",
+    "premio": "Caramelo de Punto Libre",
     "cant": "1"
    },
    {
     "n": 95,
-    "premio": "Caramelo de Destreza",
+    "premio": "Caramelo de Punto Libre",
     "cant": "1"
    },
    {
     "n": 96,
-    "premio": "Caramelo de Constitución",
+    "premio": "Caramelo de Punto Libre",
     "cant": "1"
    },
    {
@@ -505,7 +505,7 @@
    },
    {
     "n": 100,
-    "premio": "Caramelo de Carisma",
+    "premio": "Caramelo de Punto Libre",
     "cant": "1"
    }
   ]

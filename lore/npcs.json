@@ -1,0 +1,162 @@
+[
+ {
+  "key": "alice",
+  "name": "Alice",
+  "raza": "Mamútida",
+  "place": null,
+  "description": "Cabello cobrizo larguísimo con trenzas, colmillos de mamut y moños negros. Viste de azul con delantal blanco, medias a rayas y botas con piel. Pasa del enojo a la risa en un segundo y duerme abrazada a un peluche de elefante.",
+  "img": "seed:alice.webp"
+ },
+ {
+  "key": "astrid",
+  "name": "Astrid",
+  "raza": "",
+  "place": null,
+  "description": "Coletas rubias larguísimas y alas de mariposa violetas que brillan. Viste de negro y morado, estilo gótico; la siguen mariposas de luz y hojas de papel con mariposas dibujadas.",
+  "img": "seed:astrid.webp"
+ },
+ {
+  "key": "jojaro",
+  "name": "Jojaro",
+  "raza": "Ángel Caído",
+  "place": null,
+  "description": "Alas de plumas violeta oscuro y un halo de luz sobre la cabeza. Abrigo largo con cadenas, cruces y hebillas; señala con seguridad, como quien da una orden.",
+  "img": "seed:jojaro.webp"
+ },
+ {
+  "key": "brando",
+  "name": "Brando",
+  "raza": "Tiburón",
+  "place": null,
+  "description": "Tiburón de pose imponente con gorra, abrigo largo morado y cadena dorada al cuello. Garras afiladas y una sonrisa llena de dientes.",
+  "img": "seed:brando.webp"
+ },
+ {
+  "key": "aphrodi",
+  "name": "Aphrodi",
+  "raza": "Neko",
+  "place": null,
+  "description": "Orejas y cola de gato rubias, sonrisa amplia y vendas en las piernas. Lleva mochila, reloj de bolsillo y un círculo mágico dorado a la espalda.",
+  "img": "seed:aphrodi.webp"
+ },
+ {
+  "key": "edwin",
+  "name": "Edwin",
+  "raza": "",
+  "place": null,
+  "description": "Barba pelirroja trenzada, gafas de aviador y pañuelo en la cabeza. Abrigo rojo con bordados dorados, cinturones llenos de bolsas y un engranaje colgando. Ríe a carcajadas.",
+  "img": "seed:edwin.webp"
+ },
+ {
+  "key": "kairo",
+  "name": "Kairo",
+  "raza": "",
+  "place": null,
+  "description": "Cabello oscuro despeinado y ropa holgada en blanco y negro llena de pingüinos: broches, llaveros y hasta pingüinos que asoman del suelo. Tiene un aire tranquilo y helado.",
+  "img": "seed:kairo.webp"
+ },
+ {
+  "key": "lycoris",
+  "name": "Lycoris",
+  "raza": "Demonio",
+  "place": null,
+  "description": "Cabello blanco larguísimo, cuernos curvos, alas de murciélago y cola terminada en corazón. Uniforme negro con corbata roja; la rodean cadenas y murciélagos.",
+  "img": "seed:lycoris.webp"
+ },
+ {
+  "key": "noire",
+  "name": "Noire",
+  "raza": "Phantasma",
+  "place": null,
+  "description": "Flota de lado, con coletas negras, ojos rojos y moños rojos. Botas de plataforma con cadenas y pequeños fantasmas alrededor; tiende la mano con una sonrisa traviesa.",
+  "img": "seed:noire.webp"
+ },
+ {
+  "key": "kanaria",
+  "name": "Kanaria",
+  "raza": "Arashigarasu",
+  "place": null,
+  "description": "Alas negras de cuervo con brillo violeta, ojos dorados y aretes largos. Túnica oscura con bordados dorados; extiende la mano como invitando a seguirla.",
+  "img": "seed:kanaria.webp"
+ },
+ {
+  "key": "lucerian",
+  "name": "Lucerian",
+  "raza": "Datenshi",
+  "place": null,
+  "description": "Halo de luz, guantes negros y chaleco formal bajo una capa de plumas. A su espalda se abren alas hechas de ojos y llamas violetas.",
+  "img": "seed:lucerian.webp"
+ },
+ {
+  "key": "raegar",
+  "name": "Raegar",
+  "raza": "",
+  "place": null,
+  "description": "Tigre rockero de melena blanca y lentes redondos. Toca una guitarra morada con su emblema, rodeado de amplificadores, cadenas y un vaso de whisky.",
+  "img": "seed:raegar.webp"
+ },
+ {
+  "key": "ciel",
+  "name": "Ciel",
+  "raza": "",
+  "place": null,
+  "description": "Cabello azul claro muy largo y una espada larga en la mano. Vestido azul marino con volantes y cristales colgantes; aparece en un jardín nocturno con fuentes y estandartes de espadas cruzadas.",
+  "img": "seed:ciel.webp"
+ },
+ {
+  "key": "orion",
+  "name": "Orion",
+  "raza": "",
+  "place": null,
+  "description": "Sombrero, cabello verde y sonrisa confiada. Abrigo negro con escamas verdes brillantes; a su espalda se forma un cocodrilo de energía verde entre cadenas.",
+  "img": "seed:orion.webp"
+ },
+ {
+  "key": "sebastian",
+  "name": "Sebastián",
+  "raza": "",
+  "place": null,
+  "description": "Hombre mayor de cabello gris, lentes y un implante mecánico en la sien. Gabardina blanca y morada; hace flotar engranajes y pantallas de luz sobre la mano.",
+  "img": "seed:sebastian.webp"
+ },
+ {
+  "key": "ulfar",
+  "name": "Ulfar",
+  "raza": "",
+  "place": null,
+  "description": "Orejas y cola de lobo blancas, abrigo con piel y una espada de hielo. Tras él aúlla un lobo espectral entre copos de nieve, en un palacio helado con estandartes de lobo.",
+  "img": "seed:ulfar.webp"
+ },
+ {
+  "key": "hoshika",
+  "name": "Hoshika",
+  "raza": "",
+  "place": null,
+  "description": "Orejas y cola de gato, cabello lila larguísimo y un halo dorado. Chamarra blanca con estrellas; la rodean anillos de luz en un jardín de flores y fuentes.",
+  "img": "seed:hoshika.webp"
+ },
+ {
+  "key": "thorgar",
+  "name": "Thorgar",
+  "raza": "",
+  "place": null,
+  "description": "Gato enano de barba roja trenzada, armadura de cuero con pieles y un martillo enorme con un ojo en la cabeza. Capa roja y estandartes con su emblema felino.",
+  "img": "seed:thorgar.webp"
+ },
+ {
+  "key": "akari",
+  "name": "Akari",
+  "raza": "",
+  "place": null,
+  "description": "Trenzas rubias con moños negros, cárdigan claro y falda plisada. La rodea un círculo de estrellas doradas en un jardín nocturno.",
+  "img": "seed:akari.webp"
+ },
+ {
+  "key": "kaien-arashi",
+  "name": "Kaien Arashi",
+  "raza": "",
+  "place": 6,
+  "description": "Cabello blanco, piel morena y pañuelo amarillo. Baila entre remolinos de fuego y agua, con peces koi en su estandarte; al fondo, la isla del faro bajo la luna llena.",
+  "img": "seed:kaien-arashi.webp"
+ }
+]
