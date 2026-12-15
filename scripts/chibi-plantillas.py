@@ -36,14 +36,19 @@ os.makedirs(OUT, exist_ok=True)
 def cell_label(row, col):
     """Qué va en cada cuadro de la hoja."""
     names = {v: k for k, v in KIT["dirs"].items()}
+    found = []
     for name, a in KIT["anims"].items():
-        if a.get("dir"):
-            if row in names and a["col"] <= col < a["col"] + a["frames"]:
-                extra = " (espejo: déjala vacía)" if names[row] == "izquierda" and KIT.get("izquierda") == "espejo" else ""
-                return f"{name} {col - a['col'] + 1}", names[row] + extra
-        elif a["row"] == row and a["col"] <= col < a["col"] + a["frames"]:
-            return f"{name} {col - a['col'] + 1}", "mirando →"
-    return "", ""
+        rows = list(KIT["dirs"].values()) if a.get("dir") else [a["row"]]
+        seq = a.get("seq", [0])
+        if row in rows and col in seq:
+            pos = [i + 1 for i, c in enumerate(seq) if c == col]
+            found.append(f"{name} {pos[0]}" if len(set(seq)) > 1 else name)
+    if not found:
+        return "", ""
+    sub = names.get(row, "pelea, mirando →" + (" (opcional)" if row >= 4 else ""))
+    if row in names and names[row] == "izquierda" and KIT.get("izquierda") == "espejo":
+        sub += " (espejo: vacía)"
+    return " / ".join(found), sub
 
 
 def reference():
@@ -114,12 +119,13 @@ d.text((x0, y), "Hoja de chibi · pixel art", font=f(34, True), fill="#f3cf64");
 for line in [f"Hoja: {W} × {H} px = {COLS} × {ROWS} cuadros de {FW} × {FH}.",
              f"Pies sobre la línea roja (y = {FOOT[1]} de cada cuadro),",
              f"centrados en la marca blanca (x = {FOOT[0]}).",
-             "Filas 1–4: quieto (2) y caminar (4) por dirección.",
-             "La fila «izquierda» va vacía: el juego voltea «derecha».",
-             "Filas 5–7: animaciones de pelea, mirando a la derecha.",
+             "Filas 1–4 (obligatorias), como RPG Maker:",
+             "abajo, izquierda, derecha, arriba.",
+             "Columnas: paso, de pie, paso (caminar = 1-2-3-2).",
+             "Filas 5–8 (opcionales): pelea, mirando a la derecha.",
+             "Si no las dibujas, el juego mueve el cuadro de pie.",
              "Sin antialias: lápiz de píxel, borrador duro.",
-             "Usa solo los colores clave (paleta-clave.png) en",
-             "todo lo que el jugador puede recolorear."]:
+             "Lo recoloreable, solo con los colores clave."]:
     d.text((x0, y), line, font=f(20), fill="#eee"); y += 30
 y += 20
 d.text((x0, y), "Capas (de atrás hacia adelante):", font=f(24, True), fill="#f3cf64"); y += 38

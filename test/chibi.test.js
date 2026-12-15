@@ -44,16 +44,20 @@ test("chibi: el jugador arma su chibi y el equipo cambia su aspecto", async () =
   const kit = await kitRes.json();
   assert.ok(kit.pieces.length >= 10 && kit.layers.length >= 20);
   assert.deepEqual(kit.frame, [48, 48]);
-  assert.equal(kit.anims.caminar.frames, 4);
+  assert.deepEqual(kit.anims.caminar.seq, [0, 1, 2, 1]);
+  assert.equal(kit.izquierda, "dibujada");
   assert.match(kit.pieces[0].layers[0].url, /^\/media\/chibi\//);
   assert.equal((await req("", "/media/chibi/pelo-corto/pelo.png")).status, 200);
 
   let s = await sheet(p1);
   assert.equal(s.look, null);
   // Falta una ranura obligatoria.
-  assert.match((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cuerpo: "cuerpo-humano" } } })).data.error, /cara/i);
+  assert.match((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cara: "cara-basica" } } })).data.error, /cuerpo/i);
   // Pieza en la ranura equivocada.
   assert.equal((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cuerpo: "cuerpo-humano", cara: "pelo-corto" } } })).status, 400);
+  // Un sprite completo puede ser solo el cuerpo (sin cara ni ropa aparte).
+  assert.equal((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cuerpo: "cuerpo-humano" } } })).status, 200);
+  s = await sheet(p1);
   const ok = await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { ...kit.default.parts, cola: "cola-neko" }, colors: { pelo: "rojo", piel: "nope" } } });
   assert.equal(ok.status, 200, JSON.stringify(ok.data));
   s = ok.data.sheets[1];
@@ -67,8 +71,14 @@ test("chibi: el jugador arma su chibi y el equipo cambia su aspecto", async () =
   const boots = s.inv.find((i) => i.id === "botas_excalibur");
   const eq = await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "equip", uid: boots.uid });
   assert.equal(eq.data.sheets[1].look.parts.calzado, "botas-excalibur");
-  // Volver al retrato.
+  // Vista del personaje: solo la pone el DM.
   s = eq.data.sheets[1];
+  assert.equal((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "vista", img: "up-" + "a".repeat(24) + ".png" })).status, 403);
+  const v = await api(dm, { kind: "sheet", player: 1, rev: s.rev, op: "vista", img: "up-" + "a".repeat(24) + ".png" });
+  assert.equal(v.data.sheets[1].vista, "up-" + "a".repeat(24) + ".png");
+  assert.equal((await api(dm, { kind: "sheet", player: 1, rev: v.data.sheets[1].rev, op: "vista", img: "../x.png" })).status, 400);
+  // Volver al retrato.
+  s = v.data.sheets[1];
   assert.equal((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: null })).data.sheets[1].look, null);
 });
 

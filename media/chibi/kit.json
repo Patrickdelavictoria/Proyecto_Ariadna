@@ -6,77 +6,102 @@
   48,
   48
  ],
- "cols": 6,
- "rows": 7,
+ "cols": 3,
+ "rows": 8,
  "foot": [
   24,
   45
  ],
  "dirs": {
   "abajo": 0,
-  "arriba": 1,
+  "izquierda": 1,
   "derecha": 2,
-  "izquierda": 3
+  "arriba": 3
  },
- "izquierda": "espejo",
+ "izquierda": "dibujada",
  "anims": {
   "quieto": {
    "dir": true,
-   "col": 0,
-   "frames": 2,
-   "fps": 2,
+   "seq": [
+    1
+   ],
+   "fps": 1,
    "loop": true,
-   "label": "Quieto (respira)"
+   "label": "Quieto"
   },
   "caminar": {
    "dir": true,
-   "col": 2,
-   "frames": 4,
-   "fps": 8,
+   "seq": [
+    0,
+    1,
+    2,
+    1
+   ],
+   "fps": 6,
    "loop": true,
    "label": "Caminar"
   },
   "ataque": {
    "row": 4,
-   "col": 0,
-   "frames": 4,
-   "fps": 10,
-   "label": "Ataque (mirando a la derecha)"
-  },
-  "golpe": {
-   "row": 4,
-   "col": 4,
-   "frames": 2,
+   "seq": [
+    0,
+    1,
+    2
+   ],
    "fps": 8,
-   "label": "Recibe un golpe"
+   "optional": true,
+   "label": "Ataque"
   },
   "magia": {
    "row": 5,
-   "col": 0,
-   "frames": 4,
-   "fps": 8,
-   "label": "Magia o habilidad"
+   "seq": [
+    0,
+    1,
+    2
+   ],
+   "fps": 6,
+   "optional": true,
+   "label": "Magia"
+  },
+  "golpe": {
+   "row": 6,
+   "seq": [
+    0
+   ],
+   "fps": 6,
+   "optional": true,
+   "label": "Recibe golpe"
   },
   "esquiva": {
-   "row": 5,
-   "col": 4,
-   "frames": 2,
-   "fps": 8,
+   "row": 6,
+   "seq": [
+    1
+   ],
+   "fps": 6,
+   "optional": true,
    "label": "Esquiva"
   },
   "caer": {
    "row": 6,
-   "col": 0,
-   "frames": 3,
-   "fps": 6,
-   "label": "Cae derrotado (el último cuadro se queda)"
+   "seq": [
+    0,
+    2
+   ],
+   "fps": 4,
+   "optional": true,
+   "label": "Cae (el último cuadro se queda)"
   },
   "victoria": {
-   "row": 6,
-   "col": 3,
-   "frames": 3,
+   "row": 7,
+   "seq": [
+    0,
+    1,
+    2,
+    1
+   ],
    "fps": 6,
    "loop": true,
+   "optional": true,
    "label": "Victoria"
   }
  },
@@ -174,7 +199,7 @@
   {
    "key": "cara",
    "label": "Ojos y cara",
-   "required": true,
+   "required": false,
    "layers": [
     "cara"
    ]

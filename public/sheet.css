@@ -181,3 +181,7 @@ canvas.chibiPrev,img.layerThumb,img.strip{image-rendering:pixelated}
 .swatches{display:flex;gap:6px;flex-wrap:wrap}
 .swatch{width:34px;height:22px;padding:0;border-radius:6px;border:2px solid #0000;min-height:0}
 .swatch.chosen{border-color:#f3cf64;box-shadow:0 0 0 2px #f3cf6455}
+/* Vista del personaje (pixel art de cuerpo completo) */
+.chibiShow{display:flex;align-items:flex-end;justify-content:center;gap:18px;flex-wrap:wrap}
+img.vista{image-rendering:pixelated;max-height:420px;max-width:100%;object-fit:contain}
+.chibiCard .row .row{gap:8px;flex-wrap:wrap}

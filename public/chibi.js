@@ -43,34 +43,53 @@ function recolored(url,colors){
 }
 
 // ---------- qué cuadro toca ----------
+// Cada animación es una fila (o una por dirección) y una secuencia de columnas.
 function chibiFrame(anim,dir,k,t){
  const kit=chibiKit,A=kit.anims
- let name=anim==='caido'?'caer':anim,a=A[name]||A.quieto,flip=false
- if(!A[name])name='quieto'
- let row=a.row
+ const name=anim==='caido'?'caer':A[anim]?anim:'quieto',a=A[name],seq=a.seq||[0]
+ let row=a.row,flip=false
  if(a.dir){
   let d=dir||'abajo'
   if(d==='izquierda'&&kit.izquierda==='espejo'){d='derecha';flip=true}
   row=kit.dirs[d]??0
  }
- const i=anim==='caido'?a.frames-1:a.loop||a.dir?Math.floor(t/1000*a.fps)%a.frames:Math.min(a.frames-1,Math.floor(k*a.frames))
- return{row,col:a.col+i,flip}
+ const i=anim==='caido'?seq.length-1:a.loop?Math.floor(t/1000*a.fps)%seq.length:Math.min(seq.length-1,Math.floor(k*seq.length))
+ return{row,col:seq[i],flip,optional:!!a.optional}
+}
+// Movimiento por código cuando la hoja no trae las filas de pelea: el cuadro «de pie» mirando
+// al frente de la pelea, con desplazamientos de píxeles enteros (y una caída de 90°, que es exacta).
+function fallbackMove(anim,k,t,sc){
+ const q=Math.sin(Math.PI*Math.min(1,k)),px=v=>Math.round(v)*sc
+ if(anim==='ataque')return{dx:px(6*q)}
+ if(anim==='magia')return{dy:px(-4*q),flash:q>.5}
+ if(anim==='golpe')return{dx:px(k<.5?-3:-1),flash:k<.35}
+ if(anim==='esquiva')return{dx:px(-6*q),dy:px(-5*q)}
+ if(anim==='caer'||anim==='caido')return{fall:anim==='caido'?1:Math.min(1,k*1.4)}
+ if(anim==='victoria')return{dy:px(-3*Math.abs(Math.sin(t/220)))}
+ return{}
 }
 
 // Dibuja un chibi con los pies en (x, y). h = altura aproximada en pantalla: se usa el múltiplo entero
 // más cercano del cuadro para que los píxeles se vean nítidos.
 function drawChibi(ctx,look,x,y,h,{anim='quieto',dir='abajo',k=0,t=performance.now(),flip=false,alpha=1,gray=false,scale=0}={}){
  const kit=chibiKit;if(!kit||!look)return false
- const [FW,FH]=kit.frame,sc=scale||Math.max(1,Math.round(h/FH)),fr=chibiFrame(anim,dir,k,t),parts=look.parts||{}
+ const [FW,FH]=kit.frame,sc=scale||Math.max(1,Math.round(h/FH)),parts=look.parts||{}
+ let fr=chibiFrame(anim,dir,k,t),move={}
  const draws=[]
- for(const id of Object.values(parts)){const p=look.pieces?.[id]||kit.pieceMap[id];if(!p)continue;for(const l of p.layers)if(l.url)draws.push([kit.order[l.layer]??99,l])}
+ for(const id of Object.values(parts)){const p=look.pieces?.[id]||kit.pieceMap[id];if(!p)continue;for(const l of p.layers)if(l.url)draws.push([kit.order[l.layer]??99,l,p.slot])}
  draws.sort((a,b)=>a[0]-b[0])
+ if(fr.optional){
+  // ¿La hoja del cuerpo trae esa fila? Si no, se usa el cuadro de pie mirando a la derecha y se mueve por código.
+  const body=draws.find(d=>d[2]==='cuerpo'),img=body&&loadImg(body[1].url)
+  if(img&&img.naturalHeight<(fr.row+1)*FH){const side=chibiFrame('quieto',dir==='izquierda'?'izquierda':'derecha',0,t);move=fallbackMove(anim,k,t,sc);fr=side}
+ }
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha
- ctx.translate(Math.round(x),Math.round(y));if(flip!==fr.flip)ctx.scale(-1,1)
- const flash=anim==='golpe'&&k<.35
+ ctx.translate(Math.round(x)+(move.dx||0)*(flip!==fr.flip?-1:1),Math.round(y)+(move.dy||0));if(flip!==fr.flip)ctx.scale(-1,1)
+ if(move.fall)ctx.rotate(-Math.PI/2*move.fall)
+ const flash=move.flash||(anim==='golpe'&&k<.35&&!move.dx)
  if(gray||flash)ctx.filter=gray?'grayscale(1) brightness(.6)':'brightness(2.2)'
  const dx=-kit.foot[0]*sc,dy=-(kit.foot[1]+1)*sc
- for(const [,l] of draws){const img=recolored(l.url,look.colors);if(img)ctx.drawImage(img,fr.col*FW,fr.row*FH,FW,FH,dx,dy,FW*sc,FH*sc)}
+ for(const [,l] of draws){const img=recolored(l.url,look.colors);if(img&&(img.naturalHeight||img.height)>=(fr.row+1)*FH)ctx.drawImage(img,fr.col*FW,fr.row*FH,FW,FH,dx,dy,FW*sc,FH*sc)}
  ctx.restore();return true
 }
 
@@ -100,7 +119,7 @@ function chibiView(canvas,getLook,opts={}){const v={canvas,getLook,opts};chibiVi
   const o=v.opts
   if(o.draw){x.setTransform(dpr,0,0,dpr,0,0);o.draw(x,w,h,now);continue}
   const look=v.getLook();if(!look)continue
-  const anim=o.anim||'quieto',a=chibiKit.anims[anim],period=a&&!a.loop&&!a.dir?Math.max(900,a.frames/a.fps*1000+500):0,k=period?Math.min(1,(now%period)/(period-500)):0
+  const anim=o.anim||'quieto',a=chibiKit.anims[anim],period=a&&!a.loop?Math.max(900,(a.seq||[0]).length/a.fps*1000+500):0,k=period?Math.min(1,(now%period)/(period-500)):0
   const [FW,FH]=chibiKit.frame,sc=Math.max(1,Math.floor(Math.min(c.width/FW,c.height/FH)))
   const fy=Math.round(c.height/2+(chibiKit.foot[1]+1-FH/2)*sc)
   groundRing(x,c.width/2,fy,sc*9,'#f3cf6466')
@@ -126,18 +145,27 @@ function armRender(){
  const colors=Object.entries(k.palettes).map(([ch,pal])=>`<div class="palrow"><span>${esc(pal.label)}</span><div class="swatches">${pal.presets.map(p=>`<button title="${ea(p.name)}" aria-label="${ea(pal.label+': '+p.name)}" class="swatch${(armDraft.colors[ch]||k.default.colors[ch])===p.id?' chosen':''}" onclick="armDraft.colors['${ch}']='${p.id}';armRender()" style="background:linear-gradient(90deg,${p.colors.map((c,i,a)=>c+' '+(i/a.length*100)+'% '+((i+1)/a.length*100)+'%').join(',')})"></button>`).join('')}</div></div>`).join('')
  const anims=Object.entries(k.anims).map(([a,v])=>'<button class="'+(a===armAnim?'chosen':'')+'" onclick="armAnim=\''+a+'\';armRender()">'+esc(v.label.replace(/ \(.*/,''))+'</button>').join('')
  const dirs=[['abajo','↓'],['arriba','↑'],['izquierda','←'],['derecha','→']].map(([d,l])=>'<button aria-label="Mirar '+d+'" class="'+(d===armDir?'chosen':'')+'" onclick="armDir=\''+d+'\';armRender()">'+l+'</button>').join('')
- $('armador').innerHTML=`<div class="row"><h2>Chibi de ${esc(s?.name||'personaje')}</h2><button onclick="$('armador').close()">Cerrar</button></div>
- <div class="armgrid"><div><canvas id="armPrev" class="chibiPrev big"></canvas><div class="row chips">${dirs}</div><div class="row chips">${anims}</div><p class="muted small">Caminar y quieto se ven en las 4 direcciones; las animaciones de pelea, de lado.</p></div>
+ $('armador').innerHTML=`<div class="row"><h2>Sprite de ${esc(s?.name||'personaje')}</h2><button onclick="$('armador').close()">Cerrar</button></div>
+ <div class="armgrid"><div><canvas id="armPrev" class="chibiPrev big"></canvas><div class="row chips">${dirs}</div><div class="row chips">${anims}</div><p class="muted small">Quieto y caminar se ven en las 4 direcciones; las animaciones de pelea, de lado. Si la hoja no trae filas de pelea, el juego mueve el cuadro de pie.</p></div>
  <div>${sec('Piezas',`<div class="edgrid">${rows}</div>`)}${sec('Colores',colors)}</div></div>
  <p class="muted small">Lo que tengas equipado puede cambiar tu chibi (por ejemplo, unas botas especiales).</p>
- <div class="row edfoot"><span id="armState" class="warn"></span>${s?.avatar?'<button onclick="if(confirm(\'¿Volver a usar el retrato en el mapa y en las peleas?\')){$(\'armador\').close();modify(\'avatar\',{avatar:null})}">Usar retrato</button>':''}<span style="flex:1"></span><button onclick="$('armador').close()">Cancelar</button><button class="primary" onclick="$('armador').close();modify('avatar',{avatar:armDraft})">Guardar chibi</button></div>`
+ <div class="row edfoot"><span id="armState" class="warn"></span>${s?.avatar?'<button onclick="if(confirm(\'¿Volver a usar el retrato en el mapa y en las peleas?\')){$(\'armador\').close();modify(\'avatar\',{avatar:null})}">Usar retrato</button>':''}<span style="flex:1"></span><button onclick="$('armador').close()">Cancelar</button><button class="primary" onclick="$('armador').close();modify('avatar',{avatar:armDraft})">Guardar sprite</button></div>`
  chibiView($('armPrev'),()=>armDraft,{get anim(){return armAnim},get dir(){return armDir}})
 }
 function armSet(slot,id){if(id)armDraft.parts[slot]=id;else delete armDraft.parts[slot]}
 
-// Tarjeta en la ficha.
+// Tarjeta en la ficha: la vista (ilustración de cuerpo completo) y el sprite jugable animado.
 function chibiCard(n,s){
- if(!chibiKit)return ''
- return `<article class="chibiCard"><div class="row"><h2>Chibi</h2><button onclick="openArmador(${n})">${s.avatar?'Editar chibi':'Crear chibi'}</button></div>${s.look?`<canvas class="chibiPrev" data-chibi="${n}"></canvas>`:'<p class="muted">Sin chibi: en el mapa y en las peleas se usa el retrato.</p>'}</article>`
+ if(!chibiKit&&!s.vista)return ''
+ const dm=director
+ const vista=s.vista?`<img class="vista" alt="Vista de ${ea(s.name||'personaje')}" src="${ea(pic(s.vista))}">`:''
+ const sprite=s.look?`<canvas class="chibiPrev" data-chibi="${n}" title="Sprite jugable"></canvas>`:''
+ const tools=`${chibiKit?`<button onclick="openArmador(${n})">${s.avatar?'Editar sprite':'Crear sprite'}</button>`:''}${dm?`<button onclick="this.nextElementSibling.click()">${s.vista?'Cambiar vista':'Subir vista'}</button><input type="file" hidden accept="image/png,image/webp" onchange="uploadVista(this.files[0])">${s.vista?'<button onclick="modify(\'vista\',{img:\'\'})">Quitar vista</button>':''}`:''}`
+ return `<article class="chibiCard"><div class="row"><h2>Personaje</h2><div class="row">${tools}</div></div>${vista||sprite?`<div class="chibiShow">${vista}${sprite}</div>`:'<p class="muted">Sin sprite: en el mapa y en las peleas se usa el retrato.</p>'}</article>`
+}
+async function uploadVista(file){
+ if(!file)return
+ try{$('notice').textContent='Subiendo la vista…';modify('vista',{img:await edUploadRaw(file)})}
+ catch(e){$('notice').textContent='No se subió la vista: '+e.message}
 }
 function mountChibiCards(){for(const c of document.querySelectorAll('canvas[data-chibi]')){if(c.dataset.mounted)continue;c.dataset.mounted=1;const n=+c.dataset.chibi;chibiView(c,()=>sheets[n]?.look)}}

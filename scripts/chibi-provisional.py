@@ -1,7 +1,8 @@
 """Genera el juego de piezas PROVISIONAL en pixel art (48 × 48, 4 direcciones) y media/chibi/kit.json.
 
 Sirve para que el sistema funcione mientras se dibuja el arte de verdad, y como referencia de
-posición. Cada pieza es una hoja de 6 × 7 cuadros; ver docs/CHIBI.md.
+posición. Cada pieza es una hoja de 3 columnas: 4 filas para caminar (como RPG Maker: abajo,
+izquierda, derecha, arriba) y 4 filas opcionales de pelea; ver docs/CHIBI.md.
 
 Uso:  python3 scripts/chibi-provisional.py
 """
@@ -15,20 +16,22 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "media", "chibi")
 F = 48            # tamaño del cuadro
-COLS, ROWS = 6, 7
+COLS, ROWS = 3, 8
 FOOT = (24, 45)   # punto donde el personaje toca el suelo dentro del cuadro
 
 # ---------- hoja: qué hay en cada fila y columna ----------
-DIRS = {"abajo": 0, "arriba": 1, "derecha": 2, "izquierda": 3}
+# Orden de RPG Maker MV/MZ: abajo, izquierda, derecha, arriba; 3 cuadros (paso, de pie, paso).
+DIRS = {"abajo": 0, "izquierda": 1, "derecha": 2, "arriba": 3}
 ANIMS = {
-    "quieto": {"dir": True, "col": 0, "frames": 2, "fps": 2, "loop": True, "label": "Quieto (respira)"},
-    "caminar": {"dir": True, "col": 2, "frames": 4, "fps": 8, "loop": True, "label": "Caminar"},
-    "ataque": {"row": 4, "col": 0, "frames": 4, "fps": 10, "label": "Ataque (mirando a la derecha)"},
-    "golpe": {"row": 4, "col": 4, "frames": 2, "fps": 8, "label": "Recibe un golpe"},
-    "magia": {"row": 5, "col": 0, "frames": 4, "fps": 8, "label": "Magia o habilidad"},
-    "esquiva": {"row": 5, "col": 4, "frames": 2, "fps": 8, "label": "Esquiva"},
-    "caer": {"row": 6, "col": 0, "frames": 3, "fps": 6, "label": "Cae derrotado (el último cuadro se queda)"},
-    "victoria": {"row": 6, "col": 3, "frames": 3, "fps": 6, "loop": True, "label": "Victoria"},
+    "quieto": {"dir": True, "seq": [1], "fps": 1, "loop": True, "label": "Quieto"},
+    "caminar": {"dir": True, "seq": [0, 1, 2, 1], "fps": 6, "loop": True, "label": "Caminar"},
+    # Filas de pelea (opcionales): si la hoja del cuerpo no las trae, el juego anima el cuadro «de pie» mirando a la derecha.
+    "ataque": {"row": 4, "seq": [0, 1, 2], "fps": 8, "optional": True, "label": "Ataque"},
+    "magia": {"row": 5, "seq": [0, 1, 2], "fps": 6, "optional": True, "label": "Magia"},
+    "golpe": {"row": 6, "seq": [0], "fps": 6, "optional": True, "label": "Recibe golpe"},
+    "esquiva": {"row": 6, "seq": [1], "fps": 6, "optional": True, "label": "Esquiva"},
+    "caer": {"row": 6, "seq": [0, 2], "fps": 4, "optional": True, "label": "Cae (el último cuadro se queda)"},
+    "victoria": {"row": 7, "seq": [0, 1, 2, 1], "fps": 6, "loop": True, "optional": True, "label": "Victoria"},
 }
 
 # ---------- capas (de atrás hacia adelante) y ranuras ----------
@@ -41,7 +44,7 @@ LAYERS = [
     ["capa_frente", "Capa o alas, delante (mirando arriba)"], ["escudo", "Escudo"], ["arma", "Arma"],
 ]
 SLOTS = [
-    ["cuerpo", "Cuerpo", True, ["cuerpo"]], ["cara", "Ojos y cara", True, ["cara"]], ["pelo", "Pelo", False, ["pelo_atras", "pelo"]],
+    ["cuerpo", "Cuerpo", True, ["cuerpo"]], ["cara", "Ojos y cara", False, ["cara"]], ["pelo", "Pelo", False, ["pelo_atras", "pelo"]],
     ["orejas", "Orejas", False, ["orejas"]], ["cola", "Cola", False, ["cola", "cola_frente"]], ["camisa", "Camisa o torso", False, ["camisa"]],
     ["pantalon", "Pantalón o falda", False, ["pantalon"]], ["calzado", "Calzado", False, ["calzado"]], ["guantes", "Guantes", False, ["guantes"]],
     ["accesorio", "Accesorio", False, ["accesorio"]], ["lentes", "Lentes o máscara", False, ["lentes"]], ["sombrero", "Sombrero o casco", False, ["sombrero"]],
@@ -92,39 +95,24 @@ def k(ch, i):
 # ---------- poses ----------
 def pose_for(row, col):
     p = {"dir": "abajo", "bob": 0, "legs": (0, 0), "arm": "side", "dx": 0, "dy": 0, "eyes": "open", "lying": False, "spark": False}
-    if row in (0, 1, 2, 3):
-        p["dir"] = ["abajo", "arriba", "derecha", "derecha"][row]
-        if row == 3:
-            return None  # izquierda: el juego la hace en espejo
-        if col < 2:
-            p["bob"] = [0, 1][col]
-        else:
-            w = col - 2
-            p["legs"] = [(0, 0), (-2, 2), (0, 0), (2, -2)][w]
-            p["bob"] = [0, -1, 0, -1][w]
+    if row < 4:
+        p["dir"] = ["abajo", "derecha", "derecha", "arriba"][row]  # la izquierda se dibuja como derecha y se voltea
+        p["legs"] = [(-2, 2), (0, 0), (2, -2)][col]
+        p["bob"] = [-1, 0, -1][col]
         return p
     p["dir"] = "derecha"
-    if row == 4 and col < 4:
-        p["arm"] = ["back", "back", "forward", "side"][col]
-        p["dx"] = [0, -1, 2, 1][col]
-        p["legs"] = [(0, 0), (-1, 1), (2, -2), (1, -1)][col]
-    elif row == 4:
-        p.update(dx=[-2, -1][col - 4], eyes="closed", arm="side")
-    elif row == 5 and col < 4:
-        p["arm"] = ["side", "up", "up", "side"][col]
-        p["bob"] = [0, -1, -2, 0][col]
-        p["spark"] = col in (1, 2)
+    if row == 4:
+        p["arm"] = ["back", "forward", "side"][col]
+        p["dx"] = [-1, 2, 1][col]
+        p["legs"] = [(-1, 1), (2, -2), (1, -1)][col]
     elif row == 5:
-        p.update(dx=[-3, -2][col - 4], dy=[-4, 0][col - 4], legs=[(-2, 2), (0, 0)][col - 4])
-    elif row == 6 and col < 3:
-        if col == 0:
-            p.update(dx=-2, eyes="closed")
-        elif col == 1:
-            p.update(dy=4, eyes="closed", legs=(2, 2))
-        else:
-            p.update(lying=True, eyes="closed")
+        p["arm"] = ["side", "up", "up"][col]
+        p["bob"] = [0, -1, -2][col]
+        p["spark"] = col > 0
+    elif row == 6:
+        p.update([dict(dx=-2, eyes="closed"), dict(dx=-3, dy=-4, legs=(-2, 2)), dict(lying=True, eyes="closed")][col])
     else:
-        p.update(arm="up", bob=[0, -2, 0][col - 3])
+        p.update(arm="up", bob=[0, -2, 0][col])
     return p
 
 
@@ -337,6 +325,10 @@ def sheet(piece, layer):
                 # mismo desplazamiento para todas las capas, para que sigan alineadas: el cuerpo queda en el suelo
                 tmp = tmp.transform(tmp.size, Image.AFFINE, (1, 0, 0, 0, 1, -10))
                 img.alpha_composite(tmp, (col * F, row * F))
+            elif row == 1:
+                tmp = Image.new("RGBA", (F, F), (0, 0, 0, 0))
+                draw_piece(piece, layer, tmp, 0, 0, p)
+                img.alpha_composite(tmp.transpose(Image.FLIP_LEFT_RIGHT), (col * F, row * F))
             else:
                 draw_piece(piece, layer, img, col * F, row * F, p)
     return img
@@ -365,7 +357,7 @@ kit = {
     "style": "pixel",
     "note": "Juego de piezas PROVISIONAL generado por scripts/chibi-provisional.py. Guía: docs/CHIBI.md.",
     "frame": [F, F], "cols": COLS, "rows": ROWS, "foot": list(FOOT),
-    "dirs": DIRS, "izquierda": "espejo",
+    "dirs": DIRS, "izquierda": "dibujada",
     "anims": ANIMS,
     "layers": [{"key": k_, "label": l} for k_, l in LAYERS],
     "slots": [{"key": k_, "label": l, "required": r, "layers": ls} for k_, l, r, ls in SLOTS],

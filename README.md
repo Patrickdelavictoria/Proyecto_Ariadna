@@ -156,9 +156,9 @@ En **Catálogo** cualquier DM crea, edita y borra **objetos, criaturas, recetas,
 
 ## Chibis y animaciones de jefes
 
-- **Jugadores en pixel art por piezas** (`src/chibi.js`, `public/chibi.js`): sprites de 48 × 48, vista desde arriba en 4 direcciones (quieto y caminar) y animaciones de pelea (ataque, golpe, magia, esquiva, caer y victoria). Cada jugador arma el suyo en su ficha con piezas y paletas fijas (piel, pelo, ojos, ropa, ropa secundaria y detalles). Sin chibi, se usa el retrato.
+- **Jugadores en pixel art por piezas** (`src/chibi.js`, `public/chibi.js`): sprites de 48 × 48, vista desde arriba en 4 direcciones (quieto y caminar) y animaciones de pelea (ataque, golpe, magia, esquiva, caer y victoria; si no se dibujan, se animan por código). Cada personaje puede tener además una **vista** (ilustración de cuerpo completo) que el DM sube y se ve en la ficha. Cada jugador arma el suyo en su ficha con piezas y paletas fijas (piel, pelo, ojos, ropa, ropa secundaria y detalles). Sin chibi, se usa el retrato.
 - **El equipo se ve**: un objeto con «pieza» cambia el chibi al equiparlo (ejemplo: Botas Excalibur).
-- **Piezas**: hojas PNG de 288 × 336 (6 × 7 cuadros) en `media/chibi/` con `kit.json` (hoja, animaciones, capas, ranuras y paletas). Las actuales son provisionales (`scripts/chibi-provisional.py`). Los DM suben piezas nuevas en Catálogo → Chibi; los PNG se suben sin recomprimir para no alterar los colores clave.
+- **Piezas**: hojas PNG de 3 columnas de 48 × 48 (filas de caminar en el formato de RPG Maker MV/MZ y filas de pelea opcionales) en `media/chibi/` con `kit.json` (hoja, animaciones, capas, ranuras y paletas). Las actuales son provisionales (`scripts/chibi-provisional.py`). Los DM suben piezas nuevas en Catálogo → Chibi; los PNG se suben sin recomprimir para no alterar los colores clave.
 - **Jefes**: una criatura puede tener tiras de animación en pixel art (Catálogo → Bestiario → «Animación dibujada»). Las demás siguen con su imagen.
 - Guía para dibujar y plantillas de Clip Studio: `docs/CHIBI.md` y `python3 scripts/chibi-plantillas.py CARPETA`.
 

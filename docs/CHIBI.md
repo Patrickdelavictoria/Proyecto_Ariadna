@@ -1,11 +1,14 @@
 # Chibis de Ariadna: guía de pixel art
 
-Los personajes de los jugadores son **sprites de pixel art de 48 × 48** (estilo 16 bits), vistos **desde arriba en 4 direcciones**, armados **por piezas** (cuerpo, cara, pelo, ropa, armas…) y con **paletas fijas** que elige cada jugador.
+Cada personaje tiene dos dibujos:
 
-- Los jugadores arman su chibi en **Ficha → Chibi**. Si no tienen uno, se sigue usando su retrato.
+- **Sprite jugable**: pixel art de **48 × 48** (estilo 16 bits), visto **desde arriba en 4 direcciones**, en el formato de hoja de RPG Maker MV/MZ. Se arma **por piezas** (cuerpo, cara, pelo, ropa, armas…) o como **un solo dibujo completo**, y lo recoloreable usa **paletas fijas** que elige cada jugador.
+- **Vista**: ilustración de cuerpo completo en pixel art, más grande y detallada, que se ve al abrir **Ficha e inventario**. La sube el DM.
+
+- Los jugadores arman su sprite en **Ficha e inventario → Personaje**. Si no tienen uno, se sigue usando su retrato.
 - Los DM suben piezas nuevas en **Catálogo → Chibi**, sin tocar código.
 - Un objeto puede cambiar el chibi al equiparse (campo «Se ve en el chibi al equiparlo»). Ejemplo: las Botas Excalibur.
-- Las criaturas comunes siguen usando su imagen. Los **jefes** pueden tener **tiras de animación** en pixel art (sección 10).
+- Las criaturas comunes siguen usando su imagen. Los **jefes** pueden tener **tiras de animación** en pixel art (sección 11).
 
 Las piezas que vienen ahora son **provisionales** (hechas por código) para que todo funcione mientras llega el arte de verdad.
 
@@ -15,7 +18,7 @@ Se generan con `python3 scripts/chibi-plantillas.py CARPETA`:
 
 | Archivo | Para qué sirve |
 |---|---|
-| plantilla-hoja.psd | La hoja de 288 × 336 con una capa vacía por cada capa del chibi, la cuadrícula, la línea del suelo y una referencia transparente. |
+| plantilla-hoja.psd | La hoja de 144 × 384 (3 × 8 cuadros) con una capa vacía por cada capa del sprite, la cuadrícula, la línea del suelo y una referencia transparente. |
 | guia-hoja.png | La hoja ampliada ×4: qué animación y dirección va en cada cuadro, y el orden de capas. |
 | paleta-clave.png | Los colores clave de cada canal, para tomarlos con el cuentagotas. |
 | plantilla-jefe.psd | Tira de 6 cuadros de 96 × 96 para jefes. |
@@ -23,21 +26,23 @@ Se generan con `python3 scripts/chibi-plantillas.py CARPETA`:
 
 ## 2. La hoja
 
-Cada capa de cada pieza es **una hoja PNG de 288 × 336 px**: **6 columnas × 7 filas** de cuadros de **48 × 48**.
+Cada capa de cada pieza es **una hoja PNG de 3 columnas** de cuadros de **48 × 48**: **144 × 192** con solo las filas de caminar, o **144 × 384** con las de pelea.
 
-| Fila | Columnas 1–2 | Columnas 3–6 |
-|---|---|---|
-| 1 | Quieto mirando abajo (2 cuadros) | Caminar abajo (4) |
-| 2 | Quieto mirando arriba | Caminar arriba |
-| 3 | Quieto mirando a la derecha | Caminar a la derecha |
-| 4 | Izquierda: **déjala vacía** (el juego voltea la derecha) | — |
-| 5 | Ataque (cuadros 1–4) | Recibe golpe (cuadros 5–6) |
-| 6 | Magia (cuadros 1–4) | Esquiva (cuadros 5–6) |
-| 7 | Caer (cuadros 1–3; el último se queda) | Victoria (cuadros 4–6) |
+| Fila | Columna 1 | Columna 2 | Columna 3 |
+|---|---|---|---|
+| 1 | Abajo: paso | Abajo: de pie | Abajo: paso |
+| 2 | Izquierda: paso | Izquierda: de pie | Izquierda: paso |
+| 3 | Derecha: paso | Derecha: de pie | Derecha: paso |
+| 4 | Arriba: paso | Arriba: de pie | Arriba: paso |
+| 5 (opcional) | Ataque 1 | Ataque 2 | Ataque 3 |
+| 6 (opcional) | Magia 1 | Magia 2 | Magia 3 |
+| 7 (opcional) | Recibe golpe (y primer cuadro de caer) | Esquiva | Caído en el suelo |
+| 8 (opcional) | Victoria 1 | Victoria 2 | Victoria 3 |
 
-- Las filas 5 a 7 son de pelea y van **mirando a la derecha**; para los enemigos el juego las voltea.
+- Las filas 1 a 4 son **las mismas que una hoja de un personaje de RPG Maker MV/MZ** (48 × 48, 3 × 4): el juego camina con los cuadros 1-2-3-2 y se queda quieto en el 2. La izquierda **se dibuja** (no se voltea), así los detalles que van de un solo lado quedan bien.
+- Las filas 5 a 8 son de pelea, mirando a la derecha; para los enemigos el juego las voltea. **Son opcionales**: si la hoja del cuerpo no las trae, en la pelea el juego usa el cuadro «de pie» mirando a la derecha y lo mueve por código (embestida, salto, destello al recibir golpe y caída de lado).
 - **Los pies tocan la línea roja** (fila de píxeles 45 de cada cuadro) y el cuerpo se centra en la columna 24.
-- Velocidades: quieto 2 cuadros por segundo, caminar 8, ataque 10, golpe y esquiva 8, magia 8, caer y victoria 6. Si necesitas otras, se cambian en `media/chibi/kit.json`.
+- Velocidades: caminar 6 cuadros por segundo, ataque 8, magia 6, victoria 6. Si necesitas otras, se cambian en media/chibi/kit.json.
 
 ## 3. Reglas de pixel art
 
@@ -45,8 +50,8 @@ Cada capa de cada pieza es **una hoja PNG de 288 × 336 px**: **6 columnas × 7 
 - **Silueta primero**: que el personaje se reconozca solo por su forma (pelo, sombrero, arma, orejas). Es lo que le da personalidad a 48 px.
 - Contorno de 1 px con el color fijo de contorno (#1a1420). Puede romperse en zonas de luz.
 - Proporción chibi: la cabeza ocupa casi la mitad de la altura (unos 18–20 px de los ~38 del cuerpo).
-- Al caminar, sube y baja 1 px el torso y la cabeza en los cuadros 2 y 4.
-- **Cada capa se exporta como la hoja completa** (288 × 336, fondo transparente), sin recortar ni mover.
+- Al caminar, en los cuadros de paso el torso y la cabeza bajan 1 px.
+- **Cada capa se exporta como la hoja completa** (144 × 192 o 144 × 384, fondo transparente), sin recortar ni mover.
 
 ## 4. Colores: paletas fijas
 
@@ -91,7 +96,7 @@ De atrás hacia adelante. **El nombre de la capa en Clip Studio debe ser exactam
 | Ranura | Capas |
 |---|---|
 | Cuerpo (obligatoria) | cuerpo |
-| Ojos y cara (obligatoria) | cara |
+| Ojos y cara | cara |
 | Pelo | pelo_atras, pelo |
 | Orejas | orejas |
 | Cola | cola, cola_frente |
@@ -108,6 +113,8 @@ De atrás hacia adelante. **El nombre de la capa en Clip Studio debe ser exactam
 
 Una pieza solo trae las capas que usa (un pelo corto puede traer solo `pelo`).
 
+**Sprite completo**: si un personaje se dibuja entero (como un sprite de RPG Maker con todo puesto), súbelo como una sola pieza de la ranura **Cuerpo**, con todo en la capa `cuerpo`, y deja vacías las demás ranuras. Sus colores no cambian con las paletas salvo donde uses colores clave. El equipo que tenga pieza se sigue dibujando encima.
+
 ## 7. Razas que no son humanas
 
 - **Orejas y cola** son ranuras propias (orejas de gato de las Neko’s, cuernos, aletas…). Al subirlas, escribe la raza en «Razas sugeridas» para que les salgan primero a esos jugadores.
@@ -118,7 +125,7 @@ Una pieza solo trae las capas que usa (un pelo corto puede traer solo `pelo`).
 
 Antes de hacer el juego completo, dibuja esto y súbelo para comprobar que todo encaja:
 
-1. Un **cuerpo** (hoja completa).
+1. Un **cuerpo** (las 4 filas de caminar).
 2. Una **cara** (ojos y boca; en la fila de arriba no se ve).
 3. **Dos pelos** distintos.
 4. Una **camisa** y un **pantalón**.
@@ -129,7 +136,7 @@ Revisa en la vista previa del armador las 4 direcciones al caminar y las animaci
 
 ## 9. Exportar desde Clip Studio y subir
 
-1. Crea el lienzo con `plantilla-hoja.psd` (288 × 336, sin antialias).
+1. Crea el lienzo con `plantilla-hoja.psd` (144 × 384, sin antialias; si solo dibujas las filas de caminar, recórtalo a 144 × 192).
 2. Oculta las capas de guía, referencia y fondo.
 3. Exporta cada capa como **PNG de la hoja completa con transparencia**, con su nombre de capa como nombre de archivo (`pelo.png`, `pelo_atras.png`).
    - Si tu versión de Clip Studio exporta capas por lotes, úsala con el nombre de cada capa.
@@ -141,18 +148,25 @@ Para que un objeto cambie el chibi: **Catálogo → Objetos → Editar → «Se 
 
 Si prefieres reemplazar las piezas en el servidor: los PNG están en `media/chibi/<pieza>/<capa>.png` y la lista en `media/chibi/kit.json`.
 
-## 10. Jefes: tiras de animación
+## 10. Vista del personaje
+
+- Es la ilustración de cuerpo completo que se ve al abrir **Ficha e inventario**, al lado del sprite jugable animado.
+- Tamaño libre, en pixel art (por ejemplo, de 96 a 160 px de alto). El juego la amplía sin suavizar.
+- Mejor con **fondo transparente**.
+- La sube el DM en la ficha del personaje: **Personaje → Subir vista** (PNG).
+
+## 11. Jefes: tiras de animación
 
 - Cada animación es **una tira horizontal** de cuadros del mismo tamaño (sugerido **96 × 96**), en PNG transparente y pixel art.
 - El jefe **mira a la izquierda** (hacia los jugadores), con **los pies en la parte de abajo** y centrado.
 - Animaciones: `quieto` (obligatoria, se repite), `ataque`, `magia`, `golpe`, `esquiva` y `caer`. Las que falten usan `quieto`.
 - Se suben en **Catálogo → Bestiario → Editar → «Animación dibujada»**: la tira, cuántos cuadros tiene y cuántos por segundo. «Tamaño» agranda al jefe.
 
-## 11. Lista de revisión de cada pieza
+## 12. Lista de revisión de cada pieza
 
-- Hoja completa de 288 × 336, fondo transparente, sin recortar.
+- Hoja completa de 144 × 192 (o 144 × 384 con pelea), fondo transparente, sin recortar.
 - Nombre de archivo igual a la capa.
 - Sin antialias; solo colores clave en lo recoloreable.
 - Pies en la línea del suelo en todos los cuadros.
-- Fila de la izquierda vacía.
+- Las 4 direcciones dibujadas, en el orden abajo, izquierda, derecha, arriba.
 - Probada en el armador: 4 direcciones, caminar y animaciones de pelea.

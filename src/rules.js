@@ -422,6 +422,13 @@ export function applyOp(s, b, { dm, lore, inFight }) {
   if (!dm) throw Object.assign(Error("Operación no disponible para esta ficha."), { status: 403 });
 
   // ----- dirección -----
+  // Vista: ilustración de cuerpo completo (pixel art) que se ve al abrir la ficha e inventario.
+  if (op === "vista") {
+    const img = String(b.img ?? "");
+    if (img && !/^up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(img)) fail("Imagen inválida.");
+    s.vista = img;
+    return img ? "Cambia su vista de personaje" : "Quita su vista de personaje";
+  }
   if (op === "profile") {
     const name = typeof b.name === "string" ? b.name.trim() : null, notes = typeof b.notes === "string" ? b.notes.trim() : null;
     if (name === null || name.length > 48 || notes === null || notes.length > 2000) fail("Revisa el nombre (hasta 48) y las notas (hasta 2000).");
