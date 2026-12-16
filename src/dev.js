@@ -1,5 +1,7 @@
 // Modo demostración, SOLO para desarrollo local (npm run dev).
-// Permite entrar sin Discord con tres perfiles de ejemplo y precarga una partida de prueba.
+// Permite entrar sin Discord y precarga una partida de prueba. La cuenta principal es la de Patrick
+// (administración): juega con Vincere o dirige como DM provisional, y cambia de papel con un clic.
+// Kael (Dranx) y Mira quedan como jugadores de prueba para ver la mesa desde otras fichas.
 // Nunca se activa en producción: exige DEV_LOGIN=1, NODE_ENV distinto de "production" y que
 // tanto el servidor como PUBLIC_URL apunten a localhost.
 import crypto from "node:crypto";
@@ -19,8 +21,9 @@ export function demoAllowed(env, host, publicUrl) {
 
 export async function setupDemo({ DB, app, origin, adminEmail }) {
   const people = {
-    dm: { email: adminEmail, id: "900000000000000001", username: "director", label: "Director de juego (DM 1)" },
-    lyra: { email: "discord:900000000000000002", id: "900000000000000002", username: "lyra", seat: 1, template: "Vincere", label: "Jugador · Vincere (Explorador 01)" },
+    patrick: { email: adminEmail, id: "900000000000000001", username: "Patrick", label: "Patrick" },
+    // Plaza que Patrick deja libre cuando cambia de papel (nadie entra con ella).
+    lyra: { email: "discord:900000000000000002", id: "900000000000000002", username: "plaza-de-reserva", seat: 1, template: "Vincere" },
     kael: { email: "discord:900000000000000003", id: "900000000000000003", username: "kael", seat: 2, template: "Dranx", label: "Jugador · Dranx (Explorador 02)" },
     mira: { email: "discord:900000000000000004", id: "900000000000000004", username: "mira", seat: 3, character: "Mira Soto", notes: "Ficha nueva: todavía no usa su manzana.", label: "Jugadora · Mira (Explorador 03, ficha nueva)" }
   };
@@ -47,7 +50,7 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
   async function seed() {
     const { c } = await DB.prepare("SELECT count(*) c FROM seats").first();
     if (c > 0) return;
-    const admin = await startSession(people.dm, 1);
+    const admin = await startSession(people.patrick, 1);
     await call(admin, { kind: "assign", target: 19, self: true });
 
     const players = ["lyra", "kael", "mira"], tokens = {};
@@ -87,7 +90,7 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     for (let y = 2; y <= 11; y++) for (let x = 0; x <= 13; x++) cells.push(y * lobby.cols + x);
     await call(admin, { kind: "map", place: 1, op: "fog", cells, reveal: true });
     const pudId = state.catalog.creatures.find((c) => c.nombre === "Pudercerdo").id;
-    for (const [tokenKind, x, y, extra] of [["enemy", 14, 26, { creature: pudId }], ["enemy", 48, 35, { creature: pudId, hidden: true }], ["object", 6, 34, { name: "Cofre oxidado" }], ["object", 57, 20, { name: "Puerta de servicio", hidden: true }]]) {
+    for (const [tokenKind, x, y, extra] of [["enemy", 11, 10, { creature: pudId }], ["enemy", 22, 58, { creature: pudId, hidden: true }], ["object", 6, 46, { name: "Cofre oxidado" }], ["object", 33, 35, { name: "Puerta de servicio", hidden: true }]]) {
       await call(admin, { kind: "map", place: 1, op: "add", tokenKind, x, y, ...extra });
     }
 
@@ -143,7 +146,10 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
   const page = () => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modo demostración · Ariadna</title>
 <style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#101110;color:#f4f1e8;font:16px/1.6 system-ui}main{width:min(92vw,560px);padding:40px;border:1px solid #534b30;border-radius:16px;background:#181915}b{color:#f3cf64;letter-spacing:.25em}a{display:block;margin:10px 0;padding:14px 18px;border-radius:8px;background:#f3cf64;color:#161715;font-weight:700;text-decoration:none}small{color:#c3b995}</style>
 <main><img src="/media/marca.webp" alt="" width="96" height="96" style="display:block;margin-bottom:12px"><b>ARIADNA</b><h1>Modo demostración</h1><p>Entra sin Discord con datos de ejemplo. Solo funciona en tu computadora.</p>
-${Object.entries(people).map(([key, p]) => `<a href="/dev/login?as=${key}">${p.label}</a>`).join("")}
+<a href="/dev/login?as=patrick&papel=jugador">Patrick · jugar con Vincere</a>
+<a href="/dev/login?as=patrick&papel=dm">Patrick · dirigir como DM provisional</a>
+<p style="margin:18px 0 4px">Otros jugadores de prueba, para ver la mesa desde otras fichas:</p>
+${Object.entries(people).filter(([key, p]) => p.label && key !== "patrick").map(([key, p]) => `<a href="/dev/login?as=${key}">${p.label}</a>`).join("")}
 <small>Para borrar los datos de ejemplo ejecuta <code>npm run dev:reset</code>.</small></main></html>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
 
   return {
@@ -152,7 +158,17 @@ ${Object.entries(people).map(([key, p]) => `<a href="/dev/login?as=${key}">${p.l
       if (url.pathname === "/dev") return page();
       if (url.pathname !== "/dev/login") return null;
       const person = people[url.searchParams.get("as")];
-      if (!person) return new Response("Perfil desconocido", { status: 404 });
+      if (!person?.label) return new Response("Perfil desconocido", { status: 404 });
+      // Patrick cambia de papel: su cuenta pasa a la plaza de Vincere (1) o a la de DM 1 (19), y la otra queda en reserva.
+      const papel = url.searchParams.get("papel");
+      if (person === people.patrick && (papel === "dm" || papel === "jugador")) {
+        const [mine, other] = papel === "dm" ? [19, 1] : [1, 19];
+        await DB.batch([
+          DB.prepare("DELETE FROM seats WHERE seat IN (1,19)"),
+          DB.prepare("INSERT INTO seats(seat,email) VALUES(?,?)").bind(mine, people.patrick.email),
+          DB.prepare("INSERT INTO seats(seat,email) VALUES(?,?)").bind(other, people.lyra.email)
+        ]);
+      }
       const token = await startSession(person, 30);
       const headers = new Headers({ Location: "/", "Cache-Control": "no-store" });
       headers.append("Set-Cookie", `${cookieName}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}`);

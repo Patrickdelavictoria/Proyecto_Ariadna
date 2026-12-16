@@ -26,6 +26,7 @@ const dbFile = path.resolve(root, env.DATABASE_FILE || (demo ? "data/demo.db" : 
 
 fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 const DB = openDatabase(dbFile, fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
+if (demo) env.DEMO_MODE = "1";
 const app = createApp({ DB, env, assetsDir: path.join(root, "public"), mediaDir: path.join(root, "media/niveles"), uploadsDir: path.join(path.dirname(dbFile), "niveles") });
 // Copias automáticas de data/ (no en el modo demostración). BACKUP_HOURS=0 las desactiva.
 const backups = demo ? null : scheduleBackups({ sqlite: DB.db, dataDir: path.dirname(dbFile), env });

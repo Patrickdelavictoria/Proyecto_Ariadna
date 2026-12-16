@@ -199,3 +199,4 @@ img.vista{image-rendering:pixelated;max-height:420px;max-width:100%;object-fit:c
 .buildPanel{margin:10px 0;border:1px solid var(--l);border-radius:10px;padding:8px 12px}.buildPanel summary{cursor:pointer}.buildPanel h3{font-size:12px;margin:10px 0 4px;text-transform:uppercase;letter-spacing:.05em;color:#bba}
 .swatches{display:flex;flex-wrap:wrap;gap:4px}.swatch{display:inline-flex;padding:3px;border-radius:7px;min-width:0;width:auto}.swatch img{width:26px;height:26px;image-rendering:pixelated;border-radius:4px}.swatch.chosen{outline:2px solid #f3cf64;background:#2c2716}
 .mapStage canvas{touch-action:none}
+.demoRole{position:fixed;left:14px;bottom:14px;z-index:70;background:#2c2716;border:1px solid #f3cf64;color:#f3cf64;padding:8px 14px;border-radius:999px;font-size:13px;text-decoration:none;box-shadow:0 6px 18px #0008}

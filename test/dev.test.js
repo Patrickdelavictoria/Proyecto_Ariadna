@@ -1,0 +1,42 @@
+// Modo demostración: la partida de prueba se precarga completa y Patrick cambia entre Vincere y DM provisional.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { openDatabase } from "../src/d1.js";
+import { createApp } from "../src/app.js";
+import { setupDemo } from "../src/dev.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const origin = "http://localhost:3000";
+
+test("la demostración se precarga sin errores y Patrick cambia de papel", async () => {
+  const DB = openDatabase(":memory:", fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
+  const env = { ADMIN_EMAIL: "admin@demo.local", DEMO_MODE: "1" };
+  const app = createApp({ DB, env, assetsDir: path.join(root, "public"), uploadsDir: fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-demo-")) });
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...a) => warnings.push(a.join(" "));
+  const dev = await setupDemo({ DB, app, origin, adminEmail: env.ADMIN_EMAIL });
+  console.warn = warn;
+  assert.deepEqual(warnings, [], "la partida de prueba se precarga completa");
+
+  const login = async (papel) => {
+    const r = await dev.handle(new Request(origin + "/dev/login?as=patrick&papel=" + papel));
+    assert.equal(r.status, 303);
+    return r.headers.get("set-cookie").split(";")[0];
+  };
+  const state = async (cookie) => (await app.fetch(new Request(origin + "/api", { method: "POST", headers: { "Content-Type": "application/json", "X-Mesa": "1", Origin: origin, Cookie: cookie }, body: JSON.stringify({ kind: "state" }) }))).json();
+
+  let s = await state(await login("jugador"));
+  assert.equal(s.seat, 1);
+  assert.equal(s.sheets[1].name, "Vincere");
+  assert.equal(s.admin, true);
+  assert.equal(s.demo, true);
+  s = await state(await login("dm"));
+  assert.equal(s.seat, 19);
+  assert.ok(s.sheets[1] && s.sheets[2] && s.sheets[3], "como DM ve las fichas de su grupo");
+  assert.equal(s.sheets[1].name, "Vincere", "la ficha de Vincere sigue intacta");
+});

@@ -28,6 +28,7 @@ function clearGame(){
  $('book').replaceChildren();$('view').replaceChildren();$('role').textContent=$('presence').textContent=''
 }
 function administration(s,body){
+ demoSwitch(s)
  $('manage').hidden=!s.admin
  if(!s.admin){
  freshLink=null;$('newLink').hidden=true;$('linkText').value=''
@@ -178,4 +179,12 @@ function playerLabel(n){
 function keepShape(next,prev){
  if(next?.shapeSame){if(prev&&prev.shape===next.shape)for(const k of ['tiles','props','labels','defs','modules','template'])next[k]=prev[k];else{next.shape='';next.tiles=next.props='';next.labels=[]}}
  return next
+}
+
+// Modo demostración: Patrick cambia entre jugar con Vincere y dirigir como DM provisional.
+function demoSwitch(s){
+ let b=$('demoRole')
+ if(!s.demo||s.waiting){b?.remove();return}
+ if(!b){b=document.createElement('a');b.id='demoRole';b.className='demoRole';document.body.append(b)}
+ const dm=s.seat>18;b.href='/dev/login?as=patrick&papel='+(dm?'jugador':'dm');b.textContent=dm?'🎭 Cambiar a Vincere (jugador)':'🎭 Cambiar a DM provisional'
 }

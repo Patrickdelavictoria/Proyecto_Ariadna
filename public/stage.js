@@ -134,6 +134,7 @@ class MapScene extends Stage{
  step(dx,dy){
   const now=performance.now(),t=this.data.tokens.find(t=>t.id===this.sel&&(this.dm||t.mine))||(!this.dm&&this.data.tokens.find(t=>t.mine))
   if(!t||now-this.lastStep<140)return
+  if(!this.dm&&typeof inFight==='function'&&inFight(seat)){$('notice').textContent='Estás en una pelea: podrás moverte cuando termine.';return}
   const p=this.pos[t.id];if(p)p.dir=dx<0?'izquierda':dx>0?'derecha':dy<0?'arriba':'abajo'
   if(this.pending&&now-this.pending.at<2500)return
   if(typeof busy!=='undefined'&&busy)return

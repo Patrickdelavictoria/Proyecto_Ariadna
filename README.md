@@ -100,7 +100,13 @@ npm run dev          # arranca en http://localhost:3000/dev con datos de ejemplo
 npm run dev:reset    # igual, pero borra antes los datos de ejemplo
 ```
 
-Abre <http://localhost:3000/dev> y entra como director o como jugador sin pasar por Discord.
+Abre <http://localhost:3000/dev> y entra sin pasar por Discord (el acceso con Discord sigue intacto para el servidor real):
+
+- **Patrick · jugar con Vincere**: tu cuenta en la plaza 1, con la ficha de Vincere.
+- **Patrick · dirigir como DM provisional**: la misma cuenta en la plaza de DM 1, que dirige a las plazas 1 a 6.
+- La cuenta de Patrick también es la de administración, y dentro de la mesa el botón «🎭 Cambiar a…» (abajo a la izquierda) pasa de un papel al otro sin perder nada.
+- Kael (Dranx) y Mira son jugadores de prueba para ver la mesa desde otras fichas; se pueden abrir en otra ventana privada a la vez.
+
 La base de ejemplo vive aparte (`data/demo.db`). Este modo solo se activa con `npm run dev`
 (`DEV_LOGIN=1`), únicamente en `localhost` y nunca con `NODE_ENV=production`, así que no existe en el
 servidor real ni en la imagen de Docker.
