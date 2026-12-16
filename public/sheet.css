@@ -90,17 +90,40 @@ label.inline input{width:auto}
 
 /* Dados */
 svg.die{width:150px;height:150px;fill:none;overflow:visible}
-svg.die .face{fill:#2a1d3d;stroke:var(--y);stroke-width:2.5;filter:drop-shadow(0 0 10px #b46cff88)}
-svg.die .edge{stroke:#f3cf6466;stroke-width:1.2;fill:none}
-svg.die .num{fill:#fff3cf;font:bold 26px Georgia,serif;text-anchor:middle;dominant-baseline:middle}
-svg.die.mini{width:34px;height:34px}svg.die.mini .num{font-size:24px}
-#diceFx{position:fixed;inset:0;z-index:50;background:#05040acc;display:grid;place-items:center;backdrop-filter:blur(2px)}
-.fxBox{text-align:center;padding:28px 36px;border-radius:16px;background:radial-gradient(circle at 50% 35%,#3a2358,#15121b 70%);border:1px solid #8a6cc0;min-width:min(90vw,340px);max-width:92vw}
-.fxBox small{display:block;margin-bottom:8px}
-.fxDie{display:inline-block}.fxDie.spinning{animation:spin .45s linear infinite}
-.fxDie.landed{animation:land .5s cubic-bezier(.2,1.6,.4,1)}.fxDie.landed .face{stroke:#ffe391;filter:drop-shadow(0 0 22px #ffd25e)}
+svg.die .face{fill:#2a1d3d;stroke:var(--y);stroke-width:2.5;stroke-linejoin:round;filter:drop-shadow(0 0 10px #b46cff88)}
+svg.die .shine{fill:url(#dieShine);stroke:none;opacity:.55;pointer-events:none}
+svg.die .edge{stroke:#f3cf6455;stroke-width:1.3;fill:none;stroke-linejoin:round}
+svg.die .num{fill:#fff3cf;font:bold 26px Georgia,serif;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:#1a1226;stroke-width:4px}
+svg.die .num.long{font-size:20px}
+svg.die.mini{width:34px;height:34px}svg.die.mini .num{font-size:24px;stroke-width:5px}
+svg.die.mini .face{filter:none}
+svg.die.top .face{stroke:#ffe391;fill:#3d2f14}svg.die.low .face{stroke:#ff6b6b;fill:#3a1418}
+#diceFx{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 45%,#140c22cc,#05040ae6);display:grid;place-items:center;backdrop-filter:blur(3px);animation:fxIn .2s ease}
+.fxBox{text-align:center;padding:24px 36px 20px;border-radius:18px;background:radial-gradient(circle at 50% 30%,#3a2358,#15121b 72%);border:1px solid #8a6cc0;box-shadow:0 20px 60px #000c,inset 0 1px 0 #ffffff14;min-width:min(90vw,340px);max-width:92vw;transition:border-color .3s,box-shadow .3s}
+.fxBox small{display:block;margin-bottom:4px;letter-spacing:.04em;font-size:15px;color:#e8dcff}
+.fxStage{position:relative;height:190px;display:grid;place-items:center}
+.fxDie{display:inline-block;will-change:transform}
+.fxDie.rolling{animation:tumble .62s cubic-bezier(.45,.05,.55,.95) infinite}
+.fxDie.landed{animation:land .55s cubic-bezier(.2,1.6,.4,1)}.fxDie.landed .face{stroke:#ffe391;filter:drop-shadow(0 0 22px #ffd25e)}
+.fxDie.landed .num{font-size:34px;animation:pop .45s cubic-bezier(.2,1.8,.4,1)}
+.fxShadow{position:absolute;bottom:4px;left:50%;width:110px;height:16px;margin-left:-55px;border-radius:50%;background:radial-gradient(#000a,transparent 70%);animation:shadow .62s ease-in-out infinite}
+.fxDie.landed+.fxShadow{animation:none;opacity:.8}
+.fxTag{display:inline-block;margin-top:2px;padding:2px 12px;border-radius:999px;background:#ffffff10;border:1px solid #8a6cc066;font:600 14px Georgia,serif;color:#f3cf64;letter-spacing:.06em}
+.fxTotal{margin-top:10px}
+.fxDice{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center}
+.fxDice span{animation:land .4s ease both}.fxDice svg.die.mini{width:40px;height:40px}
+.fxMod{font-size:20px;color:#cdb8ff;margin-left:4px}
+.fxSum{font-size:18px;color:#ddd;margin-top:4px}.fxSum b{font-size:34px;color:var(--y);text-shadow:0 0 14px #ffd25e88;vertical-align:-3px}
+.fxBox.crit{border-color:#ffd25e;box-shadow:0 0 0 2px #ffd25e55,0 0 70px #ffd25e66,0 20px 60px #000c}.fxBox.crit .fxTag{background:#ffd25e;color:#2a1d0a;border-color:#ffd25e}
+.fxBox.fumble{border-color:#ff6b6b;box-shadow:0 0 0 2px #ff6b6b44,0 0 60px #ff3b3b44,0 20px 60px #000c}.fxBox.fumble .fxTag{background:#7a1c22;color:#ffd9d9;border-color:#ff6b6b}
+.fxBox.fumble .fxDie.landed .face{stroke:#ff6b6b;fill:#3a1418;filter:drop-shadow(0 0 18px #ff3b3b)}
+@keyframes tumble{0%{transform:translateY(0) rotate(0) scale(.92)}25%{transform:translateY(-34px) rotate(110deg) scale(1.04)}50%{transform:translateY(0) rotate(200deg) scale(.95,.88)}75%{transform:translateY(-22px) rotate(290deg) scale(1.02)}100%{transform:translateY(0) rotate(360deg) scale(.92)}}
+@keyframes shadow{0%,50%,100%{transform:scale(1);opacity:.85}25%,75%{transform:scale(.6);opacity:.4}}
 @keyframes spin{from{transform:rotate(0) scale(.9)}to{transform:rotate(360deg) scale(1.05)}}
-@keyframes land{0%{transform:scale(1.5)}100%{transform:scale(1)}}
+@keyframes land{0%{transform:scale(1.45)}100%{transform:scale(1)}}
+@keyframes pop{0%{opacity:0}60%{opacity:1}}
+@keyframes fxIn{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.fxDie.rolling,.fxShadow,.fxDie.landed,.fxDie.landed .num,.fxDice span{animation:none}}
 .fxCaption{margin:10px 0;color:#eee;font-size:18px}.fxCaption p{margin:6px auto;max-width:none}
 .fxClose{margin-top:6px}
 .prizeReveal{display:flex;flex-direction:column;align-items:center;gap:6px;animation:land .5s ease}
@@ -108,6 +131,13 @@ svg.die.mini{width:34px;height:34px}svg.die.mini .num{font-size:24px}
 #tray{position:fixed;right:18px;bottom:18px;z-index:40}
 #trayBtn{width:62px;height:62px;border-radius:50%;padding:0;justify-content:center;background:#221a30;border:1px solid #8a6cc0;box-shadow:0 6px 24px #0008}
 #trayBtn svg.die.mini{width:38px;height:38px}
+#trayBtn{position:relative}#trayBtn.asking{border-color:var(--y);animation:ask 1.4s ease-in-out infinite}
+#trayBadge{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:var(--y);color:#1a1226;font:bold 13px/22px sans-serif;text-align:center}
+@keyframes ask{0%,100%{box-shadow:0 6px 24px #0008,0 0 0 0 #f3cf6466}50%{box-shadow:0 6px 24px #0008,0 0 0 10px #f3cf6400}}
+@media(prefers-reduced-motion:reduce){#trayBtn.asking{animation:none}}
+.dReq{padding:12px;margin:8px 0}.dReq .row{gap:10px;align-items:center;flex-wrap:nowrap}.dReq svg.die.mini{width:40px;height:40px;flex:none}
+.dWho{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0}#trayPanel .dWho label{display:flex;margin:0}#trayPanel .dWho input{width:auto}
+.dHistRow{gap:8px;align-items:center}.dHistRow>span{flex:1}.dHistRow svg.die.mini{flex:none;width:28px;height:28px}
 #trayPanel{position:absolute;right:0;bottom:74px;width:min(92vw,360px);max-height:75vh;overflow:auto;background:#1a1b19;border:1px solid #6a5a2f;border-radius:12px;padding:18px;box-shadow:0 12px 40px #000a}
 #trayPanel label{display:grid;gap:6px;margin:8px 0}#trayPanel input{width:100%}
 #trayPanel .primary{width:100%;justify-content:center;margin-top:8px}

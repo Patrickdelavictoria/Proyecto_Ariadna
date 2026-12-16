@@ -215,6 +215,21 @@ CREATE TABLE IF NOT EXISTS dice (
 );
 CREATE INDEX IF NOT EXISTS dice_director ON dice(director,id);
 
+-- Tiradas que un DM pide a un jugador. El jugador solo tira con la bandeja si tiene una pendiente.
+-- roll: id de la tirada en «dice» cuando ya se hizo (NULL mientras espera).
+CREATE TABLE IF NOT EXISTS dice_requests (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ player INTEGER NOT NULL,
+ director INTEGER NOT NULL,
+ count INTEGER NOT NULL,
+ sides INTEGER NOT NULL,
+ mod INTEGER NOT NULL DEFAULT 0,
+ label TEXT NOT NULL,
+ created INTEGER NOT NULL,
+ roll INTEGER
+);
+CREATE INDEX IF NOT EXISTS dice_requests_player ON dice_requests(player,roll);
+
 -- Mapas de exploración (src/maps.js): una cuadrícula por nivel del mundo.
 -- fog: una cifra por casilla (1 = explorada). tokens: fichas en JSON.
 CREATE TABLE IF NOT EXISTS maps (

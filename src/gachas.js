@@ -1,4 +1,4 @@
-// Gachas (ruletas de premios) y bandeja de dados.
+// Gachas (ruletas de premios) y bandeja de dados (tiradas libres del DM y tiradas que pide a sus jugadores).
 // Cada gacha tiene un dado (d100 por defecto) y una tabla número → premio. Tirar cuesta un vale
 // de ese gacha. Los DM crean, editan y activan gachas por temporada o evento.
 import fs from "node:fs";
@@ -151,16 +151,58 @@ export async function gachaLog(sql, { players, dm, gacha, names = {} }) {
 }
 
 // ---------- bandeja de dados ----------
-export async function rollDice(sql, { seat, director, b }) {
-  const count = b.count, sides = b.sides, mod = b.mod || 0;
+// El DM tira lo que quiera. El jugador solo tira cuando su DM se lo pide (dice_requests):
+// la tirada la decide el DM (dados, modificador y motivo) y la hace el servidor.
+// Las acciones que ya piden dado por sí mismas (D20 de la mesa, gachas, contenedores, peleas)
+// tiran en su propio flujo y no pasan por aquí.
+function diceSpec(b) {
+  const count = b.count ?? 1, sides = b.sides, mod = b.mod || 0;
   if (!Number.isInteger(count) || count < 1 || count > 20) fail("Entre 1 y 20 dados.");
   if (![2, 4, 6, 8, 10, 12, 20, 100].includes(sides)) fail("Dado no permitido.");
   if (!Number.isInteger(mod) || Math.abs(mod) > 1000) fail("Modificador inválido.");
+  return { count, sides, mod, label: String(b.label || "").trim().slice(0, 60) };
+}
+
+async function insertRoll(sql, { seat, director, spec, secret }) {
+  const { count, sides, mod, label } = spec;
   const each = Array.from({ length: count }, () => 1 + crypto.randomInt(sides));
   const total = each.reduce((a, c) => a + c, 0) + mod;
   const expr = count + "d" + sides + (mod ? (mod > 0 ? "+" : "") + mod : "");
-  const label = String(b.label || "").trim().slice(0, 60);
-  await sql("INSERT INTO dice(seat,director,label,expr,total,detail,private,created) VALUES(?,?,?,?,?,?,?,?)", seat, director, label, expr, total, JSON.stringify(each), seat > 18 && b.private ? 1 : 0, Date.now()).run();
+  return (await sql("INSERT INTO dice(seat,director,label,expr,total,detail,private,created) VALUES(?,?,?,?,?,?,?,?)", seat, director, label, expr, total, JSON.stringify(each), secret ? 1 : 0, Date.now()).run()).meta.last_row_id;
+}
+
+export async function rollDice(sql, { seat, dm, director, group = [], b }) {
+  if (b.op === "request") {
+    if (!dm) fail("Solo dirección pide tiradas.", 403);
+    const spec = diceSpec(b);
+    const players = [...new Set(Array.isArray(b.players) ? b.players : [b.player])];
+    if (!players.length || players.some((p) => !group.includes(p))) fail("Elige jugadores de tu grupo.", 403);
+    for (const p of players) await sql("INSERT INTO dice_requests(player,director,count,sides,mod,label,created) VALUES(?,?,?,?,?,?,?)", p, seat, spec.count, spec.sides, spec.mod, spec.label, Date.now()).run();
+    return;
+  }
+  if (b.op === "cancel") {
+    if (!dm) fail("Solo dirección retira peticiones.", 403);
+    const r = await sql("DELETE FROM dice_requests WHERE id=? AND roll IS NULL AND (director=? OR player IN (" + (group.join(",") || "0") + "))", b.request, seat).run();
+    if (!r.meta.changes) fail("Esa petición ya no está pendiente.", 409);
+    return;
+  }
+  if (dm) return void (await insertRoll(sql, { seat, director, spec: diceSpec(b), secret: !!b.private }));
+  // Jugador: solo con una petición pendiente, y con los dados que pidió el DM.
+  if (!Number.isInteger(b.request)) fail("Solo tiras cuando tu director te lo pide o una acción lo requiere.", 403);
+  const req = await sql("SELECT * FROM dice_requests WHERE id=? AND player=? AND roll IS NULL", b.request, seat).first();
+  if (!req) fail("Esa tirada ya no está pendiente.", 409);
+  // Se reserva antes de tirar para que dos pestañas no tiren dos veces la misma petición.
+  if (!(await sql("UPDATE dice_requests SET roll=0 WHERE id=? AND roll IS NULL", req.id).run()).meta.changes) fail("Esa tirada ya no está pendiente.", 409);
+  const id = await insertRoll(sql, { seat, director, spec: { count: req.count, sides: req.sides, mod: req.mod, label: req.label || "Tirada pedida" }, secret: false });
+  await sql("UPDATE dice_requests SET roll=? WHERE id=?", id, req.id).run();
+}
+
+// Peticiones pendientes: el jugador ve las suyas; el DM, las de su grupo.
+export async function pendingDice(sql, { seat, dm, group }) {
+  const rows = dm
+    ? (await sql("SELECT * FROM dice_requests WHERE roll IS NULL AND (director=? OR player IN (" + (group.join(",") || "0") + ")) ORDER BY id", seat).all()).results
+    : (await sql("SELECT * FROM dice_requests WHERE roll IS NULL AND player=? ORDER BY id", seat).all()).results;
+  return rows.map((r) => ({ id: r.id, player: r.player, director: r.director, count: r.count, sides: r.sides, mod: r.mod, label: r.label, expr: r.count + "d" + r.sides + (r.mod ? (r.mod > 0 ? "+" : "") + r.mod : ""), created: r.created }));
 }
 
 // Jugador: sus tiradas y las públicas de su DM. DM: las de su grupo y las suyas.

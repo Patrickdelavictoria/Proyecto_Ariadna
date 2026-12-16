@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems } from "./rules.js";
 import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
-import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice, logPull, gachaLog } from "./gachas.js";
+import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice, pendingDice, logPull, gachaLog } from "./gachas.js";
 import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, requireMachine, listModules, crossDoor } from "./maps.js";
 import { talk, CARAS } from "./dialogos.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
@@ -746,7 +746,7 @@ async function handle(req, env, ctx) {
     }
   } else if (b.kind === "dice") {
     try {
-      await rollDice(sql, { seat, director: dm ? seat : routes[seat], b });
+      await rollDice(sql, { seat, dm, director: dm ? seat : routes[seat], group, b });
     } catch (error) {
       return fail(error.message, error.status || 400);
     }
@@ -836,5 +836,6 @@ async function handle(req, env, ctx) {
   const map = await visibleMap(sql, seat, mapPlace, b.mapShape);
   const npcs = await listNpcs(sql, { dm, seat, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
-  return json({ demo: env.DEMO_MODE === "1" && admin ? true : void 0, saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets: sent, same, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  const diceRequests = await pendingDice(sql, { seat, dm, group });
+  return json({ demo: env.DEMO_MODE === "1" && admin ? true : void 0, saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets: sent, same, places, place, templates, fights, gachas, dice, diceRequests, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }

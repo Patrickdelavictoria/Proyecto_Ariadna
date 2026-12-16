@@ -255,7 +255,7 @@ En **Catálogo** cualquier DM crea, edita y borra **objetos, criaturas, recetas,
 - El DM crea, edita, activa y desactiva gachas por temporada o evento, con fechas de inicio y fin y su propio cartel.
 - **Historial**: cada jugador ve sus tiradas en la máquina; el DM ve las de su grupo en cada gacha, con totales por jugador, por rareza y los premios más repetidos (tabla `gacha_pulls`).
 - **Monedas**: el dinero se guarda en cobre y se muestra en las seis monedas del lore (C, P, O, Pt, E y D; cada una vale 100 de la anterior).
-- **Bandeja de dados**: botón flotante para tirar 1–20 dados (d4 a d100) con modificador. La tirada la hace el servidor y se muestra animada. El DM ve las de su grupo; los jugadores ven las suyas y las públicas de su DM. El DM puede tirar en secreto.
+- **Bandeja de dados**: botón flotante del DM para tirar 1–20 dados (d4 a d100) con modificador, en público o en secreto, y para pedir una tirada a sus jugadores. El jugador no tira por su cuenta: el botón le aparece solo cuando su DM le pide una tirada, con los dados que eligió el DM. La tirada la hace el servidor y se muestra animada; el DM ve las de su grupo y los jugadores las suyas y las públicas de su DM. El D20 de cada acción en la mesa, los gachas, los contenedores y las peleas tiran en su propio flujo.
 
 Pendientes de reglas y contenido: [`docs/PENDIENTES.md`](docs/PENDIENTES.md).
 

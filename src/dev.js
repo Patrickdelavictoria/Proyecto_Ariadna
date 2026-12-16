@@ -118,7 +118,9 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
       }
       await call(admin, { kind: "sheet", player: seat, rev: (await call(admin, { kind: "state" })).sheets[seat].rev, op: "give", item: "dado_segunda", cant: 1 });
     }
-    await call(tokens.lyra, { kind: "dice", count: 1, sides: 20, label: "Iniciativa" });
+    // El DM pide iniciativa a Lyra (que ya tiró) y a Mira (que la tiene pendiente).
+    const asked = await call(admin, { kind: "dice", op: "request", players: [1, 3], count: 1, sides: 20, label: "Iniciativa" });
+    await call(tokens.lyra, { kind: "dice", request: asked.diceRequests.find((r) => r.player === 1).id });
     await call(admin, { kind: "dice", count: 2, sides: 6, mod: 1, label: "Daño del derrumbe" });
 
     // Turnos: dos esperan revisión y uno ya fue resuelto.
