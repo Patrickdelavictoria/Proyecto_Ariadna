@@ -8,8 +8,8 @@ El acceso es con Discord, sin contraseñas.
 Este repositorio es la versión para **servidor propio** (Node.js + SQLite) del proyecto que
 originalmente corría en Cloudflare Workers + D1. Se conserva la mesa clásica junto a la vista de exploración.
 
-En `desarrollo`, el jugador puede elegir **Menú → Probar Phaser** para dibujar el terreno.
-El motor original sigue activo al entrar. La [guía de migración a Phaser](MIGRACION_PHASER.md) explica cómo probarlo, volver al motor original y continuar por etapas.
+En `desarrollo`, el jugador puede elegir **Menú → Probar Phaser** para dibujar el mapa con Phaser.
+El motor original sigue activo al entrar. Cómo está montado y qué falta: [docs/PHASER.md](docs/PHASER.md).
 
 Para continuar el desarrollo con GPT, Claude u otro asistente, empieza por [AGENTS.md](AGENTS.md): resume el estado, las reglas de trabajo y dónde está cada cosa.
 
@@ -188,7 +188,7 @@ El sistema de juego viene de [maplehugs/backrooms-rpg](https://github.com/mapleh
 
 ## Mapa y combate visual
 
-Se dibujan en el navegador con canvas, sin librerías externas (`public/stage.js`).
+Se dibujan en el navegador con canvas (`public/stage.js`); Phaser es opcional.
 
 - **Mapa** (pestaña Mapa): una cuadrícula sobre la imagen de cada nivel del mundo (`src/maps.js`).
   - Cada jugador ve solo el mapa de su nivel y mueve su ficha hasta 6 casillas por movimiento; al avanzar revela lo que lo rodea (visión automática, se puede apagar).
@@ -292,7 +292,7 @@ src/chibi.js       Chibis en pixel art por piezas, avatar de cada ficha y animac
 src/catalog.json   Catálogo de razas
 lore/              Lore del grupo importado del proyecto de Maple
 media/             Logo (estandarte), niveles iniciales y gachas
-docs/              Formato de efectos y lista de pendientes
+docs/              Pendientes, formato de efectos, chibis y Phaser
 db/schema.sql      Esquema de la base de datos
 public/            Interfaz web (HTML, CSS y JavaScript sin dependencias)
 deploy/            Ejemplos de Caddy y systemd
