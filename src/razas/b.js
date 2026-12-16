@@ -50,9 +50,9 @@ export default {
   ],
   BUKI: [
     P("Arsenal Viviente", { otorga: [
-      A("Tomar forma de arma", {}, { lado: "aliado", otro: true, alcance: 1, efectos: [usa({ empuna: 30 })] }, "Un aliado a tu lado te empuña: gana el 30 % de tus estadísticas y tú, transformado, tienes ×3 PV y ×10 defensas, pero no puedes moverte ni atacar por tu cuenta."),
+      A("Tomar forma de arma", { pa: 1, mana: 5 }, { lado: "aliado", otro: true, alcance: 1, efectos: [usa({ empuna: 30 })] }, "Un aliado a tu lado te empuña: gana el 30 % de tus estadísticas y tú, transformado, tienes ×3 PV y ×10 defensas, pero no puedes moverte ni atacar por tu cuenta."),
       A("Volver a tu forma", {}, { ...yo, requiere: "Forma de arma", conserva: true, efectos: [sobreMi({ suelta: true })] }, "Dejas de ser un arma.")] }, "Te transformas en arma y conservas la conciencia. Quien te empuñe gana el 30 % de tus estadísticas (rango 4); mientras, tienes ×3 PV y ×10 defensas."),
-    P("Resonancia de Almas", { resonancia: true }, "Al ser empuñado, 1d10 fija la resonancia (10 % a 100 %): el daño de tu portador con armas sube ese porcentaje.", "Compartir PV, maná o energía con el portador lo aplica el DM."),
+    P("Resonancia de Almas", { resonancia: true, otorga: [["pv", "vida"], ["pma", "maná"], ["pe", "energía"]].flatMap(([k, n]) => [[10, "10 de "], [1e9, "toda la "]].map(([cant, t]) => A("Compartir " + (k === "pma" ? t.replace("toda la", "todo el") : t) + n, {}, { ...yo, requiere: "Forma de arma", conserva: true, cede: k, efectos: [sobreMi({ cede: k, cantidad: cant })] }, "Pasas " + n + " a tu portador, sin pasar del porcentaje de resonancia de lo que tenías al ser empuñado."))) }, "Al ser empuñado, 1d10 fija la resonancia (10 % a 100 %): el daño de tu portador con armas sube ese porcentaje, y puedes cederle hasta ese porcentaje de los PV, el maná y la energía que tenías."),
     A("Infusión Elemental", { pa: 3, mana: 20, en: 20 }, { ...yo, recarga: 7, requiere: "Forma de arma", conserva: true, efectos: [sobreMi({ infusion: 3 })] }, "Unes tu raíz espiritual a la de tu portador 3 turnos: +50 % de daño por cada elemento distinto, o +200 % si compartís elemento. Si son incompatibles, 1 a 4 en 1d10 falla y daña al portador. Recarga: 7 turnos."),
     A("Sacrificio del Alma", { pa: 1, mana: 10, en: 10 }, { ...yo, requiere: "Forma de arma", conserva: true, elige: [10, 25, 50].map((n) => ({ name: "Sacrificio del Alma (" + n + " PV)", vida: String(n), efectos: [sobreMi({ al_portador: est("Sacrificio del Alma", 999, { siguiente: 0, extra: n, acumula: true }).estado })] })).concat([{ name: "Vínculo Protector", efectos: [sobreMi({ al_portador: { nombre: "Vínculo Protector", turnos: 2, comparte: true } })] }]) }, "Sacrificas PV para sumar ese mismo daño verdadero al siguiente ataque de tu portador, o proteges: la mitad del próximo golpe que reciba pasa a ti.")
   ],
@@ -139,9 +139,9 @@ export default {
   ],
   FUKURO: [
     P("Dominio del Búho Arcano", { dano: { pct: 50, elem: ["viento", "oscuridad"] } }, "Tus habilidades toman forma de búho. +50 % en Viento y Oscuridad."),
-    P("Sueño Reparador del Búho", {}, "Al dormir recuperas el triple de PV, maná y energía.", "Lo aplica el DM en los descansos."),
+    P("Sueño Reparador del Búho", { descanso: 3 }, "Al dormir recuperas el triple de PV, maná y energía."),
     A("Réquiem de la Noche", { pa: 3, mana: 50 }, { ...yo, recarga: 8, elem: "oscuridad", zona: { radio: "15", turnos: 5, todos: { repite: { elem: ["oscuridad"], prob: 100 } } } }, "Una nube oscura de 15 casillas durante 5 turnos: cada ataque de Oscuridad hecho dentro se repite una vez. Recarga: 8 turnos."),
-    A("Danza de la Cacería", { pa: 1, mana: 10 }, { tipo: "magico", base: "10", golpes: "1d5", elem: "oscuridad", alcance: 20 }, "1d5 búhos nocturnos se lanzan contra un enemigo a 20 casillas: 10 de daño mágico cada uno.")
+    A("Danza de la Cacería", { pa: 1, mana: 10 }, { tipo: "magico", base: "10", golpes: "1d5", reparte_golpes: true, elem: "oscuridad", alcance: 20 }, "1d5 búhos nocturnos se lanzan contra los enemigos que elijas a 20 casillas: 10 de daño mágico cada uno. Se reparten por turnos, en el orden en que los elegiste.")
   ],
   VAMPIR: [
     P("Vitalidad de la Sangre Inmortal", { suma: { PV: "6*CON" } }, "Cada punto de Constitución te da el triple de vida."),

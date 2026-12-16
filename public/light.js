@@ -47,7 +47,7 @@ const luz=(()=>{
   return 1
  }
  // pos: casilla (con decimales) del jugador. ambient: oscuridad fuera de toda luz, de 0 a 1.
- function draw(s,c,cell,now,pos,dir,{lit=false,ambient=.56}={}){
+ function draw(s,c,cell,now,pos,dir,{lit=false,globe=0,ambient=.56}={}){
   const d=s.data,plan=d.place+'|'+d.shape+'|'+d.cols
   if(plan!==stamp){stamp=plan;lamps=new Map()}
   dark||=sheet();glow||=sheet()
@@ -65,6 +65,7 @@ const luz=(()=>{
   const breath=still.matches?1:1+.015*Math.sin(now/810),r=(lit?4.4:3.6)*breath,ox=(pos.x+.5-x0)*Q,oy=(pos.y+.55-y0)*Q
   const spot=(g,rr,from,arc,color,stops,alpha)=>{g.save();g.globalAlpha=alpha;g.setTransform(Q,0,0,Q,ox,oy);outline(s,g,pos.x+.5,pos.y+.55,rr,from,arc);g.fillStyle=fade(g,rr,color,stops);g.fill();g.restore()}
   spot(D,r,0,Math.PI*2,'0,0,0',[[0,1],[.5,.82],[1,0]],1)
+  if(globe){spot(D,globe+.5,0,Math.PI*2,'0,0,0',[[0,1],[.7,.85],[1,0]],1);spot(G,globe,0,Math.PI*2,'255,240,200',[[0,.3],[.5,.14],[1,0]],.8)}
   if(lit){
    const want=({arriba:-Math.PI/2,abajo:Math.PI/2,derecha:0,izquierda:Math.PI})[dir]??Math.PI/2
    if(angle===null||still.matches)angle=want

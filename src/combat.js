@@ -82,11 +82,11 @@ function view(f, lore, { seat, dm, field }) {
   };
   const fighters = S.fighters.map((x) => {
     const d = eng.D(x.e);
-    const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: spriteForClient(x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), objeto: !!x.e.objeto, auto: !!x.e.auto, torreta: !!x.e.torreta, tiro: (x.summon && lore.invocaciones?.get(slugDe(x.e.tipoInv))?.tiro) || undefined };
+    const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: spriteForClient(x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), luz: Math.max(0, ...(x.e.st || []).map((s) => s.luz || 0)) || undefined, objeto: !!x.e.objeto, auto: !!x.e.auto, torreta: !!x.e.torreta, tiro: (x.summon && lore.invocaciones?.get(slugDe(x.e.tipoInv))?.tiro) || undefined };
     if (!mine(x)) return base;
     return {
       ...base, cells: acting(x) ? field.cells(x, eng.budget(x)).map((c) => c.y * field.m.cols + c.x) : undefined, reservas: Object.entries(x.e.reservas || {}).filter(([, v]) => v).map(([k, v]) => k + ": " + v), pma: x.e.cur.pma, maxPma: d.PMA, pe: x.e.cur.pe, maxPe: d.PE, pa: x.e.cur.pa, pm: x.e.cur.pm,
-      abilities: x.e.abilities.map((r, i) => [eng.shape(x, r), i]).filter(([a]) => !eng.gone(a)).map(([a, i]) => ({ i, name: a.name, tipo: a.tipo, ...eng.cost(x, a), base: a.base, lado: a.lado, objetivo: a.estalla ? "uno" : a.objetivo, nota: a.nota, desc: (a.tipo === "consumo" ? String(a.desc || "").replace(/te quedan \d+/, "te quedan " + Math.max(0, (a.cant ?? 0) - (x.e.used[a.item] || 0))) : String(a.desc || "")).slice(0, 280), usable: !a.pasiva && !eng.blocked(x.e, a) && eng.canPay(x.e, a) && !(a.item && (x.e.used[a.item] || 0) >= (a.cant ?? Infinity)), blocked: eng.blocked(x.e, a), ...ranges(x, a) }))
+      abilities: x.e.abilities.map((r, i) => [eng.shape(x, r), i]).filter(([a]) => !eng.gone(a)).map(([a, i]) => ({ i, name: a.name, tipo: a.tipo, ...eng.cost(x, a), base: a.base, lado: a.lado, objetivo: a.estalla ? "uno" : a.objetivo, nota: a.nota, desc: (a.tipo === "consumo" ? String(a.desc || "").replace(/te quedan \d+/, "te quedan " + Math.max(0, (a.cant ?? 0) - (x.e.used[a.item] || 0))) : String(a.desc || "")).slice(0, 280), reparte: !!a.reparte_golpes || undefined, usable: !a.pasiva && !eng.blocked(x.e, a) && eng.canPay(x.e, a) && !(a.item && (x.e.used[a.item] || 0) >= (a.cant ?? Infinity)), blocked: eng.blocked(x.e, a), ...ranges(x, a) }))
     };
   });
   const pending = S.pending[0] ? { ...eng.preview(S.pending[0]), mine: mine(eng.byId(S.pending[0].tgt)) } : null;
@@ -131,6 +131,8 @@ export function fightAdmin(sql, ctx) {
 }
 
 // Casilla que acompaña a una jugada, o null si no trae ninguna.
+// Los demás objetivos elegidos cuando los golpes se reparten. El motor descarta los que no alcanza.
+const restOf = (b) => (Array.isArray(b.otros) ? b.otros.filter((k) => typeof k === "string").slice(0, 8) : []);
 const cellOf = (b) => (Number.isInteger(b.x) && Number.isInteger(b.y) ? { x: b.x, y: b.y } : null);
 
 async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writeSheet }) {
@@ -152,7 +154,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       if (b.op === "use") {
         // Tocar a un enemigo lejano: si los PM alcanzan, se acerca y ataca en la misma jugada.
         const plan = b.approach && field ? eng.reachPlan(x, b.ab, b.target) || fail("No llegas a ese objetivo en este turno.") : { ab: b.ab, target: b.target };
-        eng.act(x, { ...plan, at: cellOf(b) });
+        eng.act(x, { ...plan, at: cellOf(b), otros: restOf(b) });
       }
       else if (b.op === "flee") { eng.flee(x); if (f.status === "combat") eng.advance(); }
       else eng.advance();
@@ -179,7 +181,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       const x = eng.current();
       if (!x || x.side !== "B") fail("No es turno de un enemigo.");
       const plan = b.skip ? null : b.ab != null ? eng.reachPlan(x, b.ab, b.target) || fail("No llega a ese objetivo en este turno.") : eng.aiPlan(x);
-      if (plan && (plan.ab == null || eng.canPay(x.e, x.e.abilities[plan.ab] || {}))) eng.act(x, { ...plan, at: cellOf(b) });
+      if (plan && (plan.ab == null || eng.canPay(x.e, x.e.abilities[plan.ab] || {}))) eng.act(x, { ...plan, at: cellOf(b), otros: restOf(b) });
       else eng.log(x.e.name + " no actúa");
       S.endAfter = x.fid;
       flow();
@@ -200,7 +202,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
         if (a.lado !== "yo" && a.objetivo !== "aleatorio" && !eng.targetsFor(x, a, { anywhere: true }).some((t) => t.fid === b.target)) fail(a.name + " no llega a ese objetivo.");
         if (cellOf(b) && eng.summons(a) && !field?.spots(x).some((c) => c.x === b.x && c.y === b.y)) fail("No puedes colocarlo en esa casilla.");
       }
-      S.decl[x.fid] = { accion: b.accion, ab: b.ab, target: b.target, ...(b.accion === "mover" || b.accion === "atacar" && eng.summons(x.e.abilities[b.ab]) ? cellOf(b) : {}), esquivar: ["si", "no", "auto"].includes(b.esquivar) ? b.esquivar : "auto" };
+      S.decl[x.fid] = { accion: b.accion, ab: b.ab, target: b.target, ...(restOf(b).length ? { otros: restOf(b) } : {}), ...(b.accion === "mover" || b.accion === "atacar" && eng.summons(x.e.abilities[b.ab]) ? cellOf(b) : {}), esquivar: ["si", "no", "auto"].includes(b.esquivar) ? b.esquivar : "auto" };
     } else if (b.op === "resolve") {
       if (!dm || f.mode !== "declarada" || f.status !== "combat") fail("Ahora no se puede resolver.");
       resolveRound(eng, f);
@@ -389,7 +391,7 @@ function resolveRound(eng, f) {
         const to = plan ? null : eng.closer(x);
         // Invocación en una casilla elegida: si alguien la ocupó antes, la libre más cercana a ella.
         const gap = (c) => Math.max(Math.abs(c.x - d.x), Math.abs(c.y - d.y)), at = plan && ab === d.ab && cellOf(d) && eng.summons(a) ? (eng.field?.spots(x) || []).sort((p, q) => gap(p) - gap(q))[0] : null;
-        if (plan) eng.act(x, { ...plan, at });
+        if (plan) eng.act(x, { ...plan, at, otros: ab === d.ab ? d.otros : null });
         else if (to) eng.act(x, { ab: null, to });
         else eng.log(x.e.name + " no llega a nadie");
         eng.settle(decide);
@@ -434,6 +436,12 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
       sheet.abilities.push(...learned);
       for (const k of ["reservas", "diario", "visto"]) if (Object.keys(x.e[k] || {}).length) sheet[k] = x.e[k];
       for (const p of x.e.permanentes || []) sheet.bonos.push(p);
+      // Estructuras del Rakun: las que salieron siguen vivas con los PV que les queden; las destruidas dejan su hueco.
+      for (const y of S.fighters) if (y.dueno === x.fid && y.e.estructura) {
+        const t = (sheet.estructuras || []).find((k) => k.id === y.e.estructura);
+        if (t && y.e.dead) sheet.estructuras.splice(sheet.estructuras.indexOf(t), 1);
+        else if (t) Object.assign(t, { viva: true, vida: y.e.cur.pv });
+      }
       sheet.cur = { pv: x.e.dead ? 0 : Math.max(1, x.e.cur.pv), pma: x.e.cur.pma, pe: x.e.cur.pe };
       sheet.dead = x.e.dead;
       sheet.st = [];

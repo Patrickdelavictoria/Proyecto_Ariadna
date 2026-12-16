@@ -633,7 +633,7 @@ const world = (() => {
     const pt=s.at(pos,now), x=(pt.x+.5)*cell, y=(pt.y+.6)*cell;
     const lit=sheets[seat]?.lit, time=reduced.matches?0:now;
     // En pelea hay algo más de claridad: hace falta ver bien las casillas.
-    luz.draw(s,c,cell,time,pt,pos.dir,{lit,ambient:arena.combat?.4:.56});
+    luz.draw(s,c,cell,time,pt,pos.dir,{lit,globe:arena.glow(),ambient:arena.combat?.4:.56});
     c.save();
     for (const t of s.data.tokens) {
       const p = t===me ? pt : t;

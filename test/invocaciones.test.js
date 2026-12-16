@@ -14,7 +14,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const origin = "https://mesa.test", place = 1;
 
 // Sakury, ya Ninfa, contra un Pudercerdo. «tirada» fija el d20; nadie esquiva.
-async function setup({ mode = "tactica", tirada = "10", invocacionesDir } = {}) {
+async function setup({ mode = "tactica", tirada = "10", invocacionesDir, quien = "Sakury", antes } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-inv-")), raw = JSON.parse(fs.readFileSync(path.join(root, "lore/maple.json"), "utf8"));
   raw.rules = { ...raw.rules, esquiva: "0", rescate: "0", tirada };
   fs.writeFileSync(path.join(dir, "lore.json"), JSON.stringify(raw));
@@ -38,7 +38,8 @@ async function setup({ mode = "tactica", tirada = "10", invocacionesDir } = {}) 
   const p1 = await login("discord:2", "2"), state = (who = p1) => api(who, { kind: "state", mapPlace: place });
   const sheet = async (b) => api(dm, { kind: "sheet", player: 1, rev: (await state(dm)).sheets[1].rev, ...b });
   let s = await state(dm);
-  await sheet({ op: "adopt", template: s.templates.find((t) => t.name === "Sakury").id });
+  await sheet({ op: "adopt", template: s.templates.find((t) => t.name.startsWith(quien)).id });
+  if (antes) await antes(sheet);
   await sheet({ op: "move", place });
   s = await state(dm);
   await api(dm, { kind: "map", place, op: "move", token: s.map.tokens.find((t) => t.seat === 1).id, x: 64, y: 18 });
@@ -46,7 +47,7 @@ async function setup({ mode = "tactica", tirada = "10", invocacionesDir } = {}) 
   const fight = async (who = p1) => (await state(who)).fights[0];
   const act = async (b, who = p1, status = 200) => { const f = await fight(); const r = await api(who, { kind: "fight", fight: f.id, rev: f.rev, ...b }, status); return r.fights?.[0] || r; };
   const me = (f) => f.fighters.find((x) => x.seat === 1), ab = (f, name) => me(f).abilities.find((a) => a.name === name);
-  return { app, p1, dm, state, fight, act, me, ab, api, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  return { DB, app, p1, dm, state, fight, act, me, ab, api, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
 const cell = (i, cols) => ({ x: i % cols, y: Math.floor(i / cols) });
 
@@ -124,6 +125,32 @@ test("torretas en modo declarado: la casilla se declara y, si se ocupa, se usa l
   await g.act({ op: "resolve" }, g.dm);
   const [x, y] = await at(1);
   assert.notDeepEqual([x, y], [otra.x, otra.y]);
+  g.done();
+});
+
+test("estructuras del Rakun: siguen vivas tras la pelea con sus PV, salen gratis otro día y se pierden si las destruyen", async () => {
+  const g = await setup({ quien: "Blue", antes: (sheet) => sheet({ op: "estructura", nombre: "Torre", pv: 50 }) });
+  const ficha = async () => (await g.state()).sheets[1], otra = async () => { const s = await g.state(g.dm); await g.api(g.dm, { kind: "fight", op: "create", mode: "tactica", place, players: [1], enemies: [{ creature: s.catalog.creatures.find((c) => c.nombre === "Pudercerdo").id, nivel: 3 }] }); };
+  const cierra = async () => { await g.act({ op: "finish" }, g.dm); await g.act({ op: "close", xp: 0 }, g.dm); };
+  let f = await g.fight();
+  const a = g.ab(f, "Ladrillo Dorado: Torre"), pv = g.me(f).pv;
+  assert.equal(a.vida, 8);
+  f = await g.act({ op: "use", ab: a.i, target: g.me(f).fid });
+  const t = f.fighters.find((x) => x.auto);
+  assert.equal(pv - g.me(f).pv, 8); assert.ok(t.pv > 150);
+  await cierra();
+  const [e] = (await ficha()).estructuras;
+  assert.equal(e.viva, true); assert.ok(e.vida > 0 && e.vida <= t.pv);
+  await otra(); f = await g.fight();
+  const saca = g.ab(f, "Sacar Torre");
+  assert.deepEqual([saca.pa, saca.mana, saca.vida], [0, 0, 0]);
+  f = await g.act({ op: "use", ab: saca.i, target: g.me(f).fid });
+  assert.equal(f.fighters.find((x) => x.auto).pv, e.vida, "conserva el daño");
+  // La destruyen: se marca caída en la pelea guardada y, al cerrar, deja libre su hueco.
+  const row = await g.DB.prepare("SELECT id,state FROM fights WHERE status='combat'").first(), S = JSON.parse(row.state);
+  S.fighters.find((x) => x.e.estructura).e.dead = true;
+  await g.DB.prepare("UPDATE fights SET state=? WHERE id=?").bind(JSON.stringify(S), row.id).run();
+  await cierra(); assert.deepEqual((await ficha()).estructuras, []);
   g.done();
 });
 

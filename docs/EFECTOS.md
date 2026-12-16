@@ -48,6 +48,8 @@ Formas especiales
 - `"tabla": { "dado": "d(10)", "filas": [{ "h": 3, "n": "Bombas", "hacer": [ … ] }] }`: se tira y vale la primera fila cuyo `h` alcance el resultado.
 - `"zona": { "radio": "6", "turnos": 3, "todos" | "aliados" | "enemigos": { … }, "lluvia": { … }, "tabla": { … } }`: campo fijo en el mapa.
 - `"crea": { "nombre", "pct" o "pv", "max", "cantidad", "ataques", "fija" }`: invocaciones. `pct` es la parte de las estadísticas del dueño.
+- `"centro": "30"`: daño del objetivo elegido cuando `estalla` alcanza a más gente · `"reparte_golpes": true`: el jugador marca a varios enemigos y los golpes se reparten por turnos.
+- `"anima": true` con `"crea"`: una acción por cada estructura guardada en la ficha (Rakun) · `"cede": "pv" | "pma" | "pe"`: pasa ese recurso al portador (Buki).
 - `"nota"`: lo que el DM aplica a mano. Se enseña en la ficha.
 
 ## Más acciones de los efectos
@@ -65,6 +67,7 @@ Formas especiales
 - `"aura": { "radio": 7, "lado": "aliado", "yo": true, … }`: lo mismo, para quien esté cerca · `"cuenta": { "lado", "radio", "max" }`: cuántos hay (`N` en las fórmulas).
 - `"duelo": 3`: las habilidades hacen el 300 % contra el primer enemigo golpeado (+200 %, que se suma con el +100 % de la raíz espiritual: 400 %, no 600 %); no cuentan el golpe básico ni los ataques de arma. Golpear a otro lo rompe hasta eliminar a los extra.
 - `"critico": 50`: tras un crítico, al acabar el turno dispara a quien lo recibió ese porcentaje del daño del turno.
+- `"descanso": 3` (recupera el triple al dormir) · `"inmune_hasta": 4` (la inmunidad solo vale hasta ese rango).
 - `"inmune": ["veneno"]` · `"esq"`, `"esq_primera"` (multiplican la esquiva) · `"parry"` · `"repite"` · `"reserva"` · `"revive"` · `"zancada"` (casillas por PM) · `"firme"` (no lo empujan) · `"construye"` (mejora sus invocaciones) · `"aprende"` (Ex-Machina).
 - `"otorga": [ … ]`: acciones que se usan como activas.
 
@@ -74,6 +77,7 @@ Formas especiales
 - `"malo": true` lo pueden limpiar · `"acumula": true` se suma en vez de renovarse · `"luego": [ … ]` lo que pasa al terminar · `"fragil": "ataque" | "control"` cuándo se interrumpe.
 - `"pierde_turno"`, `"inmovil"`, `"no_ataca"`, `"no_magia"`, `"sin_mana"`, `"sin_energia"`, `"solo_basico"` · `"falla": 25` % de fallar · `"desvario": "azar"` ataca a cualquiera.
 - `"siguiente": 50`: solo potencia el próximo ataque · `"escudo"`, `"refleja"`, `"desvia"`, `"senuelos"`.
+- `"luz": 6`: ilumina esas casillas alrededor de quien lo tiene (solo visual).
 - `"mantiene": { "mana": 15, "sube": 5 }`: cobra maná cada turno · `"crece": 5` su daño aumenta · `"libera": 30` % de soltarse por turno.
 - `"dano_cac": 50`: % de daño extra en cuerpo a cuerpo · `"elem_cac": "electricidad"`: cambia el elemento de esos ataques.
 - `"del_golpe": 10`: pierde por turno ese % del daño que lo provocó (`"del_golpe_en"`, en energía).

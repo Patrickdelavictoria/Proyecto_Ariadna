@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { evaluate } from "./formula.js";
 import { derive, basico, findItemByName, uid, BASIC, STATS } from "./rules.js";
 import { rangeOfAbility } from "./battlefield.js";
-import { RACIALES } from "./raciales.js";
+import { MECANICAS } from "./raciales.js";
 import { COMUN } from "./razas/base.js";
 
 export const MAX_FIGHTERS = 40;
@@ -181,6 +181,10 @@ export function engine(f, lore, field = null) {
     if (a.requiere && !like(e, a.requiere)) return "Necesitas " + a.requiere.replace(/^Armadura de$/, "una armadura invocada");
     if (a.requiere_reserva && !(e.reservas?.[a.requiere_reserva] > 0)) return "No tienes ninguna guardada";
     if (a.reserva && !(e.reservas?.[a.reserva] > 0)) return "No tienes energía acumulada";
+    if (a.cede && !(flag(e, "forma_arma")?.cupo?.[a.cede] > 0)) return "Ya compartiste todo lo que permite la resonancia";
+    if (a.anima && !a.crea.estructura) return "Necesitas una estructura construida por ti";
+    const built = a.crea?.estructura && x && S.fighters.find((y) => y.dueno === x.fid && y.e.estructura === a.crea.estructura.id);
+    if (built) return built.e.dead ? "La destruyeron" : "Ya está en la pelea";
     if (a.crea && x && room(x, a) < 1) return "Ya tienes el máximo";
     return "";
   }
@@ -230,7 +234,7 @@ export function engine(f, lore, field = null) {
   function act(x, plan) {
     let ran = 0;
     if (plan.to) { ran = walk(x, plan.to); if (plan.ab == null) log(x.e.name + " avanza " + ran + (ran > 1 ? " casillas" : " casilla")); }
-    if (plan.ab != null) use(x, plan.ab, plan.target, { ran, at: plan.at });
+    if (plan.ab != null) use(x, plan.ab, plan.target, { ran, at: plan.at, otros: plan.otros });
   }
 
   // ---------- vida, caídas y estados ----------
@@ -326,13 +330,14 @@ export function engine(f, lore, field = null) {
   }
   const bank = (x, name, n) => { (x.e.reservas ||= {})[name] = Math.floor((x.e.reservas[name] || 0) + n); };
 
-  function immune(x, name) {
+  const rankOf = (a) => Number.parseInt(a?.rango, 10) || 4; // lo que no dice su rango cuenta como de rango 4
+  function immune(x, name, rank) {
     const n = norm(name);
-    return active(x).some(({ m }) => arr(m.inmune).some((k) => n.includes(k)));
+    return active(x).some(({ m }) => rank <= (m.inmune_hasta ?? Infinity) && arr(m.inmune).some((k) => n.includes(k)));
   }
-  function giveSt(x, est, dmg = 0, src = x, own = src === x) {
+  function giveSt(x, est, dmg = 0, src = x, own = src === x, rank = 4) {
     const e = x.e, n = norm(est.nombre);
-    if (immune(x, est.nombre)) return e.name + " es inmune a " + est.nombre;
+    if (immune(x, est.nombre, rank)) return e.name + " es inmune a " + est.nombre;
     const s = { ...structuredClone(est), de: src.fid, malo: est.malo ?? (src.side !== x.side) };
     if (own) s.propio = true; else if (!ticking && current() === x) s.nuevo = true; // recibido en pleno turno: este no cuenta
     if (est.del_golpe) s.por_turno = { ...s.por_turno, dano: String(Math.max(1, Math.floor(dmg * est.del_golpe / 100))) };
@@ -415,7 +420,7 @@ export function engine(f, lore, field = null) {
     else if (act.curar_energia != null) { const n = int(act.curar_energia, { A, B }); w.cur.pe = Math.min(B.PE, w.cur.pe + n); out.push(w.name + " +" + n + " energía"); }
     else if (act.quitar_mana != null) { w.cur.pma = Math.max(0, w.cur.pma - act.quitar_mana); out.push(w.name + " −" + act.quitar_mana + " maná"); }
     else if (act.quitar_energia != null) { w.cur.pe = Math.max(0, w.cur.pe - act.quitar_energia); out.push(w.name + " −" + act.quitar_energia + " energía"); }
-    else if (act.estado) out.push(giveSt(who, act.estado, ctx.dmg, src, ctx.propio || src === who));
+    else if (act.estado) out.push(giveSt(who, act.estado, ctx.dmg, src, ctx.propio || src === who, rankOf(ctx.a)));
     else if (act.escudo != null) out.push(giveSt(who, { nombre: "Escudo", turnos: act.turnos || 999, escudo: Math.floor(ev(act.escudo, { A, B })), malo: false }, 0, src));
     else if (act.quitar_estado) {
       const list = arr(act.quitar_estado).map(norm), gone = drop(who, (s) => (act.quitar_estado === "malos" ? s.malo : list.some((k) => (Array.isArray(act.quitar_estado) ? norm(s.nombre).includes(k) : norm(s.nombre) === k))));
@@ -446,6 +451,15 @@ export function engine(f, lore, field = null) {
     } else if (act.copia) copy(act, src, out);
     else if (act.empuna) wield(src, who, act.empuna, out);
     else if (act.suelta) out.push(unbind(src));
+    else if (act.cede) {
+      // Buki: pasa PV, maná o energía a su portador, hasta lo que permite la resonancia.
+      const s = flag(src.e, "forma_arma"), y = byId(s?.con), k = act.cede, label = { pv: "PV", pma: "maná", pe: "energía" }[k];
+      if (!y) return;
+      const n = Math.max(0, Math.floor(Math.min(act.cantidad, s.cupo[k], src.e.cur[k] - (k === "pv" ? 1 : 0), D(y.e)[{ pv: "PV", pma: "PMA", pe: "PE" }[k]] - y.e.cur[k])));
+      src.e.cur[k] -= n; y.e.cur[k] += n; s.cupo[k] -= n;
+      if (n && k === "pv") fx("heal", { to: y.fid, from: src.fid, amount: n });
+      out.push(n ? src.e.name + " comparte " + n + " de " + label + " con " + y.e.name + " (le queda por compartir " + s.cupo[k] + ")" : y.e.name + " no necesita más " + label);
+    }
     else if (act.al_portador || act.infusion) {
       const y = byId(flag(src.e, "forma_arma")?.con);
       if (y && act.al_portador) out.push(giveSt(y, { ...act.al_portador, vinculo: true }, 0, src));
@@ -487,14 +501,18 @@ export function engine(f, lore, field = null) {
     if (flag(who.e, "empuna") || flag(who.e, "forma_arma")) return out.push(who.e.name + " ya lleva un arma viva");
     unbind(src);
     const d = D0(src.e), res = traits(src.e, "resonancia").length ? 10 * int("d(10)", {}) : 0;
+    const cupo = Object.fromEntries(["pv", "pma", "pe"].map((k) => [k, Math.floor(src.e.cur[k] * res / 100)])); // lo que podrá compartir: antes de triplicar sus PV
     giveSt(who, { nombre: "Empuña a " + src.e.name, turnos: 999, malo: false, empuna: true, con: src.fid, mods: Object.fromEntries(STATS.map((k) => [k, Math.floor(d[k] * pct / 100)])), ...(res ? { dano: { pct: res, solo: "arma" } } : {}) }, 0, src);
-    giveSt(src, { nombre: "Forma de arma", turnos: 999, forma_arma: true, inmovil: true, con: who.fid, mult: { PV: 3, DEFF: 10, DEFM: 10 } });
+    giveSt(src, { nombre: "Forma de arma", turnos: 999, forma_arma: true, inmovil: true, con: who.fid, cupo, mult: { PV: 3, DEFF: 10, DEFM: 10 } });
     out.push(who.e.name + " empuña a " + src.e.name + " (+" + pct + " % de sus estadísticas" + (res ? ", resonancia del " + res + " %" : "") + ")");
   }
   function infuse(src, y, turns, out) {
     const root = (z) => elems(String(z.e.raiz || "").replace(/^[^(]*\(|\)$/g, "").replace(/\s+y\s+/g, ","));
     const a = root(src), b = root(y), clash = OPUESTOS.some(([p, q]) => a.includes(p) && b.includes(q) || a.includes(q) && b.includes(p));
-    if (clash) { const n = int("d(10)", {}); if (n <= 4) return out.push("Los elementos chocan (" + n + "): la infusión explota y daña a " + y.e.name + ". El DM decide cuánto"); }
+    if (clash) { const n = int("d(10)", {}); if (n <= 4) { // la explosión hace tanto daño como el arma de su portador
+      const w = y.e.abilities.find(isWeapon) || y.e.abilities.find(isBasic), dmg = Math.max(0, int(w ? shape(y, w).base : "1d4", { A: D(y.e), B: D(y.e), N: 1 }));
+      return out.push("Los elementos chocan (" + n + "): la infusión explota y " + y.e.name + " recibe " + dmg + " de daño" + hurt(y, dmg, { from: src.fid }));
+    } }
     const same = a.some((k) => b.includes(k)), pct = same ? 200 : 50 * new Set([...a, ...b]).size;
     out.push(giveSt(y, { nombre: "Infusión Elemental", turnos: turns, vinculo: true, dano: { pct, solo: "arma" } }, 0, src) + " (+" + pct + " %)");
   }
@@ -522,11 +540,14 @@ export function engine(f, lore, field = null) {
       pasivas: [pas], res: "", deb: "", inm: "", dadosEsq: 1, mult: 1, dead: false, auto: true, tipoInv: c.nombre, sin_cura: !!c.sin_cura, torreta: !!c.fija, fijo: {}
     };
     e.objeto = !e.abilities.length;
-    if (c.pv) e.fijo.PV = Math.max(1, Math.floor(ev0(c.pv, { A }) * k));
+    const t = c.estructura; // la construida por un Rakun: su vida y su resistencia se suman a lo que le da la habilidad
+    if (t) Object.assign(e, { name: t.nombre + " de " + x.e.name, estructura: t.id, bonos: t.defensa ? ["DEFF", "DEFM"].map((stat) => ({ stat, val: t.defensa })) : [] });
+    if (t) e.fijo.PV = Math.floor(derive(e, formulas).PV) + t.max;
+    else if (c.pv) e.fijo.PV = Math.max(1, Math.floor(ev0(c.pv, { A }) * k));
     else if (k !== 1) e.fijo.PV = Math.max(1, Math.floor(derive(e, formulas).PV * k / half));
     if (c.pm) e.fijo.PM = A.PM;
     const d = derive(e, formulas);
-    e.cur = { pv: d.PV, pma: d.PMA, pe: d.PE, pa: 0, pm: 0 };
+    e.cur = { pv: t?.viva ? Math.max(1, Math.min(d.PV, t.vida)) : d.PV, pma: d.PMA, pe: d.PE, pa: 0, pm: 0 };
     return { fid: uid(), side: x.side, dueno: x.fid, summon: true, e };
   }
   const summons = (a) => !!a.crea || a.tipo === "invocacion";
@@ -817,7 +838,7 @@ export function engine(f, lore, field = null) {
   const dealt = (x, a, dmg) => { for (const r of traits(x.e, "reserva")) if (r.hace && fits({ elem: r.elem }, a)) bank(x, r.nombre, dmg * r.hace / 100); };
 
   // Reparte los golpes de una habilidad ya pagada. Los ataques que conectan quedan pendientes de la decisión de esquivar.
-  function strike(x, a, chosen, { crit = false, N = 1, PASO = 1, k = 1, again = false } = {}) {
+  function strike(x, a, chosen, { crit = false, N = 1, PASO = 1, k = 1, again = false, list = null } = {}) {
     const e = x.e, attack = a.lado !== "aliado" && a.lado !== "yo" && ATAQUES.includes(a.tipo), act0 = active(x);
     if (attack) {
       for (const { m } of act0) if (m.vuelve && a.tipo === m.vuelve.de) a = { ...a, tipo: m.vuelve.a, elem: [a.elem, m.vuelve.elem].filter(Boolean).join(",") };
@@ -828,7 +849,7 @@ export function engine(f, lore, field = null) {
     let times = typeof a.golpes === "string" ? Math.max(1, int(a.golpes, { A, B: D(chosen.e), N })) : a.golpes || 1;
     if (a.mana_golpe) { times = Math.min(times, Math.floor(e.cur.pma / a.mana_golpe)); e.cur.pma -= times * a.mana_golpe; }
     const hits = a.oleadas ? a.oleadas.flatMap((w) => area(x, a, chosen, valid).filter((t) => near(x, t, w.alcance)).map((t) => ({ t, base: w.base })))
-      : Array.from({ length: times }, () => (a.objetivo === "aleatorio" ? (valid.length ? [pick(valid)] : []) : area(x, a, chosen, valid))).flat().map((t) => ({ t, base: baseOf(a) }));
+      : Array.from({ length: times }, (_, i) => (a.objetivo === "aleatorio" ? (valid.length ? [pick(valid)] : []) : list ? [list[i % list.length]] : area(x, a, chosen, valid))).flat().map((t) => ({ t, base: a.centro && t === chosen ? a.centro : baseOf(a) }));
     if (!hits.length) { log(e.name + " usa " + a.name + ", pero no alcanza a nadie"); return; }
 
     let RES = 0;
@@ -854,7 +875,7 @@ export function engine(f, lore, field = null) {
       }
       if (a.reparte_dano) RES = Math.floor(RES / hits.length);
     }
-    const uso = uid(), mini = { id: a.id, clave: a.clave, codigo: a.codigo, name: a.name, tipo: a.tipo, elem: els.join(","), alcance: rangeOfAbility(a), cac: !!a.cac, portada: a.portada, lado: "enemigo" };
+    const uso = uid(), mini = { id: a.id, clave: a.clave, codigo: a.codigo, name: a.name, tipo: a.tipo, rango: a.rango, elem: els.join(","), alcance: rangeOfAbility(a), cac: !!a.cac, portada: a.portada, lado: "enemigo" };
     const results = hits.map(({ t, base }, i) => {
       const B = D(t.e);
       if (a.tipo === "cura") return { t, heal: Math.max(0, int(a.base, { A, B, N })) * (crit ? 2 : 1) };
@@ -889,12 +910,12 @@ export function engine(f, lore, field = null) {
         parts.push(te.name + ": " + o.lleno + " de daño bruto " + tipo + o.nota + " (" + o.final + " tras defensa)");
       }
     }
-    const how = again ? " (se repite)" : a.objetivo === "aleatorio" ? " (" + hits.length + " golpes al azar)" : ["todos", "fila"].includes(a.objetivo) ? " (a todos)" : times > 1 ? " (" + times + " golpes)" : "";
+    const how = again ? " (se repite)" : a.objetivo === "aleatorio" ? " (" + hits.length + " golpes al azar)" : ["todos", "fila"].includes(a.objetivo) ? " (a todos)" : times > 1 ? " (" + times + " golpes" + (list?.length > 1 ? " repartidos" : "") + ")" : "";
     const shown = power * opener;
     log(e.name + " usa " + a.name + how + (crit ? " · ¡CRÍTICO!" : "") + (attack && Math.abs(shown - 1) > .001 ? " · daño ×" + +shown.toFixed(2) : "") + ": " + (parts.filter(Boolean).join(" · ") || "hecho") + tag());
   }
 
-  function use(x, abIndex, targetFid, { ran = 0, at = null } = {}) {
+  function use(x, abIndex, targetFid, { ran = 0, at = null, otros = null } = {}) {
     const e = x.e, raw = e.abilities[abIndex] || fail("Esa habilidad no existe.");
     if (raw.pasiva) fail(raw.name + " es pasiva: funciona sola.");
     const why = blocked(e, raw);
@@ -979,10 +1000,12 @@ export function engine(f, lore, field = null) {
     }
     // Un golpe desviado puede caer sobre un aliado: ahí vale para cualquiera.
     const real = chosen.side === x.side && a.lado === "enemigo" ? { ...a, lado: "cualquiera", objetivo: "uno" } : a;
-    strike(x, real, chosen, { crit, N });
+    // Golpes que se reparten entre varios objetivos elegidos: por turnos, empezando por el primero.
+    const group = () => { const l = a.reparte_golpes && !lost ? [chosen, ...arr(otros).map(byId).filter((y) => y !== chosen && valid.includes(y))].filter(alive) : []; return l.length ? [...new Set(l)] : null; };
+    strike(x, real, chosen, { crit, N, list: group() });
     for (const { m } of active(x)) if (m.repite && fits({ elem: m.repite.elem }, a) && alive(chosen)) {
       const r = 1 + crypto.randomInt(100);
-      if (r > 100 - m.repite.prob) { rolls = []; strike(x, real, chosen, { crit, N, again: true, k: m.repite.doble && r === 100 ? 2 : 1 }); }
+      if (r > 100 - m.repite.prob) { rolls = []; strike(x, real, chosen, { crit, N, again: true, list: group(), k: m.repite.doble && r === 100 ? 2 : 1 }); }
     }
     if (a.se_inmola) { e.cur.pv = 0; e.dead = true; fx("fall", { to: x.fid }); }
     checkEnd();
@@ -1001,10 +1024,10 @@ export function engine(f, lore, field = null) {
     if ((e.sabe || []).includes(key)) return;
     const n = (e.visto ||= {})[key] ||= { visto: 0, recibido: 0 };
     n[how]++;
-    const rank = Number.parseInt(a.rango, 10) || 4; // las suyas son de rango 4
+    const rank = rankOf(a); // las suyas son de rango 4
     if (rank > 5 || !(n.recibido >= 3 || n.visto >= (ATAQUES.includes(a.tipo) ? 10 : 1))) return;
     (e.sabe ||= []).push(key);
-    const full = RACIALES[a.codigo] || a, eficacia = rank < 4 ? 100 : rank === 4 ? 90 : 50;
+    const full = MECANICAS[a.codigo] || a, eficacia = rank < 4 ? 100 : rank === 4 ? 90 : 50;
     (e.aprendido ||= []).push({ ...structuredClone(full), codigo: a.codigo, cargas: undefined, hasta: undefined, name: full.name.replace(" (copia)", ""), eficacia, aprendida: true });
     log("✦ " + e.name + " analiza y aprende «" + full.name + "» (eficacia " + eficacia + " %). La tendrá en su ficha al terminar la pelea");
   }

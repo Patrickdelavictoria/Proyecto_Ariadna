@@ -117,6 +117,23 @@ Pedido de Patrick el 16 de diciembre de 2026. Canvas sigue siendo el motor prede
 
 Medido en Chrome sin ventana. No se probó en teléfonos reales.
 
+## Estado de entrega · 16 de diciembre de 2026
+
+Punto de parada para seguir en otra sesión desde la rama `desarrollo` del repositorio. Los avisos de arriba sobre el trabajo que solo está en la copia local ya no se aplican: todo está subido.
+
+**Resultado.** Las etapas 1 y 2 están terminadas y Canvas sigue siendo el motor predeterminado. No se empezó la etapa 3 (luz y niebla dentro de Phaser); necesita que Patrick revise la paridad. Después de la etapa 2 se añadieron, para los dos motores salvo las partículas: pelea en el mapa, habilidades de las razas, creación de personaje, luz y suelo procedurales, cinemáticas, diálogos, puertas, e invocaciones con casilla elegida y arte reemplazable.
+
+**Último cambio.** Razas confirmadas de cinco personajes más, y habilidades completas de Shiro Lin, Kitzuri, Blue y Vincere. En pantalla: marcar varios objetivos y confirmar (`public/battle.js`), luz propia del jugador (`globe` en `public/light.js`), y estructuras y «Dormir» en la ficha (`public/sheet.js`).
+
+| Comprobación | Resultado |
+| --- | --- |
+| `npm test` | 94 pruebas correctas. |
+| Navegador, Canvas y Phaser WebGL, 1500 × 1000 | Marcar dos enemigos y lanzar los búhos, acciones del Rakun, registrar una estructura y «Dormir»: bien y sin errores. El dibujo de la Bola de Luz se comprobó forzando su radio, no lanzándola desde la pantalla. |
+
+**Pendientes.** Teléfonos reales, 21 personas a la vez, memoria, Discord real e imagen de Docker. Lo nuevo no se probó en la partida real ni en móvil simulado. Las fichas reales reciben su raza al arrancar el servidor con esta versión.
+
+**Dónde seguir.** 1) Objetos con efecto escrito que no se aplica. 2) Efectos que duran después de la pelea. 3) Los supuestos por confirmar con la DM. Todo está en `docs/PENDIENTES.md`, sección 2 bis. Ryūzoku espera a que la DM defina sus habilidades por elemento.
+
 ## Plan original de la etapa 2 · Personajes en exploración
 
 1. Extrae de `MapScene.draw` el cálculo visual de las fichas en una función compartida. Conserva `this.at`, posición, orientación, escala, aspecto, `mine` y orden por `y`. Comprueba primero que Canvas sigue dibujando lo mismo.

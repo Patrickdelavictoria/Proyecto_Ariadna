@@ -30,7 +30,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] **Bono racial:** cuándo se aplica otro avance (hoy, a mano con un botón del DM).
 - [ ] **Experiencia:** cada nivel da 3 puntos libres. Falta cuánto crece `xpMax` (hoy fijo en 100).
 - [x] **Sakury es Ninfa**, confirmado por Patrick. Su ficha recibe la raza, los bonos y las habilidades sola (`razaConfirmada` en `lore/maple.json`).
-- [ ] **Razas pendientes de 5 personajes** (por su tirada en el catálogo; al confirmarse, cambiar `razaSugerida` por `razaConfirmada`): Richard → Hamusuta, Mirec → Shika, tapsy → Vampir, Wallers → Wani, Yanj → Phantasma. Maple tiene tirada 38 (Koizoku) pero su hoja dice Humano Alterado.
+- [x] **Razas confirmadas por Patrick:** Richard → Hamusuta, Mirec → Shika, tapsy → Vampir, Wallers → Wani, Yanj → Phantasma.
+- [ ] **Raza de Maple:** tiene tirada 38 (Koizoku) pero su hoja dice Humano Alterado.
 - [ ] **Rangos y evolución:** rango 6 y las tres rutas de evolución siguen sin reglas.
 - [ ] **Clases** (máximo 3 por hoja): no tienen sistema.
 - [x] **Creación de personaje** para jugadores nuevos, con las ruletas corregidas y mostradas solo en porcentajes.
@@ -74,14 +75,20 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 Lista del 16 de diciembre de 2026, sacada de comparar las cartas de las 50 razas, las hojas importadas y los objetos con el código. Puede faltar algún detalle: añádelo aquí si aparece.
 
-**No coinciden con su carta (se pueden corregir ya)**
-- [ ] Danza de la Cacería (Fukurō): los búhos van todos a un enemigo; la carta deja repartirlos.
-- [ ] Prensa Hidráulica (Rakun): hace siempre 30; la carta da 20, y 10 más solo a quien queda en el centro.
-- [ ] Arsenal Viviente (Buki): transformarse es gratis; la hoja de Shiro Lin pide 1 PA y 5 de maná.
-- [ ] Manifestación Elemental Básica (Vincere): no se elige el elemento; faltan Viento y Tierra.
+**Resueltas el 16 de diciembre de 2026 (Shiro Lin, Kitzuri, Blue y Vincere)**
+- [x] Buki: transformarse cuesta 1 PA y 5 de maná; comparte PV, maná y energía hasta el porcentaje de resonancia; la infusión fallida daña al portador tanto como su arma.
+- [x] Fukurō: los búhos se reparten entre los enemigos marcados; al dormir recupera el triple (botón «Dormir» del DM, que decide el porcentaje).
+- [x] Rakun: Prensa Hidráulica 20, y 30 a quien queda en medio; el DM registra hasta 8 estructuras, Ladrillo Dorado las anima y siguen vivas entre peleas.
+- [x] Ex-Machina: seis elementos y Bola de Luz mantenida (`src/razas/magia.js`); inmunidad solo hasta el rango 4; retirar habilidades una vez cada 24 horas.
+
+**Supuestos de esas cuatro, por confirmar con la DM**
+- [ ] Compartir (Buki) no cuesta PA y su tope se calcula con lo que tenía al ser empuñado.
+- [ ] Los búhos se tiran después de elegir: si salen menos que enemigos marcados, los últimos no reciben ninguno.
+- [ ] Rakun: animar cuesta el 5 % de la vida ya triplicada, pagado con sus PV. Una estructura de 3000 PV pide 150 y Blue tiene 88: no podría animarla.
+- [ ] Ex-Machina: 10 minutos para reorganizarse desde el primer cambio; equipar en un hueco libre no cuenta.
+- [ ] Una habilidad sin rango escrito cuenta como de rango 4 para la inmunidad. La Bola de Luz ilumina en pantalla, pero no descubre niebla.
 
 **A medias: una parte la lleva el DM**
-- [ ] Buki: compartir PV, maná y energía con el portador.
 - [ ] Elfo: la Prisión de Raíces no tiene PV ni se puede romper.
 - [ ] Hebi: al apretar debería poder usar solo mordidas.
 - [ ] Chōzoku: 10 % de corrupción al purificar su anomalía.
@@ -91,7 +98,6 @@ Lista del 16 de diciembre de 2026, sacada de comparar las cartas de las 50 razas
 - [ ] Phantasma: las etapas del terror salen como estado, sin efecto (faltan los números).
 - [ ] Hamusuta: cambio entre sus dos personalidades cada 12 horas.
 - [ ] Kitsune: ganar y sacrificar colas.
-- [ ] Ex-Machina: reorganizar habilidades solo una vez cada 24 horas.
 
 **Efectos que siguen después de la pelea** (al cerrarla se borran los estados)
 - [ ] Fénix (3 días debilitado), Arashigarasu (7 días inconsciente), Gorirā (resistencia hasta el final del día), Gekkō Penguin (perder PV máximos para desviar más).
@@ -99,14 +105,13 @@ Lista del 16 de diciembre de 2026, sacada de comparar las cartas de las 50 razas
 **Invocaciones que no duran o no existen**
 - [ ] Phantasma: Invocación de Pesadillas no crea la criatura.
 - [ ] Hobbit: el monstruo gastronómico no gasta el Tributo Dorado ni se conserva.
-- [ ] Rakun: Ladrillo Dorado no pide una estructura construida ni se conserva.
 
 **Pociones, cocina y almacenes**
 - [ ] Shironezumi: Medicina de Emergencia y Lluvia de Elixires solo gastan el coste. Alquimia y almacén, a mano.
-- [ ] Hobbit: cocina, recetas automáticas y almacén. Rakun: almacén de estructuras. Hada: 100 g de polvo al día. Enano: herrería.
+- [ ] Hobbit: cocina, recetas automáticas y almacén. Rakun: los 50 tipos de materiales van en el inventario normal. Hada: 100 g de polvo al día. Enano: herrería.
 
 **Fuera de combate y terreno**
-- [ ] Fukurō (dormir ×3), Kōmori (morder), Inu y Usagi (rastrear y detectar), Phantasma (percibir miedos), Elfo y Oni (pactos), Hamusuta (botones).
+- [ ] Kōmori (morder), Inu y Usagi (rastrear y detectar), Phantasma (percibir miedos), Elfo y Oni (pactos), Hamusuta (botones).
 - [ ] Neko's (terreno y caídas; la inmunidad a emboscadas tampoco se aplica), Washi y Kuma (frío y calor).
 
 **Objetos con efecto escrito que no se aplica**
@@ -116,7 +121,7 @@ Lista del 16 de diciembre de 2026, sacada de comparar las cartas de las 50 razas
 - [ ] Caja de Galletas: la verde no cura el 40 %; la azul y la roja invocan criaturas que no están en el bestiario.
 
 **Sin nada todavía**
-- [ ] Ryūzoku no tiene habilidades en el documento de la DM.
+- [ ] Ryūzoku: nota de la DM: «Es una raza que al depender de la raíz espiritual del usuario, se personaliza en base a su elemento de la raíz espiritual». Falta que la DM escriba las habilidades de cada elemento, con costes y números; sin eso no se programa.
 - [ ] 10 de las 11 criaturas solo pegan el golpe básico.
 
 ## 3. Contenido y catálogo

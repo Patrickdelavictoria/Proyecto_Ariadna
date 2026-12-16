@@ -2,7 +2,7 @@
 // Las posiciones, el alcance y los pasos los decide el servidor (src/battlefield.js); aquí solo se muestran y se eligen.
 const arena = (() => {
   let assist = null; // el DM pidió actuar por este jugador durante su turno
-  let fight = null, lastPlace = null, picked = {}, queue = [], anim = null, floats = [], shown = {}, lastK = 0, lastTurn = null, lastStatus = null, lootTimer, closing = false;
+  let fight = null, lastPlace = null, picked = {}, marked = [], queue = [], anim = null, floats = [], shown = {}, lastK = 0, lastTurn = null, lastStatus = null, lootTimer, closing = false;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
 
   // ---------- quién puede actuar ----------
@@ -25,6 +25,8 @@ const arena = (() => {
     const hits = list.filter(a => a.usable && a.lado === "enemigo" && a.tipo !== "invocacion");
     return hits.find(a => a.reach?.length) || hits[0] || null;
   }
+  const unmark = () => { marked = []; };
+  const aims = a => marked.filter(fid => { const y = fighter(fid); return y && !y.dead && !y.fled && canHit(a,fid); }); // elegidos para repartir golpes
   const spread = a => ["todos","fila","aleatorio","cruz"].includes(a.objetivo);
   const fits = (a,x,y) => a.lado === "yo" ? y === x : a.lado === "cualquiera" || (a.lado === "aliado") === (y.side === x.side);
   const direct = a => a.lado === "yo" || spread(a); // no hace falta tocar a nadie: se usa con el botón
@@ -40,7 +42,7 @@ const arena = (() => {
     lastPlace = worldMap?.place ?? null;
     if (next?.id !== fight?.id) {
       closing = false;
-      queue = []; floats = []; anim = null; shown = {}; picked = {}; lastTurn = null; lastStatus = null;
+      queue = []; floats = []; anim = null; shown = {}; picked = {}; unmark(); lastTurn = null; lastStatus = null;
       lastK = next?.fxSeq || 0;
       clearTimeout(lootTimer);
     } else if (next) {
@@ -54,7 +56,7 @@ const arena = (() => {
     if (combat() && fight.turn !== lastTurn) {
       const first = lastTurn === null;
       lastTurn = fight.turn;
-      assist = null;
+      assist = null; unmark();
       spotlight(fight.turn, first);
       if (!first && actor()?.seat === seat && !director) sfx("aviso");
     }
@@ -83,7 +85,8 @@ const arena = (() => {
     fightAct(fight.id, args);
   }
   function useOn(x, a, target, cell) {
-    const at = cell ? { x:cell.x, y:cell.y } : {};
+    const at = cell ? { x:cell.x, y:cell.y } : a.reparte ? { otros:aims(a).filter(fid => fid !== target) } : {};
+    unmark();
     if (a.spots) delete picked[x.fid]; // tras colocar, el siguiente toque vuelve a ser moverse o atacar
     if (fight.mode === "declarada") return declare(x, { accion:"atacar", ab:a.i, target, ...at });
     if (x.side === "B") send({ op:"enemy", ab:a.i, target, ...at });
@@ -116,6 +119,7 @@ const arena = (() => {
         return true;
       }
       if (fight.mode === "tactica" && !canHit(a,y.fid)) $("notice").textContent = y.name+" queda lejos de «"+a.name+"» en este turno. Acércate primero.";
+      else if (a.reparte) { marked = marked.includes(y.fid) ? marked.filter(k => k !== y.fid) : [...marked,y.fid]; hud(); } // se confirma con el botón
       else useOn(x, a, y.fid);
       return true;
     }
@@ -140,7 +144,7 @@ const arena = (() => {
     if (!x || !n) return false;
     const a = usable(x)[n-1];
     if (!a?.usable) return true;
-    picked[x.fid] = a.i; hud();
+    picked[x.fid] = a.i; unmark(); hud();
     return true;
   }
 
@@ -161,6 +165,11 @@ const arena = (() => {
     const left = fight.order.map(fighter).filter(x => x && !x.dead && !x.fled);
     return `<div class="afOrder" aria-label="Orden de turnos"><small>Ronda ${fight.round}</small>${left.map(x => `<button data-look="${x.fid}" class="${x.side==="B"?"foe":""}${x.fid===fight.turn?" now":""}" title="${esc(x.name.replaceAll('"',"'"))} · ${x.pv}/${x.maxPv} PV">
       ${x.img?`<img alt="" src="${pic(x.img)}">`:thumb(x)}<em style="width:${Math.max(0,Math.min(100,x.pv*100/x.maxPv))}%"></em></button>`).join("")}</div>`;
+  }
+  // Botón para confirmar un ataque que se reparte entre los enemigos marcados.
+  function volley(a) {
+    const n = a?.reparte ? aims(a).length : 0;
+    return a?.reparte ? `<button class="go" data-act="cast" ${n?"":"disabled"}>${n ? `Lanzar «${esc(a.name)}» a ${n}` : "Marca a tus objetivos"}</button>` : "";
   }
   function decision() {
     const p = fight.pending, t = fighter(p.tgt), a = fighter(p.atk);
@@ -183,7 +192,7 @@ const arena = (() => {
         d.accion==="atacar" ? "Declaraste «"+(x.abilities.find(k=>k.i===d.ab)?.name||"")+"» sobre "+(fighter(d.target)?.name||"ti")+"." :
         d.accion==="mover" ? "Declaraste moverte." : d.accion==="huir" ? "Declaraste huir." : "Declaraste no actuar.";
       return `<p>${esc(said)} <span>${lack}</span></p>${tray(x)}<div class="afRow"><label>Si me atacan <select id="afDodge">${[["auto","decidir solo"],["si","esquivar"],["no","recibir"]].map(([k,l])=>`<option value="${k}" ${(d?.esquivar||"auto")===k?"selected":""}>${l}</option>`).join("")}</select></label>
-        ${a&&direct(a)?`<button class="go" data-act="cast">Declarar ${esc(a.name)}${a.spots?.length?" al azar":""}</button>`:""}<button data-act="nothing">No actuar</button><button data-act="flee">Huir</button></div>`;
+        ${a&&direct(a)?`<button class="go" data-act="cast">Declarar ${esc(a.name)}${a.spots?.length?" al azar":""}</button>`:""}${volley(a)}<button data-act="nothing">No actuar</button><button data-act="flee">Huir</button></div>`;
     }
     if (!cur) return "";
     if (!x) return `<p>Turno de <b>${esc(cur.name)}</b>.${cur.side==="B"?" El DM está resolviendo su acción.":""}</p>${director?`<div class="afRow"><button data-act="assist">Actuar por ${esc(cur.name)}</button></div>`:""}`;
@@ -191,10 +200,10 @@ const arena = (() => {
     if (x.side === "B") {
       const plan = fight.plan, ab = plan && x.abilities.find(k=>k.i===plan.ab), to = plan && fighter(plan.target);
       const text = !plan ? "No tiene nada que pueda hacer." : ab ? (plan.to?"Se acerca y usa ":"Usa ")+"«"+ab.name+"» contra "+(to?.name||"el grupo")+"." : "Avanza hacia el grupo.";
-      return `<p><b>${esc(x.name)}</b> ${points} Propuesta: ${esc(text)}</p>${tray(x)}<div class="afRow"><button class="go" data-act="plan">Ejecutar propuesta</button>${a&&direct(a)?`<button data-act="cast">Usar ${esc(a.name)}</button>`:""}<button data-act="skip">Saltar turno</button></div>`;
+      return `<p><b>${esc(x.name)}</b> ${points} Propuesta: ${esc(text)}</p>${tray(x)}<div class="afRow"><button class="go" data-act="plan">Ejecutar propuesta</button>${a&&direct(a)?`<button data-act="cast">Usar ${esc(a.name)}</button>`:""}${volley(a)}<button data-act="skip">Saltar turno</button></div>`;
     }
-    return `<p><b>${x.seat===seat?"Tu turno":"Turno de "+esc(x.name)}</b> ${points}${x.reservas?.length?" <span class='afPoints'>"+esc(x.reservas.join(" · "))+"</span>":""} ${a?.spots?.length?"Toca una casilla verde para colocar «"+esc(a.name)+"», o una azul para moverte":"Toca una casilla azul para moverte"}${a&&!direct(a)?" o a "+({aliado:"un aliado",cualquiera:"cualquiera"}[a.lado]||"un enemigo")+" para usar «"+esc(a.name)+"»":""}.</p>${tray(x)}
-      <div class="afRow">${a&&direct(a)?`<button class="go" data-act="cast">${a.spots?.length?"Colocar al azar":"Usar "+esc(a.name)}</button>`:""}<button ${x.pa?"":"class='go'"} data-act="end">Terminar turno</button><button data-act="flee">Huir</button></div>`;
+    return `<p><b>${x.seat===seat?"Tu turno":"Turno de "+esc(x.name)}</b> ${points}${x.reservas?.length?" <span class='afPoints'>"+esc(x.reservas.join(" · "))+"</span>":""} ${a?.spots?.length?"Toca una casilla verde para colocar «"+esc(a.name)+"», o una azul para moverte":"Toca una casilla azul para moverte"}${a&&!direct(a)?" o a "+({aliado:"un aliado",cualquiera:"cualquiera"}[a.lado]||"un enemigo")+" para "+(a.reparte?"marcarlo; puedes elegir a varios":"usar «"+esc(a.name)+"»"):""}.</p>${tray(x)}
+      <div class="afRow">${a&&direct(a)?`<button class="go" data-act="cast">${a.spots?.length?"Colocar al azar":"Usar "+esc(a.name)}</button>`:""}${volley(a)}<button ${x.pa?"":"class='go'"} data-act="end">Terminar turno</button><button data-act="flee">Huir</button></div>`;
   }
   function tools() {
     if (!director || !combat()) return "";
@@ -217,7 +226,7 @@ const arena = (() => {
     if (!fight) return;
     const x = actor(), a = x && ability(x), d = b.dataset;
     if (d.look) { const t = worldMap.tokens.find(k => k.id === fighter(d.look)?.token); if (t) world.lookAt(t); return; }
-    if (d.ab !== undefined) { if (x) { picked[x.fid] = +d.ab; hud(); } return; }
+    if (d.ab !== undefined) { if (x) { picked[x.fid] = +d.ab; unmark(); hud(); } return; }
     switch (d.act) {
       case "take": return send({ op:"dodge", esquivar:false });
       case "dodge": return send({ op:"dodge", esquivar:true });
@@ -231,6 +240,7 @@ const arena = (() => {
       case "nothing": return declare(x,{accion:"nada"});
       case "cast": {
         if (!a) return;
+        if (a.reparte) { const to = aims(a); if (to.length) useOn(x,a,to[0]); return; }
         const target = a.lado === "yo" ? x.fid : (a.reach || fight.fighters.filter(y => !y.dead && !y.fled && fits(a,x,y)).map(y => y.fid))[0];
         if (!target) { $("notice").textContent = "No alcanzas a nadie con «"+a.name+"»."; return; }
         return useOn(x,a,target);
@@ -327,6 +337,8 @@ const arena = (() => {
       const near = a.targets ? a.targets.includes(y.fid) : true;
       c.fillStyle = a.lado==="aliado" ? "rgba(125,255,168,.16)" : "rgba(235,80,70,.2)"; c.fillRect(t.x*cell+3,t.y*cell+3,cell-6,cell-6);
       frame(t, a.lado==="aliado" ? "#7dffa8" : "#ff6f61", !near);
+      const n = a.reparte ? aims(a).indexOf(y.fid) : -1;
+      if (n >= 0) { c.fillStyle = "rgba(255,210,94,.3)"; c.fillRect(t.x*cell+3,t.y*cell+3,cell-6,cell-6); frame(t,"#ffd25e"); s.text?.(String(n+1),(t.x+.5)*cell,(t.y+1)*cell-5,{size:14,color:"#ffd25e",weight:"bold"}); }
     }
     const d = x && fight.mode==="declarada" && fight.decl[x.fid];
     if (d && d.x != null) { c.strokeStyle = "#f5d27a"; c.lineWidth = 3; c.strokeRect(d.x*cell+3,d.y*cell+3,cell-6,cell-6); }
@@ -370,5 +382,6 @@ const arena = (() => {
     floats = floats.filter(f => now-f.t0 < 1100);
     for (const f of floats) { const p = where(f.to), q = (now-f.t0)/1100; if (p) s.text(f.text,p.x,p.top-cell*.18-q*cell*.5,{size:f.size,color:f.color,weight:"bold",alpha:1-q*q}); }
   }
-  return { set, tap, step, key, hud, click, pose, ground, over, get fight(){ return fight; }, get combat(){ return combat(); } };
+  const glow = () => combat() && me()?.luz || 0; // radio de la luz propia que el jugador mantiene encendida
+  return { set, tap, glow, step, key, hud, click, pose, ground, over, get fight(){ return fight; }, get combat(){ return combat(); } };
 })();

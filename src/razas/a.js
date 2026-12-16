@@ -126,8 +126,8 @@ export default {
     A("Muro de Rosales Espinosos", { pa: 1, mana: 10 }, { ...yo, elem: "madera", crea: { nombre: "Rosal espinoso", pv: "A.PV*0.1", max: "10 + floor(A.INT/10)", cuentan: "todos", efectos: [recibe({ dano: "3", tipo: "verdadero" }), recibe({ dano_golpe: 5 }, { prob: 10 })] } }, "Invocas un rosal con el 10 % de tus PV que hace 3 de daño a quien lo ataque y, un 10 % de las veces, devuelve el 5 % del golpe. Máximo por combate: 10, +1 por cada 10 de Inteligencia.")
   ],
   EXMACHINA: [
-    P("Inmunidad Biomecánica", { inmune: ["sangrado", "hemorragia", "venen", "enfermedad"] }, "Inmune a sangrado, veneno y enfermedades provocados por habilidades de rango 4 o inferior."),
-    P("Análisis Nato", { aprende: true }, "No tienes activas propias: aprendes las ajenas. Un ataque, tras verlo 10 veces o recibirlo 3 (cuentan las peleas anteriores); lo demás, al verlo completo. Lo aprendido queda en tu ficha y cuesta lo mismo que el original. Rinde al 100 % si es de rango inferior, al 90 % si es de tu rango y al 50 % si es de un rango superior.", "Reorganizas las habilidades equipadas una vez cada 24 horas: lo vigila el DM.")
+    P("Inmunidad Biomecánica", { inmune: ["sangrado", "hemorragia", "venen", "enfermedad"], inmune_hasta: 4 }, "Inmune a sangrado, veneno y enfermedades provocados por habilidades de rango 4 o inferior."),
+    P("Análisis Nato", { aprende: true }, "No tienes activas propias: aprendes las ajenas. Un ataque, tras verlo 10 veces o recibirlo 3 (cuentan las peleas anteriores); lo demás, al verlo completo. Lo aprendido queda en tu ficha y cuesta lo mismo que el original. Rinde al 100 % si es de rango inferior, al 90 % si es de tu rango y al 50 % si es de un rango superior.", "Puedes retirar habilidades equipadas una vez cada 24 horas: desde el primer cambio tienes 10 minutos para reorganizarte. Equipar en un hueco libre no cuenta.")
   ],
   HOBBIT: [
     P("Gastronomía Prodigiosa", {}, "La comida que preparas rinde el doble. 10 % de que cada una sea un Tributo Dorado.", "Cocina y tributos los lleva el DM."),
@@ -162,9 +162,9 @@ export default {
   ],
   RAKUN: [
     P("Ingeniería Reforzada", { construye: { pv: 3 } }, "Tus construcciones tienen el triple de vida y resistencia."),
-    P("Almacén Estructural", {}, "Guardas hasta 8 estructuras tuyas y 50 tipos de materiales y herramientas. Sacar una estructura no cuesta nada.", "El contenido lo lleva el DM."),
-    A("Prensa Hidráulica", { pa: 3, mana: 30 }, { tipo: "fisico", base: "30", elem: "tierra", alcance: 6, estalla: 1 }, "Dos placas de tierra se cierran sobre un área de 3 casillas de ancho: 20 de daño físico y 10 más por aplastamiento.", "La carta no indica el alcance: se usan 6 casillas."),
-    A("Ladrillo Dorado", { pa: 4, mana: 50, vida: "A.PV*0.05" }, { ...yo, crea: { nombre: "Estructura viviente", pct: 120, max: "8", sin_cura: true } }, "Das vida a una estructura que hayas construido: actúa sola con el 120 % de tus estadísticas (30 % por rango). Cuesta además un 5 % de vida. Hasta 8 a la vez; no puede curarse.", "Necesitas una estructura construida por ti; sus PV propios y que siga contigo después de la pelea los lleva el DM.")
+    P("Almacén Estructural", {}, "Guardas hasta 8 estructuras tuyas y 50 tipos de materiales y herramientas. Sacar una estructura viviente no cuesta nada.", "Las estructuras las registra el DM en tu ficha. Los materiales van en tu inventario."),
+    A("Prensa Hidráulica", { pa: 3, mana: 30 }, { tipo: "fisico", base: "20", centro: "30", elem: "tierra", alcance: 6, estalla: 1 }, "Dos placas de tierra se cierran sobre un área de 3 casillas de ancho: 20 de daño físico, y 10 más por aplastamiento a quien queda justo en medio (el objetivo que elijas).", "La carta no indica el alcance: se usan 6 casillas."),
+    A("Ladrillo Dorado", { pa: 4, mana: 50 }, { ...yo, anima: true, crea: { nombre: "Estructura viviente", pct: 120, max: "8", sin_cura: true } }, "Das vida a una estructura que hayas construido: actúa sola con el 120 % de tus estadísticas (30 % por rango) y suma su propia vida. Cuesta además, de tus PV, un 5 % de la vida de la estructura. Sigue viva después de la pelea y otro día la sacas gratis; si la destruyen, la pierdes. Hasta 8; no puede curarse.")
   ],
   TORA: [
     P("Espinas del Tigre Carmesí", { critico: 50 }, "Cada golpe crítico invoca un gato espiritual que, al acabar tu turno, dispara al enemigo que lo recibió: daño mágico eléctrico igual al 50 % del que hiciste ese turno."),

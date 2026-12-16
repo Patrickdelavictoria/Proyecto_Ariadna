@@ -5150,7 +5150,7 @@
     "pe": 67
    },
    "place": null,
-   "razaSugerida": "Hamusuta"
+   "razaConfirmada": "Hamusuta"
   },
   {
    "id": 70,
@@ -5195,7 +5195,7 @@
     "pe": 73
    },
    "place": null,
-   "razaSugerida": "Shika"
+   "razaConfirmada": "Shika"
   },
   {
    "id": 71,
@@ -6754,7 +6754,7 @@
     "pe": 83
    },
    "place": null,
-   "razaSugerida": "Vampir"
+   "razaConfirmada": "Vampir"
   },
   {
    "id": 75,
@@ -6799,7 +6799,7 @@
     "pe": 67
    },
    "place": null,
-   "razaSugerida": "Wani"
+   "razaConfirmada": "Wani"
   },
   {
    "id": 76,
@@ -6895,7 +6895,7 @@
     "pe": 56
    },
    "place": null,
-   "razaSugerida": "Phantasma"
+   "razaConfirmada": "Phantasma"
   },
   {
    "id": 77,

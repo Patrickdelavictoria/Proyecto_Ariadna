@@ -3,6 +3,7 @@
 // identificador) usa estas mecánicas sin que haya que reescribirla. El vocabulario está en docs/EFECTOS.md.
 import primeras from "./razas/a.js";
 import segundas from "./razas/b.js";
+import magias from "./razas/magia.js";
 
 const POR_RAZA = { ...primeras, ...segundas };
 export const RACIALES = Object.fromEntries(Object.entries(POR_RAZA).flatMap(([raza, lista]) => {
@@ -10,10 +11,13 @@ export const RACIALES = Object.fromEntries(Object.entries(POR_RAZA).flatMap(([ra
   return lista.map((a) => { const t = a.pasiva ? "PAS" : "ACT", codigo = "RAC-" + raza + "-" + t + "-" + String(++n[t]).padStart(3, "0"); return [codigo, { ...a, codigo, racial: true }]; });
 }));
 
-export const codeOf = (a) => a.codigo || /RAC-[A-Z]+(?:-[A-Z]+)*-(?:ACT|PAS)-\d{3}/.exec(a.desc || "")?.[0];
+// Todo lo que el juego sabe resolver por su identificador: las raciales y unas pocas magias.
+export const MECANICAS = { ...RACIALES, ...Object.fromEntries(Object.entries(magias).map(([codigo, a]) => [codigo, { ...a, codigo }])) };
+
+export const codeOf = (a) => a.codigo || /RAC-[A-Z]+(?:-[A-Z]+)*-(?:ACT|PAS)-\d{3}|MAG-BASICA-ACT-001/.exec(a.desc || "")?.[0];
 // La habilidad de la ficha con la mecánica oficial. Conserva su identidad, su nombre y, si es aprendida, su eficacia.
 export function racial(a) {
-  const r = RACIALES[codeOf(a)];
+  const r = MECANICAS[codeOf(a)];
   return r ? { ...r, id: a.id, name: a.name, ...(a.aprendida ? { aprendida: true, eficacia: a.eficacia } : {}) } : a;
 }
 // Una habilidad con opciones (cuánta vida gastar, qué arma formar…) se usa como varias; comparten recarga y usos.
@@ -24,6 +28,12 @@ export function acciones(a) {
   if (!a.elige) return [a];
   const { elige, ...comun } = a;
   return elige.map((v, i) => sub({ ...comun, ...v }, i));
+}
+
+// Ladrillo Dorado: una acción por cada estructura guardada. La que aún no vive se anima (5 % de su vida, en PV del Rakun); la que ya vive sale gratis.
+export function estructuras(a, lista = []) {
+  if (!a.anima || !lista.length) return [a];
+  return lista.map((t) => ({ ...a, id: a.id + "#" + t.id, clave: a.id, ...(t.viva ? { pa: 0, mana: 0, vida: "", name: "Sacar " + t.nombre } : { name: a.name + ": " + t.nombre, vida: String(Math.ceil(t.max * 0.05)) }), crea: { ...a.crea, estructura: { ...t } } }));
 }
 
 // «Gekkō Penguin» → GEKKO, «Ōkami Ártico» → OKAMI-ARTICO…

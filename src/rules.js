@@ -7,7 +7,7 @@ import path from "node:path";
 import { evaluate } from "./formula.js";
 import { cleanAvatar, lookOf } from "./chibi.js";
 import { crear, pasivaRaiz, sobrevivir } from "./creacion.js";
-import { acciones, darRaciales, racial } from "./raciales.js";
+import { acciones, codeOf, darRaciales, estructuras, racial } from "./raciales.js";
 
 export const STATS = ["FUE", "CON", "AGI", "DES", "INT", "SAB", "CAR"];
 export const STAT_NAMES = { FUE: "Fuerza", CON: "Constitución", AGI: "Agilidad", DES: "Destreza", INT: "Inteligencia", SAB: "Sabiduría", CAR: "Carisma" };
@@ -214,7 +214,7 @@ const weaponAttack = (it) => (it.dano_base ? [{
 
 // Habilidades usables: las equipadas, los ataques de las armas equipadas, las de consumibles y el golpe básico.
 export function abilitiesOf(s, lore) {
-  const own = s.abilities.filter((a) => s.abEquip.includes(a.id)).map(racial).flatMap(acciones);
+  const own = s.abilities.filter((a) => s.abEquip.includes(a.id)).map(racial).flatMap(acciones).flatMap((a) => estructuras(a, s.estructuras));
   const gear = equippedItems(s, lore).flatMap((it) => [...weaponAttack(it), ...(it.habilidades || [])]);
   const consumables = s.inv.map((r) => [r, itemOf(lore, r)]).filter(([, it]) => it?.consumible && it.habilidades?.length)
     .flatMap(([r, it]) => it.habilidades.map((h) => ({ ...h, name: h.name + " (" + it.nombre + ")", item: r.uid, cant: r.cant })));
@@ -453,6 +453,12 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     busy();
     const a = s.abilities.find((x) => x.id === b.id) || fail("Esa habilidad no existe.");
     if (s.abEquip.includes(a.id)) {
+      // Ex-Machina (Análisis Nato): retirar habilidades abre 10 minutos para reorganizarse y no se repite en 24 horas.
+      if (!dm && s.abilities.some((x) => racial(x).pasivas?.some((p) => p.aprende))) {
+        const ago = Date.now() - (s.reorganizada || 0);
+        if (ago >= 864e5) s.reorganizada = Date.now();
+        else if (ago > 6e5) fail("Ya reorganizaste tus habilidades. Podrás volver a hacerlo en " + Math.ceil((864e5 - ago) / 36e5) + " h.");
+      }
       s.abEquip = s.abEquip.filter((x) => x !== a.id);
       return "Guarda la habilidad " + a.name;
     }
@@ -605,6 +611,37 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     if (now < 0) fail("No tiene tantos vales.");
     s.vales[b.gacha] = now;
     return "Vales de " + (b.gachaName || "gacha") + " " + (b.amount > 0 ? "+" : "−") + Math.abs(b.amount) + " → " + now;
+  }
+  // Dormir: el DM decide qué parte recupera cualquiera; un Fukurō recupera el triple.
+  if (op === "dormir") {
+    busy();
+    if (!clampInt(b.pct, 1, 100)) fail("Indica un porcentaje entre 1 y 100.");
+    if (s.dead) fail("Está a 0 PV: primero, su tirada de supervivencia.");
+    const k = Math.max(1, ...pasivasOf(s, lore).map((p) => p.descanso || 1)), got = [];
+    for (const [c, m, l] of [["pv", "PV", "PV"], ["pma", "PMA", "maná"], ["pe", "PE", "energía"]]) {
+      const n = Math.max(0, Math.min(d[m] - s.cur[c], Math.floor(d[m] * b.pct * k / 100)));
+      s.cur[c] += n;
+      if (n) got.push("+" + n + " " + l);
+    }
+    return "Duerme" + (k > 1 ? " (recupera ×" + k + ")" : "") + " · " + (got.join(", ") || "ya estaba al máximo");
+  }
+  // Estructuras construidas por un Rakun: las registra el DM con sus valores originales; Ingeniería Reforzada los triplica.
+  if (op === "estructura") {
+    busy();
+    s.estructuras ||= [];
+    if (b.quitar) {
+      const i = s.estructuras.findIndex((t) => t.id === b.quitar);
+      if (i < 0) fail("Esa estructura ya no está.");
+      return "Pierde la estructura " + s.estructuras.splice(i, 1)[0].nombre;
+    }
+    const name = String(b.nombre || "").trim().slice(0, 40), codes = s.abilities.map(codeOf);
+    if (!codes.includes("RAC-RAKUN-PAS-002")) fail("Solo un Rakun guarda estructuras.");
+    if (!name) fail("La estructura necesita un nombre.");
+    if (!clampInt(b.pv, 1, 1e6) || !clampInt(b.defensa ?? 0, 0, 1e5)) fail("La vida y la resistencia deben ser enteros positivos.");
+    if (s.estructuras.length >= 8) fail("El Almacén Estructural ya guarda 8 estructuras.");
+    const k = codes.includes("RAC-RAKUN-PAS-001") ? 3 : 1;
+    s.estructuras.push({ id: uid(), nombre: name, max: b.pv * k, defensa: (b.defensa || 0) * k, viva: false });
+    return "Guarda la estructura " + name + " (" + b.pv * k + " PV)";
   }
   if (op === "rest") {
     busy();

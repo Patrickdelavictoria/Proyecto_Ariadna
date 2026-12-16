@@ -19,6 +19,7 @@ const raceId = (name) => [...lore.races.values()].find((r) => r.name === name).i
 function ficha(raza, stats = {}) {
   const s = newSheet();
   s.name = raza; Object.assign(s.stats, stats);
+  if (raza === "Rakun") s.estructuras = [{ id: "torre", nombre: "Torre", max: 300, defensa: 30, viva: false }];
   current(s, lore);
   s.offer = [raceId(raza)];
   applyOp(s, { op: "choose", race: raceId(raza) }, { dm: false, lore });
@@ -55,7 +56,7 @@ test("cada raza del catálogo tiene sus habilidades y todas sus fórmulas son v�
     if (r.name === "Ryūzoku") { assert.equal(l.length, 0); continue; }
     assert.ok(l.filter((a) => a.pasiva).length === 2 && l.length === (r.name === "Ex-Machina" ? 2 : 4), r.name + ": " + l.length);
   }
-  const FORM = ["base", "dano", "curar", "curar_mana", "curar_energia", "escudo", "vida", "radio", "max", "si", "vence", "pv", "cantidad", "senuelos", "bucle", "veces", "en", "pct"];
+  const FORM = ["base", "dano", "curar", "curar_mana", "curar_energia", "escudo", "vida", "radio", "max", "si", "vence", "pv", "cantidad", "senuelos", "bucle", "veces", "en", "pct", "centro"];
   const walk = (o, where) => {
     if (Array.isArray(o)) return o.forEach((v) => walk(v, where));
     if (!o || typeof o !== "object") return;
@@ -74,7 +75,7 @@ test("todas las activas de todas las razas se pueden usar sin errores, incluidos
       const g = mesa([r.name, "Kuma"], [[6, 4], [5, 4], [4, 2]]), a = g.x.e.abilities[i];
       if (a.tipo === "consumo") continue;
       g.x.e.reservas = { cinetica: 100, tormenta: 100, pesadillas: 1 };
-      if (a.requiere) g.x.e.st.push({ nombre: a.requiere === "Forma de arma" ? "Forma de arma" : a.requiere + " Luz", turnos: 9, con: g.S.fighters[1].fid, forma_arma: a.requiere === "Forma de arma" || undefined });
+      if (a.requiere) g.x.e.st.push({ nombre: a.requiere === "Armadura de" ? "Armadura de Luz" : a.requiere, turnos: 9, cupo: { pv: 5, pma: 5, pe: 5 }, con: g.S.fighters[1].fid, forma_arma: a.requiere === "Forma de arma" || undefined });
       if (a.objetivo_con) g.foes.forEach((y) => y.e.st.push({ nombre: "Miedo", turnos: 9 }));
       if (a.solo_con) g.S.fighters[1].e.name = "Planta";
       const list = g.eng.targetsFor(g.x, a), why = g.eng.blocked(g.x.e, a);
@@ -247,5 +248,110 @@ test("la raza confirmada por la mesa llega a la ficha con sus bonos, una sola ve
   assert.equal(s.bonos.reduce((t, b) => t + b.val, 0), ninfa.bonus.reduce((t, n) => t + n, 0));
   assert.deepEqual([s.stats, s.inv], [stats, inv]);
   const otra = sheetFromTemplate(sakury); otra.raza = "Kuma"; upgradeSheet(otra, lore); assert.equal(otra.raza, "Kuma");
-  const sin = sheetFromTemplate([...lore.characters.values()].find((c) => c.name === "Mirec")); upgradeSheet(sin, lore); assert.equal(sin.raza, "", "las que nadie ha confirmado siguen pendientes");
+  const todas = Object.fromEntries([...lore.characters.values()].map((c) => { const k = sheetFromTemplate(c); upgradeSheet(k, lore); return [c.name, k.raza]; }));
+  for (const [n, r] of [["Richard", "Hamusuta"], ["Mirec", "Shika"], ["tapsy", "Vampir"], ["Wallers", "Wani"], ["Yanj", "Phantasma"]]) assert.equal(Object.entries(todas).find(([k]) => k.startsWith(n))?.[1], r, n);
+});
+
+// ---------- Shiro Lin, Kitzuri, Blue y Vincere ----------
+const importado = (name) => { const s = sheetFromTemplate([...lore.characters.values()].find((c) => c.name.startsWith(name))); upgradeSheet(s, lore); return s; };
+
+test("Buki: transformarse cuesta 1 PA y 5 de maná, y comparte recursos sin pasar de la resonancia", () => {
+  const g = mesa(["Buki", "Kuma"], [[9, 4]], { tirada: "10" }), k = g.S.fighters[1], d = g.eng.D(g.x.e), m = g.eng.D(k.e);
+  Object.assign(g.x.e.cur, { pa: 3, pma: 50, pe: 40 }); Object.assign(k.e.cur, { pv: 1, pma: 0, pe: 0 });
+  const antes = { ...g.x.e.cur };
+  g.go(/^Tomar forma/, k);
+  assert.equal(g.x.e.cur.pa, 2); assert.equal(g.x.e.cur.pma, 45);
+  const s = g.x.e.st.find((y) => y.forma_arma), res = k.e.st[0].dano.pct;
+  assert.deepEqual(s.cupo, { pv: Math.floor(antes.pv * res / 100), pma: Math.floor(45 * res / 100), pe: Math.floor(40 * res / 100) }, "cuenta sus PV sin triplicar");
+  s.cupo = { pv: 12, pma: 15, pe: 0 };
+  const pv = g.x.e.cur.pv;
+  g.go(/^Compartir 10 de vida/); g.go(/^Compartir toda la vida/);
+  assert.equal(k.e.cur.pv, 1 + Math.min(12, m.PV - 1)); assert.equal(pv - g.x.e.cur.pv, k.e.cur.pv - 1);
+  g.go(/^Compartir todo el maná/);
+  assert.equal(k.e.cur.pma, 15); assert.equal(g.x.e.cur.pma, 30);
+  assert.match(g.eng.blocked(g.x.e, g.x.e.abilities[g.ab(/^Compartir 10 de energía/)]), /resonancia/);
+  assert.equal(g.x.e.cur.pa, 2, "compartir es gratis"); assert.ok(d.PV > 0);
+});
+
+test("Buki: si los elementos chocan, la explosión daña al portador tanto como su arma", () => {
+  const g = mesa(["Buki", "Kuma"], [[9, 4]]), k = g.S.fighters[1];
+  g.x.e.raiz = "Primordial (Fuego)"; k.e.raiz = "Primordial (Agua)";
+  k.e.abilities.push({ id: "arma-x", name: "Arma", tipo: "fisico", base: "7", lado: "enemigo" });
+  g.go(/^Tomar forma/, k);
+  let falla = 0, va = 0;
+  for (let i = 0; i < 80; i++) { g.full(g.x); g.full(k); const pv = k.e.cur.pv; g.go(/^Infusión/); const n = pv - k.e.cur.pv; assert.ok(n === 0 || n === 7, String(n)); n ? falla++ : va++; }
+  assert.ok(falla > 0 && va > 0);
+});
+
+test("Fukurō: los búhos se reparten entre los enemigos elegidos y dormir recupera el triple", () => {
+  const g = mesa(["Fukurō"], [[8, 4], [9, 6], [35, 4]]), [a, b, lejos] = g.foes, i = g.ab(/^Danza/);
+  g.x.e.abilities[i].golpes = 5;
+  g.eng.use(g.x, i, a.fid, { otros: [b.fid, lejos.fid, a.fid, "nadie"] });
+  const n = (t) => g.S.pending.filter((p) => p.tgt === t.fid).length;
+  assert.deepEqual([n(a), n(b), n(lejos)], [3, 2, 0]);
+  g.S.pending = []; g.full(g.x);
+  g.eng.use(g.x, i, b.fid); assert.deepEqual([n(a), n(b)], [0, 5]);
+  g.S.pending = []; g.full(g.x);
+  g.go(/^Réquiem/); g.full(g.x); g.eng.use(g.x, i, a.fid, { otros: [b.fid] });
+  assert.deepEqual([n(a), n(b)], [6, 4], "la repetición del Réquiem también se reparte");
+
+  const duerme = (s) => { const d = current(s, lore); s.cur = { pv: 1, pma: 0, pe: 0 }; s.dead = false; applyOp(s, { op: "dormir", pct: 20 }, { dm: true, lore }); return [s.cur, d]; };
+  const [k, dk] = duerme(importado("Kitzuri")); assert.deepEqual(k, { pv: 1 + Math.floor(dk.PV * 60 / 100), pma: Math.floor(dk.PMA * 60 / 100), pe: Math.floor(dk.PE * 60 / 100) });
+  const [m, dm] = duerme(importado("Dranx")); assert.equal(m.pma, Math.floor(dm.PMA * 20 / 100));
+  assert.throws(() => applyOp(importado("Dranx"), { op: "dormir", pct: 20 }, { dm: false, lore }));
+});
+
+test("Rakun: la Prensa hace 20, y 30 solo a quien queda en medio", () => {
+  const g = mesa(["Rakun"], [[8, 4], [9, 5], [10, 4]]), plus = Math.floor(g.eng.D(g.x.e).ATKF / 10);
+  g.go(/^Prensa/, g.foes[0]);
+  assert.deepEqual(g.S.pending.map((p) => [p.tgt, p.bruto - plus]), [[g.foes[0].fid, 30], [g.foes[1].fid, 20]]);
+});
+
+test("Rakun: solo anima lo que construyó, pagando el 5 % de su vida", () => {
+  const s = importado("Blue"), dm = { dm: true, lore }, usar = () => playerFighter(1, s, lore).e.abilities.filter((a) => a.anima);
+  assert.equal(usar().length, 1); assert.equal(usar()[0].crea.estructura, undefined);
+  const g = mesa(["Rakun"], [[20, 4]]), sin = g.x.e.abilities.findIndex((a) => a.anima);
+  delete g.x.e.abilities[sin].crea.estructura; assert.match(g.eng.blocked(g.x.e, g.x.e.abilities[sin]), /construida/);
+  applyOp(s, { op: "estructura", nombre: "Muro", pv: 100, defensa: 10 }, dm);
+  assert.deepEqual([s.estructuras[0].max, s.estructuras[0].defensa], [300, 30], "Ingeniería Reforzada triplica");
+  assert.equal(usar()[0].vida, "15"); assert.match(usar()[0].name, /Muro/);
+  for (const bad of [{ nombre: "", pv: 5 }, { nombre: "X", pv: 0 }, { nombre: "X", pv: 5, defensa: -1 }]) assert.throws(() => applyOp(s, { op: "estructura", ...bad }, dm));
+  assert.throws(() => applyOp(s, { op: "estructura", nombre: "X", pv: 5 }, { dm: false, lore }));
+  assert.throws(() => applyOp(importado("Dranx"), { op: "estructura", nombre: "X", pv: 5 }, dm), /Rakun/);
+  for (let i = 1; i < 8; i++) applyOp(s, { op: "estructura", nombre: "E" + i, pv: 5 }, dm);
+  assert.throws(() => applyOp(s, { op: "estructura", nombre: "E9", pv: 5 }, dm), /8/);
+  applyOp(s, { op: "estructura", quitar: s.estructuras[0].id }, dm); assert.equal(s.estructuras.length, 7);
+
+  const h = mesa(["Rakun"], [[20, 4]]), i = h.ab(/^Ladrillo/), pv = h.x.e.cur.pv, A = h.eng.D(h.x.e);
+  h.eng.use(h.x, i, h.x.fid);
+  const t = h.S.fighters.find((y) => y.summon), sola = h.eng.D({ ...t.e, fijo: {} });
+  assert.equal(pv - h.x.e.cur.pv, 15); assert.equal(t.e.cur.pv, sola.PV + 300); assert.equal(t.e.stats.FUE, Math.floor(A.FUE * 1.2)); assert.match(t.e.name, /^Torre de/);
+  assert.match(h.eng.blocked(h.x.e, h.x.e.abilities[i]), /Ya está/);
+  t.e.dead = true; assert.match(h.eng.blocked(h.x.e, h.x.e.abilities[i]), /destruyeron/);
+});
+
+test("Vincere: elige entre seis elementos, mantiene la Bola de Luz y solo resiste hasta el rango 4", () => {
+  const e = playerFighter(1, importado("Vincere"), lore).e, bolas = e.abilities.filter((a) => /^Bola de/.test(a.name) && a.lado === "enemigo");
+  assert.deepEqual(bolas.map((a) => a.elem), ["fuego", "agua", "luz", "oscuridad", "viento", "tierra"]);
+  assert.ok(bolas.every((a) => a.mana === 10 && a.pa === 1 && a.alcance === 6 && a.base === "3"));
+  const g = mesa(["Ex-Machina"], [[8, 4]]);
+  g.x.e.abilities.push(...e.abilities.filter((a) => /Bola de/.test(a.name)));
+  g.go(/^Bola de Tierra/, g.foes[0]); assert.equal(g.S.pending[0].tipo, "tierra"); g.S.pending = [];
+  assert.match(g.eng.blocked(g.x.e, g.x.e.abilities[g.ab(/^Apagar/)]), /Bola de Luz/);
+  g.go(/^Bola de Luz suspendida/); assert.equal(g.x.e.st[0].luz, 6);
+  let pma = g.x.e.cur.pma; g.eng.advance(); g.hit(); while (g.eng.current() !== g.x) { g.eng.advance(); g.hit(); }
+  assert.equal(g.x.e.st.some((s) => s.luz), true); assert.ok(g.S.log.some((l) => /Bola de Luz: −5 maná/.test(l.text)));
+  g.go(/^Apagar/); assert.equal(g.x.e.st.some((s) => s.luz), false);
+
+  const veneno = (rango) => { const k = mesa(["Ex-Machina"], [[5, 4]]); k.foes[0].e.abilities = [{ id: "v", name: "V", tipo: "fisico", base: "1", rango, lado: "enemigo", objetivo: "uno", efectos: [{ cuando: "al_golpear", hacer: [{ estado: { nombre: "Veneno", turnos: 3 } }] }] }]; k.full(k.x); k.eng.use(k.foes[0], 0, k.x.fid); k.hit(); return k.x.e.st.some((s) => s.nombre === "Veneno"); };
+  assert.deepEqual([undefined, "3", "4", "5"].map(veneno), [false, false, false, true]);
+});
+
+test("Ex-Machina: retira habilidades una vez cada 24 horas, con 10 minutos para reorganizarse", () => {
+  const s = importado("Vincere"), [a, b] = s.abEquip, op = (id, dm = false) => applyOp(s, { op: "ability", id }, { dm, lore });
+  op(a); op(a); op(b); op(b);
+  s.reorganizada -= 11 * 60e3; assert.throws(() => op(a), /24 h/);
+  op(a, true); op(a); // el DM sí puede, y equipar en un hueco libre no cuenta
+  s.reorganizada -= 864e5; op(a);
+  const t = importado("Dranx"); t.reorganizada = Date.now() - 11 * 60e3; applyOp(t, { op: "ability", id: t.abEquip[0] }, { dm: false, lore });
 });
