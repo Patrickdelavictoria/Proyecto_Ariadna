@@ -17,6 +17,7 @@ import { codeOf } from "./raciales.js";
 import { lookOf, spriteForClient } from "./chibi.js";
 import { battlefield, rangeOfAbility } from "./battlefield.js";
 import { loadMap, readMap, saveMap } from "./maps.js";
+import { slugDe } from "./invocaciones.js";
 
 const ACTIVE = ["combat", "loot"];
 const httpFail = (error, status = 400) => Response.json({ error }, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -74,13 +75,14 @@ function view(f, lore, { seat, dm, field }) {
     if (!field) return {};
     const range = rangeOfAbility(eng.shape(x, a));
     if (!acting(x) || a.pasiva) return { range };
+    const spots = eng.summons(a) ? field.spots(x).map((c) => c.y * field.m.cols + c.x) : undefined;
     const near = eng.targetsFor(x, a), any = eng.targetsFor(x, a, { anywhere: true });
     const posts = a.lado === "yo" ? null : eng.postsFor(x, a, any);
-    return { range, targets: near.map((t) => t.fid), reach: posts ? [...posts.keys()] : near.map((t) => t.fid) };
+    return { range, spots, targets: near.map((t) => t.fid), reach: posts ? [...posts.keys()] : near.map((t) => t.fid) };
   };
   const fighters = S.fighters.map((x) => {
     const d = eng.D(x.e);
-    const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: spriteForClient(x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), objeto: !!x.e.objeto, auto: !!x.e.auto };
+    const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: spriteForClient(x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), objeto: !!x.e.objeto, auto: !!x.e.auto, torreta: !!x.e.torreta, tiro: (x.summon && lore.invocaciones?.get(slugDe(x.e.tipoInv))?.tiro) || undefined };
     if (!mine(x)) return base;
     return {
       ...base, cells: acting(x) ? field.cells(x, eng.budget(x)).map((c) => c.y * field.m.cols + c.x) : undefined, reservas: Object.entries(x.e.reservas || {}).filter(([, v]) => v).map(([k, v]) => k + ": " + v), pma: x.e.cur.pma, maxPma: d.PMA, pe: x.e.cur.pe, maxPe: d.PE, pa: x.e.cur.pa, pm: x.e.cur.pm,
@@ -128,6 +130,9 @@ export function fightAdmin(sql, ctx) {
   return run;
 }
 
+// Casilla que acompaña a una jugada, o null si no trae ninguna.
+const cellOf = (b) => (Number.isInteger(b.x) && Number.isInteger(b.y) ? { x: b.x, y: b.y } : null);
+
 async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writeSheet }) {
   try {
     if (b.op === "create") return await create(sql, { seat, dm, group, b, lore, readSheet });
@@ -147,7 +152,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       if (b.op === "use") {
         // Tocar a un enemigo lejano: si los PM alcanzan, se acerca y ataca en la misma jugada.
         const plan = b.approach && field ? eng.reachPlan(x, b.ab, b.target) || fail("No llegas a ese objetivo en este turno.") : { ab: b.ab, target: b.target };
-        eng.act(x, plan);
+        eng.act(x, { ...plan, at: cellOf(b) });
       }
       else if (b.op === "flee") { eng.flee(x); if (f.status === "combat") eng.advance(); }
       else eng.advance();
@@ -174,7 +179,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       const x = eng.current();
       if (!x || x.side !== "B") fail("No es turno de un enemigo.");
       const plan = b.skip ? null : b.ab != null ? eng.reachPlan(x, b.ab, b.target) || fail("No llega a ese objetivo en este turno.") : eng.aiPlan(x);
-      if (plan && (plan.ab == null || eng.canPay(x.e, x.e.abilities[plan.ab] || {}))) eng.act(x, plan);
+      if (plan && (plan.ab == null || eng.canPay(x.e, x.e.abilities[plan.ab] || {}))) eng.act(x, { ...plan, at: cellOf(b) });
       else eng.log(x.e.name + " no actúa");
       S.endAfter = x.fid;
       flow();
@@ -193,8 +198,9 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       if (b.accion === "atacar") {
         const a = x.e.abilities[b.ab] || fail("Esa habilidad no existe.");
         if (a.lado !== "yo" && a.objetivo !== "aleatorio" && !eng.targetsFor(x, a, { anywhere: true }).some((t) => t.fid === b.target)) fail(a.name + " no llega a ese objetivo.");
+        if (cellOf(b) && eng.summons(a) && !field?.spots(x).some((c) => c.x === b.x && c.y === b.y)) fail("No puedes colocarlo en esa casilla.");
       }
-      S.decl[x.fid] = { accion: b.accion, ab: b.ab, target: b.target, ...(b.accion === "mover" ? { x: b.x, y: b.y } : {}), esquivar: ["si", "no", "auto"].includes(b.esquivar) ? b.esquivar : "auto" };
+      S.decl[x.fid] = { accion: b.accion, ab: b.ab, target: b.target, ...(b.accion === "mover" || b.accion === "atacar" && eng.summons(x.e.abilities[b.ab]) ? cellOf(b) : {}), esquivar: ["si", "no", "auto"].includes(b.esquivar) ? b.esquivar : "auto" };
     } else if (b.op === "resolve") {
       if (!dm || f.mode !== "declarada" || f.status !== "combat") fail("Ahora no se puede resolver.");
       resolveRound(eng, f);
@@ -381,7 +387,9 @@ function resolveRound(eng, f) {
         // En el mapa se acerca lo necesario; si no llega a su objetivo, va a por otro que sí alcance o avanza.
         const plan = eng.reachPlan(x, ab, target) || any(a).map((t) => eng.reachPlan(x, ab, t.fid)).find(Boolean);
         const to = plan ? null : eng.closer(x);
-        if (plan) eng.act(x, plan);
+        // Invocación en una casilla elegida: si alguien la ocupó antes, la libre más cercana a ella.
+        const gap = (c) => Math.max(Math.abs(c.x - d.x), Math.abs(c.y - d.y)), at = plan && ab === d.ab && cellOf(d) && eng.summons(a) ? (eng.field?.spots(x) || []).sort((p, q) => gap(p) - gap(q))[0] : null;
+        if (plan) eng.act(x, { ...plan, at });
         else if (to) eng.act(x, { ab: null, to });
         else eng.log(x.e.name + " no llega a nadie");
         eng.settle(decide);

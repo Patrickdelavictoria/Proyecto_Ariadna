@@ -29,6 +29,7 @@ const arena = (() => {
   const fits = (a,x,y) => a.lado === "yo" ? y === x : a.lado === "cualquiera" || (a.lado === "aliado") === (y.side === x.side);
   const direct = a => a.lado === "yo" || spread(a); // no hace falta tocar a nadie: se usa con el botón
   const canHit = (a,fid) => a.reach ? a.reach.includes(fid) : true;
+  const placing = (x,a,cell) => !!a?.spots?.includes(cell.y*worldMap.cols+cell.x); // casilla donde puede colocar lo que invoca
   const cellIn = (x,cell) => !!x.cells?.includes(cell.y*worldMap.cols+cell.x);
 
   // ---------- datos nuevos ----------
@@ -81,10 +82,12 @@ const arena = (() => {
     if (busy) return;
     fightAct(fight.id, args);
   }
-  function useOn(x, a, target) {
-    if (fight.mode === "declarada") return declare(x, { accion:"atacar", ab:a.i, target });
-    if (x.side === "B") send({ op:"enemy", ab:a.i, target });
-    else send({ op:"use", ab:a.i, target, approach:true });
+  function useOn(x, a, target, cell) {
+    const at = cell ? { x:cell.x, y:cell.y } : {};
+    if (a.spots) delete picked[x.fid]; // tras colocar, el siguiente toque vuelve a ser moverse o atacar
+    if (fight.mode === "declarada") return declare(x, { accion:"atacar", ab:a.i, target, ...at });
+    if (x.side === "B") send({ op:"enemy", ab:a.i, target, ...at });
+    else send({ op:"use", ab:a.i, target, approach:true, ...at });
   }
   function declare(x, action) {
     send({ op:"declare", fid:x.fid, esquivar:$("afDodge")?.value || fight.decl[x.fid]?.esquivar || "auto", ...action });
@@ -116,6 +119,8 @@ const arena = (() => {
       else useOn(x, a, y.fid);
       return true;
     }
+    const inv = ability(x);
+    if (!tok && placing(x,inv,cell)) { useOn(x,inv,x.fid,cell); return true; }
     if (cellIn(x,cell)) { walk(x,cell); return true; }
     if (director) return false;
     $("notice").textContent = tok ? tok.name+" no participa en la pelea." : x.pm ? "Esa casilla queda fuera de tus "+x.pm+" PM." : "Ya no te quedan PM.";
@@ -141,16 +146,21 @@ const arena = (() => {
 
   // ---------- panel de turno ----------
   const cost = a => [a.pa && a.pa+" PA", a.pm && a.pm+" PM", a.mana && a.mana+" maná", a.en && a.en+" energía", a.vida && a.vida+" PV"].filter(Boolean).join(" · ") || "Gratis";
-  const reachText = a => a.lado === "yo" ? "Sobre ti" : a.range > 1 ? "Alcance "+a.range : "Cuerpo a cuerpo";
+  const reachText = a => a.spots?.length ? "Elige casilla" : a.lado === "yo" ? "Sobre ti" : a.range > 1 ? "Alcance "+a.range : "Cuerpo a cuerpo";
   function tray(x) {
     const now = ability(x);
     return `<div class="afSkills">${usable(x).map((a,i) => `<button data-ab="${a.i}" aria-pressed="${a===now}" ${a.usable?"":"disabled"} title="${esc((a.blocked||a.desc||"").replaceAll('"',"'"))}">
       ${i<9?"<kbd>"+(i+1)+"</kbd>":""}<b>${esc(a.name)}</b><span>${cost(a)}</span><span>${a.blocked?esc(a.blocked):reachText(a)}</span></button>`).join("")}</div>`;
   }
+  // Miniatura de quien no tiene retrato: el primer cuadro de su dibujo o, si no hay, su inicial.
+  function thumb(x) {
+    const a = worldMap.tokens.find(t => t.id === x.token)?.sprite?.anims?.quieto;
+    return a && loadImg(a.url) ? `<i class="afThumb" style="background-image:url('${esc(a.url)}');background-size:${a.frames*100}% 100%"></i>` : `<i>${esc(x.name[0])}</i>`;
+  }
   function turnOrder() {
     const left = fight.order.map(fighter).filter(x => x && !x.dead && !x.fled);
     return `<div class="afOrder" aria-label="Orden de turnos"><small>Ronda ${fight.round}</small>${left.map(x => `<button data-look="${x.fid}" class="${x.side==="B"?"foe":""}${x.fid===fight.turn?" now":""}" title="${esc(x.name.replaceAll('"',"'"))} · ${x.pv}/${x.maxPv} PV">
-      ${x.img?`<img alt="" src="${pic(x.img)}">`:`<i>${esc(x.name[0])}</i>`}<em style="width:${Math.max(0,Math.min(100,x.pv*100/x.maxPv))}%"></em></button>`).join("")}</div>`;
+      ${x.img?`<img alt="" src="${pic(x.img)}">`:thumb(x)}<em style="width:${Math.max(0,Math.min(100,x.pv*100/x.maxPv))}%"></em></button>`).join("")}</div>`;
   }
   function decision() {
     const p = fight.pending, t = fighter(p.tgt), a = fighter(p.atk);
@@ -169,10 +179,11 @@ const arena = (() => {
       if (!x) return `<p>${lack}</p>`;
       const d = fight.decl[x.fid], a = ability(x);
       const said = !d ? "Elige una habilidad y toca a tu objetivo, o toca una casilla para moverte." :
+        d.accion==="atacar" && d.x != null ? "Declaraste «"+(x.abilities.find(k=>k.i===d.ab)?.name||"")+"» en la casilla marcada." :
         d.accion==="atacar" ? "Declaraste «"+(x.abilities.find(k=>k.i===d.ab)?.name||"")+"» sobre "+(fighter(d.target)?.name||"ti")+"." :
         d.accion==="mover" ? "Declaraste moverte." : d.accion==="huir" ? "Declaraste huir." : "Declaraste no actuar.";
       return `<p>${esc(said)} <span>${lack}</span></p>${tray(x)}<div class="afRow"><label>Si me atacan <select id="afDodge">${[["auto","decidir solo"],["si","esquivar"],["no","recibir"]].map(([k,l])=>`<option value="${k}" ${(d?.esquivar||"auto")===k?"selected":""}>${l}</option>`).join("")}</select></label>
-        ${a&&direct(a)?`<button class="go" data-act="cast">Declarar ${esc(a.name)}</button>`:""}<button data-act="nothing">No actuar</button><button data-act="flee">Huir</button></div>`;
+        ${a&&direct(a)?`<button class="go" data-act="cast">Declarar ${esc(a.name)}${a.spots?.length?" al azar":""}</button>`:""}<button data-act="nothing">No actuar</button><button data-act="flee">Huir</button></div>`;
     }
     if (!cur) return "";
     if (!x) return `<p>Turno de <b>${esc(cur.name)}</b>.${cur.side==="B"?" El DM está resolviendo su acción.":""}</p>${director?`<div class="afRow"><button data-act="assist">Actuar por ${esc(cur.name)}</button></div>`:""}`;
@@ -182,8 +193,8 @@ const arena = (() => {
       const text = !plan ? "No tiene nada que pueda hacer." : ab ? (plan.to?"Se acerca y usa ":"Usa ")+"«"+ab.name+"» contra "+(to?.name||"el grupo")+"." : "Avanza hacia el grupo.";
       return `<p><b>${esc(x.name)}</b> ${points} Propuesta: ${esc(text)}</p>${tray(x)}<div class="afRow"><button class="go" data-act="plan">Ejecutar propuesta</button>${a&&direct(a)?`<button data-act="cast">Usar ${esc(a.name)}</button>`:""}<button data-act="skip">Saltar turno</button></div>`;
     }
-    return `<p><b>${x.seat===seat?"Tu turno":"Turno de "+esc(x.name)}</b> ${points}${x.reservas?.length?" <span class='afPoints'>"+esc(x.reservas.join(" · "))+"</span>":""} Toca una casilla azul para moverte${a&&!direct(a)?" o a "+({aliado:"un aliado",cualquiera:"cualquiera"}[a.lado]||"un enemigo")+" para usar «"+esc(a.name)+"»":""}.</p>${tray(x)}
-      <div class="afRow">${a&&direct(a)?`<button class="go" data-act="cast">Usar ${esc(a.name)}</button>`:""}<button ${x.pa?"":"class='go'"} data-act="end">Terminar turno</button><button data-act="flee">Huir</button></div>`;
+    return `<p><b>${x.seat===seat?"Tu turno":"Turno de "+esc(x.name)}</b> ${points}${x.reservas?.length?" <span class='afPoints'>"+esc(x.reservas.join(" · "))+"</span>":""} ${a?.spots?.length?"Toca una casilla verde para colocar «"+esc(a.name)+"», o una azul para moverte":"Toca una casilla azul para moverte"}${a&&!direct(a)?" o a "+({aliado:"un aliado",cualquiera:"cualquiera"}[a.lado]||"un enemigo")+" para usar «"+esc(a.name)+"»":""}.</p>${tray(x)}
+      <div class="afRow">${a&&direct(a)?`<button class="go" data-act="cast">${a.spots?.length?"Colocar al azar":"Usar "+esc(a.name)}</button>`:""}<button ${x.pa?"":"class='go'"} data-act="end">Terminar turno</button><button data-act="flee">Huir</button></div>`;
   }
   function tools() {
     if (!director || !combat()) return "";
@@ -254,6 +265,8 @@ const arena = (() => {
     const say = { hit:[(e.crit?"¡−"+e.amount+"!":"−"+e.amount),e.crit?"#ffd25e":"#ff8a80",e.crit?22:18], miss:["Falla","#d9d4c8",15], dodge:["¡Esquiva!","#7fe0ff",16], heal:["+"+e.amount,"#7dffa8",18], fall:["Cae","#fff",15], flee:["Huye","#d9d4c8",15], rescue:["¡Rescate!","#ffd25e",17] }[e.type];
     if (say && (e.type!=="heal" || e.amount)) floats.push({ to:e.to, text:say[0], color:say[1], size:say[2], t0:now });
   }
+  // Las torretas no embisten: disparan desde su sitio.
+  const shoots = e => { const x = fighter(e.from); return !!(x?.torreta || x?.tiro); };
   // Pose de una ficha que pelea. dx y dy son fracciones de casilla.
   function pose(t,now) {
     const x = fight && ofToken(t);
@@ -269,7 +282,7 @@ const arena = (() => {
     const bump = still.matches ? 0 : Math.sin(Math.PI*k);
     if (e.from === x.fid && e.type === "attack") {
       const n = other && Math.max(1,Math.hypot(other.x-t.x,other.y-t.y));
-      return { ...out, anim:e.magic?"magia":"ataque", k, ...(!e.magic&&other?{dx:(other.x-t.x)/n*.45*bump,dy:(other.y-t.y)/n*.45*bump}:{}) };
+      return { ...out, anim:e.magic?"magia":"ataque", k, ...(!e.magic&&!shoots(e)&&other?{dx:(other.x-t.x)/n*.45*bump,dy:(other.y-t.y)/n*.45*bump}:{}) };
     }
     if (e.from === x.fid && ["cast","summon","heal"].includes(e.type)) return { ...out, anim:"magia", k };
     if (e.to !== x.fid) return out;
@@ -298,6 +311,12 @@ const arena = (() => {
       c.fillRect(...q); c.strokeRect(...q);
       if (s.text) s.text(z.nombre+" · "+z.quedan,(z.x+.5)*cell,(z.y+.5)*cell-cell*.9,{size:11,color:"#e8f4ff"});
     }
+    const inv = x && ability(x);
+    if (inv?.spots?.length) {
+      c.fillStyle = "rgba(125,235,140,.26)"; c.strokeStyle = "#9df0a8"; c.lineWidth = 2;
+      for (const i of inv.spots) { const px = i%cols*cell, py = Math.floor(i/cols)*cell; c.fillRect(px+2,py+2,cell-4,cell-4); c.strokeRect(px+3,py+3,cell-6,cell-6); }
+      if (s.hover && placing(x,inv,s.hover)) { c.fillStyle = "rgba(190,255,200,.4)"; c.fillRect(s.hover.x*cell+3,s.hover.y*cell+3,cell-6,cell-6); }
+    }
     const frame = (t,color,dashed) => { c.save(); c.strokeStyle = color; c.lineWidth = Math.max(2,cell*.045); if (dashed) c.setLineDash([cell*.14,cell*.1]); c.strokeRect(t.x*cell+3,t.y*cell+3,cell-6,cell-6); c.restore(); };
     const turn = fight.mode==="tactica" && s.data.tokens.find(t => t.id === fighter(fight.turn)?.token);
     if (turn) { c.globalAlpha = .55+.45*pulse; frame(turn,"#f5d27a"); c.globalAlpha = 1; }
@@ -310,7 +329,7 @@ const arena = (() => {
       frame(t, a.lado==="aliado" ? "#7dffa8" : "#ff6f61", !near);
     }
     const d = x && fight.mode==="declarada" && fight.decl[x.fid];
-    if (d?.accion === "mover") { c.strokeStyle = "#f5d27a"; c.lineWidth = 3; c.strokeRect(d.x*cell+3,d.y*cell+3,cell-6,cell-6); }
+    if (d && d.x != null) { c.strokeStyle = "#f5d27a"; c.lineWidth = 3; c.strokeRect(d.x*cell+3,d.y*cell+3,cell-6,cell-6); }
     c.restore();
   }
   // Encima de todo: vida, estados, proyectiles y números.
@@ -332,7 +351,14 @@ const arena = (() => {
     if (e) {
       const k = Math.min(1,(now-anim.t0)/anim.dur), from = where(e.from), to = where(e.to);
       c.save();
-      if (e.type==="attack" && e.magic && from && to) {
+      if (e.type==="attack" && shoots(e) && from && to) {
+        const q = ease(k), x = lerp(from.x,to.x,q), y = lerp(from.y,to.y,q)-Math.sin(Math.PI*k)*cell*.35, tiro = fighter(e.from).tiro, img = tiro && loadImg(tiro.url);
+        if (img) {
+          const fw = img.naturalWidth/tiro.frames, fh = img.naturalHeight, w = cell*.4, h = w*fh/fw;
+          c.imageSmoothingEnabled = false; c.translate(x,y); if (to.x > from.x) c.scale(-1,1);
+          c.drawImage(img,Math.floor(now/1000*tiro.fps)%tiro.frames*fw,0,fw,fh,-w/2,-h/2,w,h);
+        } else { c.fillStyle = "#a6e88a"; c.beginPath(); c.arc(x,y,Math.max(4,cell*.1),0,Math.PI*2); c.fill(); }
+      } else if (e.type==="attack" && e.magic && from && to) {
         c.shadowColor = "#b46cff"; c.shadowBlur = 20; c.fillStyle = "#ecd6ff"; c.beginPath();
         c.arc(lerp(from.x,to.x,ease(k)),lerp(from.y,to.y,ease(k))-Math.sin(Math.PI*k)*cell*.35,Math.max(4,cell*.1),0,Math.PI*2); c.fill();
       } else if (to && ["hit","cast","summon"].includes(e.type)) {

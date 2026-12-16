@@ -154,6 +154,7 @@ export function upgradeSheet(s, lore, damage = 0) {
     s.vales ||= {};
     s.puntosLibres ??= 0;
     s.pendientes ||= [];
+    razaConfirmada(s, lore);
     if (s.raza) darRaciales(s);
     for (const k of ["pesada", "secundaria"]) if (s.equip?.[k]) { // casillas que ya no existen: pasa a una mano libre o vuelve a la mochila
       const free = ["mano1", "mano2"].filter((h) => !s.equip[h]), need = k === "pesada" ? 2 : 1;
@@ -307,6 +308,17 @@ function takeRace(s, race, lore, before) {
   darRaciales(s, Math.floor(before.HAB));
   const after = derived(s, lore);
   for (const [k, v] of [["pv", "PV"], ["pma", "PMA"], ["pe", "PE"]]) if (s.cur[k] >= before[v]) s.cur[k] = after[v];
+}
+// Personajes importados sin raza cuya raza ya confirmó la mesa («razaConfirmada» en lore/maple.json): la reciben una sola vez,
+// igual que si la asignara el DM. Nunca cambia una raza que la ficha ya tenga.
+function razaConfirmada(s, lore) {
+  const race = !s.raza && !s.creacion && s.template != null && lore.raceByName.get(norm(lore.characters.get(s.template)?.razaConfirmada));
+  if (!race) return;
+  const before = current(s, lore);
+  s.raza = race.name;
+  s.offer = [];
+  if (/^Tirada de raza en su hoja: .*\(sin confirmar\)\.$/.test(s.notes || "")) s.notes = "";
+  takeRace(s, race, lore, before);
 }
 // Experiencia ganada (o perdida). Cada nivel da 3 puntos libres. Devuelve cuántos niveles sube.
 export function ganarXp(s, n) {

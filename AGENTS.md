@@ -11,7 +11,9 @@ Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`. `main` es
 - **Hecho:** exploración inmersiva por casillas, fichas, gachas, contenedores, relaciones con NPC, pelea por turnos dentro del mapa, habilidades de las razas, creación de personaje (solo fichas nuevas), tiradas de supervivencia, luz y suelos procedurales, y cinemáticas.
 - **Phaser:** terreno, fichas y partículas. Es opcional; el motor original (Canvas) sigue siendo el predeterminado. Luz, suelos y cinemáticas funcionan en los dos; las partículas, solo con Phaser y WebGL.
 - **Diálogos, puertas y caídas:** los NPC conversan con un diálogo que editan los DM; las puertas con destino cruzan solas de nivel; agujeros y puertas tienen su transición. Los textos de los NPC son provisionales.
-- **Pruebas:** 81 correctas con `npm test`.
+- **Invocaciones:** quien invoca elige la casilla (hasta 2 de distancia); las torretas disparan sin moverse. Su arte se cambia dejando PNG en `media/invocaciones/` (guía en `docs/CHIBI.md`, sección 14). Las dos plantas de la Ninfa tienen dibujo provisional.
+- **Razas:** Sakury ya es Ninfa. Quedan 5 fichas importadas con la raza sin confirmar. Las habilidades incompletas están listadas en `docs/PENDIENTES.md`, sección 2 bis.
+- **Pruebas:** 86 correctas con `npm test`.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real y la imagen de Docker.
 - **Lo más urgente de decidir:** la regla de esquiva alarga mucho las peleas de nivel bajo. Es decisión de la DM, no un error.
 - **Todo lo pendiente y los supuestos por confirmar:** `docs/PENDIENTES.md`.
@@ -38,6 +40,7 @@ Para ver lo último que cambió: `git log -5 --stat` y `git status -sb`.
 | Motor de combate (sin base de datos) | `src/motor.js` | — |
 | Pelea: guardado, permisos, operaciones | `src/combat.js` | `public/battle.js` (en el mapa), `public/fight.js` (crear, botín) |
 | Casillas, alcance y línea de visión | `src/battlefield.js` | `public/battle.js` |
+| Arte de las invocaciones y sus disparos | `src/invocaciones.js`, `media/invocaciones/` | `public/battle.js`, `public/stage.js` |
 | Habilidades de las razas | `src/raciales.js`, `src/razas/a.js` y `b.js` | — |
 | Mapas y niveles | `src/maps.js`, `src/tiles.js`, `src/places.js` | `public/world.js`, `public/stage.js`, `public/map.js`, `public/editor.js` |
 | Luz con paredes que la tapan | — | `public/light.js` |

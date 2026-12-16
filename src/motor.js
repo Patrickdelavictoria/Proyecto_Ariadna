@@ -230,7 +230,7 @@ export function engine(f, lore, field = null) {
   function act(x, plan) {
     let ran = 0;
     if (plan.to) { ran = walk(x, plan.to); if (plan.ab == null) log(x.e.name + " avanza " + ran + (ran > 1 ? " casillas" : " casilla")); }
-    if (plan.ab != null) use(x, plan.ab, plan.target, { ran });
+    if (plan.ab != null) use(x, plan.ab, plan.target, { ran, at: plan.at });
   }
 
   // ---------- vida, caídas y estados ----------
@@ -519,7 +519,7 @@ export function engine(f, lore, field = null) {
     const e = {
       name: (mini ? "Mini " + c.nombre.toLowerCase() : c.nombre) + " de " + x.e.name, img: "", nivel: x.e.nivel, stats: Object.fromEntries(STATS.map((s) => [s, Math.floor(A[s] * (c.pct || 0) / 100 * half)])), bonos: [], st: [],
       abilities: [...(c.ataques || []).map((h) => ({ ...COMUN, id: "inv-" + norm(h.name), lado: "enemigo", ...h })), ...(c.pct && !c.ataques ? [{ ...BASIC, base: basico(x.e.nivel) }] : [])],
-      pasivas: [pas], res: "", deb: "", inm: "", dadosEsq: 1, mult: 1, dead: false, auto: true, tipoInv: c.nombre, sin_cura: !!c.sin_cura, fijo: {}
+      pasivas: [pas], res: "", deb: "", inm: "", dadosEsq: 1, mult: 1, dead: false, auto: true, tipoInv: c.nombre, sin_cura: !!c.sin_cura, torreta: !!c.fija, fijo: {}
     };
     e.objeto = !e.abilities.length;
     if (c.pv) e.fijo.PV = Math.max(1, Math.floor(ev0(c.pv, { A }) * k));
@@ -529,9 +529,10 @@ export function engine(f, lore, field = null) {
     e.cur = { pv: d.PV, pma: d.PMA, pe: d.PE, pa: 0, pm: 0 };
     return { fid: uid(), side: x.side, dueno: x.fid, summon: true, e };
   }
-  function join(x, news) {
+  const summons = (a) => !!a.crea || a.tipo === "invocacion";
+  function join(x, news, at) { // «at»: casilla elegida para la primera; las demás caen alrededor
     S.fighters.push(...news);
-    for (const n of news) { n.summon = true; field?.enter(n, [field.tokenOf(x)], { summon: true }); fx("summon", { to: n.fid, from: x.fid }); }
+    for (const n of news) { n.summon = true; field?.enter(n, [field.tokenOf(x)], { summon: true, at: n === news[0] ? at : null }); fx("summon", { to: n.fid, from: x.fid }); }
     S.order.push(...news.map((n) => n.fid));
   }
 
@@ -893,7 +894,7 @@ export function engine(f, lore, field = null) {
     log(e.name + " usa " + a.name + how + (crit ? " · ¡CRÍTICO!" : "") + (attack && Math.abs(shown - 1) > .001 ? " · daño ×" + +shown.toFixed(2) : "") + ": " + (parts.filter(Boolean).join(" · ") || "hecho") + tag());
   }
 
-  function use(x, abIndex, targetFid, { ran = 0 } = {}) {
+  function use(x, abIndex, targetFid, { ran = 0, at = null } = {}) {
     const e = x.e, raw = e.abilities[abIndex] || fail("Esa habilidad no existe.");
     if (raw.pasiva) fail(raw.name + " es pasiva: funciona sola.");
     const why = blocked(e, raw);
@@ -905,6 +906,9 @@ export function engine(f, lore, field = null) {
     if (e.cur.pe < c.en) fail("No te alcanza la energía.");
     if (c.vida && e.cur.pv <= c.vida) fail("No te quedan PV para pagarla.");
     if (a.item && (e.used[a.item] || 0) >= (a.cant ?? Infinity)) fail("Ya no te quedan más.");
+    // Casilla elegida para lo que invoca: se comprueba antes de tirar y de pagar.
+    if (!summons(a)) at = null;
+    if (at && !field?.spots(x).some((s) => s.x === at.x && s.y === at.y)) fail("No puedes colocarlo en esa casilla.");
     rolls = [];
     const pay = () => {
       e.cur.pa -= c.pa; e.cur.pm = a.gasta_pm ? 0 : e.cur.pm - c.pm; e.cur.pma -= c.mana; e.cur.pe -= c.en; e.cur.pv -= c.vida;
@@ -925,7 +929,7 @@ export function engine(f, lore, field = null) {
       if (S.fighters.length + n > MAX_FIGHTERS) fail("Ya no caben más en la pelea.");
       if (roll === 1) return fumble();
       pay();
-      join(x, Array.from({ length: n }, () => spawn(cr, cr.nombre + " de " + e.name, x.side)));
+      join(x, Array.from({ length: n }, () => spawn(cr, cr.nombre + " de " + e.name, x.side)), at);
       return log(e.name + " usa " + a.name + ": invoca " + (n > 1 ? n + "× " : "") + cr.nombre);
     }
     if (a.tipo === "consumo") {
@@ -949,7 +953,7 @@ export function engine(f, lore, field = null) {
       const [other, per] = a.crea.cantidad_por || [], n = Math.min(room(x, a), a.crea.cantidad ? Math.max(1, int(a.crea.cantidad, {})) : per ? Math.max(1, Math.floor(mineOf(x, other).filter(alive).length / per)) : 1);
       const news = Array.from({ length: n }, () => forge(x, a));
       if (traits(e, "clona").length) news.push(...news.slice(0, Math.max(0, MAX_FIGHTERS - S.fighters.length - n)).map(() => forge(x, a, true)));
-      join(x, news);
+      join(x, news, at);
       return log(e.name + " usa " + a.name + ": " + news.map((y) => y.e.name + " (" + y.e.cur.pv + " PV)").join(", ") + tag());
     }
     const valid = targetsFor(x, a);
@@ -1144,5 +1148,5 @@ export function engine(f, lore, field = null) {
   // Perdió el turno al empezar y solo quedaban por resolver los golpes que salieron solos.
   const blockedTurn = (x) => !!x.e.objeto || S.perdido === x.fid + "/" + S.round;
 
-  return { S, field, byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, spawn, checkEnd, canPay, blocked, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn };
+  return { S, field, byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, spawn, checkEnd, canPay, blocked, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn, summons };
 }

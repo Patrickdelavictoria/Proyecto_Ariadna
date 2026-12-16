@@ -8,7 +8,7 @@ import { engine, playerFighter } from "../src/combat.js";
 import { battlefield } from "../src/battlefield.js";
 import { compile } from "../src/formula.js";
 import { RACIALES, racialesDe } from "../src/raciales.js";
-import { loadLore, newSheet, current, applyOp, basico, upgradeSheet } from "../src/rules.js";
+import { loadLore, newSheet, current, applyOp, basico, upgradeSheet, sheetFromTemplate } from "../src/rules.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "src/catalog.json"), "utf8"));
@@ -236,4 +236,16 @@ test("quien ya tenía raza recibe las raciales que le falten, sin tocar lo demá
   upgradeSheet(s, lore); upgradeSheet(s, lore);
   assert.equal(s.abilities.length, 4); assert.equal(s.abEquip.length, 4);
   assert.deepEqual({ stats: s.stats, inv: s.inv, bonos: s.bonos, cur: s.cur }, before);
+});
+
+test("la raza confirmada por la mesa llega a la ficha con sus bonos, una sola vez y sin pisar otra", () => {
+  const sakury = [...lore.characters.values()].find((c) => c.name === "Sakury"), ninfa = [...lore.races.values()].find((r) => r.name === "Ninfa");
+  const s = sheetFromTemplate(sakury), stats = structuredClone(s.stats), inv = structuredClone(s.inv);
+  upgradeSheet(s, lore); const una = structuredClone(s); upgradeSheet(s, lore);
+  assert.deepEqual(s, una);
+  assert.equal(s.raza, "Ninfa"); assert.equal(s.abilities.length, 4); assert.equal(s.abEquip.length, 4);
+  assert.equal(s.bonos.reduce((t, b) => t + b.val, 0), ninfa.bonus.reduce((t, n) => t + n, 0));
+  assert.deepEqual([s.stats, s.inv], [stats, inv]);
+  const otra = sheetFromTemplate(sakury); otra.raza = "Kuma"; upgradeSheet(otra, lore); assert.equal(otra.raza, "Kuma");
+  const sin = sheetFromTemplate([...lore.characters.values()].find((c) => c.name === "Mirec")); upgradeSheet(sin, lore); assert.equal(sin.raza, "", "las que nadie ha confirmado siguen pendientes");
 });

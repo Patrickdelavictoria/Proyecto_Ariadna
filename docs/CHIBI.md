@@ -174,3 +174,22 @@ Si prefieres reemplazar las piezas en el servidor: los PNG están en `media/chib
 ## 13. Sprite y vista de los personajes importados
 
 Las 12 fichas importadas de Maple pueden traer su sprite y su vista desde `lore/apariencias.json` (por id de personaje): al asignar el personaje a una plaza, la ficha los recibe. Hoy están **Dranx** (de Morfeus, raza Tora), **Vincere** (de Patrick, Ex-Machina), **Sakury** (de Sofy) y **Shiro Lin** (de Diana, Buki), cada uno con su sprite (`lore/sprites/<pieza>/cuerpo.png`) y su vista (`media/vistas/<pieza>.png`). Son imágenes de ejemplo: cuando estén las definitivas, se reemplazan esos dos PNG con el mismo nombre (y se corre `python3 scripts/chibi-provisional.py` para copiar la hoja a `media/chibi`). Para una hoja de ejemplo nueva (3 × 4 sobre fondo liso) y su vista: `python3 scripts/importar-sprite.py PIEZA hoja.png vista.png --gif revision.gif`.
+
+## 14. Invocaciones: torretas, plantas, abejas, ovejas…
+
+Cada invocación tiene su carpeta en `media/invocaciones/`, con su nombre en minúsculas, sin acentos y con guiones. Se dejan ahí los PNG, se reinicia el servidor y listo: **no hay que tocar código**.
+
+| Archivo | Cuándo se ve |
+|---|---|
+| `quieto.png` (obligatorio) | Siempre; se repite |
+| `ataque.png` | Al atacar o disparar |
+| `magia.png`, `golpe.png`, `esquiva.png`, `caer.png` | Opcionales; si faltan se usa `quieto` |
+| `tiro.png` | Lo que dispara: vuela de la planta a su objetivo |
+
+- Mismas reglas que los jefes (sección 11): tira horizontal, PNG transparente, **mirando a la izquierda** y con los pies abajo. El juego la voltea si el objetivo está a la derecha.
+- Tamaño sugerido: **48 × 48** por cuadro (96 × 96 si tiene mucho detalle) y 16 × 16 para `tiro.png`.
+- Con cuadros cuadrados no hace falta nada más. Si no lo son, o para cambiar la velocidad o el tamaño, se anota en `media/invocaciones/ajustes.json` (`cuadros`, `fps` y `escala`).
+- **Al reemplazar los dibujos provisionales, revisa `ajustes.json`**: ahí dice cuántos cuadros tienen hoy las dos plantas.
+- Si falta un archivo o está dañado, el juego no falla: se ve un círculo con su inicial y el disparo como una esfera.
+
+Carpetas: `planta-lanzaguisantes` y `lanzadora-de-coles` (con dibujo provisional), y sin dibujo todavía `arbol-santuario`, `rosal-espinoso`, `monstruo-gastronomico`, `estructura-viviente`, `oveja-explosiva`, `oveja-chef`, `abeja-obrera` y `abeja-guerrera`.

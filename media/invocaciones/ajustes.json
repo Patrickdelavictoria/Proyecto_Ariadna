@@ -1,0 +1,5 @@
+{
+  "_nota": "Opcional. Por carpeta: escala, y por tira cuántos cuadros tiene y a qué velocidad va. Sin esto, los cuadros se suponen cuadrados. Los dibujos actuales son provisionales. Guía: docs/CHIBI.md, sección 14.",
+  "planta-lanzaguisantes": { "escala": 1, "quieto": { "cuadros": 4, "fps": 4 }, "ataque": { "cuadros": 3 }, "tiro": { "cuadros": 1 } },
+  "lanzadora-de-coles": { "escala": 1, "quieto": { "cuadros": 4, "fps": 3 }, "ataque": { "cuadros": 4 }, "tiro": { "cuadros": 1 } }
+}

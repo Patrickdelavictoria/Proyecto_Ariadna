@@ -174,6 +174,7 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 #wHud .afOrder button.now{opacity:1;box-shadow:0 0 0 2px #f5d27a}
 .afOrder img{width:100%;height:100%;object-fit:cover;min-height:0}
 .afOrder i{font:600 16px Georgia,serif}
+.afOrder .afThumb{display:block;width:100%;height:100%;background-repeat:no-repeat;image-rendering:pixelated}
 .afOrder em{position:absolute;left:0;bottom:0;height:4px;background:#6cc98a}
 .afOrder .foe em{background:#e05a52}
 .afSkills{display:flex;gap:6px;overflow-x:auto;padding-bottom:3px;scrollbar-width:thin;scrollbar-color:#725f45 transparent}

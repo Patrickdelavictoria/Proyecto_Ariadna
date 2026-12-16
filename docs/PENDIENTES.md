@@ -29,7 +29,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] **Inventario:** ya son las 36 casillas del documento. Los objetos no guardan en qué contenedor están: el coste de usarlos se decide por el anillo equipado.
 - [ ] **Bono racial:** cuándo se aplica otro avance (hoy, a mano con un botón del DM).
 - [ ] **Experiencia:** cada nivel da 3 puntos libres. Falta cuánto crece `xpMax` (hoy fijo en 100).
-- [ ] **Razas pendientes de 6 personajes** (por su tirada en el catálogo): Richard → Hamusuta, Mirec → Shika, Sakury → Ninfa, tapsy → Vampir, Wallers → Wani, Yanj → Phantasma. Maple tiene tirada 38 (Koizoku) pero su hoja dice Humano Alterado.
+- [x] **Sakury es Ninfa**, confirmado por Patrick. Su ficha recibe la raza, los bonos y las habilidades sola (`razaConfirmada` en `lore/maple.json`).
+- [ ] **Razas pendientes de 5 personajes** (por su tirada en el catálogo; al confirmarse, cambiar `razaSugerida` por `razaConfirmada`): Richard → Hamusuta, Mirec → Shika, tapsy → Vampir, Wallers → Wani, Yanj → Phantasma. Maple tiene tirada 38 (Koizoku) pero su hoja dice Humano Alterado.
 - [ ] **Rangos y evolución:** rango 6 y las tres rutas de evolución siguen sin reglas.
 - [ ] **Clases** (máximo 3 por hoja): no tienen sistema.
 - [x] **Creación de personaje** para jugadores nuevos, con las ruletas corregidas y mostradas solo en porcentajes.
@@ -42,6 +43,9 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 ## 2. Combate
 
 - [x] Usar consumibles normales (curitas, pociones) durante la pelea: aparecen como acción «Usar …», recuperan PV, maná o energía de quien los usa y se descuentan de la ficha al cerrar la pelea. Cuestan 1 PA con anillo dimensional equipado y 2 sin él; cualquier DM lo cambia en Catálogo → Reglas («consumoPA»).
+- [x] Las invocaciones se colocan en la casilla que elige quien las usa, y las torretas disparan desde su sitio.
+- [ ] **Invocaciones, por confirmar con la DM:** se colocan a 2 casillas como mucho (la carta no dice distancia) y plantar también falla con un 1 natural, gastando PA y maná.
+- [ ] **Arte de las invocaciones:** las dos plantas de la Ninfa tienen dibujo provisional; las otras ocho salen con su inicial. Guía en `docs/CHIBI.md`, sección 14.
 - [ ] Filas vanguardia / retaguardia (Maple las tenía en los datos pero las desactivó).
 - [ ] Invocaciones: las criaturas que invocan algunos objetos (Espíritu Tiburón, Brando) no están en el bestiario.
 - [ ] Efectos de los niveles del mundo en la pelea (oscuridad, gravedad rara…).
@@ -65,6 +69,55 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 - [ ] Dibujar la prueba mínima de piezas chibi y confirmar la paleta base (colores clave) antes de dibujar todo.
 - [ ] Reemplazar los sprites y vistas de ejemplo de Dranx, Vincere, Sakury y Shiro Lin (generados con IA y reducidos) por los definitivos, y hacer los de las otras 8 fichas: Maple, Blue the Star, Richard, Mirec, tapsy, Wallers, Yanj y Kitzuri Devil.
+
+## 2 bis. Habilidades incompletas
+
+Lista del 16 de diciembre de 2026, sacada de comparar las cartas de las 50 razas, las hojas importadas y los objetos con el código. Puede faltar algún detalle: añádelo aquí si aparece.
+
+**No coinciden con su carta (se pueden corregir ya)**
+- [ ] Danza de la Cacería (Fukurō): los búhos van todos a un enemigo; la carta deja repartirlos.
+- [ ] Prensa Hidráulica (Rakun): hace siempre 30; la carta da 20, y 10 más solo a quien queda en el centro.
+- [ ] Arsenal Viviente (Buki): transformarse es gratis; la hoja de Shiro Lin pide 1 PA y 5 de maná.
+- [ ] Manifestación Elemental Básica (Vincere): no se elige el elemento; faltan Viento y Tierra.
+
+**A medias: una parte la lleva el DM**
+- [ ] Buki: compartir PV, maná y energía con el portador.
+- [ ] Elfo: la Prisión de Raíces no tiene PV ni se puede romper.
+- [ ] Hebi: al apretar debería poder usar solo mordidas.
+- [ ] Chōzoku: 10 % de corrupción al purificar su anomalía.
+- [ ] Siren: resistencia al sueño de enemigos muy superiores.
+- [ ] Washi: bono de esquiva en vuelo (falta el número).
+- [ ] Tiranozoku: daño del Giro del Descontrol (falta el número).
+- [ ] Phantasma: las etapas del terror salen como estado, sin efecto (faltan los números).
+- [ ] Hamusuta: cambio entre sus dos personalidades cada 12 horas.
+- [ ] Kitsune: ganar y sacrificar colas.
+- [ ] Ex-Machina: reorganizar habilidades solo una vez cada 24 horas.
+
+**Efectos que siguen después de la pelea** (al cerrarla se borran los estados)
+- [ ] Fénix (3 días debilitado), Arashigarasu (7 días inconsciente), Gorirā (resistencia hasta el final del día), Gekkō Penguin (perder PV máximos para desviar más).
+
+**Invocaciones que no duran o no existen**
+- [ ] Phantasma: Invocación de Pesadillas no crea la criatura.
+- [ ] Hobbit: el monstruo gastronómico no gasta el Tributo Dorado ni se conserva.
+- [ ] Rakun: Ladrillo Dorado no pide una estructura construida ni se conserva.
+
+**Pociones, cocina y almacenes**
+- [ ] Shironezumi: Medicina de Emergencia y Lluvia de Elixires solo gastan el coste. Alquimia y almacén, a mano.
+- [ ] Hobbit: cocina, recetas automáticas y almacén. Rakun: almacén de estructuras. Hada: 100 g de polvo al día. Enano: herrería.
+
+**Fuera de combate y terreno**
+- [ ] Fukurō (dormir ×3), Kōmori (morder), Inu y Usagi (rastrear y detectar), Phantasma (percibir miedos), Elfo y Oni (pactos), Hamusuta (botones).
+- [ ] Neko's (terreno y caídas; la inmunidad a emboscadas tampoco se aplica), Washi y Kuma (frío y calor).
+
+**Objetos con efecto escrito que no se aplica**
+- [ ] Pistolagrapadoras Six y Seven: no marcan ni hacen los 67 de daño verdadero, y no gastan grapas.
+- [ ] Espada de Micelunara (sueño e infección), Escudo de Plástico (5 % de desvío), Botas Excalibur (daño devuelto y coste), Collar Heptaclípso (+67 al loot).
+- [ ] Carta del Tarot XVII: cura del todo solo a quien la usa; la carta cura a todos los aliados a 5 casillas y tiene 3 usos.
+- [ ] Caja de Galletas: la verde no cura el 40 %; la azul y la roja invocan criaturas que no están en el bestiario.
+
+**Sin nada todavía**
+- [ ] Ryūzoku no tiene habilidades en el documento de la DM.
+- [ ] 10 de las 11 criaturas solo pegan el golpe básico.
 
 ## 3. Contenido y catálogo
 

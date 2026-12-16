@@ -12,6 +12,7 @@ import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap
 import { talk, CARAS } from "./dialogos.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
+import { loadInvocaciones } from "./invocaciones.js";
 import { loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./chibi.js";
 import { effective, contentAction, editState, tableText, SLOT_TYPES, RAREZAS, RANGOS, RULE_HELP } from "./content.js";
 import { ITEM_PROMPT, CREATURE_PROMPT, RECIPE_PROMPT, LOOT_PROMPT } from "./prompts.js";
@@ -45,11 +46,12 @@ function loadAssets(dir) {
   return loaded;
 }
 
-export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json") }) {
+export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json"), invocacionesDir = path.join(here, "..", "media", "invocaciones") }) {
   adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   assets = loadAssets(assetsDir);
   lore = baseLore = loadLore(loreFile, catalog);
   baseLore.chibi = loadKit(kitFile);
+  baseLore.invocaciones = loadInvocaciones(invocacionesDir);
   baseLoot = readLoot(lootFile);
   lootTypes = buildLoot(baseLoot);
   images = imageStore({ mediaDir, uploadsDir: uploadsDir || path.join(here, "..", "data", "niveles") });
@@ -499,7 +501,7 @@ async function visibleMap(sql, seat, mapPlace, shape) {
   return map;
 }
 
-// Aspecto de las fichas del mapa: chibi de cada jugador y animación dibujada de las criaturas que la tengan.
+// Aspecto de las fichas del mapa: chibi de cada jugador y animación dibujada de las criaturas e invocaciones que la tengan.
 async function dressTokens(sql, map, mapRow) {
   const seats = map.tokens.filter((t) => t.kind === "player" && Number.isInteger(t.seat)).map((t) => t.seat);
   if (seats.length) {
@@ -511,7 +513,7 @@ async function dressTokens(sql, map, mapRow) {
     }
   }
   const raw = new Map(mapRow.tokens.map((t) => [t.id, t]));
-  for (const t of map.tokens) if (t.kind === "enemy" || t.kind === "ally") t.sprite = spriteForClient(lore.creatures.get(raw.get(t.id)?.creature)?.sprite);
+  for (const t of map.tokens) if (t.kind === "enemy" || t.kind === "ally") t.sprite = spriteForClient(lore.creatures.get(raw.get(t.id)?.creature)?.sprite) || lore.invocaciones?.get(raw.get(t.id)?.inv)?.sprite || null;
 }
 
 // Objeto, criatura, receta o reglas completos para abrirlos en el editor.
@@ -525,7 +527,7 @@ function contentData(type, key) {
 
 async function templateList(sql) {
   const taken = new Map((await sql("SELECT player,json_extract(sheet,'$.template') t FROM character_events e WHERE rev=(SELECT max(rev) FROM character_events WHERE player=e.player) AND json_extract(sheet,'$.template') IS NOT NULL").all()).results.map((r) => [r.t, r.player]));
-  return [...lore.characters.values()].map((c) => ({ id: c.id, name: c.name, img: c.img, raza: c.raza, razaSugerida: c.razaSugerida, jugador: c.jugador, nivel: c.nivel, seat: taken.get(c.id) ?? null }));
+  return [...lore.characters.values()].map((c) => ({ id: c.id, name: c.name, img: c.img, raza: c.raza || c.razaConfirmada || "", razaSugerida: c.razaSugerida, jugador: c.jugador, nivel: c.nivel, seat: taken.get(c.id) ?? null }));
 }
 
 async function loreImage(name) {
@@ -585,7 +587,7 @@ async function uploadAudio(req, DB, email, origin) {
 }
 
 // Recursos públicos (logo, favicon, íconos y carteles de gachas): se ven también en la pantalla de acceso.
-const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp)|vistas\/[a-z0-9-]+\.(?:png|webp))$/;
+const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp)|vistas\/[a-z0-9-]+\.(?:png|webp)|invocaciones\/[a-z0-9-]+\/[a-z]+\.png)$/;
 function media(p) {
   try {
     const body = fs.readFileSync(path.join(here, "..", p));

@@ -3,8 +3,10 @@
 import crypto from "node:crypto";
 import { propAt, walkable } from "./tiles.js";
 import { VISION, dist, freeCell, inside, lineOfSight, occupied, reveal, revealed, tokenId } from "./maps.js";
+import { slugDe } from "./invocaciones.js";
 
 export const FAR = 6;         // alcance de lo que no es cuerpo a cuerpo
+const SUMMON = 2;             // a cuántas casillas de quien invoca aparece lo invocado
 const AI_STEPS = 12;          // hasta dónde busca posición un enemigo (aunque tenga más PM)
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -143,14 +145,20 @@ export function battlefield(m, S) {
     return c?.n ? c : null;
   };
 
-  // Fichas nuevas: enemigos que entran por el formulario (a unas casillas del grupo) e invocaciones (junto a quien invoca).
-  F.enter = (x, near, { min = 1, max = 2, summon = false } = {}) => {
-    const anchor = near.filter(Boolean);
-    const probe = { fid: "", side: x.side, token: anchor[0]?.id };
-    const ring = [...F.walk(probe, max + 2, { explored: false }).values()].filter((c) => c.stop && c.n >= min && c.n <= max && !occupied(m, c.x, c.y) && anchor.every((t) => dist(t, c) >= min));
-    const c = ring.length ? ring[crypto.randomInt(ring.length)] : freeCell(m, anchor[0]);
+  // Casillas libres alrededor de «anchor», llegando a pie (sin atravesar paredes).
+  const ring = (side, anchor, min, max) => {
+    const probe = { fid: "", side, token: anchor[0]?.id };
+    return [...F.walk(probe, max + 2, { explored: false }).values()].filter((c) => c.stop && c.n >= min && c.n <= max && !occupied(m, c.x, c.y) && anchor.every((t) => dist(t, c) >= min));
+  };
+  // Dónde puede colocar «x» lo que invoca. Un jugador solo elige entre lo que ya exploró.
+  F.spots = (x) => { const t = tokenOf(x); return t ? ring(x.side, [t], 1, SUMMON).filter((c) => !x.seat || revealed(m, c.x, c.y)) : []; };
+
+  // Fichas nuevas: enemigos que entran por el formulario (a unas casillas del grupo) e invocaciones (junto a quien invoca, o en la casilla «at»).
+  F.enter = (x, near, { min = 1, max = SUMMON, summon = false, at = null } = {}) => {
+    const anchor = near.filter(Boolean), free = at ? [] : ring(x.side, anchor, min, max);
+    const c = at || (free.length ? free[crypto.randomInt(free.length)] : freeCell(m, anchor[0]));
     x.token = tokenId();
-    m.tokens.push({ id: x.token, kind: x.side === "A" ? "ally" : "enemy", creature: x.creature, name: x.e.name, img: x.e.img || "", x: c.x, y: c.y, ...(summon ? { summon: true } : { made: true }) });
+    m.tokens.push({ id: x.token, kind: x.side === "A" ? "ally" : "enemy", creature: x.creature, name: x.e.name, img: x.e.img || "", x: c.x, y: c.y, ...(summon ? { summon: true, inv: slugDe(x.e.tipoInv) || undefined } : { made: true }) });
     reveal(m, c.x, c.y, 1);
     F.dirty = true;
   };
