@@ -95,7 +95,7 @@ async function openBox(t){
  const before=sheets[seat]?.lastLoot?.at
  await sync({kind:'loot',op:'open',place:worldMap.place,token:t.id})
  const r=sheets[seat]?.lastLoot
- if(r&&r.at!==before){sfx('cofre');animateRoll({onLand:()=>sfx({none:'nada',coins:'monedas',item:'objeto',mimic:'mimic',explosion:'explosion',broken:'roto',mark:'magia',evolve:'nivel'}[r.effect]||'objeto',null,'cofres'),sides:100,total:r.roll,title:r.container+' · d100',hold:true,caption:'<div class="prizeReveal">'+(r.img?prizeIcon(r.img,null):'')+'<b>'+esc(r.text)+'</b><span class="muted">'+esc(r.premio)+'</span></div>'})}
+ if(r&&r.at!==before){sfx('cofre');animateRoll({onLand:()=>sfx({none:'nada',coins:'monedas',item:'objeto',mimic:'mimic',explosion:'explosion',broken:'roto',mark:'magia',evolve:'nivel'}[r.effect]||'objeto',null,'cofres'),sides:100,total:r.roll,title:r.container+' · d100',hold:true,caption:'<div class="prizeReveal">'+(r.img?prizeIcon(r.img,null):'')+(r.bono?'<span class="muted">'+r.natural+' + '+r.bono+' de suerte = '+r.roll+'</span>':'')+'<b>'+esc(r.text)+'</b><span class="muted">'+esc(r.premio)+'</span></div>'})}
 }
 
 // ---------- zoom ----------

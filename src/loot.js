@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { evaluate } from "./formula.js";
-import { addItem, current, uid } from "./rules.js";
+import { addItem, CAIDO, current, uid } from "./rules.js";
 
 export const RANKS = { 1: "Común", 2: "Raro", 3: "Excepcional", 4: "Extraordinario", 5: "Superior", 6: "Heroico" };
 const COIN = { cobre: 1, plata: 100, oro: 10000 };
@@ -86,6 +86,7 @@ export async function openContainer(sql, ctx) {
 
   const { rev, sheet } = await readSheet(sql, seat);
   const d = current(sheet, lore), cost = type.cost || {};
+  if (sheet.dead) fail(CAIDO);
   if ((cost.energia || 0) > sheet.cur.pe) fail("Te falta energía (" + cost.energia + ").");
   if ((cost.mana || 0) > sheet.cur.pma) fail("Te falta maná (" + cost.mana + ").");
   if ((cost.cobre || 0) > sheet.dinero) fail("Te faltan monedas (" + cost.cobre + " de cobre).");
@@ -93,7 +94,9 @@ export async function openContainer(sql, ctx) {
   sheet.cur.pma -= cost.mana || 0;
   sheet.dinero -= cost.cobre || 0;
 
-  const roll = 1 + crypto.randomInt(100);
+  // Collar Heptaclípso: suma al dado, sin pasar de 100.
+  const natural = 1 + crypto.randomInt(100), bono = sheet.suerte || 0, roll = Math.min(100, natural + bono);
+  delete sheet.suerte;
   const entry = type.entries.find((e) => e.n === roll), eff = entry.effect;
   let text = entry.premio, img = "", hurt = [];
   const consumed = () => { if (type.once) { box.opened = true; box.name = type.name + " (abierto)"; } };
@@ -156,9 +159,9 @@ export async function openContainer(sql, ctx) {
     }
   }
   await saveMap(sql, m);
-  const result = { container: type.name, roll, premio: entry.premio, text, img, effect: eff.type, at: Date.now() };
+  const result = { container: type.name, roll, ...(bono ? { natural, bono } : {}), premio: entry.premio, text, img, effect: eff.type, at: Date.now() };
   sheet.lastLoot = result;
-  const message = type.name + " · d100 = " + roll + " → " + text + (costText(cost) !== "gratis" ? " · coste: " + costText(cost) : "");
+  const message = type.name + " · d100 = " + (bono ? natural + " + " + bono + " = " : "") + roll + " → " + text + (costText(cost) !== "gratis" ? " · coste: " + costText(cost) : "");
   // La explosión también daña a quien la provocó.
   if (hurt.includes(seat)) {
     const dmg = Math.max(1, Math.floor(d.PV * EXPLOSION.pct));

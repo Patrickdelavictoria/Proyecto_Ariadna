@@ -3521,7 +3521,7 @@
      "probabilidad": 30
     },
     {
-     "objeto": "Escudo ligero de plástico",
+     "objeto": "Escudo de Plástico",
      "rareza": "Raro",
      "cantidad": 1,
      "probabilidad": 1
@@ -3629,25 +3629,25 @@
      "max": 4
     },
     {
-     "objeto": "Caja de 67 de munición de pistolagrapadora",
+     "objeto": "Caja de Munición de Pistolagrapadora",
      "rareza": "Excepcional",
      "cantidad": 1,
      "probabilidad": 10
     },
     {
-     "objeto": "Pistograpadora Six",
+     "objeto": "Pistolagrapadora Six",
      "rareza": "Extraordinario",
      "cantidad": 1,
      "probabilidad": 6
     },
     {
-     "objeto": "Pistograpadora Seven",
+     "objeto": "Pistolagrapadora Seven",
      "rareza": "Extraordinario",
      "cantidad": 1,
      "probabilidad": 7
     },
     {
-     "objeto": "Collar Heptaclípso de la suerte",
+     "objeto": "Collar Heptaclípso",
      "rareza": "Superior",
      "cantidad": 1,
      "probabilidad": 1

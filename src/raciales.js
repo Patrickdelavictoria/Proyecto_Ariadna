@@ -48,6 +48,7 @@ const variante = (a, k, extra) => ({ ...a, id: a.id + "#" + k, clave: a.id, ...e
 // - Almacén gastronómico (Hobbit): además de lo que hace el DM, sacar cada monstruo guardado.
 // - Medicina de Emergencia y Lluvia de Elixires (Shironezumi): una por poción conocida. Sin ninguna, las resuelve el DM.
 export function variantes(a, f = {}) {
+  if (a.cara && f.cara && a.cara !== f.cara) return []; // Ruleta del Destino: solo la de la personalidad activa del Hamusuta
   if (a.anima) return estructuras(a, f.estructuras);
   if (a.tributo) {
     const l = (f.inv || []).filter((r) => /tributo dorado/i.test(r.it?.nombre || ""));

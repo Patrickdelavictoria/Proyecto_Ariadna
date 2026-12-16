@@ -128,6 +128,13 @@ test("contenedores: hay que estar al lado, se paga el coste y se abren una vez",
   assert.equal(r.status, 400);
   assert.match(r.data.error, /monedas/);
 
+  // A 0 PV ni anda ni abre; al recuperarse, sí.
+  const vida = async (pv) => { const s = (await api(dm, { kind: "state" })).data.sheets[1]; const x = await api(dm, { kind: "sheet", op: "profile", player: 1, rev: s.rev, name: s.name, notes: "", pv, pma: s.cur.pma, pe: s.cur.pe }); assert.equal(x.status, 200, x.data.error); return s.cur.pv; };
+  const antes = await vida(0);
+  assert.match((await api(p1, { kind: "loot", op: "open", place: 1, token: arch.id })).data.error, /0 PV/);
+  assert.match((await api(p1, { kind: "map", place: 1, op: "move", token: me.id, x: me.x, y: me.y + 1 })).data.error, /0 PV/);
+  await vida(antes);
+
   r = await api(p1, { kind: "loot", op: "open", place: 1, token: arch.id });
   assert.equal(r.status, 200, r.data.error);
   const loot = r.data.sheets[1].lastLoot;

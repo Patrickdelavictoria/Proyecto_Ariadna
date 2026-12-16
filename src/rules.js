@@ -2,6 +2,7 @@
 // estadísticas, fórmulas derivadas, inventario con 36 casillas de equipo, habilidades y recetas.
 // El catálogo (objetos, criaturas, recetas, fórmulas) vive en lore/maple.json.
 import fs from "node:fs";
+import { conMecanica } from "./objetos.js";
 import crypto from "node:crypto";
 import path from "node:path";
 import { evaluate } from "./formula.js";
@@ -115,8 +116,8 @@ export function loadLore(file, catalog) {
   // Sprite y vista de cada personaje importado (lore/apariencias.json, junto al lore).
   let looks = {};
   try { looks = JSON.parse(fs.readFileSync(path.join(path.dirname(file), "apariencias.json"), "utf8")); } catch {}
-  const items = new Map(raw.items.map((i) => [i.id, i]));
-  for (const b of [...Object.values(BUILTIN), ...Object.values(GACHA_ITEMS)]) items.set(b.id, b);
+  const items = new Map(raw.items.map((i) => [i.id, conMecanica(i)]));
+  for (const b of [...Object.values(BUILTIN), ...Object.values(GACHA_ITEMS)]) items.set(b.id, conMecanica(b));
   return {
     source: raw.source,
     formulas: raw.formulas,
@@ -202,14 +203,40 @@ export function sheetFromTemplate(t) {
   return s;
 }
 
-const itemOf = (lore, ref) => lore.items.get(ref.item) || ref.custom || null;
+// Lo que responde el servidor a quien intenta andar, abrir, cruzar o hablar sin PV.
+export const CAIDO = "Estás a 0 PV: primero, tu tirada de supervivencia (en tu ficha).";
+export const itemOf = (lore, ref) => lore.items.get(ref.item) || ref.custom || null;
 export const equippedItems = (s, lore) => [...new Set(Object.values(s.equip || {}))].map((u) => s.inv.find((i) => i.uid === u)).filter(Boolean).map((r) => itemOf(lore, r)).filter(Boolean);
 
-const weaponAttack = (it) => (it.dano_base ? [{
-  id: "arma-" + it.id, name: "Atacar con " + it.nombre, tipo: /m[aá]gic/i.test(it.tipo_dano) ? "magico" : "fisico",
+// Objetos con varios usos. `gastado`: los usos ya hechos de la caja abierta (grapas, tarot). `gastos`: lo mismo por cada
+// clase de galleta. `usos`: los que le quedan al collar, que se sortean la primera vez.
+const tiros = (r, it) => r.cant * it.disparos - (r.gastado || 0);
+const deTipo = (r, h) => Math.max(0, h.tope * r.cant - (r.gastos?.[h.id] || 0));
+const porTipo = (it) => !!it.habilidades?.some((h) => h.tope);
+const quedan = (r, it) => (it.suerte ? r.usos : porTipo(it) ? it.habilidades.reduce((n, h) => n + deTipo(r, h), 0) : it.disparos ? tiros(r, it) : undefined);
+export function gastarItem(s, r, it, n, tipo) {
+  if (tipo) {
+    (r.gastos ||= {})[tipo] = (r.gastos[tipo] || 0) + n;
+    if (it.habilidades.every((h) => !deTipo(r, h))) dropItem(s, r, r.cant);
+    return;
+  }
+  if (!it?.disparos) return dropItem(s, r, Math.min(n, r.cant));
+  const left = tiros(r, it) - n;
+  if (left <= 0) return dropItem(s, r, r.cant);
+  r.cant = Math.ceil(left / it.disparos);
+  r.gastado = r.cant * it.disparos - left || undefined;
+}
+function cargador(s, lore, it) {
+  if (it.municion == null) return {};
+  const r = s.inv.find((k) => k.item === it.municion), caja = lore.items.get(it.municion);
+  return r && caja?.disparos ? { item: r.uid, cant: tiros(r, caja), municion: true } : { falta: "Necesitas munición: " + (caja?.nombre || "no está en el catálogo"), municion: true };
+}
+const weaponAttack = (it, carga = {}) => (it.dano_base ? [{
+  // Nombre corto para las de munición: «Disparar Six» se distingue de «Disparar Seven» en un botón de móvil.
+  id: "arma-" + it.id, name: carga.municion ? "Disparar " + it.nombre.split(" ").pop() : "Atacar con " + it.nombre, tipo: /m[aá]gic/i.test(it.tipo_dano) ? "magico" : "fisico",
   pa: it.coste?.pa ?? 1, pm: it.coste?.pm ?? 0, mana: it.coste?.mana ?? 0, en: it.coste?.energia ?? 0,
-  base: it.dano_base, dif: 0, elem: String(it.elemento || "").toLowerCase(), desc: it.tipo_dano || "", alcanza: it.alcanza, alcance: it.alcance, lado: it.lado || "enemigo", objetivo: it.objetivo || "uno",
-  efectos: it.efectos || [], golpes: 1, pasiva: false, pasivas: []
+  base: it.dano_base, dif: 0, elem: String(it.elemento || "").toLowerCase(), rareza: it.rareza, desc: it.tipo_dano || "", alcanza: it.alcanza, alcance: it.alcance, lado: it.lado || "enemigo", objetivo: it.objetivo || "uno",
+  efectos: it.efectos || [], golpes: 1, pasiva: false, pasivas: [], ...carga
 }] : []);
 
 // Pociones que sabe fabricar (Shironezumi) y, si tiene los ingredientes, de qué montones los saca: [{ it, cant, usa: [{ uid, n, cant }] | null }].
@@ -234,12 +261,15 @@ function pocionesDe(s, lore) {
 }
 
 // Habilidades usables: las equipadas, los ataques de las armas equipadas, las de consumibles y el golpe básico.
+// Personalidad activa de un Hamusuta; nada para quien no tenga dos.
+const caraDe = (s, lore) => (pasivasOf(s, lore).some((p) => p.dualidad) ? (s.dualidad?.mal ? "mal" : "adorable") : "");
+const esMaterial = (it) => !!it && !it.slot && !it.consumible && ["Material", "Recurso", "Herramienta"].includes(it.tipo);
 export function abilitiesOf(s, lore) {
-  const guarda = { estructuras: s.estructuras, monstruos: s.monstruos, inv: s.inv.map((r) => ({ uid: r.uid, cant: r.cant, it: itemOf(lore, r) })), pociones: pocionesDe(s, lore) };
+  const guarda = { estructuras: s.estructuras, monstruos: s.monstruos, inv: s.inv.map((r) => ({ uid: r.uid, cant: r.cant, it: itemOf(lore, r) })), pociones: pocionesDe(s, lore), cara: caraDe(s, lore) };
   const own = s.abilities.filter((a) => s.abEquip.includes(a.id)).map(racial).flatMap(acciones).flatMap((a) => variantes(a, guarda));
-  const gear = equippedItems(s, lore).flatMap((it) => [...weaponAttack(it), ...(it.habilidades || [])]);
+  const gear = equippedItems(s, lore).flatMap((it) => [...weaponAttack(it, cargador(s, lore, it)), ...(it.habilidades || [])]);
   const consumables = s.inv.map((r) => [r, itemOf(lore, r)]).filter(([, it]) => it?.consumible && it.habilidades?.length)
-    .flatMap(([r, it]) => it.habilidades.map((h) => ({ ...h, name: h.name + " (" + it.nombre + ")", item: r.uid, cant: r.cant })));
+    .flatMap(([r, it]) => it.habilidades.map((h) => (h.tope || it.disparos ? { ...h, item: h.tope ? r.uid + "#" + h.id : r.uid, cant: h.tope ? deTipo(r, h) : tiros(r, it), municion: true } : { ...h, name: h.name + " (" + it.nombre + ")", item: r.uid, cant: r.cant })));
   // Consumibles que solo recuperan PV, maná o energía (curitas, pociones…): en pelea se usan sobre uno mismo.
   // Lo que cuestan en PA está en Reglas («consumoPA»); combat.js lo pone al crear al luchador.
   const restore = s.inv.map((r) => [r, itemOf(lore, r)]).filter(([, it]) => it?.consumible && !it.habilidades?.length && (it.consumible.pv > 0 || it.consumible.mana > 0 || it.consumible.energia > 0))
@@ -324,7 +354,7 @@ export function current(s, lore) {
 // Lo que se envía al navegador: la ficha con objetos, habilidades y recetas resueltos.
 export function present(s, lore, { dm }) {
   const d = current(s, lore);
-  const inv = s.inv.map((r) => ({ uid: r.uid, cant: r.cant, ...publicItem(itemOf(lore, r)) }));
+  const inv = s.inv.map((r) => ({ uid: r.uid, cant: r.cant, ...publicItem(itemOf(lore, r)), quedan: quedan(r, itemOf(lore, r) || {}), ...(r.almacen ? { almacen: true } : {}), ...(esMaterial(itemOf(lore, r)) ? { material: true } : {}) }));
   const abilities = s.abilities.map((a) => ({ ...a, equipped: s.abEquip.includes(a.id) }));
   const out = {
     ...s, inv, abilities, derived: d, max: { pv: d.PV, pma: d.PMA, pe: d.PE },
@@ -335,7 +365,7 @@ export function present(s, lore, { dm }) {
   return out;
 }
 
-export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, ficha: it.ficha || "", pieza: it.pieza || "", identificador: it.identificador || "", descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.consumible || null } : { nombre: "Objeto desconocido" });
+export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, ficha: it.ficha || "", pieza: it.pieza || "", identificador: it.identificador || "", descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.balas || porTipo(it) ? null : it.consumible || null, suerte: it.suerte?.bono } : { nombre: "Objeto desconocido" });
 
 function addItem(s, item, cant) {
   const same = !item.slot && s.inv.find((r) => r.item === item.id);
@@ -483,15 +513,30 @@ export function applyOp(s, b, { dm, lore, inFight }) {
       s.pendientes.push({ id: uid(), carta: it.efecto.carta, nombre: it.nombre, raza: s.raza });
       return "Usa " + it.nombre + " · el DM diseñará la habilidad racial (" + s.raza + ")";
     }
+    if (it?.balas) fail("La munición se gasta sola al disparar el arma.");
+    if (it && porTipo(it)) fail("Se usan durante una pelea: elige ahí cuál rompes.");
     if (!it?.consumible) fail("Ese objeto no se consume así.");
     const c = it.consumible, before = { ...s.cur };
     s.cur.pv = Math.min(d.PV, s.cur.pv + (c.pv || 0));
     s.cur.pma = Math.min(d.PMA, s.cur.pma + (c.mana || 0));
     s.cur.pe = Math.min(d.PE, s.cur.pe + (c.energia || 0));
     if (s.cur.pv > 0) s.dead = false;
-    dropItem(s, r);
+    gastarItem(s, r, it, 1);
     const gained = [["PV", s.cur.pv - before.pv], ["maná", s.cur.pma - before.pma], ["energía", s.cur.pe - before.pe]].filter(([, v]) => v).map(([k, v]) => "+" + v + " " + k);
     return "Usa " + it.nombre + (gained.length ? " · " + gained.join(", ") : "");
+  }
+  // Collar Heptaclípso: prepara el bono para el próximo contenedor que abra.
+  if (op === "suerte") {
+    busy();
+    const r = ref(b.uid), it = itemOf(lore, r);
+    if (!it?.suerte) fail("Ese objeto no da suerte.");
+    if (!Object.values(s.equip).includes(r.uid)) fail("Equípalo primero.");
+    if (s.suerte) fail("Ya está activo: se gasta al abrir el próximo contenedor.");
+    r.usos ??= it.suerte.usos[0] + crypto.randomInt(it.suerte.usos[1] - it.suerte.usos[0] + 1);
+    if (r.usos < 1) fail("Ya no le quedan usos.");
+    r.usos--;
+    s.suerte = it.suerte.bono;
+    return "Activa " + it.nombre + " · +" + it.suerte.bono + " en su próximo contenedor (le quedan " + r.usos + " usos)";
   }
   if (op === "assign") {
     if (!(s.puntosLibres > 0)) fail("No tienes puntos libres.");
@@ -550,8 +595,35 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     return s.avatar ? "Actualiza su chibi" : "Vuelve a usar su retrato";
   }
 
+  // Dualidad del Hámster: cambia de personalidad cuando quiera, y ese cambio dura 12 horas.
+  if (op === "dualidad") {
+    busy();
+    const horas = pasivasOf(s, lore).find((p) => p.dualidad)?.dualidad || fail("Solo un Hamusuta tiene dos personalidades.");
+    const left = (s.dualidad?.desde || 0) + horas * 36e5 - Date.now();
+    if (left > 0) fail("Esa personalidad dura " + horas + " horas: faltan " + (left > 36e5 ? Math.ceil(left / 36e5) + " h." : Math.ceil(left / 6e4) + " min."));
+    s.dualidad = { mal: !s.dualidad?.mal, desde: Date.now() };
+    return "Cambia de personalidad: " + (s.dualidad.mal ? "Hámster del Mal" : "adorable");
+  }
+  // Almacén Estructural (Rakun): 50 tipos de materiales y herramientas aparte del resto del inventario.
+  if (op === "almacen") {
+    busy();
+    const max = pasivasOf(s, lore).find((p) => p.almacen)?.almacen || fail("Solo un Rakun tiene ese almacén.");
+    const r = ref(b.uid), it = itemOf(lore, r);
+    if (r.almacen) { delete r.almacen; return "Saca del almacén " + it.nombre + " ×" + r.cant; }
+    if (!esMaterial(it)) fail("Ahí solo caben materiales y herramientas.");
+    if (s.inv.filter((k) => k.almacen).length >= max) fail("El almacén ya guarda " + max + " tipos de objeto.");
+    r.almacen = true;
+    return "Guarda en el almacén " + it.nombre + " ×" + r.cant;
+  }
+
   if (!dm) throw Object.assign(Error("Operación no disponible para esta ficha."), { status: 403 });
 
+  // Tentación Irresistible (Hamusuta): ante un botón, 1d10; solo con un 10 no lo pulsa.
+  if (op === "boton") {
+    if (!s.abilities.some((a) => codeOf(a) === "RAC-HAMUSUTA-PAS-001")) fail("Solo un Hamusuta tira ante un botón.");
+    const n = 1 + crypto.randomInt(10);
+    return "Tentación Irresistible: " + n + " en 1d10 · " + (n === 10 ? "resiste y no lo pulsa" : "¡pulsa el botón!");
+  }
   // Rastreo y detección: el servidor tira 1d100 y aplica lo que multiplique la raza (Inu ×3 al rastrear, Usagi ×2 al detectar a 13 casillas).
   if (op === "tirada") {
     const tipo = { rastreo: "rastreo", deteccion: "detección" }[b.tipo] || fail("Tirada desconocida.");

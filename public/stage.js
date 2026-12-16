@@ -213,6 +213,7 @@ class MapScene extends Stage{
   if(!t||now-this.lastStep<140)return
   if(arena.step(dx,dy)){this.lastStep=now;return}
   if(!this.dm&&fighting(seat)){$('notice').textContent='Estás en una pelea: podrás moverte cuando termine.';return}
+  if(!this.dm&&sheets[seat]?.dead){$('notice').textContent='Estás a 0 PV: abre tu ficha para la tirada de supervivencia.';return}
   const p=this.pos[t.id];if(p)p.dir=dx<0?'izquierda':dx>0?'derecha':dy<0?'arriba':'abajo'
   if(live.step(this,dx,dy))return
   const x=t.x+dx,y=t.y+dy

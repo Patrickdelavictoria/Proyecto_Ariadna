@@ -80,7 +80,7 @@ function renderSheet(n,s){
  ${s.recetas.length?`<article><h2>Recetas</h2>${s.recetas.map(r=>`<div class="gear"><div class="row"><b>${esc(r.nombre)}</b>${busy?'':`<button onclick="modify('craft',{recipe:${r.id}})">Fabricar</button>`}</div><p class="muted">${r.ingredientes.map(g=>esc(g.objeto)+' ×'+g.cant).join(' + ')} → ${esc(r.resultado.objeto)} ×${r.resultado.cant}</p></div>`).join('')}</article>`:''}
  <article><h2>Actividad de la ficha</h2>${s.log.map(x=>'<div class="gear">'+esc(x.message)+'<div class="muted">'+nameOf(x.actor)+' · '+new Date(x.created).toLocaleString('es-MX')+'</div></div>').join('')||'<p class="muted">Sin cambios registrados.</p>'}</article></section>
  <section><article><h2>Equipo</h2>${SLOT_GROUPS.map(([g,slots])=>{const used=slots.filter(([k])=>s.equip[k]);return '<small>'+g+'</small><div class="slots">'+(g==='Joyería'||g==='Especiales'?used:slots).map(([k,l])=>{const it=s.inv.find(i=>i.uid===s.equip[k]);return '<div class="slot'+(it?' on':'')+'" title="'+esc(l)+'">'+(it?.img?'<img alt="" src="'+pic(it.img)+'">':'')+'<span>'+esc(l)+'</span><b>'+(it?esc(it.nombre):'—')+'</b>'+(it&&(!busy||!director)?'<button onclick="gear(\'unequip\',{slot:\''+k+'\'})">Quitar</button>':'')+'</div>'}).join('')+(g==='Joyería'||g==='Especiales'?(used.length?'':'<span class="muted">Vacío</span>'):'')+'</div>'}).join('')}</article>
- <article><h2>Inventario</h2>${s.inv.map(it=>itemRow(s,it,busy)).join('')||'<p class="muted">Vacío.</p>'}</article></section></div>`
+ <article><h2>Inventario</h2>${s.inv.filter(it=>!it.almacen).map(it=>itemRow(s,it,busy)).join('')||'<p class="muted">Vacío.</p>'}</article></section></div>`
 }
 function itemRow(s,it,busy,extra=''){
  const equipped=Object.values(s.equip).includes(it.uid)
@@ -89,8 +89,10 @@ function itemRow(s,it,busy,extra=''){
  if(it.id==='lamp'&&!director)b.push(`<button onclick="modify('light')">${s.lit?'Apagar':'Encender'}</button>`)
  if((!busy||!director)&&it.slot&&!equipped)b.push(`<button onclick="gear('equip',{uid:'${it.uid}'})">Equipar</button>`)
  if(!busy&&(it.consumible||it.efecto&&!it.efecto.reroll)&&it.id!=='apple')b.push(`<button onclick="modify('use',{uid:'${it.uid}'})">Usar</button>`)
+ if(!busy&&it.suerte&&equipped)b.push(s.suerte?'<span class="muted">Activo: +'+s.suerte+' en tu próximo contenedor</span>':it.quedan===0?'<span class="muted">Sin usos</span>':`<button class="primary" onclick="modify('suerte',{uid:'${it.uid}'})">Activar (+${it.suerte})</button>`)
+ if(!busy&&(it.almacen||it.material&&hasRace(s,'RAC-RAKUN-PAS-002')))b.push(`<button onclick="modify('almacen',{uid:'${it.uid}'})">${it.almacen?'Sacar del almacén':'Guardar en el almacén'}</button>`)
  if(director&&!busy)b.push(`<button onclick="takeItem('${it.uid}',${it.cant})">Retirar</button>`)
- const info=[it.rareza,it.rango&&'Rango '+it.rango,it.tipo,it.slot&&'Casilla: '+it.slot,it.dano_base&&'Daño '+it.dano_base,it.consumible&&[it.consumible.pv&&'+'+it.consumible.pv+' PV',it.consumible.mana&&'+'+it.consumible.mana+' maná',it.consumible.energia&&'+'+it.consumible.energia+' energía'].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
+ const info=[it.rareza,it.rango&&'Rango '+it.rango,it.tipo,it.slot&&'Casilla: '+it.slot,it.dano_base&&'Daño '+it.dano_base,it.quedan!=null&&'Usos: '+it.quedan,it.consumible&&[it.consumible.pv&&'+'+it.consumible.pv+' PV',it.consumible.mana&&'+'+it.consumible.mana+' maná',it.consumible.energia&&'+'+it.consumible.energia+' energía'].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
  return `<div class="gear item2">${it.img?'<img alt="" src="'+pic(it.img)+'"'+(it.hue!=null?' style="filter:hue-rotate('+it.hue+'deg)"':'')+'>':'<div class="noimg"></div>'}<div><div class="row"><b>${esc(it.nombre)} × ${it.cant}${equipped?' · equipado':''}</b></div><p class="muted">${esc(info)}</p><details><summary>Detalles</summary><p>${esc(it.descripcion||'')}</p>${it.efecto_base?'<p><b>Efecto:</b> '+esc(it.efecto_base)+'</p>':''}${it.efectos_secundarios&&it.efectos_secundarios!=='Ninguno.'?'<p>'+esc(it.efectos_secundarios)+'</p>':''}${it.propiedades?'<p class="muted">'+esc(it.propiedades)+'</p>':''}${it.bonos?.length?'<p>Bonos: '+it.bonos.map(x=>x.stat+' '+(x.val>0?'+':'')+x.val).join(', ')+'</p>':''}${it.ficha?'<p><a href="'+esc(it.ficha)+'" target="_blank" rel="noopener">Ver ficha completa del objeto</a></p>':''}</details><div class="row">${b.join('')}${extra}</div></div></div>`
 }
 function dmPanel(n,s){
@@ -124,21 +126,29 @@ function survival(s,busy){
  return `<article class="call"><h2>Entre la vida y la muerte</h2><p>Intento ${n+1} de 5: necesitas <b>${SURVIVE[n]} o más</b> en 1d100. ${n<4?'Si falla, queda una secuela permanente.':'Si falla, es la muerte definitiva.'}</p><button class="primary" onclick="if(confirm('¿Hacer la tirada de supervivencia?'))modify('sobrevivir')">Tirar 1d100</button></article>`
 }
 // Almacén Estructural de los Rakun. El DM registra lo que construye; el jugador las saca en pelea con Ladrillo Dorado.
+const hasRace=(s,c)=>(s.abilities||[]).some(a=>((a.codigo||'')+(a.desc||'')).includes(c))
 function structures(s,busy){
- if(!s.abilities.some(a=>/RAC-RAKUN-PAS-002/.test((a.codigo||'')+(a.desc||''))))return ''
+ if(!hasRace(s,'RAC-RAKUN-PAS-002'))return ''
+ const kept=s.inv.filter(i=>i.almacen)
  const l=s.estructuras||[]
  return `<article><h2>Estructuras · ${l.length} de 8</h2>${l.map(t=>`<div class="gear"><div class="row"><b>${esc(t.nombre)}</b>${director&&!busy?`<button onclick="if(confirm('¿Quitar esta estructura?'))modify('estructura',{quitar:'${t.id}'})">Quitar</button>`:''}</div><p class="muted">${t.viva?'Viva · '+t.vida+' PV al terminar su última pelea':'Sin animar · '+t.max+' PV propios'}${t.defensa?' · resistencia '+t.defensa:''}</p></div>`).join('')||'<p class="muted">Ninguna todavía. El DM la registra cuando la construyes.</p>'}
- ${director&&!busy&&l.length<8?`<div class="row"><label>Nombre<input id="estName" maxlength="40"></label><label>Vida original<input type="number" id="estPv" min="1" value="100"></label><label>Resistencia original<input type="number" id="estDef" min="0" value="0"></label><button onclick="addStructure()">Guardar estructura</button></div><p class="muted">Escribe los valores originales: Ingeniería Reforzada los triplica.</p>`:''}</article>`
+ ${director&&!busy&&l.length<8?`<div class="row"><label>Nombre<input id="estName" maxlength="40"></label><label>Vida original<input type="number" id="estPv" min="1" value="100"></label><label>Resistencia original<input type="number" id="estDef" min="0" value="0"></label><button onclick="addStructure()">Guardar estructura</button></div><p class="muted">Escribe los valores originales: Ingeniería Reforzada los triplica.</p>`:''}
+ <h2>Materiales · ${kept.length} de 50</h2>${kept.map(it=>itemRow(s,it,busy)).join('')||'<p class="muted">Vacío. Guarda aquí materiales y herramientas desde tu inventario.</p>'}</article>`
 }
 // Lo que algunas razas llevan fuera de la pelea: estados que duran días, colas de Kitsune y monstruos del Hobbit.
 // El DM tira aquí rastreo y detección (Inu y Usagi multiplican) y aplica la mordida del Kōmori.
 function racePanel(s,busy){
- const has=c=>s.abilities.some(a=>((a.codigo||'')+(a.desc||'')).includes(c)),out=[]
+ const has=c=>hasRace(s,c),out=[]
  const st=(s.st||[]).map((x,i)=>[x,i]).filter(([x])=>x.caduca>Date.now())
  if(st.length)out.push('<small>Estados que duran días</small>'+st.map(([x,i])=>`<div class="gear row"><span>${esc(x.nombre)} · hasta ${new Date(x.caduca).toLocaleString('es-MX')}</span>${director?`<button onclick="if(confirm('¿Quitar este estado?'))modify('quitarEstado',{nombre:sheets[selected].st[${i}].nombre})">Quitar</button>`:''}</div>`).join(''))
  if(has('RAC-KITSUNE-PAS-002'))out.push('<small>Colas</small><p>'+(s.reservas?.colas??1)+' de 9. Ganas otra cada 7 días.</p>')
  if(has('RAC-HOBBIT-ACT-002'))out.push('<small>Monstruos en el almacén</small>'+((s.monstruos||[]).map(m=>`<div class="gear row"><span>${esc(m.nombre)} · ${m.vida} de ${m.max} PV</span>${director&&!busy?`<button onclick="if(confirm('¿Sacarlo del almacén para siempre?'))modify('monstruo',{quitar:'${m.id}'})">Quitar</button>`:''}</div>`).join('')||'<p class="muted">Ninguno. Los que sobreviven a una pelea se guardan solos.</p>'))
+ if(has('RAC-HAMUSUTA-PAS-002')){
+  const t=(s.dualidad?.desde||0)+432e5,wait=t>Date.now()
+  out.push(`<small>Personalidad</small><div class="row"><b>${s.dualidad?.mal?'Hámster del Mal':'Adorable'}</b>${busy||wait?'':`<button onclick="if(confirm('¿Cambiar de personalidad? Dura 12 horas.'))modify('dualidad')">Cambiar a ${s.dualidad?.mal?'adorable':'Hámster del Mal'}</button>`}</div>${wait?'<p class="muted">Puedes volver a cambiar el '+new Date(t).toLocaleString('es-MX')+'</p>':''}`)
+ }
  if(director&&!busy){
+  if(has('RAC-HAMUSUTA-PAS-001'))out.push(`<div class="row"><button onclick="modify('boton')">Tirar ante un botón (1d10)</button></div>`)
   out.push(`<small>Tiradas del DM</small><div class="row"><button onclick="modify('tirada',{tipo:'rastreo'})">Tirar rastreo (1d100)</button><button onclick="modify('tirada',{tipo:'deteccion'})">Tirar detección (1d100)</button></div>`)
   if(has('RAC-KOMORI-PAS-001'))out.push(`<div class="row"><label>PV que extrae al morder<input type="number" id="biteN" min="1" value="5"></label><button onclick="modify('morder',{extrae:Number($('biteN').value)})">Morder</button></div><p class="muted">Recupera 2 PV por cada 5. Lo que pierde la víctima se ajusta en su ficha.</p>`)
  }

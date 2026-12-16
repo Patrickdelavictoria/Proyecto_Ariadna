@@ -26,6 +26,18 @@ const arena = (() => {
     return hits.find(a => a.reach?.length) || hits[0] || null;
   }
   const unmark = () => { marked = []; };
+  // Habilidades en las que se elige cuánto gastar (armas de sangre, maná a convertir…): lo elegido por luchador y habilidad.
+  const amounts = {};
+  const amount = (x,a) => (amounts[x.fid+"/"+a.i] || a.pide.cant).map((n,k) => Math.max(0, Math.min(a.pide.lista[k].max, n)));
+  const total = (x,a) => { const n = amount(x,a), sum = k => a.pide.lista.reduce((t,o,i) => t+(o[k]||0)*n[i], 0); return { n, vida:sum("vida"), mana:a.pide.fijo.mana+sum("mana"), en:a.pide.fijo.en+sum("en") }; };
+  const affordable = (x,a) => { const t = total(x,a); return t.n.some(Boolean) && t.mana <= x.pma && t.en <= x.pe && (!t.vida || t.vida < x.pv); };
+  function setAmount(x,a,k,v) { const n = amount(x,a); n[k] = Math.max(0, Math.min(a.pide.lista[k].max, Math.floor(v) || 0)); amounts[x.fid+"/"+a.i] = n; hud(); }
+  function pickers(x,a) {
+    if (!a?.pide) return "";
+    const t = total(x,a), ok = affordable(x,a);
+    return `<div class="afPick">${a.pide.lista.map((o,k) => `<div><span title="${esc(o.nombre)}">${esc(o.nombre)}${a.pide.lista.length>1||o.vida>1 ? " <small>"+[o.vida&&o.vida+" PV",o.mana&&"1 a 1",o.en&&"1 a 1"].filter(Boolean).join(" ")+"</small>" : ""}</span><button data-act="less" data-k="${k}" aria-label="Menos ${esc(o.nombre)}">−</button><input type="number" inputmode="numeric" min="0" max="${o.max}" value="${t.n[k]}" data-act="amount" data-k="${k}" aria-label="${esc(o.nombre)}"><button data-act="more" data-k="${k}" aria-label="Más ${esc(o.nombre)}">+</button></div>`).join("")}
+      <p class="${ok?"":"bad"}">Total: ${cost({...a,...t})}${ok?"":t.n.some(Boolean)?" · no te alcanza":" · elige una cantidad"}</p></div>`;
+  }
   const aims = a => marked.filter(fid => { const y = fighter(fid); return y && !y.dead && !y.fled && canHit(a,fid); }); // elegidos para repartir golpes
   const spread = a => ["todos","fila","aleatorio","cruz"].includes(a.objetivo);
   const fits = (a,x,y) => a.lado === "yo" ? y === x : a.lado === "cualquiera" || (a.lado === "aliado") === (y.side === x.side);
@@ -86,6 +98,7 @@ const arena = (() => {
   }
   function useOn(x, a, target, cell) {
     const at = cell ? { x:cell.x, y:cell.y } : a.reparte ? { otros:aims(a).filter(fid => fid !== target) } : {};
+    if (a.pide) at.cant = amount(x,a);
     unmark();
     if (a.spots) delete picked[x.fid]; // tras colocar, el siguiente toque vuelve a ser moverse o atacar
     if (fight.mode === "declarada") return declare(x, { accion:"atacar", ab:a.i, target, ...at });
@@ -119,6 +132,7 @@ const arena = (() => {
         return true;
       }
       if (fight.mode === "tactica" && !canHit(a,y.fid)) $("notice").textContent = y.name+" queda lejos de «"+a.name+"» en este turno. Acércate primero.";
+      else if (a.pide && !a.reparte && !affordable(x,a)) $("notice").textContent = "No te alcanza para esa cantidad.";
       else if (a.reparte) { marked = marked.includes(y.fid) ? marked.filter(k => k !== y.fid) : [...marked,y.fid]; hud(); } // se confirma con el botón
       else useOn(x, a, y.fid);
       return true;
@@ -149,7 +163,7 @@ const arena = (() => {
   }
 
   // ---------- panel de turno ----------
-  const cost = a => [a.pa && a.pa+" PA", a.pm && a.pm+" PM", a.mana && a.mana+" maná", a.en && a.en+" energía", a.vida && a.vida+" PV"].filter(Boolean).join(" · ") || "Gratis";
+  const cost = a => [a.pa && a.pa+" PA", a.pm && a.pm+" PM", a.mana && a.mana+" maná", a.en && a.en+" energía", a.vida && a.vida+" PV", a.tiros != null && "quedan "+a.tiros].filter(Boolean).join(" · ") || "Gratis";
   const reachText = a => a.spots?.length ? "Elige casilla" : a.lado === "yo" ? "Sobre ti" : a.range > 1 ? "Alcance "+a.range : "Cuerpo a cuerpo";
   function tray(x) {
     const now = ability(x);
@@ -168,13 +182,13 @@ const arena = (() => {
   }
   // Botón para confirmar un ataque que se reparte entre los enemigos marcados.
   function volley(a) {
-    const n = a?.reparte ? aims(a).length : 0;
-    return a?.reparte ? `<button class="go" data-act="cast" ${n?"":"disabled"}>${n ? `Lanzar «${esc(a.name)}» a ${n}` : "Marca a tus objetivos"}</button>` : "";
+    const n = a?.reparte ? aims(a).length : 0, ok = n && (!a.pide || affordable(actor(),a));
+    return a?.reparte ? `<button class="go" data-act="cast" ${ok?"":"disabled"}>${n ? `Lanzar «${esc(a.name)}» a ${n}` : "Marca a tus objetivos"}</button>` : "";
   }
   function decision() {
     const p = fight.pending, t = fighter(p.tgt), a = fighter(p.atk);
-    return `<p>${p.crit?"<b>¡Crítico!</b> ":""}<b>${esc(a?.name||"?")}</b> ataca a <b>${esc(t?.name||"?")}</b> con ${esc(p.ab)}. ${p.mine&&p.mortal?`<b>Es a vida o muerte${p.unica?": puedes intentar tu única esquiva de la pelea":""}.</b> `:""}${p.mine ? `Recibirlo con defensa quita <b>${p.final}</b>; si fallas al esquivar, <b>${p.lleno??p.bruto}</b>.` : "Esperando a que decida."}</p>
-      ${p.mine?`<div class="afRow"><button data-act="take">Recibir · −${p.final}</button><button class="go" data-act="dodge">Esquivar</button>${p.quedan>1?`<button data-act="takeAll">Recibir los ${p.quedan}</button><button data-act="dodgeAll">Esquivar los ${p.quedan}</button>`:""}</div>`:""}`;
+    return `<p>${p.crit?"<b>¡Crítico!</b> ":""}<b>${esc(a?.name||"?")}</b> ataca a <b>${esc(t?.name||"?")}</b> con ${esc(p.ab)}. ${p.mine&&p.mortal?`<b>Es a vida o muerte${p.unica?": puedes intentar tu única esquiva de la pelea":""}.</b> `:""}${p.mine ? `Recibirlo con defensa quita <b>${p.final}</b>${p.puede?`; si fallas al esquivar, <b>${p.lleno??p.bruto}</b>`:""}.${p.contra?` ${esc(p.contra.nombre)} lo devuelve: cuesta 1 PA y <b>${p.contra.vida}</b> PV, y quita <b>${p.contra.vuelve}</b>.`:""}` : "Esperando a que decida."}</p>
+      ${p.mine?`<div class="afRow"><button data-act="take">Recibir · −${p.final}</button>${p.puede?'<button class="go" data-act="dodge">Esquivar</button>':""}${p.contra?`<button class="go" data-act="contra">${esc(p.contra.nombre)}</button>`:""}${p.quedan>1?`<button data-act="takeAll">Recibir los ${p.quedan}</button>${p.puede?`<button data-act="dodgeAll">Esquivar los ${p.quedan}</button>`:""}`:""}</div>`:""}`;
   }
   function body() {
     if (fight.status === "loot") return `<p><b>${fight.defeat?"Derrota":fight.fled?"El grupo escapó":"¡Victoria!"}</b> ${fight.loot.length?"Hay botín por repartir.":"No hay botín."}</p>
@@ -191,7 +205,7 @@ const arena = (() => {
         d.accion==="atacar" && d.x != null ? "Declaraste «"+(x.abilities.find(k=>k.i===d.ab)?.name||"")+"» en la casilla marcada." :
         d.accion==="atacar" ? "Declaraste «"+(x.abilities.find(k=>k.i===d.ab)?.name||"")+"» sobre "+(fighter(d.target)?.name||"ti")+"." :
         d.accion==="mover" ? "Declaraste moverte." : d.accion==="huir" ? "Declaraste huir." : "Declaraste no actuar.";
-      return `<p>${esc(said)} <span>${lack}</span></p>${tray(x)}<div class="afRow"><label>Si me atacan <select id="afDodge">${[["auto","decidir solo"],["si","esquivar"],["no","recibir"]].map(([k,l])=>`<option value="${k}" ${(d?.esquivar||"auto")===k?"selected":""}>${l}</option>`).join("")}</select></label>
+      return `<p>${esc(said)} <span>${lack}</span></p>${tray(x)}${pickers(x,a)}<div class="afRow"><label>Si me atacan <select id="afDodge">${[["auto","decidir solo"],["si","esquivar"],["no","recibir"]].map(([k,l])=>`<option value="${k}" ${(d?.esquivar||"auto")===k?"selected":""}>${l}</option>`).join("")}</select></label>
         ${a&&direct(a)?`<button class="go" data-act="cast">Declarar ${esc(a.name)}${a.spots?.length?" al azar":""}</button>`:""}${volley(a)}<button data-act="nothing">No actuar</button><button data-act="flee">Huir</button></div>`;
     }
     if (!cur) return "";
@@ -200,9 +214,9 @@ const arena = (() => {
     if (x.side === "B") {
       const plan = fight.plan, ab = plan && x.abilities.find(k=>k.i===plan.ab), to = plan && fighter(plan.target);
       const text = !plan ? "No tiene nada que pueda hacer." : ab ? (plan.to?"Se acerca y usa ":"Usa ")+"«"+ab.name+"» contra "+(to?.name||"el grupo")+"." : "Avanza hacia el grupo.";
-      return `<p><b>${esc(x.name)}</b> ${points} Propuesta: ${esc(text)}</p>${tray(x)}<div class="afRow"><button class="go" data-act="plan">Ejecutar propuesta</button>${a&&direct(a)?`<button data-act="cast">Usar ${esc(a.name)}</button>`:""}${volley(a)}<button data-act="skip">Saltar turno</button></div>`;
+      return `<p><b>${esc(x.name)}</b> ${points} Propuesta: ${esc(text)}</p>${tray(x)}${pickers(x,a)}<div class="afRow"><button class="go" data-act="plan">Ejecutar propuesta</button>${a&&direct(a)?`<button data-act="cast">Usar ${esc(a.name)}</button>`:""}${volley(a)}<button data-act="skip">Saltar turno</button></div>`;
     }
-    return `<p><b>${x.seat===seat?"Tu turno":"Turno de "+esc(x.name)}</b> ${points}${x.reservas?.length?" <span class='afPoints'>"+esc(x.reservas.join(" · "))+"</span>":""} ${a?.spots?.length?"Toca una casilla verde para colocar «"+esc(a.name)+"», o una azul para moverte":"Toca una casilla azul para moverte"}${a&&!direct(a)?" o a "+({aliado:"un aliado",cualquiera:"cualquiera"}[a.lado]||"un enemigo")+" para "+(a.reparte?"marcarlo; puedes elegir a varios":"usar «"+esc(a.name)+"»"):""}.</p>${tray(x)}
+    return `<p><b>${x.seat===seat?"Tu turno":"Turno de "+esc(x.name)}</b> ${points}${x.reservas?.length?" <span class='afPoints'>"+esc(x.reservas.join(" · "))+"</span>":""} ${a?.spots?.length?"Toca una casilla verde para colocar «"+esc(a.name)+"», o una azul para moverte":"Toca una casilla azul para moverte"}${a&&!direct(a)?" o a "+({aliado:"un aliado",cualquiera:"cualquiera"}[a.lado]||"un enemigo")+" para "+(a.reparte?"marcarlo; puedes elegir a varios":"usar «"+esc(a.name)+"»"):""}.</p>${tray(x)}${pickers(x,a)}
       <div class="afRow">${a&&direct(a)?`<button class="go" data-act="cast">${a.spots?.length?"Colocar al azar":"Usar "+esc(a.name)}</button>`:""}${volley(a)}<button ${x.pa?"":"class='go'"} data-act="end">Terminar turno</button><button data-act="flee">Huir</button></div>`;
   }
   function tools() {
@@ -220,7 +234,7 @@ const arena = (() => {
     const focused = el.contains(document.activeElement) && document.activeElement.dataset, scroll = el.querySelector(".afSkills")?.scrollLeft;
     el.dataset.key = next; el.innerHTML = next;
     if (scroll) { const s = el.querySelector(".afSkills"); if (s) s.scrollLeft = scroll; }
-    if (focused) el.querySelector(focused.ab ? `[data-ab="${focused.ab}"]` : focused.act ? `[data-act="${focused.act}"]` : null)?.focus({preventScroll:true});
+    if (focused) el.querySelector(focused.ab ? `[data-ab="${focused.ab}"]` : focused.act ? `[data-act="${focused.act}"]${focused.k ? `[data-k="${focused.k}"]` : ""}` : null)?.focus({preventScroll:true});
   }
   function click(b) {
     if (!fight) return;
@@ -230,6 +244,7 @@ const arena = (() => {
     switch (d.act) {
       case "take": return send({ op:"dodge", esquivar:false });
       case "dodge": return send({ op:"dodge", esquivar:true });
+      case "contra": return send({ op:"dodge", contra:true });
       case "takeAll": return send({ op:"dodge", esquivar:false, todos:true });
       case "dodgeAll": return send({ op:"dodge", esquivar:true, todos:true });
       case "ambiente": return send({ op:"ambiente", valor:b.value });
@@ -240,11 +255,14 @@ const arena = (() => {
       case "nothing": return declare(x,{accion:"nada"});
       case "cast": {
         if (!a) return;
+        if (a.pide && !affordable(x,a)) { $("notice").textContent = "No te alcanza para esa cantidad."; return; }
         if (a.reparte) { const to = aims(a); if (to.length) useOn(x,a,to[0]); return; }
         const target = a.lado === "yo" ? x.fid : (a.reach || fight.fighters.filter(y => !y.dead && !y.fled && fits(a,x,y)).map(y => y.fid))[0];
         if (!target) { $("notice").textContent = "No alcanzas a nadie con «"+a.name+"»."; return; }
         return useOn(x,a,target);
       }
+      case "less": case "more": if (a?.pide) { const o = a.pide.lista[+d.k]; setAmount(x,a,+d.k,amount(x,a)[+d.k] + (d.act === "more" ? o.paso : -o.paso)); } return;
+      case "amount": if (a?.pide) setAmount(x,a,+d.k,+b.value); return;
       case "assist": assist = fight.turn; hud(); return;
       case "plan": return send({ op:"enemy" });
       case "skip": return send({ op:"enemy", skip:true });

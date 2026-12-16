@@ -4,6 +4,7 @@
 import crypto from "node:crypto";
 import { evaluate } from "./formula.js";
 import { derive, basico, findItemByName, uid, BASIC, STATS } from "./rules.js";
+import { nivelRareza } from "./objetos.js";
 import { rangeOfAbility } from "./battlefield.js";
 import { MECANICAS } from "./raciales.js";
 import { COMUN } from "./razas/base.js";
@@ -152,10 +153,29 @@ export function engine(f, lore, field = null) {
   const budget = (x, less = 0) => (stuck(x) ? 0 : Math.max(0, Math.floor((x.e.cur.pm - less) * stride(x))));
 
   // ---------- habilidades ----------
-  function shape(x, a) {
+  function shape(x, a, cant = null) {
+    if (a.pide) return shape(x, conCantidad(x, a, cant));
     if (a.segun) { const { segun, ...rest } = a, v = segun.find((s) => like(x.e, s.tengo)); a = v ? { ...rest, ...v } : rest; }
     return a.base === "BASICO" ? { ...a, base: basico(x.e.nivel) } : a;
   }
+  // Habilidades en las que se elige cuánto gastar («pide»): cada opción tiene su coste por unidad. «Q» es el total elegido
+  // y, si la opción es un arma, se dispara tantas veces como se haya pedido. Sin elegir, lo primero que se pueda pagar.
+  const tope = (x, o) => Math.max(0, Math.min(o.max ?? 99999, o.vida ? Math.floor((x.e.cur.pv - 1) / o.vida) : o.mana ? Math.floor(x.e.cur.pma / o.mana) : Math.floor(x.e.cur.pe / o.en)));
+  function cantidades(x, a, cant) {
+    const l = a.pide.map((o, i) => Math.max(0, Math.min(o.max ?? 99999, Number.isInteger(cant?.[i]) ? cant[i] : 0)));
+    if (l.some(Boolean)) return l;
+    const i = Math.max(0, a.pide.findIndex((o) => tope(x, o) > 0));
+    l[i] = Math.max(1, Math.min(a.pide[i].de || 1, tope(x, a.pide[i])));
+    return l;
+  }
+  function conCantidad(x, a, cant) {
+    const { pide, ...rest } = a, n = cantidades(x, a, cant), sum = (k) => pide.reduce((t, o, i) => t + (o[k] || 0) * n[i], 0), Q = n.reduce((p, q) => p + q, 0);
+    const salvas = pide.flatMap((o, i) => (!o.arma || !n[i] ? [] : o.suelta ? Array.from({ length: n[i] }, () => ({ nombre: o.nombre, golpes: 1, ...o.arma })) : [{ nombre: o.nombre, golpes: n[i], ...o.arma }]));
+    const put = (v) => JSON.parse(JSON.stringify(v).replace(/\bQ\b/g, Q));
+    return { ...rest, base: put(String(rest.base)), efectos: put(rest.efectos || []), mana: (rest.mana || 0) + sum("mana"), en: (rest.en || 0) + sum("en"), vida: String(sum("vida")), name: a.name + " (" + pide.map((o, i) => n[i] && n[i] + " " + o.nombre).filter(Boolean).join(" + ") + ")", ...(salvas.length ? { salvas } : {}) };
+  }
+  // Lo que ve quien elige: el coste fijo y cada opción con lo que cuesta y cuántas puede pagar.
+  const opciones = (x, a) => a.pide && { fijo: cost(x, { ...a, vida: "" }), lista: a.pide.map((o) => ({ nombre: o.nombre, vida: o.vida, mana: o.mana, en: o.en, paso: o.paso || 1, max: tope(x, o) })), cant: cantidades(x, a) };
   function cost(x, a, N = 1) {
     const c = { pa: a.pa ?? 1, pm: a.pm ?? 0, mana: a.mana ?? 0, en: a.carga ? Math.floor(ev0(a.carga.en, { N })) : a.en ?? 0, vida: a.vida ? Math.max(0, Math.floor(ev0(a.vida, { A: D(x.e) }))) : 0 };
     for (const { m } of active(x)) { const k = m.coste || {}; c.mana = Math.ceil(c.mana * (k.mana ?? 1)); c.en = Math.ceil(c.en * (k.en ?? m.coste_en ?? 1)); }
@@ -171,6 +191,8 @@ export function engine(f, lore, field = null) {
     let s;
     if (gone(a)) return "Ya no la tienes";
     if (a.falta) return a.falta;
+    if (a.municion && (e.used?.[a.item] || 0) >= a.cant) return isWeapon(a) ? "Te quedaste sin munición" : "Ya no te quedan";
+    if (a.contra) return "Se usa cuando te atacan a distancia: guarda 1 PA";
     if ((s = flag(e, "solo_puede")) && !new RegExp(s.solo_puede).test(norm(a.name)) && (!s.mientras || S.fighters.some((y) => alive(y) && (y.e.st || []).some((k) => k.de === x?.fid && norm(k.nombre) === norm(s.mientras))))) return "Mientras aprietas solo puedes morder";
     if ((s = flag(e, "pierde_turno")) && !a.conserva) return "Tiene " + s.nombre + ": no puede actuar";
     if ((s = foe && flag(e, "no_ataca"))) return "Tiene " + s.nombre + ": no puede atacar";
@@ -243,7 +265,7 @@ export function engine(f, lore, field = null) {
   function act(x, plan) {
     let ran = 0;
     if (plan.to) { ran = walk(x, plan.to); if (plan.ab == null) log(x.e.name + " avanza " + ran + (ran > 1 ? " casillas" : " casilla")); }
-    if (plan.ab != null) use(x, plan.ab, plan.target, { ran, at: plan.at, otros: plan.otros });
+    if (plan.ab != null) use(x, plan.ab, plan.target, { ran, at: plan.at, otros: plan.otros, cant: plan.cant });
   }
 
   // ---------- vida, caídas y estados ----------
@@ -257,6 +279,12 @@ export function engine(f, lore, field = null) {
       for (const [k, v] of [["pa", "PA"], ["pm", "PM"]]) if (after[v] > before[v] && S.round) x.e.cur[k] += Math.floor(after[v] - before[v]);
     }
     return out;
+  }
+  // Suma energía, salvo que algo se lo impida (Infección de Micelunara).
+  function energize(x, n) {
+    if (flag(x.e, "sin_recuperar_en")) return false;
+    x.e.cur.pe = Math.min(D(x.e).PE, x.e.cur.pe + n);
+    return true;
   }
   function heal(x, n, from) {
     n = Math.max(0, Math.floor(n));
@@ -413,7 +441,10 @@ export function engine(f, lore, field = null) {
   }
   function one(act, src, who, ctx, out) {
     const w = who.e, A = D(src.e), B = D(w);
-    if (act.golpe) {
+    if (act.cuenta) { // al llegar a «hasta» golpes del mismo autor
+      const k = act.cuenta + "/" + src.fid, n = ((w.cuentas ||= {})[k] = (w.cuentas[k] || 0) + 1);
+      if (n === act.hasta) perform(act.hacer, src, who, ctx, out);
+    } else if (act.golpe) {
       const sub = { ...COMUN, id: "golpe-extra", name: ctx.a?.name || "Golpe", lado: "enemigo", alcance: ctx.a?.alcance, ...act.golpe };
       if (act.golpe.alcance && !near(src, who, act.golpe.alcance)) out.push(w.name + " queda fuera de alcance");
       else strike(src, sub, who);
@@ -428,7 +459,7 @@ export function engine(f, lore, field = null) {
     } else if (act.curar != null) out.push(w.name + " +" + heal(who, int(act.curar, { A, B }), src.fid) + " PV");
     else if (act.curar_golpe != null) out.push(src.e.name + " +" + heal(src, ctx.dmg * act.curar_golpe / 100, src.fid) + " PV");
     else if (act.curar_mana != null) { const n = int(act.curar_mana, { A, B }); w.cur.pma = Math.min(B.PMA, w.cur.pma + n); out.push(w.name + " +" + n + " maná"); }
-    else if (act.curar_energia != null) { const n = int(act.curar_energia, { A, B }); w.cur.pe = Math.min(B.PE, w.cur.pe + n); out.push(w.name + " +" + n + " energía"); }
+    else if (act.curar_energia != null) { const n = int(act.curar_energia, { A, B }); out.push(energize(who, n) ? w.name + " +" + n + " energía" : w.name + " no puede recuperar energía"); }
     else if (act.quitar_mana != null) { w.cur.pma = Math.max(0, w.cur.pma - act.quitar_mana); out.push(w.name + " −" + act.quitar_mana + " maná"); }
     else if (act.quitar_energia != null) { w.cur.pe = Math.max(0, w.cur.pe - act.quitar_energia); out.push(w.name + " −" + act.quitar_energia + " energía"); }
     else if (act.prision) out.push(roots(act, src, who));
@@ -484,6 +515,7 @@ export function engine(f, lore, field = null) {
       // Buki: pasa PV, maná o energía a su portador, hasta lo que permite la resonancia.
       const s = flag(src.e, "forma_arma"), y = byId(s?.con), k = act.cede, label = { pv: "PV", pma: "maná", pe: "energía" }[k];
       if (!y) return;
+      if (k === "pe" && flag(y.e, "sin_recuperar_en")) return void out.push(y.e.name + " no puede recuperar energía");
       const n = Math.max(0, Math.floor(Math.min(act.cantidad, s.cupo[k], src.e.cur[k] - (k === "pv" ? 1 : 0), D(y.e)[{ pv: "PV", pma: "PMA", pe: "PE" }[k]] - y.e.cur[k])));
       src.e.cur[k] -= n; y.e.cur[k] += n; s.cupo[k] -= n;
       if (n && k === "pv") fx("heal", { to: y.fid, from: src.fid, amount: n });
@@ -591,6 +623,8 @@ export function engine(f, lore, field = null) {
     else if (c.pv) e.fijo.PV = Math.max(1, Math.floor(ev0(c.pv, { A }) * k));
     else if (k !== 1) e.fijo.PV = Math.max(1, Math.floor(derive(e, formulas).PV * k / half));
     if (c.pm) e.fijo.PM = A.PM;
+    if (c.fijo) Object.assign(e.fijo, c.fijo);
+    if (c.dura) e.hasta = S.round + c.dura;
     const d = derive(e, formulas);
     e.cur = { pv: t?.viva ? Math.max(1, Math.min(d.PV, t.vida)) : g ? Math.max(1, Math.min(d.PV, g.vida)) : d.PV, pma: d.PMA, pe: d.PE, pa: 0, pm: 0 };
     return { fid: uid(), side: x.side, dueno: x.fid, summon: true, e };
@@ -713,7 +747,7 @@ export function engine(f, lore, field = null) {
       if (d) parts.push(s.nombre + ": −" + d + " PV" + hurt(x, d));
       if (h) parts.push(s.nombre + ": +" + heal(x, h) + " PV");
       if (pt.mana) e.cur.pma = Math.max(0, Math.min(A.PMA, e.cur.pma + pt.mana));
-      if (pt.energia) e.cur.pe = Math.max(0, Math.min(A.PE, e.cur.pe + pt.energia));
+      if (pt.energia > 0) energize(x, pt.energia); else if (pt.energia) e.cur.pe = Math.max(0, e.cur.pe + pt.energia);
       if (s.crece && pt.dano) pt.dano = String(Number(pt.dano) + s.crece);
       if (s.crecen) s.senuelos = Math.min(64, s.senuelos * 2);
       if (s.secuencia) { perform(s.secuencia[s.paso || 0], byId(s.de) || x, x, { dmg: 0 }, parts); s.paso = (s.paso || 0) + 1; }
@@ -746,6 +780,7 @@ export function engine(f, lore, field = null) {
     S.round++;
     rolls = [];
     S.zones = S.zones.filter((z) => z.hasta >= S.round);
+    for (const y of S.fighters) if (y.e.hasta && S.round >= y.e.hasta && alive(y)) { y.e.dead = true; y.e.cur.pv = 0; fx("fall", { to: y.fid }); log(y.e.name + " se desvanece"); }
     const live = S.fighters.filter(alive);
     const ini = new Map(live.map((x) => [x.fid, Number(ev(rules.iniciativa, { A: D(x.e) })) * (S.round === 1 && S.emboscada && (S.emboscada === x.side || traits(x.e, "sin_emboscada").length) ? 2 : 1)]));
     const tie = new Map(live.map((x) => [x.fid, live.some((y) => y !== x && ini.get(y.fid) === ini.get(x.fid)) ? 1 + crypto.randomInt(20) : 0])), luck = new Map(live.map((x) => [x.fid, crypto.randomInt(1e6)]));
@@ -945,7 +980,7 @@ export function engine(f, lore, field = null) {
       if (tails) { power *= 2 * tails.colas; drop(x, (s) => s === tails); }
       if (a.reparte_dano) RES = Math.floor(RES / hits.length);
     }
-    const uso = uid(), mini = { id: a.id, clave: a.clave, codigo: a.codigo, name: a.name, tipo: a.tipo, rango: a.rango, elem: els.join(","), alcance: rangeOfAbility(a), cac: !!a.cac, portada: a.portada, lado: "enemigo", area: !!(a.estalla || a.oleadas || ["todos", "fila", "linea", "cono", "cruz"].includes(a.objetivo)) };
+    const uso = uid(), mini = { id: a.id, clave: a.clave, codigo: a.codigo, name: a.name, tipo: a.tipo, rango: a.rango, rareza: nivelRareza(a.rareza), elem: els.join(","), alcance: rangeOfAbility(a), cac: !!a.cac, portada: a.portada, lado: "enemigo", area: !!(a.estalla || a.oleadas || ["todos", "fila", "linea", "cono", "cruz"].includes(a.objetivo)) };
     const results = hits.map(({ t, base }, i) => {
       const B = D(t.e);
       if (a.tipo === "cura") return { t, heal: Math.max(0, int(a.base, { A, B, N })) * (crit ? 2 : 1) };
@@ -985,12 +1020,12 @@ export function engine(f, lore, field = null) {
     log(e.name + " usa " + a.name + how + (crit ? " · ¡CRÍTICO!" : "") + (attack && Math.abs(shown - 1) > .001 ? " · daño ×" + +shown.toFixed(2) : "") + ": " + (parts.filter(Boolean).join(" · ") || "hecho") + tag());
   }
 
-  function use(x, abIndex, targetFid, { ran = 0, at = null, otros = null } = {}) {
+  function use(x, abIndex, targetFid, { ran = 0, at = null, otros = null, cant = null } = {}) {
     const e = x.e, raw = e.abilities[abIndex] || fail("Esa habilidad no existe.");
     if (raw.pasiva) fail(raw.name + " es pasiva: funciona sola.");
-    const why = blocked(e, raw);
+    const a = shape(x, raw, cant), why = blocked(e, a);
     if (why) fail(why);
-    const a = shape(x, raw), N = a.gasta_pm ? e.cur.pm : Math.max(1, ran), c = cost(x, a, N), key = claveDe(a);
+    const N = a.gasta_pm ? e.cur.pm : Math.max(1, ran), c = cost(x, a, N), key = claveDe(a);
     if (e.cur.pa < c.pa) fail("No te alcanzan los PA.");
     if (e.cur.pm < Math.max(c.pm, a.gasta_pm ? a.minimo_pm || 1 : 0)) fail("No te alcanzan los PM.");
     if (e.cur.pma < Math.max(c.mana, a.mana_golpe || 0)) fail("No te alcanza el maná.");
@@ -1029,7 +1064,7 @@ export function engine(f, lore, field = null) {
       pay();
       e.cur.pv = Math.min(d.PV, e.cur.pv + a.restore.pv * k);
       e.cur.pma = Math.min(d.PMA, e.cur.pma + a.restore.pma * k);
-      e.cur.pe = Math.min(d.PE, e.cur.pe + a.restore.pe * k);
+      energize(x, a.restore.pe * k);
       if (e.cur.pv > 0) e.dead = false;
       const got = [["PV", e.cur.pv - before.pv], ["maná", e.cur.pma - before.pma], ["energía", e.cur.pe - before.pe]].filter(([, v]) => v).map(([k, v]) => "+" + v + " " + k);
       fx("heal", { to: x.fid, from: x.fid, amount: e.cur.pv - before.pv });
@@ -1074,7 +1109,17 @@ export function engine(f, lore, field = null) {
     const real = chosen.side === x.side && a.lado === "enemigo" ? { ...a, lado: "cualquiera", objetivo: "uno" } : a;
     // Golpes que se reparten entre varios objetivos elegidos: por turnos, empezando por el primero.
     const group = () => { const l = a.reparte_golpes && !lost ? [chosen, ...arr(otros).map(byId).filter((y) => y !== chosen && valid.includes(y))].filter(alive) : []; return l.length ? [...new Set(l)] : null; };
-    strike(x, real, chosen, { crit, N, list: group() });
+    // Varias armas en un mismo uso: cada una es su propio ataque y siguen repartiéndose entre los elegidos.
+    const volley = () => {
+      let k = 0;
+      for (const { nombre, ...arma } of a.salvas) {
+        const l = group();
+        strike(x, { ...real, ...arma, name: nombre }, chosen, { crit, N, list: l && l.map((_, i) => l[(i + k) % l.length]) });
+        k += arma.golpes;
+      }
+    };
+    if (a.salvas) volley();
+    else strike(x, real, chosen, { crit, N, list: group() });
     for (const { m } of active(x)) if (m.repite && fits({ elem: m.repite.elem }, a) && alive(chosen)) {
       const r = 1 + crypto.randomInt(100);
       if (r > 100 - m.repite.prob) { rolls = []; strike(x, real, chosen, { crit, N, again: true, list: group(), k: m.repite.doble && r === 100 ? 2 : 1 }); }
@@ -1106,7 +1151,7 @@ export function engine(f, lore, field = null) {
 
   // ---------- recibir o esquivar ----------
   function landed(p, t, dmg) {
-    const af = byId(p.atk), te = t.e, parts = [];
+    const af = byId(p.atk), te = t.e, parts = [], light = (te.st || []).filter((k) => k.fragil === "ataque"); // lo que este golpe interrumpe; no lo que él mismo provoca
     if (af && p.crit && !(af.e.crits ||= []).includes(t.fid)) af.e.crits.push(t.fid);
     if (af) {
       af.e.dealt = (af.e.dealt || 0) + dmg;
@@ -1119,7 +1164,7 @@ export function engine(f, lore, field = null) {
     if (!te.dead) {
       if (traits(te, "adapta").length) { te.adapta ||= {}; te.adapta[p.a.tipo] = (te.adapta[p.a.tipo] || 0) + 1; }
       for (const s of te.st || []) if (s.ira) s.dano = { pct: Math.min(s.ira_max, (s.dano?.pct || 0) + s.ira) };
-      for (const s of drop(t, (k) => k.fragil === "ataque")) parts.push("interrumpe " + s.nombre + " de " + te.name);
+      for (const s of drop(t, (k) => light.includes(k))) parts.push("interrumpe " + s.nombre + " de " + te.name);
       if (af && alive(af)) {
         parts.push(...runEfectos(effectsOf(t), "al_recibir_golpe", t, af, { dmg, a: p.a }));
         const love = traits(te, "amor")[0];
@@ -1143,6 +1188,8 @@ export function engine(f, lore, field = null) {
     let s;
     if ((s = st("senuelos")) && crypto.randomInt(s.senuelos + 1) < s.senuelos) { s.senuelos--; fx("dodge", { to: t.fid, from: p.atk }); log("El golpe destruye una copia de " + te.name + " (quedan " + s.senuelos + ")"); return null; }
     if ((s = st("desvia")) && p.a.alcance > 1 && !p.a.cac && (!p.a.area || s.desvia === "mayores" || !s.desvia_menores)) return back(0, "desvía el proyectil con " + s.nombre);
+    // Escudo de Plástico: solo alcanza a ataques de hasta su rareza (sin rareza escrita cuentan como comunes).
+    if (p.a.alcance > 1 && !p.a.cac && traits(te, "desvio").some((k) => (p.a.rareza || 0) <= k.rareza && chance(k.prob))) { fx("dodge", { to: t.fid, from: p.atk }); return back(0, "desvía el proyectil con su escudo"); }
     if ((s = st("devora")) && s.ultimo !== S.round) { s.ultimo = S.round; return back(dmg, "devora el ataque y lo devuelve"); }
     if ((s = st("refleja"))) { if (--s.refleja <= 0) drop(t, (y) => y === s); return back(dmg, "refleja el ataque"); }
     if (traits(te, "glitch").some(chance)) { S.tarde.push({ fid: p.atk, de: t.fid, dmg, ronda: S.round + 1 }); log("El ataque desaparece: volverá contra " + (af?.e.name || "su autor") + " en su próximo turno"); return null; }
@@ -1157,7 +1204,7 @@ export function engine(f, lore, field = null) {
       if (n === 6) { say("mitad de daño"); dmg = Math.floor(dmg / 2); }
       if (n === 7) return back(dmg, "refleja el daño (realidad inestable, 7)");
       if (n === 8) { say("el ataque se anula"); return null; }
-      if (n === 9) { const d = D(te), h = Math.floor(dmg / 2); te.cur.pma = Math.min(d.PMA, te.cur.pma + h); te.cur.pe = Math.min(d.PE, te.cur.pe + h); say("el daño se vuelve +" + h + " de maná y energía"); return null; }
+      if (n === 9) { const d = D(te), h = Math.floor(dmg / 2); te.cur.pma = Math.min(d.PMA, te.cur.pma + h); energize(t, h); say("el daño se vuelve +" + h + " de maná y energía"); return null; }
       if (n === 10) { back(dmg, "devuelve la habilidad entera"); if (af && alive(af)) { const out = runEfectos(p.ef, "al_golpear", t, af, { dmg, a: p.a }); if (out.length) log(out.join(" · ")); } return null; }
     }
     if ((s = (te.st || []).find((y) => y.impacto != null))) { dmg = Math.floor(dmg * s.impacto); drop(t, (y) => y === s); log(s.nombre + ": " + te.name + " recibe " + dmg); if (!dmg) return null; }
@@ -1179,8 +1226,30 @@ export function engine(f, lore, field = null) {
       for (let i = 0; i < loop.bucle && !t.e.dead; i++) log("Bucle de Daño: " + t.e.name + " vuelve a recibir " + n + hurt(t, n, { from: p.atk }));
     }
   }
+  // Botas Excalibur: ¿puede devolver este ataque a distancia? Lo que cuesta y lo que devolvería.
+  function counter(p) {
+    const t = byId(p.tgt), af = byId(p.atk), a = t?.e.abilities.find((k) => k.contra);
+    if (!a || !alive(t) || !alive(af) || af.side === t.side || !(p.a?.alcance > 1) || p.a.cac) return null;
+    const c = cost(t, a), extra = p.a.rareza ? Math.abs(p.a.rareza - a.contra.rareza) : 0, vida = c.vida * (1 + extra);
+    if (flag(t.e, "pierde_turno") || (t.e.usos?.[claveDe(a)] || 0) >= a.usos || t.e.cur.pa < c.pa || t.e.cur.pv <= vida) return null;
+    const all = S.pending.filter((q) => q === p || q.uso && q.uso === p.uso && q.tgt === p.tgt), steps = field ? gap(t, af) : 0;
+    return { a, pa: c.pa, vida, all, vuelve: Math.floor(all.reduce((n, q) => n + (q.lleno ?? q.bruto), 0) * (a.contra.pct + a.contra.casilla * steps) / 100) };
+  }
+  function kickBack(p, c) {
+    const t = byId(p.tgt), af = byId(p.atk), e = t.e, key = claveDe(c.a);
+    e.cur.pa -= c.pa; e.cur.pv -= c.vida; (e.usos ||= {})[key] = (e.usos[key] || 0) + 1;
+    const roll = Number(ev(rules.tirada || "d(20)", { A: D(e) })), n = c.vuelve * (roll === 20 ? 2 : 1);
+    if (roll === 1) { log(e.name + " usa " + c.a.name + " y falla: sacó un 1 (−" + c.vida + " PV)" + tag()); return false; }
+    S.pending = S.pending.filter((q) => !c.all.includes(q));
+    fx("attack", { from: t.fid, to: af.fid });
+    log(e.name + " usa " + c.a.name + (roll === 20 ? " · ¡CRÍTICO!" : "") + " (−" + c.vida + " PV) y devuelve el ataque: " + af.e.name + " recibe " + n + " de daño" + hurt(af, n, { from: t.fid }) + tag());
+    checkEnd();
+    return true;
+  }
+
   // Resuelve el primer ataque pendiente: recibirlo con defensa o intentar esquivarlo.
   function react(esquivar) {
+    if (esquivar === "contra") { const q = S.pending[0], c = counter(q); if (c && kickBack(q, c)) return; esquivar = false; }
     const p = S.pending.shift(), full = p.lleno ?? p.bruto, t = byId(p.tgt), te = t.e, af = byId(p.atk), at = (af || t).e;
     p.a ||= { id: "", name: p.ab, tipo: "fisico", elem: "", alcance: 1 };
     rolls = [];
@@ -1230,7 +1299,7 @@ export function engine(f, lore, field = null) {
   function settle(decide) {
     while (f.status === "combat" && S.pending.length) {
       const p = S.pending[0], t = byId(p.tgt);
-      const choice = canDodge(p) ? decide(p, t) : false; // si no puede esquivar, no hay nada que decidir
+      const choice = canDodge(p) || counter(p) ? decide(p, t) : false; // si no puede esquivar, no hay nada que decidir
       if (choice === null) return false;
       react(choice);
     }
@@ -1238,12 +1307,12 @@ export function engine(f, lore, field = null) {
   }
   // Lo que de verdad quitaría el ataque pendiente, para enseñarlo antes de decidir.
   function preview(p) {
-    const t = byId(p.tgt), k = toughness(t, p.a || null);
-    return { ...p, ef: undefined, a: undefined, mortal: deadly(p, t), unica: !agile(p, t), final: Math.floor(p.final * k), lleno: Math.floor((p.lleno ?? p.bruto) * k), quedan: S.pending.filter((q) => q.uso === p.uso && q.tgt === p.tgt).length };
+    const t = byId(p.tgt), k = toughness(t, p.a || null), c = counter(p);
+    return { ...p, puede: canDodge(p), contra: c ? { nombre: c.a.name, vida: c.vida, vuelve: c.vuelve } : undefined, ef: undefined, a: undefined, mortal: deadly(p, t), unica: !agile(p, t), final: Math.floor(p.final * k), lleno: Math.floor((p.lleno ?? p.bruto) * k), quedan: S.pending.filter((q) => q.uso === p.uso && q.tgt === p.tgt).length };
   }
 
   // Perdió el turno al empezar y solo quedaban por resolver los golpes que salieron solos.
   const blockedTurn = (x) => !!x.e.objeto || S.perdido === x.fid + "/" + S.round;
 
-  return { S, field, byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, canDodge, spawn, checkEnd, canPay, blocked, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn, summons };
+  return { S, field, byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, canDodge, counter, spawn, checkEnd, canPay, blocked, opciones, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn, summons };
 }

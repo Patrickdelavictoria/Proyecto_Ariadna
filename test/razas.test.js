@@ -8,7 +8,7 @@ import { engine, playerFighter } from "../src/combat.js";
 import { battlefield } from "../src/battlefield.js";
 import { compile } from "../src/formula.js";
 import { RACIALES, racialesDe } from "../src/raciales.js";
-import { loadLore, newSheet, current, applyOp, basico, upgradeSheet, sheetFromTemplate, hoy, DIA } from "../src/rules.js";
+import { loadLore, newSheet, addItem, gastarItem, abilitiesOf, current, applyOp, basico, upgradeSheet, sheetFromTemplate, hoy, DIA } from "../src/rules.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "src/catalog.json"), "utf8"));
@@ -28,13 +28,13 @@ function ficha(raza, stats = {}) {
   return s;
 }
 // Un jugador de cada raza pedida en la columna 4 y los enemigos donde se diga; nadie falla ni esquiva salvo que se pida.
-function mesa(razas, foes, { tirada = "10", esquiva = "0", reglas = {}, stats = {} } = {}) {
+function mesa(razas, foes, { tirada = "10", esquiva = "0", reglas = {}, stats = {}, fichas = [] } = {}) {
   const rules = { ...lore.rules, tirada, esquiva, rescate: "0", ...reglas }, cols = 40, rows = 12, n = cols * rows;
   const m = { cols, rows, fog: "1".repeat(n), tiles: "a".repeat(n), props: "", vision: 1, tokens: [] };
   const S = { fighters: [], seats: razas.map((_, i) => i + 1), round: 0, order: [], turn: -1, pending: [], log: [], loot: [], decl: {}, seq: 0, grid: true };
   const f = { status: "combat", mode: "tactica", state: S }, field = battlefield(m, S), eng = engine(f, { ...lore, rules }, field);
   razas.forEach((r, i) => {
-    const x = playerFighter(i + 1, ficha(r, stats), lore);
+    const x = playerFighter(i + 1, fichas[i] || ficha(r, stats), lore);
     x.e.abilities.forEach((a) => a); S.fighters.push(x);
     m.tokens.push({ id: "p" + i, kind: "player", seat: i + 1, x: 4, y: 4 + i });
   });
@@ -559,4 +559,220 @@ test("invocar: con un 20 salen el doble de fuertes; con un 1, nada. Beber tambi�
 
   const bebe = (tirada) => { const g = mesa(["Ninfa"], [[8, 4]], { tirada }); g.x.e.abilities.push({ id: "c", name: "Usar Curita", tipo: "consumo", pa: 1, mana: 0, en: 0, lado: "yo", restore: { pv: 5, pma: 0, pe: 0 }, item: "u", cant: 3 }); g.x.e.cur.pv = 1; g.go(/^Usar Curita/); return [g.x.e.cur.pv, g.x.e.used.u]; };
   assert.deepEqual(["1", "10", "20"].map(bebe), [[1, 1], [6, 1], [11, 1]]);
+});
+
+test("pistolagrapadoras: gastan grapas, marcan y Six seguido de Seven hace 67 de daño verdadero", () => {
+  const s = newSheet(), caja = lore.items.get(60);
+  addItem(s, lore.items.get(61), 1); addItem(s, lore.items.get(62), 1); addItem(s, caja, 1);
+  current(s, lore);
+  assert.throws(() => applyOp(s, { op: "use", uid: s.inv.find((i) => i.item === 60).uid }, { dm: false, lore }), /munición/);
+  for (const id of [61, 62]) applyOp(s, { op: "equip", uid: s.inv.find((i) => i.item === id).uid }, { dm: false, lore });
+  assert.equal(Object.keys(s.equip).length, 2, "una en cada mano");
+  const t = mesa(["Sin raza"], [[8, 4]], { fichas: [s] }), foe = t.foes[0], uid = s.inv.find((i) => i.item === 60).uid;
+  const tiro = (re) => quita(foe, () => { t.go(re, foe); t.hit(); });
+  const six = tiro(/Six/);
+  assert.ok(foe.e.st.some((k) => k.nombre === "Six"));
+  assert.equal(tiro(/Six/), six, "repetir Six no hace el combo");
+  const combo = tiro(/Seven/);
+  assert.ok(combo > 67 && !foe.e.st.some((k) => /Six|Seven/.test(k.nombre)), "67 además del disparo, y gasta las marcas");
+  const solo = tiro(/Seven/);
+  assert.equal(combo - solo, 67);
+  assert.ok(foe.e.st.some((k) => k.nombre === "Seven"));
+  assert.ok(tiro(/Six/) < 67, "el orden es Six y luego Seven");
+  assert.equal(t.x.e.used[uid], 5);
+  t.x.e.used[uid] = 67;
+  assert.throws(() => t.go(/Six/, foe), /sin munición/);
+  // La caja guarda los tiros que quedan; al agotarse, desaparece.
+  const r = s.inv.find((i) => i.uid === uid);
+  r.cant = 2; gastarItem(s, r, caja, 5);
+  assert.deepEqual([r.cant, r.gastado], [2, 5]);
+  gastarItem(s, r, caja, 70);
+  assert.deepEqual([r.cant, r.gastado], [1, 8]);
+  gastarItem(s, r, caja, 59);
+  assert.ok(!s.inv.includes(r));
+  assert.match(abilitiesOf(s, lore).find((a) => /Six/.test(a.name)).falta, /munición/);
+});
+
+test("el Heptaclípso suelta objetos que existen en el catálogo", () => {
+  const h = [...lore.creatures.values()].find((c) => c.nombre === "Heptaclípso");
+  for (const l of h.loot) assert.ok([...lore.items.values()].some((i) => i.nombre === l.objeto), l.objeto);
+});
+
+// ---------- objetos con mecánica propia (src/objetos.js) ----------
+const conObjetos = (ids, equipa = []) => {
+  const s = newSheet();
+  for (const id of ids) addItem(s, lore.items.get(id), 1);
+  current(s, lore);
+  for (const id of equipa) applyOp(s, { op: "equip", uid: s.inv.find((i) => i.item === id).uid }, { dm: false, lore });
+  current(s, lore);
+  return s;
+};
+const tirador = (t, extra = {}) => { const k = t.foes[0]; k.e.abilities.push({ id: "flecha", name: "Flecha", tipo: "fisico", pa: 1, pm: 0, mana: 0, en: 0, base: "40", dif: 0, golpes: 1, elem: "", lado: "enemigo", objetivo: "uno", alcance: 8, efectos: [], ...extra }); return k.e.abilities.length - 1; };
+
+test("Espada de Micelunara: el quinto golpe impide recuperar energía y el sueño aguanta su propio golpe", () => {
+  const t = mesa(["x"], [[5, 4]], { fichas: [conObjetos([51], [51])] }), foe = t.foes[0], tiene = (n) => foe.e.st?.some((k) => k.nombre === n);
+  let dormido = false;
+  for (let i = 1; i <= 5; i++) {
+    const antes = tiene("Sueño");
+    t.go(/Micelunara/, foe); t.hit();
+    dormido ||= tiene("Sueño") && !antes;
+    assert.equal(!!tiene("Infección de Micelunara"), i === 5, "golpe " + i);
+  }
+  for (let i = 0; i < 400 && !dormido; i++) { t.full(t.x); const antes = tiene("Sueño"); t.go(/Micelunara/, foe); t.hit(); dormido = tiene("Sueño") && !antes; }
+  assert.ok(dormido, "duerme alguna vez");
+  // Quien tiene la infección no gana energía ni bebiendo.
+  const s = conObjetos([80]), u = mesa(["x"], [[9, 4]], { fichas: [s] });
+  u.x.e.cur.pe = 1; u.x.e.st = [{ nombre: "Infección de Micelunara", turnos: 999, malo: true, sin_recuperar_en: true }];
+  u.go(/Barrita/, u.x);
+  assert.equal(u.x.e.cur.pe, 1);
+  u.x.e.st = []; u.full(u.x); u.x.e.cur.pe = 1; u.x.e.used = {};
+  u.go(/Barrita/, u.x);
+  assert.equal(u.x.e.cur.pe, 16);
+});
+
+test("Escudo de Plástico: desvía un 5 % de los ataques a distancia de rareza baja, nunca los de cerca", () => {
+  const prueba = (extra, n) => {
+    const t = mesa(["x"], [[5, 4]], { fichas: [conObjetos([58], [58])] }), i = tirador(t, extra);
+    for (let k = 0; k < n; k++) { t.full(t.foes[0]); t.full(t.x); t.S.log.length = 0; t.eng.use(t.foes[0], i, t.x.fid); t.hit(); if (/desvía el proyectil/.test(t.text())) return true; }
+    return false;
+  };
+  assert.ok(prueba({}, 600));
+  assert.ok(!prueba({ alcance: 1 }, 200), "cuerpo a cuerpo");
+  assert.ok(!prueba({ rareza: "Superior" }, 200), "rareza mayor que la suya");
+});
+
+test("Botas Excalibur: devuelve el 10 % más 10 % por casilla, cuesta 1 PA y el 15 % de la vida, dos veces", () => {
+  const t = mesa(["x"], [[8, 4]], { fichas: [conObjetos(["botas_excalibur"], ["botas_excalibur"])] }), foe = t.foes[0], i = tirador(t);
+  assert.throws(() => t.go(/Excalibur/, t.x), /guarda 1 PA/);
+  const ataca = () => { t.full(foe); t.full(t.x); t.eng.use(foe, i, t.x.fid); };
+  ataca();
+  const p = t.S.pending[0], pv = t.x.e.cur.pv, coste = Math.floor(t.eng.D(t.x.e).PV * 0.15), antes = foe.e.cur.pv;
+  assert.equal(t.eng.preview(p).contra.vuelve, Math.floor(p.lleno * 0.5), "4 casillas: 50 %");
+  assert.equal(t.eng.settle(() => null), false, "se detiene a preguntar");
+  t.eng.react("contra");
+  assert.equal(antes - foe.e.cur.pv, Math.floor(p.lleno * 0.5));
+  assert.deepEqual([pv - t.x.e.cur.pv, t.x.e.cur.pa, t.S.pending.length], [coste, 19, 0]);
+  ataca(); t.eng.react("contra");
+  ataca();
+  assert.equal(t.eng.counter(t.S.pending[0]), null, "solo dos veces");
+  t.hit();
+  // Con un 1 falla: paga y recibe el golpe.
+  const u = mesa(["x"], [[8, 4]], { fichas: [conObjetos(["botas_excalibur"], ["botas_excalibur"])] }), j = tirador(u);
+  u.eng.use(u.foes[0], j, u.x.fid);
+  const q = u.S.pending[0], v = u.x.e.cur.pv, c = u.eng.counter(q).vida;
+  const malo = engine(u.f, { ...lore, rules: { ...lore.rules, tirada: "1", esquiva: "0" } }, null);
+  malo.react("contra");
+  assert.equal(v - u.x.e.cur.pv, c + q.final);
+  // De cerca no se puede.
+  const w = mesa(["x"], [[5, 4]], { fichas: [conObjetos(["botas_excalibur"], ["botas_excalibur"])] }), k = tirador(w, { alcance: 1 });
+  w.eng.use(w.foes[0], k, w.x.fid);
+  assert.equal(w.eng.counter(w.S.pending[0]), null);
+});
+
+test("Carta del Tarot XVII: restaura a todo el grupo a 5 casillas y tiene 3 usos", () => {
+  const s = conObjetos([87]), t = mesa(["x", "y"], [[9, 4]], { fichas: [s, conObjetos([])] });
+  for (const x of t.S.fighters.slice(0, 2)) Object.assign(x.e.cur, { pv: 1, pma: 0, pe: 0 });
+  t.go(/Estrella/, t.x);
+  for (const x of t.S.fighters.slice(0, 2)) { const d = t.eng.D(x.e); assert.deepEqual([x.e.cur.pv, x.e.cur.pma, x.e.cur.pe], [d.PV, d.PMA, d.PE]); }
+  const r = s.inv.find((i) => i.item === 87);
+  for (const left of [2, 1]) { applyOp(s, { op: "use", uid: r.uid }, { dm: false, lore }); assert.equal(3 - r.gastado, left); }
+  applyOp(s, { op: "use", uid: r.uid }, { dm: false, lore });
+  assert.ok(!s.inv.includes(r));
+});
+
+test("Caja de Galletas: cada color tiene su cuenta, la verde cura el 40 % y el tiburón dura 3 turnos", () => {
+  const s = conObjetos([88]), r = s.inv.find((i) => i.item === 88), t = mesa(["x", "y"], [[12, 4]], { fichas: [s, conObjetos([])] }), [x, y] = t.S.fighters;
+  assert.throws(() => applyOp(s, { op: "use", uid: r.uid }, { dm: false, lore }), /durante una pelea/);
+  x.e.cur.pv = y.e.cur.pv = 1;
+  t.go(/Verde/, x);
+  for (const k of [x, y]) assert.equal(k.e.cur.pv, 1 + Math.floor(t.eng.D(k.e).PV * 0.4));
+  t.go(/Roja/, x);
+  assert.match(t.text(), /Brando aparece/);
+  t.go(/Roja/, x);
+  assert.throws(() => t.go(/Roja/, x), /Ya no te quedan/);
+  t.go(/Azul/, x);
+  const tib = t.S.fighters.at(-1);
+  assert.deepEqual([tib.e.cur.pv, tib.e.cur.pma, tib.e.auto, tib.side], [1000, 500, true, "A"]);
+  for (let i = 0; i < 2; i++) t.eng.newRound();
+  assert.ok(!tib.e.dead);
+  t.eng.newRound();
+  assert.ok(tib.e.dead);
+  for (const [k, n] of Object.entries(x.e.used)) { const [, tipo] = k.split("#"); gastarItem(s, r, lore.items.get(88), n, tipo); }
+  assert.deepEqual(r.gastos, { "galleta-verde": 1, "galleta-roja": 2, "galleta-azul": 1 });
+  gastarItem(s, r, lore.items.get(88), 7, "galleta-azul");
+  gastarItem(s, r, lore.items.get(88), 3, "galleta-verde");
+  assert.ok(!s.inv.includes(r), "la caja vacía desaparece");
+});
+
+test("Collar Heptaclípso: hay que llevarlo puesto, da 6 o 7 usos y se activa de uno en uno", () => {
+  const s = conObjetos([63]), r = s.inv.find((i) => i.item === 63), op = { op: "suerte", uid: r.uid }, ctx = { dm: false, lore };
+  assert.throws(() => applyOp(s, op, ctx), /Equípalo/);
+  applyOp(s, { op: "equip", uid: r.uid }, ctx);
+  applyOp(s, op, ctx);
+  assert.equal(s.suerte, 67);
+  assert.ok([5, 6].includes(r.usos));
+  assert.throws(() => applyOp(s, op, ctx), /Ya está activo/);
+  let n = 1;
+  for (; r.usos; n++) { delete s.suerte; applyOp(s, op, ctx); }
+  assert.ok(n === 6 || n === 7);
+  delete s.suerte;
+  assert.throws(() => applyOp(s, op, ctx), /no le quedan/);
+});
+
+// ---------- lo que no dependía de Diana: Vampir, Hamusuta y Rakun ----------
+test("Vampir: mezcla armas de sangre en un solo uso, las reparte y paga la suma", () => {
+  const t = mesa(["Vampir"], [[8, 4], [8, 6]]), { x, foes: [a, b] } = t;
+  const i = x.e.abilities.findIndex((k) => k.name === "Armamento de Sangre");
+  x.e.cur.pv = 200;
+  const antes = { ...x.e.cur };
+  t.eng.act(x, { ab: i, target: a.fid, otros: [b.fid], cant: [3, 1, 1, 0] });
+  assert.deepEqual([antes.pv - x.e.cur.pv, antes.pma - x.e.cur.pma, antes.pa - x.e.cur.pa], [105, 50, 4]);
+  assert.deepEqual(t.S.pending.map((p) => [p.ab, p.tgt === a.fid ? "a" : "b"]), [["Espada Carmesí", "a"], ["Espada Carmesí", "b"], ["Espada Carmesí", "a"], ["Mazo Empalador", "b"], ["Lanza Hemorrágica", "a"]]);
+  t.S.pending.length = 0; t.full(x);
+  x.e.cur.pv = 60;
+  assert.throws(() => t.eng.act(x, { ab: i, target: a.fid, cant: [0, 0, 0, 1] }), /PV para pagarla/);
+  assert.equal(x.e.cur.pv, 60, "si no alcanza, no cobra nada");
+  assert.deepEqual(t.eng.opciones(x, x.e.abilities[i]).lista.map((o) => o.max), [5, 2, 1, 0]);
+});
+
+test("Vampir: elige cuánta sangre carga el cañón y cuánto maná y energía convierte", () => {
+  const t = mesa(["Vampir"], [[8, 4]]), { x, foes: [a] } = t, idx = (n) => x.e.abilities.findIndex((k) => k.name === n && !k.pasiva);
+  const tira = (n) => { x.e.cur.pv = 90; t.S.pending.length = 0; t.eng.act(x, { ab: idx("Cañón de Sangre"), target: a.fid, cant: [n] }); assert.equal(x.e.cur.pv, 90 - n); return t.S.pending[0].bruto; };
+  const uno = tira(10);
+  assert.equal(tira(37) - uno, 27, "1 de daño más por cada PV de más");
+  t.S.pending.length = 0;
+  Object.assign(x.e.cur, { pv: 1, pma: 20, pe: 20 });
+  t.eng.act(x, { ab: idx("Regeneración Sanguínea"), target: x.fid, cant: [7, 5] });
+  assert.deepEqual([x.e.cur.pma, x.e.cur.pe, x.e.cur.pv], [13, 15, 13]);
+});
+
+test("Hamusuta: la personalidad decide la ruleta, dura 12 horas y el botón se tira con 1d10", () => {
+  const s = ficha("Hamusuta"), ruletas = () => abilitiesOf(s, lore).filter((a) => /Ruleta/.test(a.name)).map((a) => a.name), ctx = { dm: false, lore };
+  assert.deepEqual(ruletas(), ["Ruleta del Destino (adorable)"]);
+  applyOp(s, { op: "dualidad" }, ctx);
+  assert.deepEqual(ruletas(), ["Ruleta del Destino (Hámster del Mal)"]);
+  assert.throws(() => applyOp(s, { op: "dualidad" }, ctx), /faltan 12 h/);
+  s.dualidad.desde -= 12 * 36e5;
+  applyOp(s, { op: "dualidad" }, ctx);
+  assert.deepEqual(ruletas(), ["Ruleta del Destino (adorable)"]);
+  assert.throws(() => applyOp(s, { op: "boton" }, ctx), /no disponible/);
+  for (let i = 0; i < 60; i++) { const r = applyOp(s, { op: "boton" }, { dm: true, lore }), n = +/: (\d+) en/.exec(r)[1]; assert.ok(n >= 1 && n <= 10); assert.equal(/resiste/.test(r), n === 10); }
+  assert.throws(() => applyOp(newSheet(), { op: "dualidad" }, ctx), /Solo un Hamusuta/);
+});
+
+test("Rakun: guarda hasta 50 tipos de materiales aparte, y siguen sirviendo para fabricar", () => {
+  const s = ficha("Rakun"), ctx = { dm: false, lore };
+  addItem(s, lore.items.get(56), 3); addItem(s, lore.items.get(79), 1);
+  const chatarra = s.inv.find((r) => r.item === 56), curitas = s.inv.find((r) => r.item === 79);
+  applyOp(s, { op: "almacen", uid: chatarra.uid }, ctx);
+  assert.ok(chatarra.almacen);
+  addItem(s, lore.items.get(56), 2);
+  assert.equal(chatarra.cant, 5, "lo nuevo se apila en el almacén");
+  assert.throws(() => applyOp(s, { op: "almacen", uid: curitas.uid }, ctx), /materiales y herramientas/);
+  applyOp(s, { op: "almacen", uid: chatarra.uid }, ctx);
+  assert.ok(!chatarra.almacen);
+  for (let i = 0; i < 50; i++) s.inv.push({ uid: "m" + i, item: 52, cant: 1, almacen: true });
+  assert.throws(() => applyOp(s, { op: "almacen", uid: chatarra.uid }, ctx), /ya guarda 50/);
+  const otro = newSheet(); addItem(otro, lore.items.get(56), 1);
+  assert.throws(() => applyOp(otro, { op: "almacen", uid: otro.inv.at(-1).uid }, ctx), /Solo un Rakun/);
 });

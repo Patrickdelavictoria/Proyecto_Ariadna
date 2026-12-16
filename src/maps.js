@@ -4,6 +4,7 @@
 // Cada jugador mueve su ficha; el DM mueve todo, coloca enemigos y objetos, y revela la niebla.
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
 import crypto from "node:crypto";
+import { CAIDO } from "./rules.js";
 import fs from "node:fs";
 import { openGachas } from "./gachas.js";
 import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt } from "./tiles.js";
@@ -296,8 +297,9 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
   const m = await readMap(sql, b.place);
   if (!m) fail("Ese nivel no existe.", 404);
   if (!dm) {
-    const me = await sql("SELECT json_extract(sheet,'$.place') place FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1", seat).first();
+    const me = await sql("SELECT json_extract(sheet,'$.place') place, json_extract(sheet,'$.dead') caido FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1", seat).first();
     if (me?.place !== m.place) fail("No estás en ese nivel.", 403);
+    if (b.op === "move" && me.caido) fail(CAIDO);
   }
   const token = (tid) => m.tokens.find((t) => t.id === tid) || fail("Esa ficha ya no está en el mapa.", 404);
   switch (b.op) {
@@ -486,7 +488,7 @@ export async function crossDoor(sql, { seat, b, email, readSheet, writeSheet }) 
   const target = (await name(door.to)) || fail("La puerta no lleva a ninguna parte.", 409);
   const { rev, sheet } = await readSheet(sql, seat);
   if (sheet.place !== m.place) fail("Tu ubicación cambió.", 409);
-  if (sheet.dead) fail("A 0 PV no puedes cruzar.");
+  if (sheet.dead) fail(CAIDO);
   sheet.place = door.to;
   if (!(await writeSheet(sql, { p: seat, rev, sheet, message: "Cruzó una puerta · " + (await name(m.place)) + " → " + target, seat, email, dm: false }))) fail("La ficha cambió. Vuelve a intentarlo.", 409);
   for (let attempt = 0; attempt < 5; attempt++) {

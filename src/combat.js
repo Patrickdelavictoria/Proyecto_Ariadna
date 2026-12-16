@@ -11,7 +11,7 @@
 // (o activa «sin revisión» para que actúen solos).
 import crypto from "node:crypto";
 import { evaluate } from "./formula.js";
-import { abilitiesOf, applyOp, bonosOf, pasivasOf, present, addItem, dropItem, ganarXp, uid, equippedItems, hoy, vigentes } from "./rules.js";
+import { abilitiesOf, applyOp, bonosOf, pasivasOf, present, addItem, gastarItem, itemOf, ganarXp, uid, equippedItems, hoy, vigentes } from "./rules.js";
 import { engine, fail, FightError, isBasic, MAX_FIGHTERS } from "./motor.js";
 import { codeOf } from "./raciales.js";
 import { lookOf, spriteForClient } from "./chibi.js";
@@ -88,7 +88,7 @@ function view(f, lore, { seat, dm, field }) {
     if (!mine(x)) return base;
     return {
       ...base, cells: acting(x) ? field.cells(x, eng.budget(x)).map((c) => c.y * field.m.cols + c.x) : undefined, reservas: Object.entries(x.e.reservas || {}).filter(([, v]) => v).map(([k, v]) => k + ": " + v), pma: x.e.cur.pma, maxPma: d.PMA, pe: x.e.cur.pe, maxPe: d.PE, pa: x.e.cur.pa, pm: x.e.cur.pm,
-      abilities: x.e.abilities.map((r, i) => [eng.shape(x, r), i]).filter(([a]) => !eng.gone(a)).map(([a, i]) => ({ i, name: a.name, tipo: a.tipo, ...eng.cost(x, a), base: a.base, lado: a.lado, objetivo: a.estalla ? "uno" : a.objetivo, nota: a.nota, desc: (a.tipo === "consumo" ? String(a.desc || "").replace(/te quedan \d+/, "te quedan " + Math.max(0, (a.cant ?? 0) - (x.e.used[a.item] || 0))) : String(a.desc || "")).slice(0, 280), reparte: !!a.reparte_golpes || undefined, usable: !a.pasiva && !eng.blocked(x.e, a) && eng.canPay(x.e, a) && !(a.item && (x.e.used[a.item] || 0) >= (a.cant ?? Infinity)), blocked: eng.blocked(x.e, a), ...ranges(x, a) }))
+      abilities: x.e.abilities.map((r, i) => [eng.shape(x, r), i, r]).filter(([a]) => !eng.gone(a)).map(([a, i, r]) => ({ i, name: r.pide ? r.name : a.name, pide: acting(x) ? eng.opciones(x, r) : undefined, tipo: a.tipo, ...eng.cost(x, a), base: a.base, lado: a.lado, objetivo: a.estalla ? "uno" : a.objetivo, nota: a.nota, desc: (a.tipo === "consumo" ? String(a.desc || "").replace(/te quedan \d+/, "te quedan " + Math.max(0, (a.cant ?? 0) - (x.e.used[a.item] || 0))) : String(a.desc || "")).slice(0, 280), reparte: !!a.reparte_golpes || undefined, tiros: a.municion ? Math.max(0, (a.cant || 0) - (x.e.used[a.item] || 0)) : undefined, usable: !a.pasiva && !eng.blocked(x.e, a) && eng.canPay(x.e, a) && !(a.item && (x.e.used[a.item] || 0) >= (a.cant ?? Infinity)), blocked: eng.blocked(x.e, a), ...ranges(x, a) }))
     };
   });
   const pending = S.pending[0] ? { ...eng.preview(S.pending[0]), mine: mine(eng.byId(S.pending[0].tgt)) } : null;
@@ -135,6 +135,8 @@ export function fightAdmin(sql, ctx) {
 // Casilla que acompaña a una jugada, o null si no trae ninguna.
 // Los demás objetivos elegidos cuando los golpes se reparten. El motor descarta los que no alcanza.
 const restOf = (b) => (Array.isArray(b.otros) ? b.otros.filter((k) => typeof k === "string").slice(0, 8) : []);
+// Cuánto gasta en cada opción de una habilidad que lo pide (armas de sangre, maná a convertir…). El motor pone los topes.
+const cantOf = (b) => (Array.isArray(b.cant) ? b.cant.slice(0, 8).map((n) => (Number.isInteger(n) && n > 0 ? n : 0)) : null);
 const cellOf = (b) => (Number.isInteger(b.x) && Number.isInteger(b.y) ? { x: b.x, y: b.y } : null);
 
 async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writeSheet }) {
@@ -156,7 +158,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       if (b.op === "use") {
         // Tocar a un enemigo lejano: si los PM alcanzan, se acerca y ataca en la misma jugada.
         const plan = b.approach && field ? eng.reachPlan(x, b.ab, b.target) || fail("No llegas a ese objetivo en este turno.") : { ab: b.ab, target: b.target };
-        eng.act(x, { ...plan, at: cellOf(b), otros: restOf(b) });
+        eng.act(x, { ...plan, at: cellOf(b), otros: restOf(b), cant: cantOf(b) });
       }
       else if (b.op === "flee") { eng.flee(x); if (f.status === "combat") eng.advance(); }
       else eng.advance();
@@ -183,7 +185,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       const x = eng.current();
       if (!x || x.side !== "B") fail("No es turno de un enemigo.");
       const plan = b.skip ? null : b.ab != null ? eng.reachPlan(x, b.ab, b.target) || fail("No llega a ese objetivo en este turno.") : eng.aiPlan(x);
-      if (plan && (plan.ab == null || eng.canPay(x.e, x.e.abilities[plan.ab] || {}))) eng.act(x, { ...plan, at: cellOf(b), otros: restOf(b) });
+      if (plan && (plan.ab == null || eng.canPay(x.e, x.e.abilities[plan.ab] || {}))) eng.act(x, { ...plan, at: cellOf(b), otros: restOf(b), cant: cantOf(b) });
       else eng.log(x.e.name + " no actúa");
       S.endAfter = x.fid;
       flow();
@@ -191,7 +193,8 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       const p = S.pending[0] || fail("No hay ataque pendiente.");
       if (!controls(eng.byId(p.tgt))) fail("Eso lo decide quien recibe el ataque.");
       // «todos»: la misma decisión para los demás golpes de esa habilidad sobre el mismo objetivo.
-      do eng.react(!!b.esquivar); while (b.todos && p.uso && S.pending[0]?.uso === p.uso && S.pending[0].tgt === p.tgt);
+      if (b.contra) { if (!eng.counter(p)) fail("Ahora no puedes devolver ese ataque."); eng.react("contra"); }
+      else do eng.react(!!b.esquivar); while (b.todos && p.uso && S.pending[0]?.uso === p.uso && S.pending[0].tgt === p.tgt);
       flow();
     } else if (b.op === "declare") {
       if (f.mode !== "declarada" || f.status !== "combat") fail("Ahora no se declaran acciones.");
@@ -204,7 +207,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
         if (a.lado !== "yo" && a.objetivo !== "aleatorio" && !eng.targetsFor(x, a, { anywhere: true }).some((t) => t.fid === b.target)) fail(a.name + " no llega a ese objetivo.");
         if (cellOf(b) && eng.summons(a) && !field?.spots(x).some((c) => c.x === b.x && c.y === b.y)) fail("No puedes colocarlo en esa casilla.");
       }
-      S.decl[x.fid] = { accion: b.accion, ab: b.ab, target: b.target, ...(restOf(b).length ? { otros: restOf(b) } : {}), ...(b.accion === "mover" || b.accion === "atacar" && eng.summons(x.e.abilities[b.ab]) ? cellOf(b) : {}), esquivar: ["si", "no", "auto"].includes(b.esquivar) ? b.esquivar : "auto" };
+      S.decl[x.fid] = { accion: b.accion, ab: b.ab, target: b.target, ...(restOf(b).length ? { otros: restOf(b) } : {}), ...(cantOf(b) ? { cant: cantOf(b) } : {}), ...(b.accion === "mover" || b.accion === "atacar" && eng.summons(x.e.abilities[b.ab]) ? cellOf(b) : {}), esquivar: ["si", "no", "auto"].includes(b.esquivar) ? b.esquivar : "auto" };
     } else if (b.op === "resolve") {
       if (!dm || f.mode !== "declarada" || f.status !== "combat") fail("Ahora no se puede resolver.");
       resolveRound(eng, f);
@@ -357,7 +360,8 @@ function proposeEnemies(eng) {
 function resolveRound(eng, f) {
   const S = eng.S, decl = S.decl || {};
   const decide = (p, t) => {
-    const d = decl[t.fid]?.esquivar || "auto";
+    const d = decl[t.fid]?.esquivar || "auto", c = d !== "no" && eng.counter(p);
+    if (c && (p.final >= t.e.cur.pv || p.final > c.vida)) return "contra"; // Excalibur: compensa si pagarlo duele menos que el golpe
     return d === "si" ? true : d === "no" ? false : eng.aiDodge(p);
   };
   for (let guard = 0; guard < 200 && f.status === "combat"; guard++) {
@@ -393,7 +397,8 @@ function resolveRound(eng, f) {
         const to = plan ? null : eng.closer(x);
         // Invocación en una casilla elegida: si alguien la ocupó antes, la libre más cercana a ella.
         const gap = (c) => Math.max(Math.abs(c.x - d.x), Math.abs(c.y - d.y)), at = plan && ab === d.ab && cellOf(d) && eng.summons(a) ? (eng.field?.spots(x) || []).sort((p, q) => gap(p) - gap(q))[0] : null;
-        if (plan) eng.act(x, { ...plan, at, otros: ab === d.ab ? d.otros : null });
+        const cant = ab === d.ab && d.cant && eng.canPay(x.e, eng.shape(x, a, d.cant)) ? d.cant : null; // si ya no puede pagarlo, lo mínimo
+        if (plan) eng.act(x, { ...plan, at, otros: ab === d.ab ? d.otros : null, cant });
         else if (to) eng.act(x, { ab: null, to });
         else eng.log(x.e.name + " no llega a nadie");
         eng.settle(decide);
@@ -459,7 +464,7 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
       }
       // Pociones de Medicina de Emergencia que no se bebieron.
       for (const c of x.e.creados || []) { const left = c.cant - (x.e.used?.[c.uid] || 0), it = lore.items.get(c.item); if (left > 0 && it) addItem(sheet, it, left); }
-      for (const [u, n] of Object.entries(x.e.used || {})) { const r = sheet.inv.find((i) => i.uid === u); if (r) dropItem(sheet, r, Math.min(n, r.cant)); }
+      for (const [k, n] of Object.entries(x.e.used || {})) { const [u, tipo] = k.split("#"), r = sheet.inv.find((i) => i.uid === u); if (r) gastarItem(sheet, r, itemOf(lore, r), n, tipo); }
       const g = gains.get(x.seat), got = [];
       for (const l of g.items) {
         const it = l.item != null && lore.items.get(l.item);

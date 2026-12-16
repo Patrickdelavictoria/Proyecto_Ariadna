@@ -147,6 +147,7 @@ svg.die.top .face{stroke:#ffe391;fill:#3d2f14}svg.die.low .face{stroke:#ff6b6b;f
 .toast{position:fixed;right:18px;bottom:96px;z-index:45;display:flex;gap:10px;align-items:center;background:#221a30;border:1px solid #8a6cc0;border-radius:10px;padding:10px 14px;animation:land .4s ease;font-size:14px}
 /* Gachas */
 #book .gachaGrid{grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr)}
+@media(max-width:850px){#book .gachaGrid{grid-template-columns:minmax(0,1fr)}}
 .vales{display:flex;justify-content:space-between;align-items:center;background:#24193a;border:1px solid #6d4fa3;border-radius:10px;padding:12px 16px;margin:14px 0}
 .vales b{font-size:28px;color:#e9c7ff}
 button.big{font-size:17px;padding:14px 22px}

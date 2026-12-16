@@ -140,6 +140,12 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
  #wRoot.isDM #wDesk{max-height:27dvh;top:auto;bottom:92px;left:12px;right:69px;width:auto}
  #wRoot.isDM #wZone{top:62px}
 }
+/* En pantallas estrechas, los dados suben junto al zoom durante la pelea y los avisos salen arriba: abajo tapaban habilidades y títulos. */
+@media(max-width:860px){
+ .inWorld:has(.fighting:not(.isDM)) #tray{top:118px;bottom:auto}
+ .inWorld:has(.fighting:not(.isDM)) #trayPanel{top:58px;bottom:auto;max-height:60vh}
+ .inWorld .toast{top:175px;bottom:auto;right:12px;max-width:calc(100vw - 24px)}
+}
 @media(max-height:560px){
  #wIdentity{transform:scale(.55)}
  #wZone{transform:translateX(-50%);top:10px;left:50%;text-align:center;width:32vw}
@@ -181,6 +187,14 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 #wHud .afSkills button{position:relative;flex:none;width:132px;min-height:58px;display:grid;gap:1px;align-content:start;justify-items:start;text-align:left;padding:7px 9px}
 .afSkills b{font-size:13px;line-height:1.2;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;padding-right:12px}
 .afSkills span{font-size:11px;color:#cabfa9}
+.afPick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 12px;margin:6px 0}
+.afPick>div{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;gap:2px 4px}
+#wHud .afPick span{grid-column:1/-1;font-size:12px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wHud .afPick small{display:inline;margin:0;font-size:11px;color:#cabfa9;letter-spacing:0;text-transform:none}
+#wHud .afPick input{width:100%;min-width:0;min-height:0;height:32px;margin:0;padding:2px;text-align:center;font-size:16px}
+#wHud #wFight .afPick button{min-height:0;height:32px;padding:0;font-size:18px}
+#wHud #wFight .afPick p{grid-column:1/-1;font-size:12px;margin:0}
+.afPick .bad{color:#ff9d8c}
 .afSkills kbd{position:absolute;top:5px;right:7px;font:11px Consolas,monospace;color:#c5ac79}
 #wHud .afSkills button:disabled{opacity:.42;cursor:default}
 #wHud #wFight .afRow button{padding:8px 14px}

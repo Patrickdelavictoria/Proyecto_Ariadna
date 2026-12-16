@@ -2,15 +2,66 @@
 
 Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lore), luego lo que falta construir.
 
+## Camino a la 1.0
+
+Propuesta del 16 de diciembre de 2026, tras jugar una sesión de prueba (móvil simulado y escritorio, Canvas). Patrick y Diana deciden qué entra.
+
+**Fallos encontrados al jugar** (corregidos el 16 de diciembre de 2026)
+- [x] A 0 PV fuera de pelea ya no se anda, ni se abren contenedores, ni se cruzan puertas, ni se habla con NPC, ni se tira en gachas; el mapa avisa de la tirada de supervivencia. **Supuesto por confirmar con Diana:** sí se puede escribir una acción al DM.
+- [x] En móvil: gachas legibles, y los dados y sus avisos ya no tapan habilidades ni títulos.
+- [x] La respuesta del DM se quita de la pantalla al abrirla o a los 30 segundos; sigue en el historial.
+
+**Imprescindible**
+- [ ] Probar en el servidor real: Docker, Discord, teléfonos y 21 personas a la vez.
+- [ ] Permiso de Maple y Diana para el contenido del repositorio público, o hacerlo privado.
+- [ ] Respuestas de Diana (siguiente apartado).
+- [ ] Equilibrio: los enemigos hacen 1 a 4 de daño por golpe a personajes de unos 80 PV, y casi todos solo tienen el golpe básico.
+- [ ] Tutorial con el lore para jugadores nuevos.
+- [ ] Construir los niveles que se usen en el estreno y sus puertas de vuelta; el Nivel 4 es una imagen de fondo sin paredes.
+- [x] Objetos con efecto escrito que no se aplicaba (sección 2 bis).
+
+## Para la junta con Diana
+
+Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nada bloquea el juego mientras tanto. Al decidirse, se cambia el código si hace falta y se borra de aquí.
+
+**Combate**
+- [ ] **Su nota sin aclarar:** «Además recuerda también los ítems de alma los dados». ¿El Dado de la Segunda Jugada repite una tirada fallida fuera de las ruletas? ¿Los dados son objetos vinculados al alma, que no se pierden ni se transfieren? No hay nada programado.
+- [ ] **Esquiva:** hoy, una por pelea y solo ante un golpe que dejaría a 0 PV, enemigos incluidos. Usagi y Hebi esquivan siempre, y Neko's ante el primer ataque de cada enemigo. ¿Se quedan esas excepciones? ¿Hay otros casos?
+- [ ] **Enemigos muy débiles:** pegan de 1 a 4 a personajes de unos 80 PV, y 10 de las 11 criaturas solo tienen el golpe básico. ¿Qué habilidades y qué daño deben tener?
+- [ ] **Ninguna criatura ataca a distancia.** Hasta que alguna lo haga, el Escudo de Plástico y las Botas Excalibur no sirven contra enemigos del catálogo.
+- [ ] **Experiencia:** cada nivel da 3 puntos libres. ¿Cuánto crece la experiencia necesaria? Hoy siempre son 100.
+- [ ] **A 0 PV fuera de pelea:** hoy solo se puede escribir al DM y tirar supervivencia.
+- [ ] **Invocaciones:** se colocan a 2 casillas como mucho. Con crítico se doblan PV, defensas y daño, pero no las curas ni los escudos que dan.
+
+**Objetos**
+- [ ] **Pistolagrapadoras:** «alcance medio» son 4 casillas. El combo es solo Six y luego Seven, vale aunque las lleven dos personas y los 67 no cambian con críticos. Un 1 también gasta la grapa. Con las dos armas cuesta 2 PA y tumba a casi cualquier criatura de nivel bajo: ¿está bien así?
+- [ ] **Espada de Micelunara:** los 5 golpes se cuentan por cada atacante. La infección dura toda la pelea e impide recuperar energía. El golpe que duerme no despierta; el siguiente sí.
+- [ ] **Escudo de Plástico:** la carta da un 5 % de desvío y también un coste de 1 PA y 20 de energía. Hoy es automático y gratis, contra ataques a distancia de rareza Raro o menor (o sin rareza escrita).
+- [ ] **Botas Excalibur:** se usan como respuesta a un ataque a distancia, guardando 1 PA. Quitan el 10 % del daño original más 10 % por casilla, sin defensa, y cuentan todos los golpes de ese ataque. Con un 1 se paga y se recibe el golpe.
+- [ ] **Collar Heptaclípso:** el total se queda en 100, así que sale 100 un 34 % de las veces, y en el archivero el 100 es «Vacío». ¿Debe ser lo mejor? Hay que llevarlo puesto, solo vale para contenedores (no gachas ni botín de criaturas) y al acabarse sus 6 o 7 usos se queda sin efecto.
+- [ ] **Carta del Tarot XVII:** cuesta 0 PA y no levanta a los caídos. En pelea, un 1 gasta el uso.
+- [ ] **Caja de Galletas:** solo se usan en pelea. El tiburón tiene 1000 PV pero la carta no dice su ataque: muerde con el daño básico del nivel de su dueño (1 a 4 al principio). La verde alcanza 6 casillas y solo a aliados.
+- [ ] **Brando** (galleta roja): hoy solo avisa y el DM decide qué hace. Para que pelee solo necesita estadísticas.
+
+**Razas**
+- [ ] **Ryūzoku:** las habilidades de cada elemento, con costes y números.
+- [ ] **Phantasma:** los números de cada etapa del terror, y la forma y el poder de la pesadilla.
+- [ ] **Hamusuta:** empieza siendo adorable y no puede cambiar de personalidad durante una pelea.
+- [ ] **Vampir:** las armas mezcladas se reparten por turnos entre los enemigos marcados, hasta 30 de cada tipo (10 Colosos). Un bono de «próximo ataque» solo potencia la primera. ¿1 PV = 1 de daño en el cañón? ¿La explosión del Coloso es de 30 o de 300?
+- [ ] **Rakun:** en el almacén caben los objetos de tipo Material, Recurso o Herramienta que no se equipan.
+- [ ] Los demás valores y supuestos: sección 1 («Razas, por confirmar»), y en la 2 bis las listas de supuestos y la tabla de razas.
+
+**Mundo y gachas**
+- [ ] Lobby, ruletas de loot, premios de gacha y Dado del Juego Absoluto (secciones 1 y 2).
+- [ ] Permiso para tener el contenido del grupo en un repositorio público.
+
 ## 1. Decisiones de reglas (necesitan al grupo o a la DM)
 
 Diana es la DM y quien decide las reglas.
 
 - [x] **Esquiva (nota de Diana):** solo en casos muy específicos, como una situación de vida o muerte. El golpe tiene que dejar a 0 PV a quien lo recibe. En simulación, Vincere y Dranx contra dos Pudercerdos bajaron de unas 31 rondas a unas 2.
-- [ ] **Esquiva, supuestos por confirmar con Diana:** una sola esquiva de vida o muerte por pelea para cada luchador, enemigos incluidos; Usagi y Hebi siguen pudiendo esquivar siempre y Neko's ante el primer ataque de cada enemigo. ¿Hay otros casos además de vida o muerte? Las fórmulas («esquiva» y «esquivaMeta») siguen en Catálogo → Reglas.
 - [x] **Todo puede fallar (nota de Diana):** un 1 natural falla cualquier acción, también invocar, usar un consumible o lo que resuelve el DM. Se gastan los PA, el coste y el objeto.
 - [x] **Invocación crítica (nota de Diana):** con un 20 natural sale el doble de fuerte: PV, defensas y daño, durante esa pelea. Los efectos de apoyo de una invocación (curar, dar escudo) no se doblan: por confirmar.
-- [ ] **Nota de Diana sin aclarar:** «Además recuerda también los ítems de alma los dados». Puede ser que el Dado de la Segunda Jugada sirva para repetir una tirada fallida fuera de las ruletas, que los dados sean objetos vinculados al alma (no se pierden al morir ni se transfieren), o las dos cosas. No se ha programado nada.
 - [x] **Carteles que no cuadraban:** la Ruleta Especial, la Bolsa / Mochila Olvidada, la Mochila Dorada, la Caja de Cartón y la Caja de Cobre se ajustaron a los porcentajes de su resumen, cambiando solo los números sobrantes (cada tabla dice cuáles en `lore/loot.json`; el 1 y el 100 no se tocaron en las ruletas de loot). El resumen de la Bolsa sumaba 102 %: Vacío quedó en 38 %. Falta actualizar los carteles para que muestren la misma lista.
 - [ ] **Caja de Cartón:** el cartel dice «1–10 monedas de cobre (1d20)»; se usa 1d10.
 - [ ] **Ruletas de loot por definir:** qué criatura es cada Mimic (hoy: Archivoro en el archivero, Cartomimic en el resto; el Mimic de Cobre +3 niveles y el Dorado +5), la tabla de la Caja de Oficina de Plata, los efectos de Maldición y Bendición permanente, y si el coste se cobra aunque salga «Vacío».
@@ -21,7 +72,6 @@ Diana es la DM y quien decide las reglas.
   - Al usar el Dado de la Segunda Jugada se devuelve el premio anterior y se tira otra vez, una sola vez por tirada.
 - [ ] **Efecto sin definir:** Dado del Juego Absoluto (hoy solo queda en el inventario).
 - [x] Cartas raciales (creativa y de aprendizaje): al usarlas queda una «habilidad racial pendiente» y el DM la registra desde la ficha. El límite de habilidades de la carta de aprendizaje lo revisa el DM a mano.
-- [ ] **Botas Excalibur:** la habilidad Excalibur existe en pelea, pero el daño devuelto y el coste en vida (15 %) se aplican a mano.
 - [ ] ¿El Caramelo de Idiomas debe venir en el equipo inicial de los recién llegados, como dice su ficha?
 - [x] **Pasivas y activas por raza:** hechas las del documento de la DM, todas de rango 4 y entregadas completas al recibir la raza (también a las fichas que ya la tenían). Ex-Machina aprende las habilidades que ve o recibe. Ryūzoku no tiene habilidades en el documento.
 - [ ] **Razas, por confirmar con la DM** (valores que la carta no da o contradice):
@@ -34,7 +84,6 @@ Diana es la DM y quien decide las reglas.
 - [ ] **Daño básico:** la tabla de la DM llega a nivel 100; por encima se queda ese valor.
 - [ ] **Inventario:** ya son las 36 casillas del documento. Los objetos no guardan en qué contenedor están: el coste de usarlos se decide por el anillo equipado.
 - [ ] **Bono racial:** cuándo se aplica otro avance (hoy, a mano con un botón del DM).
-- [ ] **Experiencia:** cada nivel da 3 puntos libres. Falta cuánto crece `xpMax` (hoy fijo en 100).
 - [x] **Sakury es Ninfa**, confirmado por Patrick. Su ficha recibe la raza, los bonos y las habilidades sola (`razaConfirmada` en `lore/maple.json`).
 - [x] **Razas confirmadas por Patrick:** Richard → Hamusuta, Mirec → Shika, tapsy → Vampir, Wallers → Wani, Yanj → Phantasma.
 - [ ] **Raza de Maple:** tiene tirada 38 (Koizoku) pero su hoja dice Humano Alterado.
@@ -43,7 +92,6 @@ Diana es la DM y quien decide las reglas.
 - [x] **Creación de personaje** para jugadores nuevos, con las ruletas corregidas y mostradas solo en porcentajes.
 - [ ] **Ruletas, por confirmar:** dentro de cada grupo los elementos son igual de probables; «Artillería» se cuenta como Alquimia; falta qué gana la raíz Invocación en cantidad de criaturas. Ninguna habilidad del catálogo usa todavía algunos elementos (Joyería, por ejemplo), así que esas raíces no se notan.
 - [ ] **NPCs cargados (20):** sus descripciones son provisionales, escritas a partir de su arte; faltan su historia, su oficio, sus notas secretas y en qué nivel suelen estar (solo Kaien Arashi quedó en el Nivel 62 por el faro de su arte). Sin raza en su cartel: Astrid, Edwin, Kairo, Ciel, Orion, Sebastián, Ulfar, Hoshika, Thorgar y Akari.
-- [ ] **Brando:** la «Caja de Galletas de Brando» invoca a alguien que no está en el bestiario; si es Brando, hay que darle estadísticas para que la invocación funcione en pelea.
 - [ ] **Muerte:** tiradas de supervivencia hechas (5 intentos: 90, 80, 70, 60 y 50 en 1d100). Quien sobrevive queda con **10 PV, valor puesto a criterio de Patrick**; se cambia en Catálogo → Reglas («supervivencia»). Cada secuela concreta la decide el DM.
 - [x] **Monedas:** la ficha y los costes de los contenedores muestran C, P, O, Pt, E y D (cada una vale 100 de la anterior; «12345» se ve «1 O · 23 P · 45 C»). Se siguen guardando en cobre y el DM las entrega en cobre.
 
@@ -51,10 +99,8 @@ Diana es la DM y quien decide las reglas.
 
 - [x] Usar consumibles normales (curitas, pociones) durante la pelea: aparecen como acción «Usar …», recuperan PV, maná o energía de quien los usa y se descuentan de la ficha al cerrar la pelea. Cuestan 1 PA con anillo dimensional equipado y 2 sin él; cualquier DM lo cambia en Catálogo → Reglas («consumoPA»).
 - [x] Las invocaciones se colocan en la casilla que elige quien las usa, y las torretas disparan desde su sitio.
-- [ ] **Invocaciones, por confirmar con Diana:** se colocan a 2 casillas como mucho (la carta no dice distancia).
 - [ ] **Arte de las invocaciones:** las dos plantas de la Ninfa tienen dibujo provisional; las otras ocho salen con su inicial. Guía en `docs/CHIBI.md`, sección 14.
 - [ ] Filas vanguardia / retaguardia (Maple las tenía en los datos pero las desactivó).
-- [ ] Invocaciones: las criaturas que invocan algunos objetos (Espíritu Tiburón, Brando) no están en el bestiario.
 - [ ] Efectos de los niveles del mundo en la pelea (oscuridad, gravedad rara…).
 - [ ] 10 de las 11 criaturas solo tienen el golpe básico: faltan sus habilidades.
 - [x] Mapa de exploración por nivel con niebla, y escena de combate animada.
@@ -90,7 +136,12 @@ Lista del 16 de diciembre de 2026, sacada de comparar las cartas de las 50 razas
 - [x] Rakun: Prensa Hidráulica 20, y 30 a quien queda en medio; el DM registra hasta 8 estructuras, Ladrillo Dorado las anima y siguen vivas entre peleas.
 - [x] Ex-Machina: seis elementos y Bola de Luz mantenida (`src/razas/magia.js`); inmunidad solo hasta el rango 4; retirar habilidades una vez cada 24 horas.
 
-**Supuestos de esas cuatro, por confirmar con la DM**
+**Resueltas el 16 de diciembre de 2026 (Richard, tapsy y Blue)**
+- [x] Hamusuta: el jugador cambia de personalidad desde su ficha y ese cambio dura 12 horas; solo sale la ruleta de la personalidad activa. El DM tira 1d10 ante un botón desde la misma ficha.
+- [x] Vampir: mezcla las armas de sangre que quiera y las reparte entre varios enemigos; elige cuánta sangre carga el cañón y cuánto maná y energía convierte.
+- [x] Rakun: almacén de 50 tipos de materiales y herramientas, aparte del inventario; lo guardado sigue sirviendo para fabricar.
+
+**Supuestos de Buki, Fukurō, Rakun y Ex-Machina, por confirmar con la DM**
 - [ ] Compartir (Buki) no cuesta PA y su tope se calcula con lo que tenía al ser empuñado.
 - [ ] Los búhos se tiran después de elegir: si salen menos que enemigos marcados, los últimos no reciben ninguno.
 - [ ] Rakun: animar cuesta el 5 % de la vida ya triplicada, pagado con sus PV. Una estructura de 3000 PV pide 150 y Blue tiene 88: no podría animarla.
@@ -112,17 +163,16 @@ Lista del 16 de diciembre de 2026, sacada de comparar las cartas de las 50 razas
 
 ### Razas que aún necesitan atención
 
-Aquí sigue el trabajo de razas. «Código»: la carta ya dice qué hacer y se puede programar. «DM»: falta un dato o una decisión suya; no se inventa. Al terminar una, quita su fila y su nota (`nota`) en `src/razas/`, y añade su prueba en `test/razas.test.js`. Las razas que no salen aquí no tienen nada pendiente conocido.
+Aquí sigue el trabajo de razas. Todo lo que se podía programar sin la DM está hecho: a cada fila le falta un dato o una decisión suya, que no se inventa. Al terminar una, quita su fila y su nota (`nota`) en `src/razas/`, y añade su prueba en `test/razas.test.js`. Las razas que no salen aquí no tienen nada pendiente conocido.
 
 **Primero: las juega alguien ahora**
 
 | Raza | Personaje | Qué falta | Depende de |
 | --- | --- | --- | --- |
 | [ ] Phantasma | Yanj | Invocación de Pesadillas no crea la criatura. Las etapas del terror (incomodidad, miedo, pesadillas, terror absoluto) salen como estado, sin efecto. Percibir miedos a 15 casillas se narra. | DM: números de cada etapa, y forma y poder de la pesadilla |
-| [ ] Hamusuta | Richard | Cambiar entre sus dos personalidades cada 12 horas (hoy elige la ruleta a mano). Tirada de 1d10 ante un botón: solo con un 10 evita pulsarlo. | Código |
-| [ ] Vampir | tapsy | Mezclar armas de sangre distintas en un mismo uso. Confirmar 1 PV = 1 de daño y la explosión del Coloso (30 o 300). | Código y DM |
+| [ ] Vampir | tapsy | Confirmar 1 PV = 1 de daño en el cañón y la explosión del Coloso (30 o 300). | DM |
 | [ ] Wani | Wallers | Confirmar a cuántas casillas lanza Vuelta Mortal (hoy 3). | DM |
-| [ ] Rakun | Blue | Los 50 tipos de materiales no tienen almacén propio: van en el inventario. Confirmar el alcance de la Prensa (hoy 6) y los supuestos de arriba. | Código y DM |
+| [ ] Rakun | Blue | Confirmar el alcance de la Prensa (hoy 6) y los supuestos de arriba. | DM |
 | [ ] Buki, Fukurō, Ex-Machina | Shiro Lin, Kitzuri, Vincere | Solo confirmar los supuestos de arriba. | DM |
 | [ ] Ninfa | Sakury | Confirmar a qué distancia planta (hoy 2 casillas). | DM |
 
@@ -146,10 +196,10 @@ Aquí sigue el trabajo de razas. «Código»: la carta ya dice qué hacer y se p
 | [ ] Enano, Kuma | Herrería y resistencia al frío: solo se narran. | DM: si necesitan mecánica |
 
 **Objetos con efecto escrito que no se aplica**
-- [ ] Pistolagrapadoras Six y Seven: no marcan ni hacen los 67 de daño verdadero, y no gastan grapas.
-- [ ] Espada de Micelunara (sueño e infección), Escudo de Plástico (5 % de desvío), Botas Excalibur (daño devuelto y coste), Collar Heptaclípso (+67 al loot).
-- [ ] Carta del Tarot XVII: cura del todo solo a quien la usa; la carta cura a todos los aliados a 5 casillas y tiene 3 usos.
-- [ ] Caja de Galletas: la verde no cura el 40 %; la azul y la roja invocan criaturas que no están en el bestiario.
+- [x] Pistolagrapadoras Six y Seven: cada disparo gasta una grapa de la caja (67) y marca; Seven sobre alguien con Six hace 67 de daño verdadero y borra las dos marcas. El Heptaclípso ya suelta las armas, la munición y el collar de verdad (sus nombres estaban mal escritos en el botín).
+- [x] Espada de Micelunara, Escudo de Plástico, Botas Excalibur, Collar Heptaclípso, Carta del Tarot XVII y Caja de Galletas (16 de diciembre de 2026, `src/objetos.js`). Sus supuestos están en «Para la junta con Diana».
+- [ ] La canción del Collar Heptaclípso no suena: falta el audio.
+- [ ] Si un DM ya editó el Heptaclípso en Catálogo, su versión guardada tapa el botín corregido: hay que restaurar la original. Los objetos de la lista de arriba no tienen ese problema.
 
 ## 3. Contenido y catálogo
 

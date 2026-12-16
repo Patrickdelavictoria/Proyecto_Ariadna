@@ -6,6 +6,7 @@
 // Las funciones de limpieza están portadas del proyecto de Maple (maplehugs/backrooms-rpg).
 import { compile, evaluate } from "./formula.js";
 import { STATS, SLOTS, uid } from "./rules.js";
+import { RAREZAS, conMecanica } from "./objetos.js";
 import { buildLoot } from "./loot.js";
 import { cleanPiece, cleanSprite, PIECE_ID } from "./chibi.js";
 import { cleanSound } from "./sound.js";
@@ -22,7 +23,7 @@ const arrObj = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "obj
 const T = (o, keys, n = 1000) => Object.fromEntries(keys.map((k) => [k, str(o?.[k], n)]));
 const STAT_KEY = /^[A-Z][A-Z0-9_]{0,9}$/;
 export const SLOT_TYPES = Object.fromEntries([...new Set(SLOTS.map((s) => s.type))].map((t) => [t, SLOTS.find((s) => s.type === t).label.replace(/ \d+$/, "")]).concat([["dosmanos", "Arma a dos manos"]]));
-export const RAREZAS = ["Común", "Raro", "Excepcional", "Extraordinario", "Superior", "Heroico", "Reliquia", "Maestro", "Obra Maestra", "Legendario", "Único", "Mítico", "Trascendente", "Ascendente", "Bendito", "Pactado", "Divino", "Global", "Dimensional", "Cósmico", "Primordial", "Error404"];
+export { RAREZAS };
 export const RANGOS = ["F", "E", "D", "C", "B", "A", "S", "SS", "SSS", "EX"];
 const AMENAZA = ["hostilidad", "fisica", "magica", "mental", "biologica", "radiologica", "anomala", "ambiental", "espacial", "temporal", "social", "parasitaria"];
 const rareza = (v) => {
@@ -266,7 +267,7 @@ export function overlay(base, baseLoot, rows) {
     const m = maps[r.type];
     if (!m) continue;
     const k = r.type === "piece" ? r.key : idFromKey(r.key);
-    if (data) m.set(k, data);
+    if (data) m.set(k, r.type === "item" ? conMecanica(data) : data);
     else m.delete(k);
   }
   return { lore, lootTypes: buildLoot([...loot.values()]) };

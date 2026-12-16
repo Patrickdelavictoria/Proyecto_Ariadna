@@ -2,7 +2,12 @@
 const world = (() => {
   let active = false, panel = "", scene, initialized = false, zoom = 1, owner = 0;
   let crossing = null, returnFocus, oldParent, previousMap, lastOffer = false, padTimer, noticeTimer, contentsKey;
-  let mode = "mirar", focusSeat, choices = [];
+  let mode = "mirar", focusSeat, choices = [], fade = 0;
+  // Última respuesta del DM que esta plaza ya leyó. Con un número, la marca.
+  function readTurn(seq) {
+    const key = "ariadna-leida-"+seat;
+    try { if (seq) localStorage.setItem(key,seq); return +localStorage.getItem(key); } catch { return 0; }
+  }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const names = { mesa:"Narración", sheet:"Ficha de personaje", bag:"Inventario", npcs:"Relaciones",
     nearby:"Interactuar", fight:"Pelea", gacha:"Gachas", cine:"Cinemática", doors:"Puertas del nivel", audit:"Registro general", places:"Niveles", menu:"Menú" };
@@ -231,7 +236,7 @@ const world = (() => {
   function nearby() {
     if (director || !worldMap) return [];
     const me = worldMap.tokens.find(t=>t.mine);
-    if (!me) return [];
+    if (!me || sheets[seat]?.dead) return [];
     if (arena.combat) return [];
     const near = worldMap.tokens.filter(t => ["object","npc"].includes(t.kind) && Math.max(Math.abs(t.x-me.x), Math.abs(t.y-me.y)) <= 1);
     for (let y=me.y-1; y<=me.y+1; y++) for (let x=me.x-1; x<=me.x+1; x++) {
@@ -355,11 +360,16 @@ const world = (() => {
     if (!director) {
       const last = turns.at(-1);
       const [action, msg] = combat ? ["fight","En combate · Ir a la pelea"] :
+        sh.dead ? ["sheet",sh.muerto ? "Muerte definitiva · Habla con tu DM" : "Estás a 0 PV · Haz tu tirada de supervivencia"] :
         last && !last.final ? ["mesa",last.roll?"Tu DM está revisando tu acción":"Acción enviada · Lanzar D20"] :
         worldMap.locked ? ["mesa","Tu DM ha detenido el movimiento"] :
         sh.offer?.length ? ["sheet","Elige una de tus cinco razas"] :
         choices.length ? ["nearby","E  ·  "+(choices[0].gacha?"Usar ":choices[0].kind==="npc"?"Hablar · ":"")+choices[0].name+(choices.length>1?"  +"+(choices.length-1):"")] :
-        last?.final ? ["mesa",last.final] : ["",""];
+        last?.final && last.seq !== readTurn() ? ["mesa",last.final] : ["",""];
+      // La respuesta del DM se quita al abrirla o tras medio minuto a la vista; sigue en el historial.
+      if (msg && msg === last?.final && !panel) fade ||= setTimeout(()=>{ fade = 0; readTurn(last.seq); update(); },30000);
+      else { clearTimeout(fade); fade = 0; }
+      if (panel === "mesa" && last?.final) readTurn(last.seq);
       html("wEvent",msg?`<button data-do="${action}">${glyph(action)}<span>${esc(msg)}</span></button>`:"");
       if (sh.offer?.length && !lastOffer && panel==="bag") { lastOffer = true; changePage("sheet"); }
       lastOffer = !!sh.offer?.length;

@@ -11,10 +11,13 @@ Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` va
 - **Hecho:** exploración por casillas, fichas, gachas, dados (el jugador solo tira lo que pide su acción o su DM), contenedores, relaciones y diálogos con NPC, pelea por turnos en el mapa, habilidades de razas (también las 13 que la DM dio por listas, con estados que duran días), creación de personaje (solo fichas nuevas), supervivencia, puertas entre niveles, invocaciones, luz, suelos y cinemáticas.
 - **Phaser** es opcional (Esc → Probar Phaser); Canvas sigue siendo el predeterminado. Cómo está montado: `docs/PHASER.md`.
 - **Mapa:** por ahora solo las Virutas andan solas por él; los Pudercerdos quedan para pruebas de combate. Pendiente: quest tutorial con el lore para jugadores nuevos.
-- **Sigue por:** la tabla «Razas que aún necesitan atención» (casi todo espera a la DM, igual que los supuestos de las razas nuevas) y luego los objetos con efecto sin aplicar (`docs/PENDIENTES.md`, sección 2 bis).
-- **Notas de Diana ya aplicadas:** la esquiva es solo a vida o muerte, todo puede fallar con un 1 y las invocaciones críticas salen el doble de fuertes. Falta aclarar su nota de los «ítems de alma» y los dados (`docs/PENDIENTES.md`, sección 1).
+- **Razas:** está hecho todo lo que no depende de Diana (lo último: personalidades de Hamusuta, armas mezcladas de Vampir y almacén de Rakun).
+- **Sigue por:** las respuestas de la junta, el tutorial y las pruebas en el servidor real.
+- **Diana decide en una junta:** todo lo que debe confirmar está en «Para la junta con Diana» (`docs/PENDIENTES.md`). No se lo preguntes a Patrick suelto; añade ahí lo nuevo.
+- **Notas de Diana ya aplicadas:** la esquiva es solo a vida o muerte, todo puede fallar con un 1 y las invocaciones críticas salen el doble de fuertes.
+- **Objetos con mecánica propia** completos: pistolagrapadoras, Espada de Micelunara, Escudo de Plástico, Botas Excalibur, Collar Heptaclípso, Tarot XVII y Caja de Galletas. Lo que falta para la 1.0: primera sección de `docs/PENDIENTES.md`.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real e imagen de Docker. El panel «Raza» de la ficha no se ha visto en un navegador.
-- **Pruebas:** 111 correctas con `npm test`.
+- **Pruebas:** 123 correctas con `npm test`.
 
 Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo último que cambió: `git log -5 --stat`.
 
@@ -33,6 +36,7 @@ Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo últim
 | --- | --- | --- |
 | Rutas, permisos, estado por persona | `src/app.js`, `src/live.js` | `public/app.js`, `public/live.js` |
 | Fichas, niveles, equipo, objetos | `src/rules.js` | `public/sheet.js` |
+| Mecánica propia de cada objeto | `src/objetos.js` | `public/battle.js`, `public/sheet.js` |
 | Creación y supervivencia | `src/creacion.js` | `public/creacion.js` |
 | Motor de combate (sin base de datos) | `src/motor.js` | — |
 | Pelea: guardado y operaciones | `src/combat.js` | `public/battle.js` (mapa), `public/fight.js` (crear, botín) |

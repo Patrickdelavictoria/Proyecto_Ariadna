@@ -140,14 +140,14 @@ export default {
     A("Almacén gastronómico", { pa: 1, mana: 5 }, { ...yo, manual: true, saca: { nombre: "Monstruo gastronómico", pct: 40, sin_cura: true } }, "Guardas o sacas monstruos gastronómicos y comida (80 espacios). Nada se estropea.", "La comida la lleva el DM; los monstruos guardados se sacan con su propia acción.")
   ],
   HAMUSUTA: [
-    P("Tentación Irresistible", {}, "Ante un botón o mecanismo tiras 1d10: solo con un 10 evitas pulsarlo.", "Lo aplica la mesa."),
-    P("Dualidad del Hámster", {}, "Alternas entre tu personalidad adorable y el Hámster del Mal; cada cambio dura 12 horas.", "Usa la ruleta de la personalidad que tengas activa."),
+    P("Tentación Irresistible", {}, "Ante un botón o mecanismo tiras 1d10: solo con un 10 evitas pulsarlo.", "La tirada la pide el DM desde tu ficha."),
+    P("Dualidad del Hámster", { dualidad: 12 }, "Alternas cuando quieras entre tu personalidad adorable y el Hámster del Mal; cada cambio dura 12 horas. Decide qué Ruleta del Destino usas."),
     A("Botón del Destino", { pa: 1, mana: 5 }, { ...yo, efectos: [sobreMi(est("Botón del Destino", 999, { acumula: true }))] }, "Materializas un botón, necesario para usar la Ruleta del Destino."),
     A("Ruleta del Destino: Fortuna y Caos", { pa: 1, mana: 5, en: 5 }, { lado: "cualquiera", alcance: 25, requiere: "Botón del Destino", elige: [
-      { name: "Ruleta del Destino (adorable)", tabla: { dado: "d(10)", filas: [
+      { name: "Ruleta del Destino (adorable)", cara: "adorable", tabla: { dado: "d(10)", filas: [
         { h: 1, n: "Explosión", hacer: [{ dano: "A.PV*0.05", tipo: "verdadero", a: "yo" }] }, { h: 2, n: "Mitad y mitad", hacer: [mal("Mitad y mitad", 999, { siguiente: -50 })] }, { h: 3, n: "Nada" }, { h: 4, n: "Protección inesperada", hacer: [est("Protección inesperada", 999, { impacto: 0.5 })] }, { h: 5, n: "Nada" },
         { h: 6, n: "Curación", hacer: [{ curar: "B.PV*0.2" }] }, { h: 7, n: "Nada" }, { h: 8, n: "Mala suerte", hacer: [mal("Mala suerte", 999, { impacto: 2 })] }, { h: 9, n: "Nada" }, { h: 10, n: "Milagro", hacer: [est("Milagro", 999, { siguiente: 100 })] }] } },
-      { name: "Ruleta del Destino (Hámster del Mal)", tabla: { dado: "d(10)", filas: [
+      { name: "Ruleta del Destino (Hámster del Mal)", cara: "mal", tabla: { dado: "d(10)", filas: [
         { h: 1, n: "Daño verdadero", hacer: [{ dano: "B.PV*0.05", tipo: "verdadero" }] }, { h: 2, n: "Tornado", hacer: [{ golpe: { tipo: "magico", base: "20", elem: "viento", estalla: 2, empuja: { n: 2 } } }] }, { h: 3, n: "Potencia en área", hacer: [{ ...est("Potencia en área", 999, { siguiente: 50 }), grupo: "junto", radio: 3 }] }, { h: 4, n: "Anulación", hacer: [est("Anulación", 999, { impacto: 0 })] },
         { h: 5, n: "Lluvia de bombas", hacer: [{ tabla: { dado: "d(10)", filas: [{ h: 3, n: "Bombas", hacer: [{ golpe: { tipo: "magico", base: "60", estalla: 4 } }] }, { h: 6, n: "Bombas aturdidoras", hacer: [{ golpe: { tipo: "magico", base: "60", estalla: 4, efectos: [golpea(paraliza("Aturdimiento"))] } }] }, { h: 10, n: "Confeti" }] } }] }, { h: 6, n: "Nada" },
         { h: 7, n: "Invisibilidad", hacer: [est("Invisible", 2, { invisible: true })] }, { h: 8, n: "Fiesta" }, { h: 9, n: "Curación", hacer: [{ curar: "B.PV*0.3" }] }, { h: 10, n: "777", hacer: [est("777", 999, { siguiente: 0, verdadero: 100 })] }] } }] }, "Gastas un botón y un d10 decide qué le pasa a quien señales, hasta 25 casillas, según tu personalidad activa.")
@@ -166,7 +166,7 @@ export default {
   ],
   RAKUN: [
     P("Ingeniería Reforzada", { construye: { pv: 3 } }, "Tus construcciones tienen el triple de vida y resistencia."),
-    P("Almacén Estructural", {}, "Guardas hasta 8 estructuras tuyas y 50 tipos de materiales y herramientas. Sacar una estructura viviente no cuesta nada.", "Las estructuras las registra el DM en tu ficha. Los materiales van en tu inventario."),
+    P("Almacén Estructural", { almacen: 50 }, "Guardas hasta 8 estructuras tuyas y 50 tipos de materiales y herramientas. Sacar una estructura viviente no cuesta nada.", "Las estructuras las registra el DM en tu ficha."),
     A("Prensa Hidráulica", { pa: 3, mana: 30 }, { tipo: "fisico", base: "20", centro: "30", elem: "tierra", alcance: 6, estalla: 1 }, "Dos placas de tierra se cierran sobre un área de 3 casillas de ancho: 20 de daño físico, y 10 más por aplastamiento a quien queda justo en medio (el objetivo que elijas).", "La carta no indica el alcance: se usan 6 casillas."),
     A("Ladrillo Dorado", { pa: 4, mana: 50 }, { ...yo, anima: true, crea: { nombre: "Estructura viviente", pct: 120, max: "8", sin_cura: true } }, "Das vida a una estructura que hayas construido: actúa sola con el 120 % de tus estadísticas (30 % por rango) y suma su propia vida. Cuesta además, de tus PV, un 5 % de la vida de la estructura. Sigue viva después de la pelea y otro día la sacas gratis; si la destruyen, la pierdes. Hasta 8; no puede curarse.")
   ],

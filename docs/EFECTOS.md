@@ -23,8 +23,10 @@ Pasivas (siempre activas): "pasivas": [ { "nombre": "", "descripcion": "", "mods
 
 Ejemplo (Pistolagrapadora Six + Seven):
 "efectos": [
-  { "cuando": "al_golpear", "si": { "objetivo_tiene": "Seven" }, "hacer": [ { "dano": "67", "tipo": "verdadero" }, { "quitar_estado": "Seven" } ] },
-  { "cuando": "al_golpear", "hacer": [ { "estado": { "nombre": "Six", "turnos": 99 } } ] } ]
+  { "cuando": "al_golpear", "hacer": [ { "estado": { "nombre": "Seven", "turnos": 999, "malo": true } } ] },
+  { "cuando": "al_golpear", "si": { "objetivo_tiene": "Six" }, "hacer": [ { "dano": "67", "tipo": "verdadero" }, { "quitar_estado": "Six" }, { "quitar_estado": "Seven" } ] } ]
+
+Lo que hacen los objetos con mecánica propia está en `src/objetos.js`, por id. Manda sobre el catálogo, también sobre lo que edite un DM.
 
 Esto es todo lo que entiende el motor (`src/motor.js`). Las razas (`src/razas/`) lo usan entero y sirven de ejemplo. Donde se pide una cantidad vale un número o una fórmula: `A` es quien actúa y `B` quien recibe (`A.INT`, `B.PV`…). Los porcentajes se escriben como número: `100` = +100 %.
 
@@ -51,6 +53,8 @@ Formas especiales
 - `"centro": "30"`: daño del objetivo elegido cuando `estalla` alcanza a más gente · `"reparte_golpes": true`: el jugador marca a varios enemigos y los golpes se reparten por turnos.
 - `"anima": true` con `"crea"`: una acción por cada estructura guardada en la ficha (Rakun) · `"cede": "pv" | "pma" | "pe"`: pasa ese recurso al portador (Buki).
 - Acciones según lo que guarda la ficha (`variantes` en `src/raciales.js`): `"tributo": true` una por cada Tributo Dorado, que se gasta (Hobbit) · `"saca": { … }` saca los monstruos guardados (`"guardable": true` en `crea` los guarda al cerrar) · `"fabrica": true` y `"lluvia": { … }` una por poción conocida (Shironezumi) · `"colas": 1` necesita colas (Kitsune) · `"falta"`: por qué no se puede.
+- `"pide": [{ "nombre": "Espada", "vida": 10, "max": 30, "arma": { … } }]`: el jugador elige cuánto de cada opción (cuesta `vida`, `mana` o `en` por unidad; `de` y `paso` son el valor inicial y el salto de los botones). `Q` es el total elegido, en `base` y en los efectos. Con `arma`, cada unidad es un golpe con esos datos; `"suelta": true` hace un ataque por unidad.
+- `"cara": "adorable" | "mal"`: solo con esa personalidad activa (Hamusuta).
 - `"nota"`: lo que el DM aplica a mano. Se enseña en la ficha.
 
 ## Más acciones de los efectos
@@ -72,6 +76,7 @@ Formas especiales
 - `"descanso": 3` (recupera el triple al dormir) · `"inmune_hasta": 4` (la inmunidad solo vale hasta ese rango).
 - `"inmune": ["veneno"]` · `"esq"`, `"esq_primera"` (multiplican la esquiva) · `"parry"` · `"repite"` · `"reserva"` · `"revive"` · `"zancada"` (casillas por PM) · `"firme"` (no lo empujan) · `"construye"` (mejora sus invocaciones) · `"aprende"` (Ex-Machina).
 - `"otorga": [ … ]`: acciones que se usan como activas.
+- `"dualidad": 12` (horas que dura cada personalidad) · `"almacen": 50` (tipos de material que guarda aparte).
 - `"sin_emboscada": true` (Neko) · `"colas": { "max": 9, "cada": 7 }` y `"polvo": 100` (lo que da la ficha con los días) · `"tirada": { "rastreo": 3 }` (botones de tirada del DM) · `"vampiro": true` (mordida fuera de combate).
 
 ## Campos de un estado
@@ -85,3 +90,13 @@ Formas especiales
 - `"mantiene": { "mana": 15, "sube": 5 }`: cobra maná cada turno · `"crece": 5` su daño aumenta · `"libera": 30` % de soltarse por turno.
 - `"dano_cac": 50`: % de daño extra en cuerpo a cuerpo · `"elem_cac": "electricidad"`: cambia el elemento de esos ataques.
 - `"del_golpe": 10`: pierde por turno ese % del daño que lo provocó (`"del_golpe_en"`, en energía).
+
+## Campos de los objetos (`src/objetos.js`)
+
+- Arma: `"alcance": 4` casillas · `"municion": 60` (id del objeto que gasta). Ese objeto lleva `"disparos": 67` (usos por unidad) y `"balas": true` (solo se gasta disparando).
+- Consumible: `"disparos": 3` usos por unidad · `"radio": 5` fuera de pelea alcanza también a los compañeros a esas casillas.
+- `"habilidades": [ … ]`: acciones que da en pelea. Con `"tope": 8` cada una lleva su propia cuenta por caja · `"contra": { "pct": 10, "casilla": 10, "rareza": 2 }`: respuesta a un ataque a distancia; devuelve ese % del daño más otro por casilla.
+- `"pasivas"`: `"desvio": { "prob": 5, "rareza": 2 }` desvía ataques a distancia de hasta esa rareza (1 = Común).
+- `"suerte": { "bono": 67, "usos": [6, 7] }`: suma al d100 del próximo contenedor; los usos se sortean.
+- En `"crea"`: `"fijo": { "PMA": 500 }` valores que no salen de las estadísticas · `"dura": 3` turnos antes de desvanecerse.
+- Acción `{ "cuenta": "Micelunara", "hasta": 5, "hacer": [ … ] }`: se cumple en ese golpe · estado `"sin_recuperar_en": true`: no recupera energía de ninguna forma.

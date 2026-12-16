@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems } from "./rules.js";
+import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems, CAIDO, itemOf, current } from "./rules.js";
 import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice, pendingDice, logPull, gachaLog } from "./gachas.js";
@@ -356,7 +356,7 @@ async function updateSheet(sql, seat, b, email) {
   const { rev, sheet: s } = await readSheet(sql, p);
   if (b.rev !== rev) return fail("La ficha cambió. Revisa los nuevos valores.", 409);
   const inFight = await activeFightOf(sql, p);
-  let message, pull;
+  let message, pull, area = 0;
   if (dm && b.op === "move") {
     const target = b.place === null ? null : await findPlace(sql, b.place);
     if (b.place !== null && !target) return fail("Ese nivel ya no existe.", 404);
@@ -367,6 +367,7 @@ async function updateSheet(sql, seat, b, email) {
     message = "Traslado · " + (before ? "Nivel " + before.code + " " + before.name : "Sin nivel") + " → " + (target ? "Nivel " + target.code + " " + target.name : "Sin nivel");
   } else if (!dm && (b.op === "gacha" || b.op === "reroll")) {
     if (inFight) return fail("No se puede durante una pelea.", 409);
+    if (s.dead && b.op === "gacha") return fail(CAIDO);
     try {
       await requireMachine(sql, { seat: p, place: s.place, gacha: b.gacha });
       ({ message, pull } = await rollGacha(sql, s, b, lore));
@@ -385,6 +386,8 @@ async function updateSheet(sql, seat, b, email) {
     Object.assign(s, next);
     message = "Personaje asignado · " + t.name + (t.jugador ? " (de " + t.jugador + ")" : "");
   } else {
+    const used = b.op === "use" && s.inv.find((i) => i.uid === b.uid);
+    area = used && itemOf(lore, used)?.radio;
     try {
       message = applyOp(s, b, { dm, lore, inFight: !!inFight });
       if (!s.dead) delete s.intentos;
@@ -394,6 +397,21 @@ async function updateSheet(sql, seat, b, email) {
   }
   if (!await writeSheet(sql, { p, rev, sheet: s, message, seat, email, dm })) return fail("Otro dispositivo actualizó la ficha.", 409);
   if (pull) await logPull(sql, p, pull);
+  if (area && s.place) await restoreAround(sql, { p, place: s.place, area, seat, email, from: s.name });
+}
+// Carta del Tarot fuera de pelea: restaura también a los compañeros en pie a esa distancia que no estén peleando.
+async function restoreAround(sql, { p, place, area, seat, email, from }) {
+  const m = await readMap(sql, place), me = m?.tokens.find((t) => t.kind === "player" && t.seat === p);
+  if (!me) return;
+  for (const t of m.tokens.filter((k) => k.kind === "player" && k.seat !== p && Math.max(Math.abs(k.x - me.x), Math.abs(k.y - me.y)) <= area)) {
+    if (await activeFightOf(sql, t.seat)) continue;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { rev, sheet } = await readSheet(sql, t.seat), d = current(sheet, lore);
+      if (sheet.dead) break;
+      sheet.cur = { pv: d.PV, pma: d.PMA, pe: d.PE };
+      if (await writeSheet(sql, { p: t.seat, rev, sheet, message: "La luz de La Estrella de " + (from || "un compañero") + " lo restaura por completo", seat, email, dm: seat > 18 })) break;
+    }
+  }
 }
 
 const samples = [
@@ -744,6 +762,7 @@ async function handle(req, env, ctx) {
     if (await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
     try {
       const { sheet } = await readSheet(sql, seat);
+      if (sheet.dead && b.op !== "end") return fail(CAIDO);
       const got = await talk(sql, { seat, b, map: b.op === "end" ? null : await visibleMap(sql, seat, sheet.place), name: sheet.name });
       if (got.changed) ctx.change = {};
       return json(got);
