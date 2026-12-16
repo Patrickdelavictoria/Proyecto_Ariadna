@@ -13,8 +13,16 @@ class Stage{
  this.canvas=document.createElement('canvas');this.el.append(this.canvas)
  this.ctx=this.canvas.getContext('2d');this.w=0;this.h=0;this.t=0
  new ResizeObserver(()=>this.resize()).observe(this.el)
- const frame=now=>{this.t=now;if(this.el.isConnected&&!document.hidden){this.resize();this.draw(now)}requestAnimationFrame(frame)}
- requestAnimationFrame(frame)
+ // El motor activo es el único dueño del ciclo de dibujo.
+ const frame=now=>{
+   this.frameId=requestAnimationFrame(frame)
+   if(this.el.isConnected&&!document.hidden){this.t=now;this.resize();this.draw(now)}
+ }
+ this.frameId=requestAnimationFrame(frame)
+ this.externalLoop=enabled=>{
+   if(enabled){cancelAnimationFrame(this.frameId);this.frameId=null}
+   else if(this.frameId===null)this.frameId=requestAnimationFrame(frame)
+ }
  }
  ratio(){return .5625}
  resize(){
@@ -299,17 +307,22 @@ class MapScene extends Stage{
   c.restore()
   const g=this.drag;if(g&&g.a){const x0=Math.min(g.a.x,g.b.x),y0=Math.min(g.a.y,g.b.y),w=Math.abs(g.a.x-g.b.x)+1,hh=Math.abs(g.a.y-g.b.y)+1;c.save();c.setLineDash([6,4]);c.lineWidth=2;c.strokeStyle=g.kind==='copiar'?'#62a8e6':'#f3cf64';c.fillStyle=g.kind==='copiar'?'rgba(98,168,230,.15)':'rgba(243,207,100,.15)';c.fillRect(x0*s,y0*s,w*s,hh*s);c.strokeRect(x0*s,y0*s,w*s,hh*s);c.restore();this.text(w+' × '+hh,(x0+w/2)*s,y0*s-10,{size:12,color:'#fff3cf'})}
  }
- draw(now){
+ draw(now,terrain=null){
   const c=this.ctx,d=this.data;c.clearRect(0,0,this.w,this.h)
   if(!d)return
   const s=this.cell,img=loadImg(this.bg),W=this.worldW(),H=this.worldH()
   this.follow(now)
-  c.fillStyle='#16140f';c.fillRect(0,0,this.w,this.h)
+  if(!terrain){c.fillStyle='#16140f';c.fillRect(0,0,this.w,this.h)}
   c.save();c.translate(-Math.round(this.cam.x),-Math.round(this.cam.y))
   const x0=Math.max(0,Math.floor(this.cam.x/s)),y0=Math.max(0,Math.floor(this.cam.y/s)),x1=Math.min(d.cols-1,Math.ceil((this.cam.x+this.w)/s)),y1=Math.min(d.rows-1,Math.ceil((this.cam.y+this.h)/s))
-  if(this.immersive){c.fillStyle='#090911';c.fillRect(this.cam.x,this.cam.y,this.w,this.h)}
-  if(img){c.save();c.beginPath();c.rect(0,0,W,H);c.clip();this.cover(img,0,0,W,H);c.restore()}
-  if(d.tiles||d.props){this.drawCached(c,s,x0,y0,x1,y1);this.drawLayers(c,s,x0,y0,x1,y1,now,{anim:true})}
+  // Contrato del terreno. La capa superior siempre conserva la niebla y las fichas.
+  if(terrain)terrain({s,img,W,H,x0,y0,x1,y1})
+  else {
+    if(this.immersive){c.fillStyle='#090911';c.fillRect(this.cam.x,this.cam.y,this.w,this.h)}
+    if(img){c.save();c.beginPath();c.rect(0,0,W,H);c.clip();this.cover(img,0,0,W,H);c.restore()}
+    if(d.tiles||d.props)this.drawCached(c,s,x0,y0,x1,y1)
+  }
+  if(d.tiles||d.props)this.drawLayers(c,s,x0,y0,x1,y1,now,{anim:true})
   if(this.immersive)world.light(this,c,s,now)
   // rótulos de zona
   for(const l of d.labels||[]){if(this.immersive&&s<16)continue;c.save();c.font='bold '+Math.round(Math.max(10,Math.min(15,s*.34)))+'px Arial,sans-serif';const tw=c.measureText(l.text).width+12,cx=(l.x+.5)*s,cy=(l.y+.5)*s;c.fillStyle='rgba(15,28,59,.78)';c.fillRect(cx-tw/2,cy-s*.28,tw,s*.56);c.strokeStyle='#d4af37';c.lineWidth=1;c.strokeRect(cx-tw/2+.5,cy-s*.28+.5,tw-1,s*.56-1);c.restore();this.text(l.text,cx,cy+1,{size:Math.round(Math.max(10,Math.min(15,s*.34))),color:'#f3dd86',weight:'bold',stroke:false})}

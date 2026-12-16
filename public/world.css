@@ -8,6 +8,10 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 #wStage,#wHud,#wShade{position:absolute;inset:0}
 #wStage .mapStage{margin:0;border:none;box-shadow:none;width:100%;height:100%;border-radius:0;overflow:hidden;background:#0c0b14}
 #wStage canvas{z-index:auto}
+/* Phaser dibuja el terreno detrás de la superficie que recibe los gestos. */
+#wStage .phaserTerrain{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#wStage .phaserTerrain + canvas{position:relative!important;z-index:1;background:transparent}
+#wStage .phaserTerrain canvas{width:100%!important;height:100%!important}
 #wHud{pointer-events:none;z-index:2;background:linear-gradient(180deg,#080712a6,transparent 20%,transparent 82%,#080712ae)}
 #wHud>*{pointer-events:auto;position:absolute}
 #wHud svg,#wTitle svg{width:21px;height:21px;stroke-linecap:round;flex-shrink:0}

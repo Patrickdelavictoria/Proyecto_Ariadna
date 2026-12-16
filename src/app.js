@@ -590,6 +590,23 @@ function media(p) {
   }
 }
 
+// Una sola dependencia local, bajo la misma sesión que el cliente. Carga diferida
+// para que el arranque de la mesa clásica no dependa del piloto gráfico.
+let phaserSource;
+function phaserModule() {
+  try {
+    if (!phaserSource) {
+      const dir = path.dirname(fileURLToPath(import.meta.resolve("phaser/package.json")));
+      const license = fs.readFileSync(path.join(dir, "LICENSE.md"), "utf8");
+      const source = fs.readFileSync(path.join(dir, "dist", "phaser.esm.min.js"), "utf8");
+      phaserSource = "/*!\n" + license + "\n*/\n" + source;
+    }
+    return new Response(phaserSource, { headers: { ...headers, "Content-Type": mimeTypes[".js"] } });
+  } catch {
+    return fail("Motor opcional no disponible.", 503);
+  }
+}
+
 async function handle(req, env, ctx) {
   const { DB } = env;
   const url = new URL(req.url), path = url.pathname === "/" ? "/index.html" : url.pathname;
@@ -597,6 +614,7 @@ async function handle(req, env, ctx) {
   if (path === "/favicon.ico") return media("/media/favicon.png");
   const email = await authenticate(req, env);
   if (email instanceof Response) return email;
+  if (path === "/vendor/phaser.js" && req.method === "GET") return phaserModule();
   if (Object.hasOwn(assets, path)) return new Response(assets[path].body, { headers: { ...headers, "Content-Type": assets[path].type } });
   if (/^\/nivel\/\d{1,9}$/.test(path)) return placeImage(DB, email, Number(path.slice(7)));
   if (path === "/api/imagen") return uploadImage(req, DB, email, url.origin);

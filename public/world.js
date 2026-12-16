@@ -109,6 +109,7 @@ const world = (() => {
   }
   function leave() {
     if (!active) return;
+    stopPilot();
     stopPad();
     active = false; panel = ""; focusSeat = null;
     scene.el.remove(); scene.data = null; scene.pos = {};
@@ -162,10 +163,43 @@ const world = (() => {
   function blocked() {
     return !!(panel || document.querySelector("dialog[open], #diceFx:not([hidden]), #sndPanel:not([hidden])") || (active && director && mode !== "mover"));
   }
+  // Esta opción vive únicamente en la vista actual del jugador. Cerrar el
+  // mundo o cambiar de plaza invalida incluso una importación aún pendiente.
+  let pilot = null;
+  function stopPilot() {
+    const current = pilot;
+    if (!current) return;
+    pilot = null;
+    clearTimeout(current.timeout);
+    current.dispose?.();
+    connection(live.online);
+  }
+  async function startPilot() {
+    if (director || !active || !scene?.data || pilot) return;
+    const current = pilot = { label:"Cargando Phaser…" };
+    connection(live.online);
+    const failed = error => {
+      if (current !== pilot) return;
+      stopPilot();
+      $("notice").textContent = "Phaser no está disponible. Sigues jugando con el motor original.";
+      console.warn("Ariadna · Phaser",error);
+    };
+    current.timeout = setTimeout(() => failed(new Error("Tiempo de inicio agotado")),15000);
+    try {
+      const [module, Phaser] = await Promise.all([import("/phaser-terrain.js"),import("/vendor/phaser.js")]);
+      if (current !== pilot) return;
+      current.dispose = module.mountTerrain(Phaser, scene, renderer => {
+        if (current !== pilot) return;
+        clearTimeout(current.timeout);
+        current.label = "Phaser · " + renderer;
+        connection(live.online);
+      }, failed);
+    } catch (error) { failed(error); }
+  }
   function connection(online) {
     if ($("wLink")) {
       $("wLink").classList.toggle("online",online);
-      $("wLink").textContent = online ? "En vivo" : "Sincronización periódica";
+      $("wLink").textContent = (online ? "En vivo" : "Sincronización periódica") + (pilot ? " · "+pilot.label : "");
     }
   }
   function vitals(sh, n) {
@@ -215,6 +249,7 @@ const world = (() => {
         [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["nearby","Interactuar"],...(fights.length?[["fight","Peleas"]]:[])];
       list.push(["npcs","NPCs"]);
       if (director || gachas.length) list.push(["gacha","Gachas"]);
+      if (!director) list.push(["motor",pilot ? "Volver al motor original" : "Probar Phaser"]);
       list.push(["audio","Sonido"],["fullscreen","Pantalla completa"],["classic","Volver a la mesa clásica"]);
       if ($("demoRole")) list.push(["role","Cambiar papel de prueba"]);
       list.push(["logout","Salir de la sesión"]);
@@ -316,6 +351,7 @@ const world = (() => {
   function command(k) {
     switch (k) {
       case "close": return close();
+      case "motor": close(); return pilot ? stopPilot() : startPilot();
       case "classic": return classic();
       case "map": return classic("map");
       case "logout": return document.querySelector("header form").requestSubmit();

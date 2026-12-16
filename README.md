@@ -8,6 +8,9 @@ El acceso es con Discord, sin contraseñas.
 Este repositorio es la versión para **servidor propio** (Node.js + SQLite) del proyecto que
 originalmente corría en Cloudflare Workers + D1. Se conserva la mesa clásica junto a la vista de exploración.
 
+En `desarrollo`, el jugador puede elegir **Menú → Probar Phaser** para dibujar el terreno.
+El motor original sigue activo al entrar. La [guía de migración a Phaser](MIGRACION_PHASER.md) explica cómo probarlo, volver al motor original y continuar por etapas.
+
 ## Requisitos
 
 - Node.js 20.12 o superior (se recomienda 22).
