@@ -137,9 +137,6 @@ Aquí sigue el trabajo de razas. «Código»: la carta ya dice qué hacer y se p
 - [ ] Carta del Tarot XVII: cura del todo solo a quien la usa; la carta cura a todos los aliados a 5 casillas y tiene 3 usos.
 - [ ] Caja de Galletas: la verde no cura el 40 %; la azul y la roja invocan criaturas que no están en el bestiario.
 
-**Sin nada todavía**
-- [ ] 10 de las 11 criaturas solo pegan el golpe básico.
-
 ## 3. Contenido y catálogo
 
 - [x] Editar desde la página el catálogo: criaturas, objetos, recetas, contenedores, fórmulas y reglas (Catálogo; se guardan en la base de datos encima de `lore/`).
@@ -182,5 +179,7 @@ Aquí sigue el trabajo de razas. «Código»: la carta ya dice qué hacer y se p
 
 - [ ] Ver partículas, luz y cinemáticas en teléfonos reales y con 21 personas a la vez.
 - [ ] Ver la presentación de jefe en una pelea real: se probó con datos simulados. Cuenta como jefe el enemigo con animación dibujada, igual que la música.
-- [ ] Decidir si Phaser pasa a ser el motor predeterminado. Hoy hay que activarlo en el menú cada vez que se entra.
+- [ ] Decidir si Phaser pasa a ser el motor predeterminado. Hoy hay que activarlo en el menú cada vez que se entra. Antes, comparar tiempos de cuadro, memoria y latencia en escritorio y móvil (`docs/PHASER.md`).
+- [ ] **Etapa 3 de Phaser** (luz y niebla dentro de Phaser): no empezada; espera a que Patrick revise la paridad de las etapas 1 y 2.
+- [ ] Phaser: gestos en teléfonos reales y memoria sin medir; una pelea entera con Phaser activo sin jugar; por encima de 2560 × 1440 píxeles reales se ve algo menos nítido que Canvas.
 - [ ] Confirmar con la DM los textos: «¡Combate!», «Se acerca», «¡Victoria!» y «Derrota».
