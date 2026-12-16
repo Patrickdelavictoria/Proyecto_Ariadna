@@ -212,9 +212,48 @@ class MapScene extends Stage{
   }
   this._bigSrc=props;this._bigCols=d.cols;return this._big=out
  }
+ // ---------- caché del dibujo ----------
+ // El suelo, las paredes, los objetos y sus luces se dibujan una vez en trozos de 16 × 16 casillas y se reutilizan
+ // hasta que cambia el plano o el zoom. Cada casilla del trozo mide como mucho 48 píxeles (la resolución del arte).
+ chunk(cx,cy,s){
+  const d=this.data,CH=16,dpr=this.dpr||1,cs=Math.max(4,Math.min(48,Math.round(s*dpr)))
+  const key=cs+'|'+d.cols+'|'+(d.tiles?.length||0)
+  if(this._chunkSrc!==d.tiles||this._chunkProps!==d.props||this._chunkKey!==key){this._chunks=new Map();this._chunkSrc=d.tiles;this._chunkProps=d.props;this._chunkKey=key}
+  const id=cx+','+cy;let ch=this._chunks.get(id)
+  if(ch){this._chunks.delete(id);this._chunks.set(id,ch);return ch} // lo más reciente queda al final
+  const w=Math.min(CH,d.cols-cx*CH),h=Math.min(CH,d.rows-cy*CH)
+  ch=document.createElement('canvas');ch.width=w*cs;ch.height=h*cs
+  const g=ch.getContext('2d');g.translate(-cx*CH*cs,-cy*CH*cs)
+  this.drawLayers(g,cs,cx*CH,cy*CH,cx*CH+w-1,cy*CH+h-1,0,{static:true})
+  ch.cells=[w,h];this._chunks.set(id,ch)
+  while(this._chunks.size>24)this._chunks.delete(this._chunks.keys().next().value)
+  return ch
+ }
+ drawCached(c,s,x0,y0,x1,y1){
+  const CH=16;c.save();c.imageSmoothingEnabled=false
+  for(let cy=Math.floor(y0/CH);cy<=Math.floor(y1/CH);cy++)for(let cx=Math.floor(x0/CH);cx<=Math.floor(x1/CH);cx++){const ch=this.chunk(cx,cy,s);c.drawImage(ch,cx*CH*s,cy*CH*s,ch.cells[0]*s,ch.cells[1]*s)}
+  c.restore()
+ }
+ // Niebla: un píxel por casilla, estirado con suavizado; así el borde sale difuminado sin coste por cuadro.
+ fogImg(){
+  const d=this.data,key=d.fog+(this.dm?'d':'p')+d.cols
+  if(this._fogKey===key)return this._fog
+  const c=this._fog||document.createElement('canvas');c.width=d.cols;c.height=d.rows
+  const g=c.getContext('2d'),img=g.createImageData(d.cols,d.rows)
+  for(let i=0;i<d.cols*d.rows;i++){if(d.fog[i]==='1')continue;img.data[i*4]=7;img.data[i*4+1]=6;img.data[i*4+2]=11;img.data[i*4+3]=this.dm?140:255}
+  g.putImageData(img,0,0);this._fogKey=key;return this._fog=c
+ }
  // ---------- dibujo ----------
- drawLayers(c,s,x0,y0,x1,y1,now){
+ // static: para el caché por trozos (sin animaciones ni parpadeo; las luces de las casillas vecinas se incluyen).
+ // anim: solo lo animado (espíritus y drones), encima del caché.
+ drawLayers(c,s,x0,y0,x1,y1,now,{static:still=false,anim=false}={}){
   const d=this.data;if(!d.tiles&&!d.props)return
+  if(anim){
+   c.imageSmoothingEnabled=false
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const k=this.chr('props',x,y);if(k!=='e'&&k!=='d')continue
+    const h=cellHash(x,y),sp=k==='d'?1400:2600,ox=Math.sin(now/sp+h)*s*(k==='d'?.6:.35),oy=Math.cos(now/(sp*.7)+h)*s*.15-(k==='d'?s*.25:0);c.save();c.globalAlpha=k==='e'?.7+.3*Math.sin(now/400+x):1;c.drawImage(propImg(k),Math.floor(x*s+ox),Math.floor(y*s+oy),Math.ceil(s),Math.ceil(s));c.restore()}
+   return
+  }
   c.imageSmoothingEnabled=false
   const wall=(x,y)=>this.inside(x,y)&&this.walkT?.[this.chr('tiles',x,y)]?.wall
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
@@ -230,21 +269,22 @@ class MapScene extends Stage{
    if(wall(x,y-1)){const g=c.createLinearGradient(0,y*s,0,(y+.4)*s);g.addColorStop(0,'rgba(0,0,0,.38)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,y*s,s,s*.4)}
    if(wall(x-1,y)){const g=c.createLinearGradient(x*s,0,(x+.18)*s,0);g.addColorStop(0,'rgba(0,0,0,.22)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,y*s,s*.18,s)}
   }
-  // Piezas grandes: un bloque completo (árbol 2 × 2, pabellón 3 × 3, auto o furgoneta 2 × 1) se dibuja como una sola imagen.
+  // Piezas grandes: un bloque completo (pabellón 3 × 3, auto o furgoneta 2 × 1) se dibuja como una sola imagen.
   const blocks=this.bigBlocks()
   for(let y=Math.max(0,y0-2);y<=y1;y++)for(let x=Math.max(0,x0-2);x<=x1;x++){const k=this.chr('props',x,y);if(k==='.'||k==='?')continue
    const b=blocks.get(y*d.cols+x)
    if(b){if(b.anchor)c.drawImage(BIG_PROPS[k].img(),Math.floor(x*s),Math.floor(y*s),Math.ceil(BIG_PROPS[k].w*s),Math.ceil(BIG_PROPS[k].h*s));continue}
    if(x<x0||y<y0)continue
    // Espíritus que flotan y drones que patrullan alrededor de su casilla; carpas de varios colores.
-   if(k==='e'||k==='d'){const h=cellHash(x,y),sp=k==='d'?1400:2600,ox=Math.sin(now/sp+h)*s*(k==='d'?.6:.35),oy=Math.cos(now/(sp*.7)+h)*s*.15-(k==='d'?s*.25:0);c.save();c.globalAlpha=k==='e'?.7+.3*Math.sin(now/400+x):1;c.drawImage(propImg(k),Math.floor(x*s+ox),Math.floor(y*s+oy),Math.ceil(s),Math.ceil(s));c.restore();continue}
+   if(k==='e'||k==='d'){if(!still)this.drawLayers(c,s,x,y,x,y,now,{anim:true});continue}
    if(k==='7'){c.drawImage(tentImg(cellHash(x,y)%4),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s));continue}
    c.drawImage(propImg(k),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s))}
   // Luces: lámparas, letreros y salidas iluminan alrededor (las fluorescentes parpadean de vez en cuando).
   c.save();c.globalCompositeOperation='lighter'
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+  const m=still?3:0
+  for(let y=Math.max(0,y0-m);y<=Math.min(d.rows-1,y1+m);y++)for(let x=Math.max(0,x0-m);x<=Math.min(d.cols-1,x1+m);x++){
    const pk=this.chr('props',x,y),tk=this.chr('tiles',x,y),col=this.walkP?.[pk]?.light||this.walkT?.[tk]?.light;if(!col)continue
-   const flick=pk==='L'&&Math.sin(now/90+cellHash(x,y))>.985?.25:1,g=c.createRadialGradient((x+.5)*s,(y+.5)*s,0,(x+.5)*s,(y+.5)*s,s*2.6)
+   const flick=!still&&pk==='L'&&Math.sin(now/90+cellHash(x,y))>.985?.25:1,g=c.createRadialGradient((x+.5)*s,(y+.5)*s,0,(x+.5)*s,(y+.5)*s,s*2.6)
    g.addColorStop(0,col+'33');g.addColorStop(1,col+'00');c.globalAlpha=flick;c.fillStyle=g;c.fillRect((x-3)*s,(y-3)*s,s*6,s*6)
   }
   c.restore()
@@ -267,7 +307,7 @@ class MapScene extends Stage{
   c.save();c.translate(-Math.round(this.cam.x),-Math.round(this.cam.y))
   const x0=Math.max(0,Math.floor(this.cam.x/s)),y0=Math.max(0,Math.floor(this.cam.y/s)),x1=Math.min(d.cols-1,Math.ceil((this.cam.x+this.w)/s)),y1=Math.min(d.rows-1,Math.ceil((this.cam.y+this.h)/s))
   if(img)this.cover(img,0,0,W,H)
-  this.drawLayers(c,s,x0,y0,x1,y1,now)
+  if(d.tiles||d.props){this.drawCached(c,s,x0,y0,x1,y1);this.drawLayers(c,s,x0,y0,x1,y1,now,{anim:true})}
   // rótulos de zona
   for(const l of d.labels||[]){c.save();c.font='bold '+Math.round(Math.max(10,Math.min(15,s*.34)))+'px Arial,sans-serif';const tw=c.measureText(l.text).width+12,cx=(l.x+.5)*s,cy=(l.y+.5)*s;c.fillStyle='rgba(15,28,59,.78)';c.fillRect(cx-tw/2,cy-s*.28,tw,s*.56);c.strokeStyle='#d4af37';c.lineWidth=1;c.strokeRect(cx-tw/2+.5,cy-s*.28+.5,tw-1,s*.56-1);c.restore();this.text(l.text,cx,cy+1,{size:Math.round(Math.max(10,Math.min(15,s*.34))),color:'#f3dd86',weight:'bold',stroke:false})}
   // cuadrícula
@@ -279,16 +319,13 @@ class MapScene extends Stage{
   const sel=d.tokens.find(t=>t.id===this.sel)
   if(sel&&!this.dm&&sel.mine){c.fillStyle='rgba(243,207,100,.16)';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(this.reachable(x,y))c.fillRect(x*s+1,y*s+1,s-2,s-2)}
   // niebla
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-   const hidden=!this.open(x,y),painting=this.paint?.has(y*d.cols+x)
-   if(painting){c.fillStyle=this.mode==='revelar'?'rgba(120,220,160,.35)':'rgba(10,8,14,.8)';c.fillRect(x*s,y*s,s,s);continue}
-   if(hidden){c.fillStyle=this.dm?'rgba(5,4,10,.55)':'#07060b';c.fillRect(x*s,y*s,s+.6,s+.6)}
-  }
-  if(!this.dm){ // borde suave de la niebla
-   c.save();c.shadowColor='#07060b';c.shadowBlur=s*.6;c.fillStyle='#07060b'
-   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!this.open(x,y)&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const nx=x+a,ny=y+b;return this.inside(nx,ny)&&this.open(nx,ny)}))c.fillRect(x*s+s*.2,y*s+s*.2,s*.6,s*.6)
-   c.restore()
-  }
+  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
+  if(!this.dm){c.fillStyle='#07060b';c.fillRect(-s,-s,W+2*s,s);c.fillRect(-s,H,W+2*s,s);c.fillRect(-s,0,s,H);c.fillRect(W,0,s,H)}
+  c.drawImage(this.fogImg(),0,0,W,H)
+  // Las casillas ocultas quedan del todo tapadas para el jugador (el suavizado solo afecta al borde).
+  if(!this.dm){c.fillStyle='#07060b';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!this.open(x,y)&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>this.inside(x+a,y+b)&&this.open(x+a,y+b)))c.fillRect(x*s,y*s,s+.6,s+.6)}
+  c.restore()
+  if(this.paint)for(const i of this.paint){const x=i%d.cols,y=Math.floor(i/d.cols);c.fillStyle=this.mode==='revelar'?'rgba(120,220,160,.35)':'rgba(10,8,14,.8)';c.fillRect(x*s,y*s,s,s)}
   if(this.hover&&this.dm&&!['pincel','modulo'].includes(this.mode)){c.strokeStyle='rgba(243,207,100,.7)';c.lineWidth=2;c.strokeRect(this.hover.x*s+1,this.hover.y*s+1,s-2,s-2)}
   else if(this.hover&&sel&&!this.dm&&this.reachable(this.hover.x,this.hover.y)){c.strokeStyle='#f3cf64';c.lineWidth=2;c.strokeRect(this.hover.x*s+1,this.hover.y*s+1,s-2,s-2)}
   // fichas: cada personaje ocupa exactamente una casilla

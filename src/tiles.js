@@ -22,11 +22,6 @@ export const TILES = {
   g: { name: "Cristal", walk: false, sight: true, wall: true },
   d: { name: "Puerta", walk: true, sight: true },
   e: { name: "Salida", walk: true, sight: true, light: "#7cf08a" },
-  // Alianza de Criaturas: verde esmeralda, azul profundo, dorado y plateado.
-  j: { name: "Mármol de la Alianza", walk: true, sight: true },
-  f: { name: "Alfombra esmeralda", walk: true, sight: true },
-  u: { name: "Pared de la Alianza", walk: false, sight: false, wall: true },
-  y: { name: "Portón dorado", walk: true, sight: true },
   s: { name: "Tablones de madera (calles del campamento)", walk: true, sight: true },
   i: { name: "Concreto mojado (estacionamiento)", walk: true, sight: true }
 };
@@ -46,10 +41,7 @@ export const PROPS = {
   U: { name: "Tubería", walk: false, sight: true },
   K: { name: "Escalera", walk: true, sight: true },
   F: { name: "Faro", walk: false, sight: false, light: "#ffe7a0" },
-  O: { name: "Umbral (entrada desde otro nivel)", walk: true, sight: true, light: "#b79cff" },
-  R: { name: "Árbol de las Esencias Raciales", walk: false, sight: true, light: "#ffd36b" },
   G: { name: "Bandera de la Alianza", walk: false, sight: true },
-  I: { name: "Escudo de la Alianza (mosaico)", walk: true, sight: true },
   H: { name: "Estantería de archivos", walk: false, sight: false },
   N: { name: "Mostrador", walk: false, sight: true },
   Q: { name: "Banco", walk: true, sight: true },

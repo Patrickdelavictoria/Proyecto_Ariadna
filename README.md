@@ -154,6 +154,7 @@ Se dibujan en el navegador con canvas, sin librerías externas (`public/stage.js
     - Personajes: Brando, Jojaro y Edwin en la entrada; Raegar en el registro; Lycoris, Noire y Kairo en el alojamiento.
     - Sureste: un estacionamiento abandonado. Hay agujeros de desplazamiento: quien cae aparece en otra parte del nivel.
 - **Movimiento con teclado y zoom**: los chibis y sprites miden exactamente una casilla. Con W A S D o las flechas tu personaje avanza de casilla en casilla (el DM mueve así la ficha que elija). Los botones Ajustar · 32 · 48 · 64 cambian el tamaño de la casilla; con zoom la cámara sigue a tu personaje y el DM se desplaza con la rueda del ratón.
+- **Rendimiento del mapa**: el suelo, las paredes, los objetos y sus luces se dibujan una vez en trozos de 16 × 16 casillas y se reutilizan hasta que cambia el plano o el zoom; la niebla es una imagen de un píxel por casilla estirada con suavizado. En el Lobby completo, un cuadro pasó de unos 57 ms a menos de 1 ms.
 - **Combate visual** (pestaña Pelea): escena con el fondo del nivel, retratos, embestidas, proyectiles mágicos, números de daño flotantes, esquivas, curas y caídas. Tocar a un luchador en la escena lo elige como objetivo.
 
 ## NPCs y contenedores de loot
