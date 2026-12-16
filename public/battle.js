@@ -173,7 +173,7 @@ const arena = (() => {
   }
   function decision() {
     const p = fight.pending, t = fighter(p.tgt), a = fighter(p.atk);
-    return `<p>${p.crit?"<b>¡Crítico!</b> ":""}<b>${esc(a?.name||"?")}</b> ataca a <b>${esc(t?.name||"?")}</b> con ${esc(p.ab)}. ${p.mine ? `Recibirlo con defensa quita <b>${p.final}</b>; si fallas al esquivar, <b>${p.lleno??p.bruto}</b>.` : "Esperando a que decida."}</p>
+    return `<p>${p.crit?"<b>¡Crítico!</b> ":""}<b>${esc(a?.name||"?")}</b> ataca a <b>${esc(t?.name||"?")}</b> con ${esc(p.ab)}. ${p.mine&&p.mortal?`<b>Es a vida o muerte${p.unica?": puedes intentar tu única esquiva de la pelea":""}.</b> `:""}${p.mine ? `Recibirlo con defensa quita <b>${p.final}</b>; si fallas al esquivar, <b>${p.lleno??p.bruto}</b>.` : "Esperando a que decida."}</p>
       ${p.mine?`<div class="afRow"><button data-act="take">Recibir · −${p.final}</button><button class="go" data-act="dodge">Esquivar</button>${p.quedan>1?`<button data-act="takeAll">Recibir los ${p.quedan}</button><button data-act="dodgeAll">Esquivar los ${p.quedan}</button>`:""}</div>`:""}`;
   }
   function body() {

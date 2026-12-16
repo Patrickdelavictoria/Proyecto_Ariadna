@@ -531,3 +531,32 @@ test("Hada, Kōmori, Inu y Usagi: polvo diario, mordida fuera de combate y tirad
   assert.match(applyOp(ficha("Usagi"), { op: "tirada", tipo: "deteccion" }, { dm: true, lore }), /^Tirada de detección: \d+ ×2 = \d+ · hasta 13 casillas$/);
   assert.match(applyOp(ficha("Kuma"), { op: "tirada", tipo: "rastreo" }, { dm: true, lore }), /^Tirada de rastreo: \d+$/);
 });
+
+// ---------- Notas de Diana (la DM) ----------
+test("esquiva: solo a vida o muerte y una vez por pelea; Usagi, Hebi y Neko's conservan la suya", () => {
+  const golpe = (g, base) => { const [t] = g.foes; t.e.abilities = [{ id: "x", name: "X", tipo: "verdadero", base: String(base), lado: "enemigo", objetivo: "uno" }]; g.full(t); g.eng.use(t, 0, g.x.fid); return g.S.pending[0]; };
+  const g = mesa(["Kuma"], [[5, 4]], { esquiva: "1000000" }), pv = g.x.e.cur.pv;
+  assert.equal(g.eng.canDodge(golpe(g, 5)), false);
+  g.eng.settle(() => assert.fail("un golpe leve no se pregunta")); assert.equal(g.x.e.cur.pv, pv - 5);
+  golpe(g, 5); g.eng.react(true); assert.equal(g.x.e.cur.pv, pv - 10, "pedirlo no sirve");
+  g.x.e.st = [{ nombre: "Escudo", turnos: 9, escudo: 50 }];
+  assert.equal(g.eng.canDodge(golpe(g, pv)), false, "el escudo lo salva"); g.S.pending = []; g.x.e.st = [];
+  const p = golpe(g, pv); assert.equal(g.eng.canDodge(p), true); assert.equal(g.eng.preview(p).mortal, true); assert.equal(g.eng.preview(p).unica, true); assert.equal(g.eng.aiDodge(p), true);
+  g.eng.react(true); assert.equal(g.x.e.cur.pv, pv - 10);
+  assert.equal(g.eng.canDodge(golpe(g, pv)), false, "ya gastó la suya");
+  for (const r of ["Usagi", "Hebi"]) { const u = mesa([r], [[5, 4]], { esquiva: "1000000" }); for (let i = 0; i < 2; i++) { assert.equal(u.eng.canDodge(golpe(u, 5)), true, r); u.eng.react(true); } }
+  const n = mesa(["Neko’s"], [[5, 4]], { esquiva: "1000000" }); assert.equal(n.eng.canDodge(golpe(n, 5)), true); n.eng.react(true); assert.equal(n.eng.canDodge(golpe(n, 5)), false);
+});
+
+test("invocar: con un 20 salen el doble de fuertes; con un 1, nada. Beber también puede fallar", () => {
+  const planta = (tirada, re = /^Planta Lanza/) => { const g = mesa(["Ninfa"], [[8, 4]], { tirada }); g.go(re, g.x); return [g, g.S.fighters.find((y) => y.summon)]; };
+  const [a, normal] = planta("10"), [b, doble] = planta("20");
+  for (const k of ["PV", "DEFF", "DEFM"]) assert.equal(b.eng.D(doble.e)[k], 2 * a.eng.D(normal.e)[k], k);
+  assert.equal(doble.e.cur.pv, 2 * normal.e.cur.pv); assert.match(b.text(), /CRÍTICO! El doble de fuerte/);
+  const dano = (g, y) => { g.full(y); g.eng.use(y, 0, g.foes[0].fid); const n = g.S.pending[0].lleno / g.S.pending[0].bruto; g.S.pending = []; return n; };
+  assert.equal(dano(b, doble) / 2, 2 * dano(a, normal), "su ataque también es crítico aquí: 2 × 2");
+  assert.equal(planta("1")[1], undefined);
+
+  const bebe = (tirada) => { const g = mesa(["Ninfa"], [[8, 4]], { tirada }); g.x.e.abilities.push({ id: "c", name: "Usar Curita", tipo: "consumo", pa: 1, mana: 0, en: 0, lado: "yo", restore: { pv: 5, pma: 0, pe: 0 }, item: "u", cant: 3 }); g.x.e.cur.pv = 1; g.go(/^Usar Curita/); return [g.x.e.cur.pv, g.x.e.used.u]; };
+  assert.deepEqual(["1", "10", "20"].map(bebe), [[1, 1], [6, 1], [11, 1]]);
+});

@@ -4,7 +4,13 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 ## 1. Decisiones de reglas (necesitan al grupo o a la DM)
 
-- [ ] **Regla de esquiva.** Se aplica la de la DM: 1d100 + Esquiva ÷ 10 tiene que superar el daño bruto (el doble si el atacante tiene más Agilidad). Como compara con el daño, los golpes pequeños casi siempre se esquivan: dos jugadores de nivel 0–1 contra dos Pudercerdos, a golpes básicos, pasaron de 30 rondas. Cualquier DM puede cambiarla en Catálogo → Reglas («esquiva» y «esquivaMeta»). Los multiplicadores (crítico, pasivas) suben el daño pero no hacen más difícil esquivar: por confirmar.
+Diana es la DM y quien decide las reglas.
+
+- [x] **Esquiva (nota de Diana):** solo en casos muy específicos, como una situación de vida o muerte. El golpe tiene que dejar a 0 PV a quien lo recibe. En simulación, Vincere y Dranx contra dos Pudercerdos bajaron de unas 31 rondas a unas 2.
+- [ ] **Esquiva, supuestos por confirmar con Diana:** una sola esquiva de vida o muerte por pelea para cada luchador, enemigos incluidos; Usagi y Hebi siguen pudiendo esquivar siempre y Neko's ante el primer ataque de cada enemigo. ¿Hay otros casos además de vida o muerte? Las fórmulas («esquiva» y «esquivaMeta») siguen en Catálogo → Reglas.
+- [x] **Todo puede fallar (nota de Diana):** un 1 natural falla cualquier acción, también invocar, usar un consumible o lo que resuelve el DM. Se gastan los PA, el coste y el objeto.
+- [x] **Invocación crítica (nota de Diana):** con un 20 natural sale el doble de fuerte: PV, defensas y daño, durante esa pelea. Los efectos de apoyo de una invocación (curar, dar escudo) no se doblan: por confirmar.
+- [ ] **Nota de Diana sin aclarar:** «Además recuerda también los ítems de alma los dados». Puede ser que el Dado de la Segunda Jugada sirva para repetir una tirada fallida fuera de las ruletas, que los dados sean objetos vinculados al alma (no se pierden al morir ni se transfieren), o las dos cosas. No se ha programado nada.
 - [x] **Carteles que no cuadraban:** la Ruleta Especial, la Bolsa / Mochila Olvidada, la Mochila Dorada, la Caja de Cartón y la Caja de Cobre se ajustaron a los porcentajes de su resumen, cambiando solo los números sobrantes (cada tabla dice cuáles en `lore/loot.json`; el 1 y el 100 no se tocaron en las ruletas de loot). El resumen de la Bolsa sumaba 102 %: Vacío quedó en 38 %. Falta actualizar los carteles para que muestren la misma lista.
 - [ ] **Caja de Cartón:** el cartel dice «1–10 monedas de cobre (1d20)»; se usa 1d10.
 - [ ] **Ruletas de loot por definir:** qué criatura es cada Mimic (hoy: Archivoro en el archivero, Cartomimic en el resto; el Mimic de Cobre +3 niveles y el Dorado +5), la tabla de la Caja de Oficina de Plata, los efectos de Maldición y Bendición permanente, y si el coste se cobra aunque salga «Vacío».
@@ -45,7 +51,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 - [x] Usar consumibles normales (curitas, pociones) durante la pelea: aparecen como acción «Usar …», recuperan PV, maná o energía de quien los usa y se descuentan de la ficha al cerrar la pelea. Cuestan 1 PA con anillo dimensional equipado y 2 sin él; cualquier DM lo cambia en Catálogo → Reglas («consumoPA»).
 - [x] Las invocaciones se colocan en la casilla que elige quien las usa, y las torretas disparan desde su sitio.
-- [ ] **Invocaciones, por confirmar con la DM:** se colocan a 2 casillas como mucho (la carta no dice distancia) y plantar también falla con un 1 natural, gastando PA y maná.
+- [ ] **Invocaciones, por confirmar con Diana:** se colocan a 2 casillas como mucho (la carta no dice distancia).
 - [ ] **Arte de las invocaciones:** las dos plantas de la Ninfa tienen dibujo provisional; las otras ocho salen con su inicial. Guía en `docs/CHIBI.md`, sección 14.
 - [ ] Filas vanguardia / retaguardia (Maple las tenía en los datos pero las desactivó).
 - [ ] Invocaciones: las criaturas que invocan algunos objetos (Espíritu Tiburón, Brando) no están en el bestiario.
@@ -118,7 +124,7 @@ Aquí sigue el trabajo de razas. «Código»: la carta ya dice qué hacer y se p
 | [ ] Wani | Wallers | Confirmar a cuántas casillas lanza Vuelta Mortal (hoy 3). | DM |
 | [ ] Rakun | Blue | Los 50 tipos de materiales no tienen almacén propio: van en el inventario. Confirmar el alcance de la Prensa (hoy 6) y los supuestos de arriba. | Código y DM |
 | [ ] Buki, Fukurō, Ex-Machina | Shiro Lin, Kitzuri, Vincere | Solo confirmar los supuestos de arriba. | DM |
-| [ ] Ninfa | Sakury | Confirmar a qué distancia planta (hoy 2 casillas) y si un 1 natural hace fallar la siembra. | DM |
+| [ ] Ninfa | Sakury | Confirmar a qué distancia planta (hoy 2 casillas). | DM |
 
 **Después: el resto**
 

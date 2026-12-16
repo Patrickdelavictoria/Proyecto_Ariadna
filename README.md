@@ -162,7 +162,7 @@ El sistema de juego viene de [maplehugs/backrooms-rpg](https://github.com/mapleh
 - **Personajes del grupo**: el DM asigna una hoja importada a una plaza desde la ficha. Las seis hojas sin raza traen como nota la raza que corresponde a su tirada en el catálogo, sin aplicarla.
 - **Experiencia**: al llegar a `xpMax` sube de nivel. El bono racial se aplica con el botón «Aplicar bono racial» (las hojas del grupo separan el bono de raza del de nivel).
 - **Combate** (`src/combat.js`), en dos modos que el DM elige al crear la pelea:
-  - *Táctico*: cada quien actúa en su turno con sus PA; quien recibe un ataque decide si lo recibe con defensa o intenta esquivarlo.
+  - *Táctico*: cada quien actúa en su turno con sus PA; los golpes se reciben con defensa, y quien quedaría a 0 PV puede intentar esquivar una vez por pelea (Usagi, Hebi y Neko's esquivan más).
   - *Declarado*: todos declaran su acción y su preferencia de esquiva; el DM resuelve la ronda y el motor tira los dados en orden de iniciativa.
   - Los enemigos proponen su acción automáticamente y el DM la confirma o la cambia (o activa «Enemigos sin revisión»).
   - Los consumibles que recuperan PV, maná o energía (curitas, barritas, pociones) se usan en el turno como acción «Usar …» sobre uno mismo; cuestan 1 PA con un anillo dimensional equipado y 2 sin él (regla «consumoPA», editable en Catálogo → Reglas) y se descuentan de la ficha al cerrar la pelea.

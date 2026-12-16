@@ -595,6 +595,15 @@ export function engine(f, lore, field = null) {
     e.cur = { pv: t?.viva ? Math.max(1, Math.min(d.PV, t.vida)) : g ? Math.max(1, Math.min(d.PV, g.vida)) : d.PV, pma: d.PMA, pe: d.PE, pa: 0, pm: 0 };
     return { fid: uid(), side: x.side, dueno: x.fid, summon: true, e };
   }
+  // Un 20 natural al invocar: sale el doble de fuerte (PV, defensas y daño).
+  function doubled(y) {
+    const e = y.e, pas = { nombre: "Invocación crítica", mods: {}, mult: { DEFF: 2, DEFM: 2 }, efectos: [], dano: { pct: 100 } };
+    if (e.fijo?.PV) e.fijo.PV *= 2; else pas.mult.PV = 2;
+    e.pasivas = [...(e.pasivas || []), pas];
+    e.cur.pv *= 2;
+    e.doble = true;
+    return y;
+  }
   const summons = (a) => !!a.crea || a.tipo === "invocacion";
   function join(x, news, at) { // «at»: casilla elegida para la primera; las demás caen alrededor
     S.fighters.push(...news);
@@ -855,9 +864,21 @@ export function engine(f, lore, field = null) {
     return to && { ab: null, target: null, to };
   }
 
+  // Esquivar es para casos de vida o muerte (Diana): cuando el golpe dejaría al objetivo a 0 PV, y una vez por pelea.
+  // Las razas que viven de esquivar conservan su habilidad: Usagi y Hebi siempre, Neko's ante el primer ataque de cada enemigo.
+  const deadly = (p, t) => Math.floor(p.final * toughness(t, p.a || null)) - (t.e.st || []).reduce((n, s) => n + (s.escudo > 0 ? s.escudo : 0), 0) >= t.e.cur.pv;
+  function agile(p, t) {
+    const e = t.e, met = e.atacado?.[p.atk];
+    return traits(e, "esq").length > 0 || (e.pasivas || []).some((k) => (k.efectos || []).some((y) => y.cuando === "al_esquivar")) || (traits(e, "esq_primera").length > 0 && (met === undefined || (!!p.uso && met === p.uso)));
+  }
+  function canDodge(p) {
+    const t = byId(p.tgt);
+    return alive(t) && (agile(p, t) || (!t.e.esquivo && deadly(p, t)));
+  }
   // Esquivar compensa si el daño esperado al intentarlo es menor que recibir el golpe con defensa.
   function aiDodge(p) {
     const t = byId(p.tgt), A = D((byId(p.atk) || t).e), B = D(t.e);
+    if (deadly(p, t)) return true; // no hay nada que perder
     let meta;
     try { meta = evaluate(rules.esquivaMeta, { A, B, DMG: p.bruto }); } catch { return false; }
     const bonus = Math.floor(B.ESQ / 10), k = Math.max(1, ...traits(t.e, "esq")), need = meta / k - bonus;
@@ -990,8 +1011,8 @@ export function engine(f, lore, field = null) {
       if (a.requiere_reserva) e.reservas[a.requiere_reserva]--;
       if (a.requiere && !a.conserva) { const s = like(e, a.requiere); drop(x, (y) => y === s); }
     };
-    // Tirada universal: 1 falla (y gasta la acción), 20 duplica. Ni beber una poción ni lo que resuelve el DM la necesitan.
-    const roll = a.tipo === "consumo" || a.manual ? 10 : Number(ev(rules.tirada || "d(20)", { A: D(e) })), crit = roll === 20;
+    // Tirada universal: 1 falla (y gasta la acción), 20 duplica. Todo puede fallar (Diana): también invocar, beber una poción o lo que resuelve el DM.
+    const roll = Number(ev(rules.tirada || "d(20)", { A: D(e) })), crit = roll === 20;
     const fumble = () => { pay(); fx("miss", { from: x.fid, to: targetFid || x.fid }); log(e.name + " usa " + a.name + " y falla: sacó un 1" + tag()); };
     if (a.tipo === "invocacion") {
       const cr = [...lore.creatures.values()].find((k) => k.nombre.toLowerCase() === String(a.invoca).toLowerCase()) || fail("«" + (a.invoca || "?") + "» no está en el bestiario.");
@@ -999,32 +1020,34 @@ export function engine(f, lore, field = null) {
       if (S.fighters.length + n > MAX_FIGHTERS) fail("Ya no caben más en la pelea.");
       if (roll === 1) return fumble();
       pay();
-      join(x, Array.from({ length: n }, () => spawn(cr, cr.nombre + " de " + e.name, x.side)), at);
-      return log(e.name + " usa " + a.name + ": invoca " + (n > 1 ? n + "× " : "") + cr.nombre);
+      join(x, Array.from({ length: n }, () => spawn(cr, cr.nombre + " de " + e.name, x.side)).map((y) => (crit ? doubled(y) : y)), at);
+      return log(e.name + " usa " + a.name + (crit ? " · ¡CRÍTICO! El doble de fuerte" : "") + ": invoca " + (n > 1 ? n + "× " : "") + cr.nombre + tag());
     }
     if (a.tipo === "consumo") {
-      const d = D(e), before = { ...e.cur };
+      if (roll === 1) return fumble();
+      const d = D(e), before = { ...e.cur }, k = crit ? 2 : 1;
       pay();
-      e.cur.pv = Math.min(d.PV, e.cur.pv + a.restore.pv);
-      e.cur.pma = Math.min(d.PMA, e.cur.pma + a.restore.pma);
-      e.cur.pe = Math.min(d.PE, e.cur.pe + a.restore.pe);
+      e.cur.pv = Math.min(d.PV, e.cur.pv + a.restore.pv * k);
+      e.cur.pma = Math.min(d.PMA, e.cur.pma + a.restore.pma * k);
+      e.cur.pe = Math.min(d.PE, e.cur.pe + a.restore.pe * k);
       if (e.cur.pv > 0) e.dead = false;
       const got = [["PV", e.cur.pv - before.pv], ["maná", e.cur.pma - before.pma], ["energía", e.cur.pe - before.pe]].filter(([, v]) => v).map(([k, v]) => "+" + v + " " + k);
       fx("heal", { to: x.fid, from: x.fid, amount: e.cur.pv - before.pv });
-      return log(e.name + " " + a.name.replace(/^Usar/, "usa") + (got.length ? ": " + got.join(", ") : " (ya estaba al máximo)"));
+      return log(e.name + " " + a.name.replace(/^Usar/, "usa") + (crit ? " · ¡CRÍTICO!" : "") + (got.length ? ": " + got.join(", ") : " (ya estaba al máximo)"));
     }
     if (a.manual || a.crea || a.zona) {
       if (roll === 1) return fumble();
       pay();
       fx("cast", { from: x.fid, to: x.fid });
       watch(x, a);
-      if (a.manual) return log(e.name + " usa " + a.name + ". " + (a.nota || "Lo aplica el DM."));
+      if (a.manual) return log(e.name + " usa " + a.name + (crit ? " · ¡CRÍTICO!" : "") + ". " + (a.nota || "Lo aplica el DM."));
       if (a.zona) { log(e.name + " usa " + a.name + ". " + openZone(x, a) + tag()); return checkEnd(); }
       const [other, per] = a.crea.cantidad_por || [], n = Math.min(room(x, a), a.crea.cantidad ? Math.max(1, int(a.crea.cantidad, {})) : per ? Math.max(1, Math.floor(mineOf(x, other).filter(alive).length / per)) : 1);
       const news = Array.from({ length: n }, () => forge(x, a));
       if (traits(e, "clona").length) news.push(...news.slice(0, Math.max(0, MAX_FIGHTERS - S.fighters.length - n)).map(() => forge(x, a, true)));
+      if (crit) news.forEach(doubled);
       join(x, news, at);
-      return log(e.name + " usa " + a.name + ": " + news.map((y) => y.e.name + " (" + y.e.cur.pv + " PV)").join(", ") + tag());
+      return log(e.name + " usa " + a.name + (crit ? " · ¡CRÍTICO! El doble de fuerte" : "") + ": " + news.map((y) => y.e.name + " (" + y.e.cur.pv + " PV)").join(", ") + tag());
     }
     const valid = targetsFor(x, a);
     if (!valid.length) fail(a.name + (field ? " no alcanza a nadie desde ahí." : " no tiene a quién llegar."));
@@ -1161,6 +1184,8 @@ export function engine(f, lore, field = null) {
     const p = S.pending.shift(), full = p.lleno ?? p.bruto, t = byId(p.tgt), te = t.e, af = byId(p.atk), at = (af || t).e;
     p.a ||= { id: "", name: p.ab, tipo: "fisico", elem: "", alcance: 1 };
     rolls = [];
+    if (esquivar && !canDodge(p)) esquivar = false;
+    if (esquivar && !agile(p, t)) te.esquivo = true; // gasta su esquiva de vida o muerte
     const met = te.atacado ||= {}, first = met[p.atk] === undefined || (p.uso && met[p.atk] === p.uso);
     met[p.atk] ??= p.uso || 0;
     if (te.dead) log(te.name + " ya había caído");
@@ -1205,7 +1230,7 @@ export function engine(f, lore, field = null) {
   function settle(decide) {
     while (f.status === "combat" && S.pending.length) {
       const p = S.pending[0], t = byId(p.tgt);
-      const choice = t.e.dead ? false : decide(p, t);
+      const choice = canDodge(p) ? decide(p, t) : false; // si no puede esquivar, no hay nada que decidir
       if (choice === null) return false;
       react(choice);
     }
@@ -1214,11 +1239,11 @@ export function engine(f, lore, field = null) {
   // Lo que de verdad quitaría el ataque pendiente, para enseñarlo antes de decidir.
   function preview(p) {
     const t = byId(p.tgt), k = toughness(t, p.a || null);
-    return { ...p, ef: undefined, a: undefined, final: Math.floor(p.final * k), lleno: Math.floor((p.lleno ?? p.bruto) * k), quedan: S.pending.filter((q) => q.uso === p.uso && q.tgt === p.tgt).length };
+    return { ...p, ef: undefined, a: undefined, mortal: deadly(p, t), unica: !agile(p, t), final: Math.floor(p.final * k), lleno: Math.floor((p.lleno ?? p.bruto) * k), quedan: S.pending.filter((q) => q.uso === p.uso && q.tgt === p.tgt).length };
   }
 
   // Perdió el turno al empezar y solo quedaban por resolver los golpes que salieron solos.
   const blockedTurn = (x) => !!x.e.objeto || S.perdido === x.fid + "/" + S.round;
 
-  return { S, field, byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, spawn, checkEnd, canPay, blocked, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn, summons };
+  return { S, field, byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, canDodge, spawn, checkEnd, canPay, blocked, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn, summons };
 }

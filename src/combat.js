@@ -442,7 +442,7 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
       for (const y of S.fighters) if (y.dueno === x.fid && y.e.estructura) {
         const t = (sheet.estructuras || []).find((k) => k.id === y.e.estructura);
         if (t && y.e.dead) sheet.estructuras.splice(sheet.estructuras.indexOf(t), 1);
-        else if (t) Object.assign(t, { viva: true, vida: y.e.cur.pv });
+        else if (t) Object.assign(t, { viva: true, vida: Math.ceil(y.e.cur.pv / (y.e.doble ? 2 : 1)) }); // el crítico solo dura esa pelea
       }
       sheet.cur = { pv: x.e.dead ? 0 : Math.max(1, x.e.cur.pv), pma: x.e.cur.pma, pe: x.e.cur.pe };
       sheet.dead = x.e.dead;
@@ -453,7 +453,7 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
         sheet.monstruos ||= [];
         const m = sheet.monstruos.find((k) => k.id === y.e.guardado);
         if (y.e.dead) { if (m) sheet.monstruos.splice(sheet.monstruos.indexOf(m), 1); continue; }
-        const vivo = { nombre: y.e.guardado ? y.e.name : y.e.tipoInv + " " + (sheet.monstruos.length + 1), stats: y.e.stats, max: y.e.fijo?.PV || eng.D(y.e).PV, vida: y.e.cur.pv };
+        const vivo = { nombre: y.e.guardado ? y.e.name : y.e.tipoInv + " " + (sheet.monstruos.length + 1), stats: y.e.stats, max: Math.ceil((y.e.fijo?.PV || eng.D(y.e).PV) / (y.e.doble ? 2 : 1)), vida: Math.ceil(y.e.cur.pv / (y.e.doble ? 2 : 1)) };
         if (m) Object.assign(m, vivo);
         else if (sheet.monstruos.length < 80) sheet.monstruos.push({ id: uid(), ...vivo });
       }

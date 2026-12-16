@@ -2,7 +2,7 @@
 
 Único archivo de contexto que se mantiene; `CLAUDE.md` solo apunta aquí. Léelo antes de tocar nada y abre otros documentos solo cuando la tarea los necesite.
 
-Mesa de rol web en los Backrooms para 18 jugadores y 3 DM. Servidor Node + SQLite (better-sqlite3), cliente JavaScript sin compilación, acceso con Discord. Dueño: Patrick. Las reglas las decide la DM. Todo se escribe en español.
+Mesa de rol web en los Backrooms para 18 jugadores y 3 DM. Servidor Node + SQLite (better-sqlite3), cliente JavaScript sin compilación, acceso con Discord. Dueño: Patrick. Las reglas las decide la DM, Diana. Todo se escribe en español.
 
 ## Estado actual
 
@@ -12,9 +12,9 @@ Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` va
 - **Phaser** es opcional (Esc → Probar Phaser); Canvas sigue siendo el predeterminado. Cómo está montado: `docs/PHASER.md`.
 - **Mapa:** por ahora solo las Virutas andan solas por él; los Pudercerdos quedan para pruebas de combate. Pendiente: quest tutorial con el lore para jugadores nuevos.
 - **Sigue por:** la tabla «Razas que aún necesitan atención» (casi todo espera a la DM, igual que los supuestos de las razas nuevas) y luego los objetos con efecto sin aplicar (`docs/PENDIENTES.md`, sección 2 bis).
-- **Decisión urgente de la DM:** la regla de esquiva alarga mucho las peleas de nivel bajo. No es un error.
+- **Notas de Diana ya aplicadas:** la esquiva es solo a vida o muerte, todo puede fallar con un 1 y las invocaciones críticas salen el doble de fuertes. Falta aclarar su nota de los «ítems de alma» y los dados (`docs/PENDIENTES.md`, sección 1).
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real e imagen de Docker. El panel «Raza» de la ficha no se ha visto en un navegador.
-- **Pruebas:** 109 correctas con `npm test`.
+- **Pruebas:** 111 correctas con `npm test`.
 
 Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo último que cambió: `git log -5 --stat`.
 
