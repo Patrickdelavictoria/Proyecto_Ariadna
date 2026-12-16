@@ -57,6 +57,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Mapas propios por nivel y muros que bloquean el paso y la visión: constructor de niveles por casillas con módulos y generador por tema; personajes del tamaño de una casilla y movimiento con WASD.
 - [ ] Diseñar los demás niveles del mundo con el constructor o con un plano oficial como el del Lobby.
 - [ ] NPCs que deambulen solos por el mapa (hoy el DM los coloca y los mueve).
+- [x] **Entidades del mapa (Patrick, 16 de diciembre de 2026):** por ahora solo las Virutas andan por el mapa. Dan un paso cada 4 s en grupo (a 3 casillas de las demás) en los niveles con jugadores, y se quedan quietas con el mapa bloqueado o una pelea en el nivel. Los Pudercerdos quedan para pruebas de combate (pestaña Peleas). Lista en `MAP_CREATURES` (`src/maps.js`).
+- [ ] **Virutas, por confirmar:** el ritmo (4 s, la mitad dan paso) y si deben huir de los jugadores, como dice su ficha («evita el enfrentamiento»). Hoy los ignoran.
 - [ ] **Lobby (Nivel 0), por completar con la DM** (el plano sigue el documento maestro del nivel):
   - Puertas 3 y 4 del campamento: su destino está por registrar. La conexión especial única (ubicación aleatoria) no está en el mapa.
   - Las puertas 1 y 2 ya llevan solas a los niveles 4 y 6. Esos niveles no tienen puerta de vuelta: hay que ponerla con el constructor y darle destino en Menú → Puertas del nivel, o trasladar al jugador.
@@ -67,6 +69,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
   - Qué hay dentro de cada distrito del campamento (sobre todo Evolución y Adaptación e Investigación y Anomalías): hoy solo hay carpas, mesas y objetos genéricos; faltan NPCs a cargo y servicios.
   - Los habitantes del campamento (multitudes, criaturas correteando) son decorado: solo los NPCs del catálogo aparecen como fichas.
   - Arte propio para suelos y paredes, si se quiere reemplazar el pixel art generado.
+  - **Quest tutorial introductoria** para jugadores nuevos (pedida por Patrick): ahí irá el lore para los jugadores. Sin diseñar.
 
 - [ ] Dibujar la prueba mínima de piezas chibi y confirmar la paleta base (colores clave) antes de dibujar todo.
 - [ ] Reemplazar los sprites y vistas de ejemplo de Dranx, Vincere, Sakury y Shiro Lin (generados con IA y reducidos) por los definitivos, y hacer los de las otras 8 fichas: Maple, Blue the Star, Richard, Mirec, tapsy, Wallers, Yanj y Kitzuri Devil.

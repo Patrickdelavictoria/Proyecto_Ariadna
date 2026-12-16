@@ -8,7 +8,7 @@ import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem
 import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice, logPull, gachaLog } from "./gachas.js";
-import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, requireMachine, listModules, crossDoor } from "./maps.js";
+import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, requireMachine, listModules, crossDoor, roams, wanderAll } from "./maps.js";
 import { talk, CARAS } from "./dialogos.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
@@ -70,6 +70,13 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
       const seat = await liveSeat(req);
       if (!seat || seat !== watch.seat) return null;
       return visibleMap(sql, seat, watch.place, watch.shape);
+    },
+    // Un paso de las criaturas sueltas (server.js lo llama cada WANDER_MS) y aviso a quien mira esos niveles.
+    async wander(rnd) {
+      const { creatures } = (await effective(DB, baseLore, baseLoot)).lore;
+      const places = await wanderAll(sql, (t) => roams(creatures.get(t.creature)), rnd);
+      for (const place of places) notify({ place });
+      return places;
     },
     async fetch(req) {
       const ctx = { waitUntil: (task) => void Promise.resolve(task).catch(() => {}).finally(() => notify({})) };
@@ -477,7 +484,7 @@ function dmCatalog(version) {
   return {
     version, races: catalog.races,
     items: [...lore.items.values()].map((i) => ({ ...publicItem(i), edit: mark("item", i.id, baseLore.items.has(i.id)) })),
-    creatures: [...lore.creatures.values()].map((c) => ({ id: c.id, nombre: c.nombre, apodo: c.apodo, img: c.img, nivel: c.nivel, tipo: c.tipo, clasificacion: c.clasificacion, peligrosidad: c.peligrosidad, descripcion: c.descripcion, stats: c.stats, habilidades: c.habilidades.map((h) => h.name), loot: c.loot, resistencias: c.resistencias, debilidades: c.debilidades, inmunidades: c.inmunidades, comportamiento: c.comportamiento, edit: mark("creature", c.id, baseLore.creatures.has(c.id)) })),
+    creatures: [...lore.creatures.values()].map((c) => ({ id: c.id, nombre: c.nombre, mapa: roams(c), apodo: c.apodo, img: c.img, nivel: c.nivel, tipo: c.tipo, clasificacion: c.clasificacion, peligrosidad: c.peligrosidad, descripcion: c.descripcion, stats: c.stats, habilidades: c.habilidades.map((h) => h.name), loot: c.loot, resistencias: c.resistencias, debilidades: c.debilidades, inmunidades: c.inmunidades, comportamiento: c.comportamiento, edit: mark("creature", c.id, baseLore.creatures.has(c.id)) })),
     recipes: [...lore.recipes.values()].map((r) => ({ ...r, edit: mark("recipe", r.id, baseLore.recipes.has(r.id)) })),
     loot: [...lootTypes.values()].map(({ key, name, apparition, description, cost, once, mimic, mimicBonus, note, entries, summary }) => ({ key, name, apparition, description, cost, once, mimic, mimicBonus: mimicBonus || 0, note: note || "", table: tableText(entries), summary, edit: mark("loot", key, baseLoot.some((t) => t.key === key)) })),
     rules: { formulas: lore.formulas, rules: lore.rules, help: RULE_HELP, edit: mark("rules", "rules", true) },

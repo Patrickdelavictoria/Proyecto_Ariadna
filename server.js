@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDatabase } from "./src/d1.js";
 import { createApp } from "./src/app.js";
+import { WANDER_MS } from "./src/maps.js";
 import { demoAllowed, setupDemo } from "./src/dev.js";
 import { scheduleBackups } from "./src/backup.js";
 
@@ -77,6 +78,9 @@ const server = http.createServer(async (req, res) => {
 });
 
 live = attachLive(server, app, publicUrl.origin);
+// Las Virutas deambulan por los niveles donde hay jugadores (src/maps.js, wander).
+const roaming = setInterval(() => app.wander().catch((error) => console.error(error)), WANDER_MS);
+roaming.unref();
 server.listen(port, host, () => {
   console.log(`Ariadna escuchando en http://${host}:${port} (URL pública: ${publicUrl.origin})`);
   if (demo) console.log(`MODO DEMOSTRACIÓN: abre ${publicUrl.origin}/dev para entrar sin Discord.`);
@@ -86,6 +90,7 @@ server.listen(port, host, () => {
 });
 
 function shutdown() {
+  clearInterval(roaming);
   live.close();
   server.close(() => {
     DB.close();

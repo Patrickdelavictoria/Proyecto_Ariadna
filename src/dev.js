@@ -84,13 +84,14 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
       await call(admin, { kind: "sheet", player: seat, rev: state.sheets[seat].rev, op: "move", place });
     }
 
-    // Mapa de El Lobby (plano oficial del Nivel 0, lore/niveles/0.json): una zona explorada, un Pudercerdo a la vista, otro escondido, un cofre y una puerta.
+    // Mapa de El Lobby (plano oficial del Nivel 0, lore/niveles/0.json): una zona explorada, un grupo de Virutas que deambula
+    // a la vista, otra escondida, un cofre y una puerta. Los Pudercerdos solo salen en la pelea de prueba de abajo.
     const lobby = (await call(admin, { kind: "state", mapPlace: 1 })).map;
     const cells = [];
     for (let y = 2; y <= 11; y++) for (let x = 0; x <= 13; x++) cells.push(y * lobby.cols + x);
     await call(admin, { kind: "map", place: 1, op: "fog", cells, reveal: true });
-    const pudId = state.catalog.creatures.find((c) => c.nombre === "Pudercerdo").id;
-    for (const [tokenKind, x, y, extra] of [["enemy", 11, 10, { creature: pudId }], ["enemy", 22, 58, { creature: pudId, hidden: true }], ["object", 6, 46, { name: "Cofre oxidado" }], ["object", 33, 35, { name: "Puerta de servicio", hidden: true }]]) {
+    const virutaId = state.catalog.creatures.find((c) => c.nombre === "Viruta").id;
+    for (const [tokenKind, x, y, extra] of [["enemy", 11, 10, { creature: virutaId }], ["enemy", 12, 10, { creature: virutaId }], ["enemy", 11, 9, { creature: virutaId }], ["enemy", 22, 58, { creature: virutaId, hidden: true }], ["object", 6, 46, { name: "Cofre oxidado" }], ["object", 33, 35, { name: "Puerta de servicio", hidden: true }]]) {
       await call(admin, { kind: "map", place: 1, op: "add", tokenKind, x, y, ...extra });
     }
 
@@ -132,9 +133,10 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     const resolved = await play("mira", "Grito para preguntar quién está ahí.");
     await call(admin, { kind: "resolve", seq: resolved, final: "Tu voz regresa en ecos cada vez más débiles. Algo se mueve al otro lado de la esquina.", damage: 7 });
 
-    // Una pelea táctica en curso: Vincere y Dranx contra dos Pudercerdos.
+    // Una pelea de prueba en curso: Vincere y Dranx contra dos Pudercerdos. Va sin nivel, así que no ocupa el mapa
+    // del Lobby y las Virutas siguen deambulando (en un nivel con pelea en curso se quedan quietas).
     const pud = state.catalog.creatures.find((c) => c.nombre === "Pudercerdo");
-    await call(admin, { kind: "fight", op: "create", name: "Pudercerdos en el pasillo", mode: "tactica", place: 1, players: [1, 2], enemies: [{ creature: pud.id, n: 2 }] });
+    await call(admin, { kind: "fight", op: "create", name: "Prueba: Pudercerdos", mode: "tactica", players: [1, 2], enemies: [{ creature: pud.id, n: 2 }] });
   }
 
   try {
