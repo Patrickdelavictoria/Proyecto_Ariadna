@@ -1,0 +1,83 @@
+// Luz procedural del mundo (los dos motores). Cada fuente proyecta un polígono de visibilidad sobre la cuadrícula,
+// así que las paredes y columnas la tapan. Solo lee el plano que ya recibió el jugador: «?» cuenta como pared.
+const luz=(()=>{
+ const Q=10            // píxeles del mapa de luz por casilla; al ampliarlo suavizado sale la penumbra
+ const RAYS=112, INTO=.8 // la luz entra un poco en la pared para que se vea su cara
+ const still=matchMedia('(prefers-reduced-motion: reduce)')
+ const sheet=()=>{const el=document.createElement('canvas');return{el,g:el.getContext('2d')}}
+ let dark,glow,lamps=new Map(),stamp='',angle=null
+ function opaque(s,x,y){
+  if(!s.inside(x,y))return true
+  const t=s.chr('tiles',x,y),p=s.chr('props',x,y)
+  return t==='?'||s.walkT?.[t]?.sight===false||s.walkP?.[p]?.sight===false
+ }
+ // Distancia que recorre un rayo desde (x, y), en casillas, hasta topar con algo que tapa la vista.
+ function ray(s,x,y,a,r){
+  const dx=Math.cos(a),dy=Math.sin(a),ox=Math.floor(x),oy=Math.floor(y)
+  const sx=Math.sign(dx),sy=Math.sign(dy),ix=dx?Math.abs(1/dx):Infinity,iy=dy?Math.abs(1/dy):Infinity
+  let cx=ox,cy=oy,tx=dx>0?(ox+1-x)*ix:dx<0?(x-ox)*ix:Infinity,ty=dy>0?(oy+1-y)*iy:dy<0?(y-oy)*iy:Infinity
+  for(;;){
+   let t;if(tx<ty){t=tx;cx+=sx;tx+=ix}else{t=ty;cy+=sy;ty+=iy}
+   if(t>=r)return r
+   if(opaque(s,cx,cy))return Math.min(r,t+INTO)
+  }
+ }
+ // Traza el contorno iluminado en g, en unidades de casilla con el origen en la fuente.
+ function outline(s,g,x,y,r,from=0,arc=Math.PI*2){
+  const n=Math.max(8,Math.round(RAYS*arc/(Math.PI*2)));g.beginPath();if(arc<6)g.moveTo(0,0)
+  for(let i=0;i<=n;i++){const a=from+arc*i/n,d=ray(s,x,y,a,r);g.lineTo(Math.cos(a)*d,Math.sin(a)*d)}
+  g.closePath()
+ }
+ function fade(g,r,color,stops){const f=g.createRadialGradient(0,0,0,0,0,r);for(const[k,a]of stops)f.addColorStop(k,'rgba('+color+','+a+')');return f}
+ // Las lámparas no se mueven: su mancha de luz se calcula una vez por plano.
+ function lamp(s,x,y,color,r){
+  const key=x+','+y+color;let o=lamps.get(key);if(o)return o
+  const size=Math.ceil(r*2*Q),cut=sheet(),tint=sheet()
+  for(const[k,rgb,stops]of[[cut,'0,0,0',[[0,1],[.45,.72],[1,0]]],[tint,hex(color).join(','),[[0,.55],[.35,.26],[1,0]]]]){
+   k.el.width=k.el.height=size;k.g.setTransform(Q,0,0,Q,size/2,size/2);outline(s,k.g,x+.5,y+.5,r);k.g.fillStyle=fade(k.g,r,rgb,stops);k.g.fill()
+  }
+  lamps.set(key,o={cut:cut.el,tint:tint.el,r,size});return o
+ }
+ const flicker=(x,y,k,now)=>{
+  if(still.matches)return 1
+  const h=cellHash(x,y)
+  if(k==='L')return h%7===0&&Math.sin(now/67+h)+Math.sin(now/211+h*3)>1.25?.2:1 // solo algunas fluorescentes fallan
+  if('y9gF'.includes(k))return .88+.08*Math.sin(now/130+h)+.05*Math.sin(now/71+h*2)
+  if('aqJe'.includes(k))return .8+.2*Math.sin(now/620+h)
+  return 1
+ }
+ // pos: casilla (con decimales) del jugador. ambient: oscuridad fuera de toda luz, de 0 a 1.
+ function draw(s,c,cell,now,pos,dir,{lit=false,ambient=.56}={}){
+  const d=s.data,plan=d.place+'|'+d.shape+'|'+d.cols
+  if(plan!==stamp){stamp=plan;lamps=new Map()}
+  dark||=sheet();glow||=sheet()
+  const x0=s.cam.x/cell,y0=s.cam.y/cell,w=Math.ceil(s.w/cell*Q)+1,h=Math.ceil(s.h/cell*Q)+1
+  for(const k of[dark,glow]){if(k.el.width!==w||k.el.height!==h){k.el.width=w;k.el.height=h}k.g.setTransform(1,0,0,1,0,0);k.g.globalAlpha=1;k.g.globalCompositeOperation='source-over';k.g.clearRect(0,0,w,h)}
+  const D=dark.g,G=glow.g
+  D.fillStyle='rgba(7,5,17,'+ambient+')';D.fillRect(0,0,w,h);D.globalCompositeOperation='destination-out';G.globalCompositeOperation='lighter'
+  const R=3.4
+  for(let y=Math.max(0,Math.floor(y0-R));y<=Math.min(d.rows-1,y0+s.h/cell+R);y++)for(let x=Math.max(0,Math.floor(x0-R));x<=Math.min(d.cols-1,x0+s.w/cell+R);x++){
+   const p=s.chr('props',x,y),col=s.walkP?.[p]?.light||s.walkT?.[s.chr('tiles',x,y)]?.light;if(!col)continue
+   const o=lamp(s,x,y,col,R),k=flicker(x,y,p,now),px=(x+.5-x0)*Q-o.size/2,py=(y+.5-y0)*Q-o.size/2
+   D.globalAlpha=.74*k;D.drawImage(o.cut,px,py);G.globalAlpha=.3*k;G.drawImage(o.tint,px,py)
+  }
+  // El jugador: claridad alrededor y, con la linterna, un haz hacia donde mira.
+  const breath=still.matches?1:1+.015*Math.sin(now/810),r=(lit?4.4:3.6)*breath,ox=(pos.x+.5-x0)*Q,oy=(pos.y+.55-y0)*Q
+  const spot=(g,rr,from,arc,color,stops,alpha)=>{g.save();g.globalAlpha=alpha;g.setTransform(Q,0,0,Q,ox,oy);outline(s,g,pos.x+.5,pos.y+.55,rr,from,arc);g.fillStyle=fade(g,rr,color,stops);g.fill();g.restore()}
+  spot(D,r,0,Math.PI*2,'0,0,0',[[0,1],[.5,.82],[1,0]],1)
+  if(lit){
+   const want=({arriba:-Math.PI/2,abajo:Math.PI/2,derecha:0,izquierda:Math.PI})[dir]??Math.PI/2
+   if(angle===null||still.matches)angle=want
+   angle+=Math.atan2(Math.sin(want-angle),Math.cos(want-angle))*.2
+   for(const[half,a]of[[.62,.45],[.46,.6],[.3,.6]]){
+    spot(D,7.4,angle-half,half*2,'0,0,0',[[0,1],[.6,.75],[1,0]],a)
+    spot(G,7.2,angle-half,half*2,'255,214,140',[[0,.34],[.5,.16],[1,0]],a)
+   }
+  }else angle=null
+  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
+  c.drawImage(dark.el,s.cam.x,s.cam.y,w*cell/Q,h*cell/Q)
+  c.globalCompositeOperation='screen';c.drawImage(glow.el,s.cam.x,s.cam.y,w*cell/Q,h*cell/Q)
+  c.restore()
+ }
+ return{draw,ray,opaque}
+})()

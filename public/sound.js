@@ -5,7 +5,7 @@ const SND={ctx:null,master:null,music:null,sfx:null,noiseBuf:null,want:null,play
 // Categorías que un DM puede silenciar para sí mismo. Las pistas que oye la mesa también las eligen los DM.
 const SND_MUSICA=[['ambiente','Ambiente de los niveles'],['pelea','Música de pelea, jefe y victoria'],['gachas','Música de las gachas']]
 const SND_GRUPOS=[['dados','Dados'],['combate','Golpes y hechizos'],['gachas','Premios de gachas'],['cofres','Cofres'],['pasos','Pasos en el mapa'],['aviso','Aviso cuando otro tira dados'],['nivel','Subida de nivel'],['interfaz','Clics']]
-const SFX_GRUPO={dado:'dados',dadoCae:'dados',critico:'dados',pifia:'dados',giro:'gachas',premio:'gachas',paso:'pasos',cofre:'cofres',monedas:'cofres',objeto:'cofres',nada:'cofres',mimic:'cofres',explosion:'cofres',roto:'cofres',aviso:'aviso',nivel:'nivel',click:'interfaz'}
+const SFX_GRUPO={dado:'dados',dadoCae:'dados',critico:'dados',pifia:'dados',giro:'gachas',premio:'gachas',paso:'pasos',puerta:'pasos',puertaCerrada:'pasos',cofre:'cofres',monedas:'cofres',objeto:'cofres',nada:'cofres',mimic:'cofres',explosion:'cofres',roto:'cofres',aviso:'aviso',nivel:'nivel',click:'interfaz'}
 const SND_DEFAULT={on:true,master:.8,music:.45,sfx:.8,sinMusica:[],sinEfectos:[]}
 let sndSet=(()=>{try{const v={...SND_DEFAULT,...JSON.parse(localStorage.getItem('ariadna-sonido')||'{}')};for(const k of ['sinMusica','sinEfectos'])if(!Array.isArray(v[k]))v[k]=[];return v}catch{return{...SND_DEFAULT}}})()
 // El jugador solo enciende y ajusta volúmenes; elegir qué suena es cosa de dirección.
@@ -84,6 +84,8 @@ function sfx(name,arg,grupo){
   case 'huye':for(let i=0;i<5;i++)noise(.05,{vol:.18,freq:400,kind:'lowpass',when:i*.09});break
   case 'rescate':arp([79,84,88,91],.06,{type:'triangle',vol:.13});break
   case 'paso':noise(.05,{vol:.12,freq:350,kind:'lowpass'});break
+  case 'puerta':tone(150,.5,{type:'sawtooth',vol:.035,to:95,vib:14});noise(.35,{vol:.07,freq:500,kind:'lowpass'});noise(.06,{vol:.14,freq:900,kind:'lowpass'});break
+  case 'puertaCerrada':for(let i=0;i<3;i++)noise(.05,{vol:.22,freq:600,kind:'lowpass',when:.22+i*.15});tone(80,.16,{type:'triangle',vol:.12,to:55,when:.68});break
   case 'cofre':tone(110,.35,{type:'sawtooth',vol:.08,to:80});noise(.3,{vol:.08,freq:400,kind:'lowpass'});break
   case 'monedas':arp([88,93],.07,{vol:.1,type:'square'});arp([93,98],.07,{vol:.08,type:'square',when:.18});break
   case 'objeto':arp([76,81,84,88],.06,{type:'triangle',vol:.12});break

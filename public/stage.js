@@ -122,6 +122,8 @@ class MapScene extends Stage{
   return true
  }
  follow(now){
+  const C=this.immersive&&cine.view() // una cinemática lleva la cámara
+  if(C){const s=this.cell;this.cam.x=(C.x+.5)*s-this.w/2;this.cam.y=(C.y+.5)*s-this.h/2;return}
   if(this.glide){
    const g=this.glide
    if(g.close){g.close=false;world.closeUp()}
@@ -142,8 +144,8 @@ class MapScene extends Stage{
   for(const t of data.tokens){
    const p=this.pos[t.id]
    if(!p)this.pos[t.id]={x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0,dir:'abajo',fell:t.fell,seen:true}
-   else if(t.fell&&t.fell!==p.fell){p.fell=t.fell;Object.assign(p,{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0});if(p.seen){sfx('magia');if(t.mine)$('notice').textContent='Caíste en un agujero y apareciste en otra parte del nivel.'}}
-   else if(p.tx!==t.x||p.ty!==t.y)this.slide(t,p,now)
+   else if(t.fell&&t.fell!==p.fell){p.fell=t.fell;if(t.from)this.sink(t,p,now);else Object.assign(p,{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0})}
+   else if(p.sink?p.sink.x!==t.x||p.sink.y!==t.y:p.tx!==t.x||p.ty!==t.y){if(p.sink)this.land(p);this.slide(t,p,now)}
   }
   if(data.defs){this.walkT=Object.fromEntries(data.defs.tiles.map(d=>[d.k,d]));this.walkP=Object.fromEntries(data.defs.props.map(d=>[d.k,d]))}
   this.data=data;this.dm=dm;this.bg=bg
@@ -155,6 +157,20 @@ class MapScene extends Stage{
   p.dir=Math.abs(dx)>=Math.abs(dy)?(dx<0?'izquierda':'derecha'):(dy<0?'arriba':'abajo')
   Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now,dur:Math.min(420,Math.max(150,n*120))})
   if(t.kind==='player'){sfx('paso');if(n>1.5)setTimeout(()=>sfx('paso'),170)}
+ }
+ // Caer por un agujero: la ficha anda hasta él, se encoge y aparece en el sitio nuevo.
+ sink(t,p,now){
+  const to={x:t.x,y:t.y};this.slide({...t,...t.from},p,now);p.sink={...to,t0:now,ms:1100,cut:.5}
+  if(t.mine&&this.immersive&&!this.dm&&cine.fall(t.from,to,()=>this.land(p)))p.sink.ms=2900
+  else{sfx('magia');if(t.mine)$('notice').textContent='Caíste en un agujero y apareciste en otra parte del nivel.'}
+ }
+ land(p){const s=p.sink;if(!s||s.down)return;s.down=true;Object.assign(p,{fx:s.x,fy:s.y,tx:s.x,ty:s.y,at:0});this.snap=true;s.t0=performance.now()-s.ms*s.cut}
+ // Tamaño de la ficha mientras cae (1 = normal, 0 = dentro del agujero).
+ sunk(p,now){
+  const s=p?.sink;if(!s)return 1
+  const k=(now-s.t0)/s.ms;if(k>=s.cut&&!s.down)this.land(p)
+  if(k>=.74){p.sink=null;return 1}
+  return k<.14?1:k<.36?1-ease((k-.14)/.22):k<.6?0:ease((k-.6)/.14)
  }
  at(p,now){const k=p.at?Math.min(1,(now-p.at)/(p.dur||350)):1;return{x:lerp(p.fx,p.tx,p.dur&&p.dur<200?k:ease(k)),y:lerp(p.fy,p.ty,p.dur&&p.dur<200?k:ease(k))}}
  cellAt(e){const p=this.point(e),c=this.cell,x=Math.floor((p.x+this.cam.x)/c),y=Math.floor((p.y+this.cam.y)/c);return this.data&&x>=0&&y>=0&&x<this.data.cols&&y<this.data.rows?{x,y}:null}
@@ -192,6 +208,7 @@ class MapScene extends Stage{
   e.preventDefault();this.step(d[0],d[1])
  }
  step(dx,dy){
+  if(cine.crossing||Object.values(this.pos).some(p=>p.sink&&this.data.tokens.some(t=>t.mine&&this.pos[t.id]===p)))return
   const now=performance.now(),t=this.data.tokens.find(t=>t.id===this.sel&&(this.dm||t.mine))||(!this.dm&&this.data.tokens.find(t=>t.mine))
   if(!t||now-this.lastStep<140)return
   if(arena.step(dx,dy)){this.lastStep=now;return}
@@ -278,7 +295,7 @@ class MapScene extends Stage{
  // hasta que cambia el plano o el zoom. Cada casilla del trozo mide como mucho 48 píxeles (la resolución del arte).
  chunk(cx,cy,s){
   const d=this.data,CH=16,dpr=this.dpr||1,cs=Math.max(4,Math.min(48,Math.round(s*dpr)))
-  const key=cs+'|'+d.cols+'|'+(d.tiles?.length||0)
+  const key=cs+'|'+d.cols+'|'+(d.tiles?.length||0)+(this.dm?'d':'j')
   if(this._chunkSrc!==d.tiles||this._chunkProps!==d.props||this._chunkKey!==key){this._chunks=new Map();this._chunkSrc=d.tiles;this._chunkProps=d.props;this._chunkKey=key}
   const id=cx+','+cy;let ch=this._chunks.get(id)
   if(ch){this._chunks.delete(id);this._chunks.set(id,ch);return ch} // lo más reciente queda al final
@@ -311,6 +328,8 @@ class MapScene extends Stage{
   const d=this.data;if(!d.tiles&&!d.props)return
   if(anim){
    c.imageSmoothingEnabled=false
+   if(d.tiles&&s>=24)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const k=this.chr('tiles',x,y);if(k==='h'||k==='p')suelo.water(c,k,x,y,s,now)}
+   this.drawDoors(c,s,x0,y0,x1,y1,now)
    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const k=this.chr('props',x,y);if(k!=='e'&&k!=='d')continue
     const h=cellHash(x,y),sp=k==='d'?1400:2600,ox=Math.sin(now/sp+h)*s*(k==='d'?.6:.35),oy=Math.cos(now/(sp*.7)+h)*s*.15-(k==='d'?s*.25:0);c.save();c.globalAlpha=k==='e'?.7+.3*Math.sin(now/400+x):1;c.drawImage(propImg(k),Math.floor(x*s+ox),Math.floor(y*s+oy),Math.ceil(s),Math.ceil(s));c.restore()}
    return
@@ -326,6 +345,7 @@ class MapScene extends Stage{
     continue
    }
    c.drawImage(tileImg(k,x,y),Math.floor(x*s),Math.floor(y*s),Math.ceil(s)+1,Math.ceil(s)+1)
+   suelo.detail(this,c,k,x,y,s)
    // Sombra que proyecta la pared de arriba sobre el suelo.
    if(wall(x,y-1)){const g=c.createLinearGradient(0,y*s,0,(y+.4)*s);g.addColorStop(0,'rgba(0,0,0,.38)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,y*s,s,s*.4)}
    if(wall(x-1,y)){const g=c.createLinearGradient(x*s,0,(x+.18)*s,0);g.addColorStop(0,'rgba(0,0,0,.22)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,y*s,s*.18,s)}
@@ -341,6 +361,8 @@ class MapScene extends Stage{
    if(k==='7'){c.drawImage(tentImg(cellHash(x,y)%4),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s));continue}
    c.drawImage(propImg(k),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s))}
   // Luces: lámparas, letreros y salidas iluminan alrededor (las fluorescentes parpadean de vez en cuando).
+  // En el mundo del jugador las pone public/light.js, con las paredes tapándolas.
+  if(this.immersive&&!this.dm)return
   c.save();c.globalCompositeOperation='lighter'
   const m=still?3:0
   for(let y=Math.max(0,y0-m);y<=Math.min(d.rows-1,y1+m);y++)for(let x=Math.max(0,x0-m);x<=Math.min(d.cols-1,x1+m);x++){
@@ -349,6 +371,19 @@ class MapScene extends Stage{
    g.addColorStop(0,col+'33');g.addColorStop(1,col+'00');c.globalAlpha=flick;c.fillStyle=g;c.fillRect((x-3)*s,(y-3)*s,s*6,s*6)
   }
   c.restore()
+ }
+ // Puertas: la hoja se abre cuando hay alguien al lado. Las de otro nivel solo se abren si tienen paso.
+ drawDoors(c,s,x0,y0,x1,y1,now){
+  const d=this.data,D=this._doors||(this._doors=new Map()),dt=Math.min(60,now-(this._doorsAt||now));this._doorsAt=now
+  if(this._doorsPlace!==d.place){D.clear();this._doorsPlace=d.place}
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const inner=this.chr('tiles',x,y)==='d',gate=this.chr('props',x,y)==='J';if(!inner&&!gate)continue
+   const i=y*d.cols+x,free=inner||(d.doors||[]).some(o=>o.x===x&&o.y===y&&(!this.dm||o.to&&!o.locked))
+   const near=free&&d.tokens.some(t=>{if(t.kind==='object')return false;const p=this.pos[t.id],q=p?this.at(p,now):t;return Math.max(Math.abs(q.x-x),Math.abs(q.y-y))<1.3})
+   const was=D.get(i)??+near,k=Math.max(0,Math.min(1,was+(near?1:-1)*dt/260));D.set(i,k)
+   if(near&&!was&&dt&&!this.dm)sfx('puerta')
+   if(inner&&k)doorLeaf(c,'d',x*s,y*s,s,ease(k));else if(gate)doorLeaf(c,'J',x*s,y*s,s,ease(k))
+  }
  }
  drawGhost(c,s){
   const h=this.hover;if(!h||!this.dm)return
@@ -366,18 +401,21 @@ class MapScene extends Stage{
   if(!d)return
   const s=this.cell
   this.follow(now)
+  const still=this.cam,j=this.immersive&&cine.offset()
+  if(j&&(j.x||j.y))this.cam={x:still.x+j.x*s,y:still.y+j.y*s} // la sacudida no mueve la cámara guardada
   if(actors)this.paintOn(actors.under(this),g=>this.drawGround(g,s,now,terrain))
   else this.drawGround(c,s,now,terrain)
   const views=this.tokenViews(s,now,actors?.dpr)
   c.save();c.translate(-Math.round(this.cam.x),-Math.round(this.cam.y))
   // Cada ficha se pinta una sola vez: en la capa de personajes o en este lienzo.
   if(actors)actors.render(views)
-  else for(const v of views)for(const piece of v.pieces)piece.paint(c)
-  for(const{label}of views)if(label)this.text(...label)
+  else for(const v of views)for(const{paint,fit}of v.pieces){if(!fit)paint(c);else{c.save();c.translate(fit.x,fit.y);c.scale(fit.q,fit.q);c.translate(-fit.x,-fit.y);paint(c);c.restore()}}
+  for(const{label,pieces}of views)if(label&&pieces.length)this.text(...label)
   if(this.immersive)arena.over(this,c,s,now)
   this.drawGhost(c,s)
   c.restore()
   if(this.immersive)world.air(this,c,now)
+  this.cam=still
   if(!this.immersive&&d.locked&&!this.dm)this.text('Mapa bloqueado por el DM',this.w/2,18,{size:14,color:'#f0a35e',weight:'bold'})
  }
  // Los métodos de dibujo usan this.ctx: se cambia solo mientras dura fn.
@@ -466,6 +504,7 @@ class MapScene extends Stage{
     const fade=down?.5:alpha
     add('retrato',c=>this.paintOn(c,()=>this.portrait(src,cx,cy,r,ring,{alpha:fade,gray:down,dashed:t.hidden,glow:down?0:glow,label:t.name})),()=>[src,!!loadImg(src),ring,fade,down,Math.round(glow*2),t.name].join('|'))
    }
+   const q=this.sunk(P,now);if(q<1){if(q<.04)pieces.length=0;for(const piece of pieces)piece.fit={q,x:cx,y:top+s*.62}}
    const hovered=this.hover&&this.hover.x===t.x&&this.hover.y===t.y
    const named=this.immersive ? hovered || (t.gacha && s>=36) || (s>=36 && t.kind==="player" && !t.mine && !d.tokens.some(o=>o!==t && o.y===t.y && Math.abs(o.x-t.x)<=1 && (o.kind==="player" || o.x===this.hover?.x))) : s>=26||chosen||hovered
    return{id:t.id,pieces,label:named&&[t.name,cx,top+s+8,{size:Math.max(10,Math.min(13,s*.26)),color:t.kind==='enemy'?'#ffb3b3':t.kind==='npc'?'#dcc8ff':t.gacha?'#ffd98a':'#fff3cf'}]}

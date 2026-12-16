@@ -1,6 +1,7 @@
 // Relaciones: personajes que los DM crean y editan («npc» en el código); cada jugador solo ve a quienes conoce y qué los une.
 import fs from "node:fs";
 import path from "node:path";
+import { cleanDialog, readDialog, CARAS } from "./dialogos.js";
 export const RELATIONS = ["Aliado", "Amistoso", "Neutral", "Desconfiado", "Hostil", "Desconocida"];
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 const text = (v, max, label) => {
@@ -19,24 +20,34 @@ export async function ensureNpcs(DB, sql, file) {
     }
     await sql("INSERT OR IGNORE INTO meta(key,value) VALUES('npcs_seeded','1')").run();
   }
+  // Diálogos de ejemplo (lore/dialogos.json): se ponen una vez y solo a quien no tenga uno.
+  if (!(await sql("SELECT 1 FROM meta WHERE key='dialogs_seeded'").first())) {
+    for (const [name, d] of Object.entries(JSON.parse(fs.readFileSync(path.join(path.dirname(file), "dialogos.json"), "utf8"))))
+      await sql("UPDATE npcs SET dialog=? WHERE name=? COLLATE NOCASE AND dialog=''", JSON.stringify(cleanDialog(d)), name).run();
+    await sql("INSERT OR IGNORE INTO meta(key,value) VALUES('dialogs_seeded','1')").run();
+  }
   seeded.add(DB);
 }
+// Arte de las expresiones: { alegre: "up-….webp" }. «neutral» es el retrato normal.
+const facesOf = (n) => { try { return n.faces ? JSON.parse(n.faces) : {}; } catch { return {}; } };
+const dropImage = (images, img) => { if (img && !img.startsWith("seed:")) images.remove(img); };
 
 // La imagen se sirve por /npc/<id>: solo la ve dirección o quien conoce al NPC.
-const imageUrl = (n) => (n.img ? "/npc/" + n.id + "?v=" + n.updated : "");
+export const imageUrl = (n, cara) => { const own = cara && facesOf(n)[cara]; return own || n.img ? "/npc/" + n.id + "?v=" + n.updated + (own ? "&cara=" + cara : "") : ""; };
 
 export async function listNpcs(sql, { dm, seat, group }) {
   if (dm) {
     const npcs = (await sql("SELECT * FROM npcs ORDER BY name COLLATE NOCASE").all()).results;
     const links = (await sql("SELECT * FROM npc_links WHERE player IN (" + (group.join(",") || "0") + ")").all()).results;
-    return npcs.map((n) => ({ ...n, img: imageUrl(n), hasImg: !!n.img, links: links.filter((l) => l.npc === n.id).map(({ player, relation, note, updated }) => ({ player, relation, note, updated })) }));
+    return npcs.map(({ dialog, faces, ...n }) => ({ ...n, img: imageUrl(n), hasImg: !!n.img, parts: readDialog({ dialog })?.nodos.length || 0, links: links.filter((l) => l.npc === n.id).map(({ player, relation, note, updated }) => ({ player, relation, note, updated })) }));
   }
   // El jugador recibe solo lo público de los NPCs que conoce; nunca las notas secretas.
   return (await sql("SELECT n.id,n.name,n.title,n.raza,n.img,n.description,n.place,n.updated,l.relation,l.note FROM npc_links l JOIN npcs n ON n.id=l.npc WHERE l.player=? ORDER BY n.name COLLATE NOCASE", seat).all()).results.map((n) => ({ ...n, img: imageUrl(n) }));
 }
 
-export async function npcImage(sql, { id, seat, dm, images, mediaDir }) {
-  const n = await sql("SELECT img FROM npcs WHERE id=?", id).first();
+export async function npcImage(sql, { id, cara, seat, dm, images, mediaDir }) {
+  const n = await sql("SELECT img,faces FROM npcs WHERE id=?", id).first();
+  if (n && cara) n.img = facesOf(n)[cara] || n.img;
   if (!n?.img) return null;
   if (!dm && !(await sql("SELECT 1 FROM npc_links WHERE npc=? AND player=?", id, seat).first())) return null;
   if (n.img.startsWith("seed:")) {
@@ -63,11 +74,30 @@ export async function npcAction(sql, { dm, group, b, images }) {
     }
     return;
   }
+  // Lo que se abre en el editor de diálogos. No viaja con el estado normal porque pesa.
+  if (b.op === "dialogGet") {
+    const n = await sql("SELECT * FROM npcs WHERE id=?", b.id).first() || fail("Ese personaje ya no existe.", 404);
+    return { data: { id: n.id, name: n.name, updated: n.updated, dialog: readDialog(n), faces: Object.fromEntries(Object.keys(facesOf(n)).map((c) => [c, imageUrl(n, c)])), img: imageUrl(n) } };
+  }
+  if (b.op === "dialog") {
+    const old = await sql("SELECT updated,faces FROM npcs WHERE id=?", b.id).first() || fail("Ese personaje ya no existe.", 404);
+    if (old.updated !== b.updated) fail("Otro DM editó este personaje. Cierra y vuelve a abrir el diálogo.", 409);
+    const dialog = cleanDialog(b.dialog), had = facesOf(old), faces = { ...had };
+    // faces: solo las que cambian; null quita la imagen.
+    for (const [cara, img] of Object.entries(b.faces || {})) {
+      if (cara === "neutral" || !CARAS.includes(cara)) fail("Expresión desconocida.");
+      if (img === null) delete faces[cara];
+      else faces[cara] = images.exists(img) ? img : fail("La imagen no está disponible. Vuelve a subirla.");
+    }
+    await sql("UPDATE npcs SET dialog=?,faces=?,updated=? WHERE id=?", dialog ? JSON.stringify(dialog) : "", Object.keys(faces).length ? JSON.stringify(faces) : "", Math.max(now, old.updated + 1), b.id).run();
+    for (const [cara, img] of Object.entries(had)) if (faces[cara] !== img) dropImage(images, img);
+    return;
+  }
   if (b.op === "delete") {
-    const old = await sql("SELECT img FROM npcs WHERE id=?", b.id).first() || fail("Ese personaje ya no existe.", 404);
+    const old = await sql("SELECT img,faces FROM npcs WHERE id=?", b.id).first() || fail("Ese personaje ya no existe.", 404);
     await sql("DELETE FROM npc_links WHERE npc=?", b.id).run();
     await sql("DELETE FROM npcs WHERE id=?", b.id).run();
-    if (old.img && !old.img.startsWith("seed:")) images.remove(old.img);
+    for (const img of [old.img, ...Object.values(facesOf(old))]) dropImage(images, img);
     return;
   }
   if (b.op === "link" || b.op === "unlink") {

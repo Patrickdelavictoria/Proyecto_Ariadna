@@ -22,7 +22,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
   - Alcances y duraciones: Prensa Hidráulica 6 casillas, Tijera 3 turnos, estocada de Datenshi 6, lanza de Wani 3, efecto del Oni 3 turnos, mareo 25 % y ceguera 50 % de fallo.
   - El Coloso cuenta como 30 (no 300) y en las habilidades de sangre 1 PV pagado = 1 de daño.
   - La inmunidad de Ex-Machina no distingue el rango del efecto. Las invocaciones del grupo actúan solas.
-  - Duelo Justo: no cuentan los golpes básicos ni los ataques de arma; se recupera al eliminar a los enemigos extra.
+  - Duelo Justo: no cuentan los golpes básicos ni los ataques de arma; se recupera al eliminar a los enemigos extra. **Aclarado por la DM:** suma +200 % (300 % en total) y con la raíz espiritual afín llega a 400 %. Los demás bonos siguen multiplicándose (el +50 % del Aullido, por ejemplo): falta confirmar si también se suman.
   - Lo que el motor no hace se lee como nota en la habilidad y lo aplica el DM (terreno, almacenes, pociones, pesadillas, colas…).
 - [x] **Reglamento de combate:** esquiva entre 10, iniciativa más alta primero (empate, 1d20), el d20 solo decide fallo o crítico, daño básico por nivel, daño físico-mágico, cambio de equipo por 1 PA y emboscadas. La precisión solo se usa en habilidades con dificultad.
 - [ ] **Daño básico:** la tabla de la DM llega a nivel 100; por encima se queda ese valor.
@@ -54,7 +54,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] NPCs que deambulen solos por el mapa (hoy el DM los coloca y los mueve).
 - [ ] **Lobby (Nivel 0), por completar con la DM** (el plano sigue el documento maestro del nivel):
   - Puertas 3 y 4 del campamento: su destino está por registrar. La conexión especial única (ubicación aleatoria) no está en el mapa.
-  - Cruzar una puerta no lleva solo al otro nivel: el DM traslada al jugador desde su ficha.
+  - Las puertas 1 y 2 ya llevan solas a los niveles 4 y 6. Esos niveles no tienen puerta de vuelta: hay que ponerla con el constructor y darle destino en Menú → Puertas del nivel, o trasladar al jugador.
+  - No se puede cruzar a 0 PV, en pelea ni con el mapa bloqueado. Confirmar si alguna puerta debe pedir llave, nivel o que cruce el grupo entero.
   - Fauna (una especie) y las tres entidades: faltan sus fichas para el bestiario.
   - Inmortalidad del Nivel 0: hoy un personaje a 0 PV solo queda caído; si se quiere que el juego lo diga o lo aplique de otra forma, hay que definirlo.
   - Otros campamentos (el documento habla de varios): hoy hay el principal y un puesto de vigilancia.
@@ -96,3 +97,16 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] Pasar `desarrollo` a `main` cuando el grupo lo apruebe.
 - [ ] **Permiso del grupo:** el repositorio es público y ahora incluye las hojas, el arte y el lore del grupo de Maple. Pedir permiso a Maple y a la DM, o hacer el repositorio privado.
 - [ ] Subir las pistas de audio definitivas (pelea, jefe, gachas, victoria y ambiente de cada nivel) en Catálogo → Sonido, o quedarse con la música generada.
+
+## Diálogos con NPC
+
+- [ ] **Textos provisionales** para Brando, Raegar, Jojaro, Edwin, Lycoris, Noire y Kairo (`lore/dialogos.json`), escritos a partir de sus descripciones. La DM los corrige desde Relaciones → Diálogo. Los otros 13 NPC no tienen y les responde el DM.
+- [ ] Arte por expresión (alegre, serio, enojado, triste, sorprendido): se sube en el mismo editor; mientras tanto se usa el retrato normal.
+- [ ] Los diálogos pueden cambiar la relación, pero no dan objetos, misiones ni recuerdan respuestas anteriores. Decidir si hace falta.
+
+## Gráficos y cinemáticas
+
+- [ ] Ver partículas, luz y cinemáticas en teléfonos reales y con 21 personas a la vez.
+- [ ] Ver la presentación de jefe en una pelea real: se probó con datos simulados. Cuenta como jefe el enemigo con animación dibujada, igual que la música.
+- [ ] Decidir si Phaser pasa a ser el motor predeterminado. Hoy hay que activarlo en el menú cada vez que se entra.
+- [ ] Confirmar con la DM los textos: «¡Combate!», «Se acerca», «¡Victoria!» y «Derrota».

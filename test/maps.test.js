@@ -91,6 +91,16 @@ test("mapa: fichas automáticas, niebla, movimiento, enemigos escondidos y pelea
   assert.equal((await api(p1, { kind: "map", place: 1, op: "move", token: mine.id, x: target.x, y: target.y + 1 })).status, 400);
   await api(dm, { kind: "map", place: 1, op: "settings", locked: false });
 
+  // Cinemática del DM: solo él la lanza, llega al jugador del nivel y sube la revisión para avisar al momento.
+  const antes = (await api(p1, { kind: "state" })).data.map.rev;
+  assert.equal((await api(p1, { kind: "map", place: 1, op: "cine", tipo: "jefe", titulo: "No" })).status, 403);
+  assert.equal((await api(dm, { kind: "map", place: 1, op: "cine", tipo: "otra", titulo: "No" })).status, 400);
+  assert.equal((await api(dm, { kind: "map", place: 1, op: "cine", tipo: "jefe", titulo: "  " })).status, 400);
+  await api(dm, { kind: "map", place: 1, op: "cine", tipo: "temblor", titulo: "x".repeat(90), texto: "El techo cruje." });
+  const visto = (await api(p1, { kind: "state" })).data.map;
+  assert.deepEqual([visto.cine.tipo, visto.cine.titulo.length, visto.cine.texto], ["temblor", 60, "El techo cruje."]);
+  assert.ok(visto.rev > antes && visto.cine.id);
+
   // Si el jugador cambia de nivel, su ficha sale del mapa.
   await move(2, 2);
   m = (await api(dm, { kind: "state", mapPlace: 1 })).data.map;

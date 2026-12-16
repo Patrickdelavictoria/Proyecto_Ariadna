@@ -222,3 +222,63 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
  #wHud .afSkills button{min-height:44px;padding:4px 8px}
  #wHud .afOrder button{width:30px;height:30px}
 }
+/* Cinemáticas (public/cine.js). Encima del mundo y de sus ventanas. */
+#wCine{position:absolute;inset:0;z-index:40;overflow:hidden;cursor:pointer;touch-action:none}
+#wCine canvas{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0}
+#wCine i{position:absolute;left:0;right:0;height:11vh;background:#05040a;animation:cineBar var(--ms) ease both}
+#wCine i.top{top:0;--from:-100%}#wCine i.bottom{bottom:0;--from:100%}
+@keyframes cineBar{0%,100%{transform:translateY(var(--from))}14%,86%{transform:none}}
+#wCine .cText{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,820px);text-align:center;color:#fff6df;text-shadow:0 2px 4px #000,0 0 26px #000;animation:cineText var(--ms) ease both}
+/* El texto deja ver al personaje; solo el choque de pelea va en el centro. */
+#wCine:not(.k-pelea) .cText{top:auto;bottom:15vh;transform:translateX(-50%)}
+@keyframes cineText{0%,9%{opacity:0;letter-spacing:.14em}24%,82%{opacity:1;letter-spacing:.02em}100%{opacity:0}}
+#wCine small{font:600 14px/1.4 system-ui,sans-serif;color:var(--tone)}
+#wCine h2{font:500 clamp(34px,6.6vw,76px)/1.05 Georgia,serif;margin:4px 0 10px;color:var(--tone);text-wrap:balance;overflow-wrap:anywhere}
+#wCine p{font:17px/1.55 Georgia,serif;margin:0 auto;max-width:60ch;text-wrap:pretty}
+#wCine p:empty,#wCine small:empty,#wCine .cVs:empty{display:none}
+#wCine .cVs{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,44px);font:italic 18px Georgia,serif}
+#wCine .cVs div{display:flex}
+#wCine .cVs img,#wCine .cVs b{width:clamp(44px,9vw,76px);height:clamp(44px,9vw,76px);min-height:0;border-radius:50%;object-fit:cover;border:2px solid #efd08c;background:#1a1622;margin-left:-12px;display:grid;place-items:center;font:500 24px Georgia,serif}
+#wCine .cVs div:last-child>*{border-color:#e06a5c}
+#wCine .cSkip{position:absolute;right:18px;bottom:4vh;font:13px system-ui,sans-serif;color:#e9e0cf;opacity:.75;text-shadow:0 1px 3px #000}
+#wHud{transition:opacity .25s}
+#wRoot.cinema #wHud{opacity:0}
+body.inWorld:has(#wRoot.cinema) :is(#tray,#notice){visibility:hidden}
+#wCine.calm i{display:none}#wCine.calm .cText{animation:none}
+#wCustom label{display:block;margin:10px 0}#wCustom label :is(input,select,textarea){width:100%}
+/* ---------- diálogos con NPC (public/talk.js) ---------- */
+#wTalk{position:fixed;inset:0;z-index:1200;display:grid;align-items:end;justify-items:center;padding:0 0 max(18px,env(safe-area-inset-bottom));background:linear-gradient(#07050d00 20%,#07050dd9)}
+#wTalk[hidden]{display:none}
+#wTalk section{position:relative;display:grid;grid-template-columns:minmax(150px,300px) 1fr;align-items:end;width:min(1060px,96vw)}
+#wTalk .tkArt{height:min(62vh,460px);display:flex;align-items:flex-end;justify-content:center;margin:0 -18px 0 0;z-index:1;pointer-events:none}
+#wTalk .tkArt img{width:100%;height:100%;min-height:0;margin:0;border:0;border-radius:0;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 8px 18px #000a)}
+#wTalk .tkArt svg{width:72%;height:auto;stroke:none}#wTalk .tkArt path{fill:#1c1727;stroke:#5b4c78;stroke-width:1.5}#wTalk .tkArt text{font:500 40px Georgia,serif;fill:#b9a3e6}
+#wTalk .tkBox{background:#151020f5;border:1px solid #b89552;border-radius:8px;padding:20px 26px 16px 34px;color:#f6efdf;min-width:0}
+#wTalk header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;border:0}
+#wTalk h2{margin:0;font:500 27px/1.15 Georgia,serif;color:#efd08c}#wTalk small{font:14px/1.4 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#bfb3cc}
+#wTalk .tkText{font:19px/1.55 Georgia,serif;margin:10px 0 14px;min-height:3.1em;max-height:26vh;overflow:auto;text-wrap:pretty}
+#wTalk .tkText .off{opacity:0}#wTalk .tkText em{color:#cdbfe6}
+#wTalk .tkOpts{display:grid;gap:7px;transition:opacity .18s}#wTalk .typing .tkOpts{opacity:.35}
+#wTalk button{min-height:44px;margin:0;font:16px/1.35 system-ui,sans-serif;cursor:pointer}
+#wTalk .tkOpts button{display:flex;gap:12px;align-items:center;justify-content:flex-start;text-align:left;padding:9px 14px;background:#241b36;border:1px solid #4d3e6b;border-radius:6px;color:#fff6df}
+#wTalk .tkOpts b{color:#efd08c;font-variant-numeric:tabular-nums}
+#wTalk .tkOpts button:hover,#wTalk .tkOpts button:focus-visible{background:#36284f;border-color:#efd08c}
+#wTalk footer{display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 0 0;margin:0;border:0}
+#wTalk footer button{background:none;border:0;padding:6px 2px;font-size:14px;color:#cfc3dc;text-decoration:underline;text-underline-offset:3px}
+#wTalk button:focus-visible{outline:2px solid #efd08c;outline-offset:2px}
+@media(max-width:680px){
+ #wTalk section{grid-template-columns:1fr}
+ #wTalk .tkArt{height:min(34vh,260px);margin:0 0 -14px;justify-content:flex-start;padding-left:10px}#wTalk .tkArt img{width:auto;max-width:80%}#wTalk .tkArt svg{width:auto;height:100%}
+ #wTalk .tkBox{padding:16px 16px 10px;z-index:2}#wTalk .tkText{font-size:17px}
+}
+/* editor */
+#dlgForm .dlgBar{position:sticky;top:0;z-index:3;background:#16131c;box-shadow:0 -24px 0 #16131c;padding:8px 0;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+#dlgForm label{display:grid;gap:4px;min-width:0}#dlgForm .dlgBar label,#dlgForm .dlgPart>.row label{display:flex;align-items:center;gap:8px}
+#dlgForm select,#dlgForm input:not([type=file]){width:100%;min-width:0;min-height:44px}#dlgForm .dlgBar select,#dlgForm .dlgPart>.row select{width:auto}
+#dlgForm .dlgPart>.row{flex-wrap:wrap;gap:8px 14px;justify-content:flex-start}#dlgForm .dlgPart h2{margin:0 auto 0 0}
+#dlgForm textarea{width:100%;margin:10px 0}
+.dlgOpt{display:grid;grid-template-columns:2fr 1.5fr 1.2fr 1.4fr auto;gap:10px;align-items:end;padding:10px 0;border-top:1px solid #ffffff1f}
+.dlgFaces{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
+.dlgFaces>div{display:grid;gap:6px;align-content:start}.dlgFaces img,.dlgFaces .none{width:100%;height:150px;min-height:0;margin:0;object-fit:contain;background:#100d17;border-radius:6px}.dlgFaces img.same{opacity:.28}
+.dlgFaces .none{display:grid;place-items:center;font:500 34px Georgia,serif;color:#8d8499}.dlgFaces input{width:100%;font-size:12px}
+@media(max-width:860px){.dlgOpt{grid-template-columns:1fr 1fr}.dlgOpt label:first-child{grid-column:1/-1}#dlgForm .dlgBar{position:static}}

@@ -51,6 +51,17 @@ function paintTile(k,variant){
  return c
 }
 function tileImg(k,x,y){const v=cellHash(x,y)%4,key=k+v;return tileArt[key]||(tileArt[key]=paintTile(k,v))}
+// Hoja de una puerta sobre su casilla: «d» (interior) descubre el hueco; «J» (otro nivel) tapa el portal. open: 0 a 1.
+function doorLeaf(c,k,x,y,s,open){
+ const u=s/48,[a,b,w,h]=k==='d'?[10,6,28,37]:[12,4,24,39],box=(px,py,pw,ph,col)=>{c.fillStyle=col;c.fillRect(x+px*u,y+py*u,pw*u,ph*u)}
+ c.save();c.imageSmoothingEnabled=false
+ if(k==='d'){box(a,b,w,h,'#0d0a06');box(a,b+h-9,w,9,'#5d4f24');box(a,b+h-3,w,3,'#8c7a3c')}
+ const lw=Math.max(4,w*(1-open)+4*open),dark=k==='d'?['#5a3a20','#86603a','#a77a4a']:['#1d1233','#3f2a68','#5f439a']
+ if(k==='d')c.drawImage(tileImg('d',0,0),a,b,w,h,x+a*u,y+b*u,lw*u,h*u)
+ else{box(a,b,lw,h,dark[1]);for(const py of[b+4,b+21]){box(a+lw*.16,py,lw*.68,14,dark[0]);box(a+lw*.2,py+1,lw*.64,13,dark[2])}box(a+lw*.8,b+18,Math.max(1,lw*.12),4,'#d4af37')}
+ if(open>.05){box(a+lw-1.5,b,1.5,h,dark[2]);box(a+lw,b,3*open,h,'rgba(0,0,0,.35)')}
+ c.restore()
+}
 // ---------- paredes ----------
 const WALL={
  w:{top:'#8c7c46',trim:'#eadb98',face:'#d9c97c'},k:{top:'#3e3e3b',trim:'#8a8a84',face:'#6c6c68'},l:{top:'#98a3a9',trim:'#f1f6f8',face:'#d5dde1'},

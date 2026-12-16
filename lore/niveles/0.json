@@ -138,6 +138,7 @@
    "text": "Salón vacío"
   }
  ],
+ "doors": [{"x":93,"y":9,"code":"4"},{"x":93,"y":15,"code":"6"}],
  "tokens": [
   {
    "npc": "Raegar",

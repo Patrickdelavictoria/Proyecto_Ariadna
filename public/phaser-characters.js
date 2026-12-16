@@ -61,7 +61,10 @@ export class CharacterLayer {
     let depth = 2;
     for (const view of views) for (const piece of view.pieces) {
       const key = "ficha/" + this.place + "/" + view.id + "/" + piece.key;
-      this.piece(key, piece).setPosition(piece.x, piece.y).setDepth(depth++);
+      const image = this.piece(key, piece).setDepth(depth++), f = piece.fit;
+      // fit: la ficha se encoge hacia un punto (cae por un agujero) sin volver a pintar su textura.
+      if (f) image.setPosition(f.x+(piece.x-f.x)*f.q, f.y+(piece.y-f.y)*f.q).setDisplaySize(image.displayWidth*f.q, image.displayHeight*f.q);
+      else image.setPosition(piece.x, piece.y);
       keep.add(key);
     }
     for (const key of [...this.parts.keys()]) if (!keep.has(key)) this.drop(key);

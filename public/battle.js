@@ -2,7 +2,7 @@
 // Las posiciones, el alcance y los pasos los decide el servidor (src/battlefield.js); aquí solo se muestran y se eligen.
 const arena = (() => {
   let assist = null; // el DM pidió actuar por este jugador durante su turno
-  let fight = null, picked = {}, queue = [], anim = null, floats = [], shown = {}, lastK = 0, lastTurn = null, lastStatus = null, lootTimer;
+  let fight = null, lastPlace = null, picked = {}, queue = [], anim = null, floats = [], shown = {}, lastK = 0, lastTurn = null, lastStatus = null, lootTimer, closing = false;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
 
   // ---------- quién puede actuar ----------
@@ -34,7 +34,11 @@ const arena = (() => {
   // ---------- datos nuevos ----------
   function set() {
     const next = !worldMap ? null : fights.find(f => f.grid && ["combat","loot"].includes(f.status) && f.place === worldMap.place) || null;
+    // Solo se presenta la pelea que empieza estando ya en el nivel, no la que se encuentra al recargar.
+    const begins = next?.id !== fight?.id && next?.status === "combat" && lastPlace === worldMap?.place;
+    lastPlace = worldMap?.place ?? null;
     if (next?.id !== fight?.id) {
+      closing = false;
       queue = []; floats = []; anim = null; shown = {}; picked = {}; lastTurn = null; lastStatus = null;
       lastK = next?.fxSeq || 0;
       clearTimeout(lootTimer);
@@ -45,6 +49,7 @@ const arena = (() => {
     }
     fight = next;
     if (!fight) return;
+    if (begins && !director && me()) cine.battle(fight, worldMap);
     if (combat() && fight.turn !== lastTurn) {
       const first = lastTurn === null;
       lastTurn = fight.turn;
@@ -54,7 +59,13 @@ const arena = (() => {
     }
     if (lastStatus === "combat" && fight.status === "loot") {
       const id = fight.id;
-      lootTimer = setTimeout(() => { if (world.active && fight?.id === id && !world.panel) { fightSel = id; world.open("fight"); } }, 2200);
+      closing = !director && !!me(); // la presentación del final espera al último golpe (tick)
+      const show = () => {
+        if (!world.active || fight?.id !== id || world.panel) return;
+        if (cine.active || closing && queue.length) { lootTimer = setTimeout(show, 400); return; }
+        fightSel = id; world.open("fight");
+      };
+      lootTimer = setTimeout(show, 2200);
     }
     lastStatus = fight.status;
   }
@@ -228,6 +239,8 @@ const arena = (() => {
   const TIME = { attack:420,hit:380,dodge:420,miss:300,heal:520,fall:420,cast:420,summon:420,flee:350,rescue:500 };
   function tick(s,now) {
     if (anim && now-anim.t0 >= anim.dur) anim = null;
+    if (cine.active) return; // los golpes esperan a que termine la presentación
+    if (closing && !anim && !queue.length) { closing = false; cine.outcome(fight); return; }
     if (anim || !queue.length) return;
     // Primero termina de llegar quien va caminando.
     for (const x of fight.fighters) { const p = s.pos[x.token]; if (p?.at && now-p.at < (p.dur||350)) return; }
@@ -236,6 +249,8 @@ const arena = (() => {
     anim = { e, t0:now, dur:TIME[e.type]||300 };
     const from = s.data.tokens.find(t => t.id === fighter(e.from)?.token), to = s.data.tokens.find(t => t.id === fighter(e.to)?.token);
     if (from && to && from !== to) for (const [a,b] of [[from,to],[to,from]]) { const p = s.pos[a.id]; if (p && b.x !== a.x && (a===from || e.type!=="heal")) p.dir = b.x<a.x ? "izquierda" : "derecha"; }
+    world.scene?.fx?.hit(e, from, to, anim.dur, now);
+    if (e.type === "hit") cine.shake(e.crit ? .11 : .035, e.crit ? 340 : 160);
     const say = { hit:[(e.crit?"¡−"+e.amount+"!":"−"+e.amount),e.crit?"#ffd25e":"#ff8a80",e.crit?22:18], miss:["Falla","#d9d4c8",15], dodge:["¡Esquiva!","#7fe0ff",16], heal:["+"+e.amount,"#7dffa8",18], fall:["Cae","#fff",15], flee:["Huye","#d9d4c8",15], rescue:["¡Rescate!","#ffd25e",17] }[e.type];
     if (say && (e.type!=="heal" || e.amount)) floats.push({ to:e.to, text:say[0], color:say[1], size:say[2], t0:now });
   }
@@ -268,7 +283,7 @@ const arena = (() => {
   function ground(s,c,cell,now) {
     if (!fight) return;
     tick(s,now);
-    if (!combat()) return;
+    if (!combat() || cine.active) return;
     const x = actor(), cols = s.data.cols, pulse = .5+.5*Math.sin(now/260);
     c.save();
     if (x?.cells) {

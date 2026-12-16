@@ -1,11 +1,11 @@
 // El mundo y la mesa comparten las fichas, turnos, combates y controles de inventario.
 const world = (() => {
   let active = false, panel = "", scene, initialized = false, zoom = 1, owner = 0;
-  let returnFocus, oldParent, previousMap, lastOffer = false, padTimer, noticeTimer, contentsKey;
+  let crossing = null, returnFocus, oldParent, previousMap, lastOffer = false, padTimer, noticeTimer, contentsKey;
   let mode = "mirar", focusSeat, choices = [];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const names = { mesa:"Narración", sheet:"Ficha de personaje", bag:"Inventario", npcs:"Relaciones",
-    nearby:"Interactuar", fight:"Pelea", gacha:"Gachas", audit:"Registro general", places:"Niveles", menu:"Menú" };
+    nearby:"Interactuar", fight:"Pelea", gacha:"Gachas", cine:"Cinemática", doors:"Puertas del nivel", audit:"Registro general", places:"Niveles", menu:"Menú" };
   const glyphs = {
     drop:"M12 2Q5 11 5 15A7 7 0 0 0 19 15Q19 11 12 2ZM8 15Q8 18 11 18",
     sheet:"M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 6 0 0 1 16 0v2Z",
@@ -21,6 +21,7 @@ const world = (() => {
     center:"M12 2V7M12 17V22M2 12H7M17 12H22M19 12A7 7 0 1 1 5 12A7 7 0 1 1 19 12",
     audit:"M4 2H20V22H4ZM8 7H16M8 12H16M8 17H13", places:"M2 5L9 2L15 5L22 2V19L15 22L9 19L2 22ZM9 2V19M15 5V22"
   };
+  const CUSTOM = ["menu","nearby","bag","cine","doors"]; // ventanas propias del mundo; las demás muestran páginas de la mesa
   const glyph = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`;
   const btn = (k, title, key = "") => `<button data-do="${k}" aria-label="${title}" title="${title}${key ? ' ('+key+')' : ''}">${glyph(k)}${key ? '<kbd>'+key+'</kbd><span>'+title+'</span>' : ''}</button>`;
   function html(id, content) {
@@ -53,6 +54,10 @@ const world = (() => {
     host.addEventListener("click", click);
     host.addEventListener("change", e => {
       if (e.target.id === "wLevel") switchLevel(+e.target.value);
+      else if (e.target.dataset.door && director) {
+        const [x,y] = e.target.dataset.door.split(",").map(Number), get = k => $("wCustom").querySelector(`[data-door="${x},${y}"][data-k=${k}]`);
+        mapAct({op:"door",x,y,to:+get("to").value||null,locked:get("locked").checked});
+      }
       else if (e.target.dataset.act && e.target.closest("#wFight")) arena.click(e.target);
     });
     $("wPad").addEventListener("pointerdown", e => {
@@ -117,6 +122,7 @@ const world = (() => {
     if (!active) return;
     stopPilot();
     stopPad();
+    cine.reset(); talk.close(); crossing = null;
     active = false; panel = ""; focusSeat = null;
     scene.el.remove(); scene.data = null; scene.pos = {};
     $("wRoot").hidden = true;
@@ -146,14 +152,14 @@ const world = (() => {
     $("wShade").hidden = false;
     $("wScroll").scrollTop = 0;
     $("wHeading").textContent = p === "mesa" && director ? "Cola de revisión" : names[p] || "Ariadna";
-    $("wPanel").classList.toggle("compact", ["menu","nearby","bag"].includes(p));
+    $("wPanel").classList.toggle("compact", CUSTOM.includes(p));
     $("wHud").inert = $("wStage").inert = true;
-    $("wCustom").hidden = !["menu","nearby","bag"].includes(p);
+    $("wCustom").hidden = !CUSTOM.includes(p);
     $("wShade").querySelector("[data-do=close]").focus({preventScroll:true});
   }
   function open(p,n) {
     if (panel === p && !n) return close();
-    if (["menu","nearby","bag"].includes(p)) {
+    if (CUSTOM.includes(p)) {
       navigate(p); page = "mesa"; bookKey = ""; showBook();
     } else changePage(p,n);
   }
@@ -167,7 +173,7 @@ const world = (() => {
     if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
   }
   function blocked() {
-    return !!(panel || document.querySelector("dialog[open], #diceFx:not([hidden]), #sndPanel:not([hidden])") || (active && director && mode !== "mover"));
+    return !!(panel || talk.active || cine.crossing || crossing || document.querySelector("dialog[open], #diceFx:not([hidden]), #sndPanel:not([hidden])") || (active && director && mode !== "mover"));
   }
   // Esta opción vive únicamente en la vista actual del jugador. Cerrar el
   // mundo o cambiar de plaza invalida incluso una importación aún pendiente.
@@ -192,16 +198,17 @@ const world = (() => {
     };
     current.timeout = setTimeout(() => failed(new Error("Tiempo de inicio agotado")),15000);
     try {
-      const [module, Phaser, actors] = await Promise.all([import("/phaser-terrain.js"),import("/vendor/phaser.js"),
+      const [module, Phaser, actors, dust] = await Promise.all([import("/phaser-terrain.js"),import("/vendor/phaser.js"),
         // Capa opcional: si no carga, Canvas sigue pintando las fichas sobre el terreno de Phaser.
-        import("/phaser-characters.js").catch(error => { console.warn("Ariadna · personajes en Canvas",error); return null; })]);
+        import("/phaser-characters.js").catch(error => { console.warn("Ariadna · personajes en Canvas",error); return null; }),
+        import("/phaser-particles.js").catch(error => { console.warn("Ariadna · sin partículas",error); return null; })]);
       if (current !== pilot) return;
       current.dispose = module.mountTerrain(Phaser, scene, renderer => {
         if (current !== pilot) return;
         clearTimeout(current.timeout);
         current.label = "Phaser · " + renderer;
         connection(live.online);
-      }, failed, actors?.CharacterLayer);
+      }, failed, actors?.CharacterLayer, dust?.ParticleLayer);
     } catch (error) { failed(error); }
   }
   function connection(online) {
@@ -229,7 +236,10 @@ const world = (() => {
     const near = worldMap.tokens.filter(t => ["object","npc"].includes(t.kind) && Math.max(Math.abs(t.x-me.x), Math.abs(t.y-me.y)) <= 1);
     for (let y=me.y-1; y<=me.y+1; y++) for (let x=me.x-1; x<=me.x+1; x++) {
       if (!scene.inside(x,y) || !scene.open(x,y)) continue;
-      if (["d","e"].includes(scene.chr("tiles",x,y)) || scene.chr("props",x,y)==="J") near.push({ x,y,kind:"door",name:"Puerta · "+(x+1)+", "+(y+1) });
+      // Las puertas interiores se abren solas al acercarse; aquí solo cuentan las que llevan a otro nivel.
+      if (scene.chr("tiles",x,y)==="e" || scene.chr("props",x,y)==="J") near.push({ x,y,kind:"door",
+        open:(worldMap.doors||[]).some(d=>d.x===x&&d.y===y),
+        name:worldMap.labels?.filter(l=>/puerta|salida/i.test(l.text)&&Math.abs(l.x-x)<=5&&Math.abs(l.y-y)<=1)[0]?.text || (scene.chr("tiles",x,y)==="e"?"Salida":"Puerta a otro nivel") });
     }
     return near;
   }
@@ -246,16 +256,29 @@ const world = (() => {
       html("wCustom", (locked ? "<p>Termina la pelea para interactuar.</p>" : "")+
         (choices.length ? choices.map((t,i) => {
           const verb = t.gacha ? "Usar la máquina" : t.container ? t.container.opened ? "Ya abierto" : "Abrir · "+lootCost(lootType(t.container.key)?.cost) :
-            t.kind === "npc" ? "Hablar" : t.kind === "door" ? "Intentar cruzar" : "Examinar";
+            t.kind === "npc" ? "Hablar" : t.kind === "door" ? t.open ? "Cruzar" : "Intentar abrir" : "Examinar";
           const npc = t.npc && npcs.find(n=>n.id===t.npc);
           return `<article><h3>${esc(t.name)}</h3>${npc?'<p>'+esc(npc.description||"")+'</p>':""}
             <button data-choice="${i}" ${locked||t.container?.opened?"disabled":""}>${esc(verb)}</button>
-            ${t.gacha?'<p class="muted">Tienes '+(sheets[seat]?.vales?.[t.gacha]||0)+' vales para esta máquina.</p>':t.container?'<details><summary>Probabilidades</summary>'+lootTable(lootType(t.container.key))+'</details>':'<p class="muted">Envía una acción para que tu DM la resuelva.</p>'}</article>`;
+            ${t.gacha?'<p class="muted">Tienes '+(sheets[seat]?.vales?.[t.gacha]||0)+' vales para esta máquina.</p>':t.container?'<details><summary>Probabilidades</summary>'+lootTable(lootType(t.container.key))+'</details>':t.open?'<p class="muted">Te lleva a otro nivel. Tu grupo no va contigo si no cruza también.</p>':t.kind==="npc"?"":'<p class="muted">'+(t.kind==="door"?"No cede. ":"")+'Envía una acción para que tu DM la resuelva.</p>'}</article>`;
         }).join("") : "<p>Acércate a un personaje, objeto o puerta para interactuar.</p>")+
         '<button data-do="mesa">Escribir otra acción</button>');
+    } else if (panel === "cine") {
+      html("wCustom", `<p class="muted">La ven los jugadores que estén en este nivel. Cada quien puede saltarla.</p>
+        <label>Tipo <select id="cineKind">${[["revelacion","Revelación (luz dorada)"],["jefe","Amenaza (rojo)"],["temblor","Temblor"],["apagon","Apagón"],["anomalia","Anomalía (interferencia)"]].map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>
+        <label>Título <input id="cineTitle" maxlength="60" placeholder="Algo despierta bajo el Lobby"></label>
+        <label>Texto (opcional) <textarea id="cineText" maxlength="240" rows="3"></textarea></label>
+        <div class="row"><button data-do="cinetest">Vista previa</button><button data-do="cinesend" ${worldMap?"":"disabled"}>Lanzar a los jugadores</button></div>`);
+    } else if (panel === "doors") {
+      const list = [];
+      if (worldMap) for (let y=0;y<worldMap.rows;y++) for (let x=0;x<worldMap.cols;x++) if (scene.chr("props",x,y)==="J" || scene.chr("tiles",x,y)==="e") list.push({x,y,...(worldMap.doors||[]).find(d=>d.x===x&&d.y===y)});
+      html("wCustom", `<p class="muted">Una puerta con destino deja pasar a los jugadores sin que los traslades. Sin destino, o con llave, te llegará su intento como acción. En el otro nivel aparecen junto a la puerta que traiga de vuelta, si la hay.</p>`+
+        (list.map(d=>`<article><h3>Puerta en ${d.x+1}, ${d.y+1}</h3><label>Lleva a <select data-door="${d.x},${d.y}" data-k="to"><option value="">Sin destino</option>${places.filter(p=>p.id!==worldMap.place).map(p=>`<option value="${p.id}" ${p.id===d.to?"selected":""}>${esc(placeLabel(p))}</option>`).join("")}</select></label>
+          <label class="inline"><input type="checkbox" data-door="${d.x},${d.y}" data-k="locked" ${d.locked?"checked":""}> Cerrada con llave</label> <button data-look="${d.x},${d.y}">Ver en el mapa</button></article>`).join("") ||
+        "<p>Este nivel no tiene puertas. Pon la pieza «Puerta a otro nivel» o el suelo «Salida» con el constructor.</p>"));
     } else if (panel === "menu") {
-      const list = director ? [["mesa","Revisar acciones"],["sheet","Mis jugadores"],["places","Niveles"],["map","Constructor del mapa"],["audit","Registro y relevos"],["fight","Peleas"],["catalog","Catálogo"],["npcs","Relaciones"],["gacha","Máquinas de gacha"]] :
-        [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["npcs","Relaciones"],["motor",pilot ? "Volver al motor original" : "Probar Phaser"]];
+      const list = director ? [["mesa","Revisar acciones"],["sheet","Mis jugadores"],["places","Niveles"],["map","Constructor del mapa"],["audit","Registro y relevos"],["fight","Peleas"],["catalog","Catálogo"],["npcs","Relaciones"],["gacha","Máquinas de gacha"],["cine","Lanzar cinemática"],["doors","Puertas del nivel"]] :
+        [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["npcs","Relaciones"],["cineauto","Cinemáticas: "+(cine.auto()?"sí":"no")],["motor",pilot ? "Volver al motor original" : "Probar Phaser (partículas)"]];
       list.push(["audio","Sonido"],["fullscreen","Pantalla completa"]);
       if (director) list.push(["classic","Volver a la mesa clásica"]);
       if ($("demoRole")) list.push(["role","Cambiar papel de prueba"]);
@@ -301,13 +324,18 @@ const world = (() => {
     if (!director && (!worldMap || !sh)) { leave(); page = "mesa"; return; }
     if (director && !places.some(p=>p.id===worldMap?.place) && places.length && mapPlace!==places[0].id) switchLevel(places[0].id);
     if (worldMap) {
-      if (worldMap.place !== previousMap) {
+      const arrived = worldMap.place !== previousMap;
+      if (arrived) {
         scene.snap = true; previousMap = worldMap.place;
         mode = "mirar"; scene.mode = "mover"; scene.manualCam = 0;
         zoom = focusSeat ? 3 : 1;
       }
       scene.set(worldMap, {dm:director,bg:placeImage(worldMap.place)});
       arena.set();
+      talk.check();
+      if (arrived && crossing) { crossing = null; cine.arrive(myPlace, worldMap.tokens.find(t=>t.mine), true); }
+      else if (arrived && !director && !arena.fight && !sh.creacion && !sh.offer?.length) cine.arrive(myPlace, worldMap.tokens.find(t=>t.mine));
+      cine.receive(worldMap.cine, director);
       if (director && focusSeat) {
         const target = worldMap.tokens.find(t=>t.seat===focusSeat);
         if (target) scene.sel = target.id; else if (sheets[focusSeat]?.place===worldMap.place) focusSeat=null;
@@ -330,7 +358,7 @@ const world = (() => {
         last && !last.final ? ["mesa",last.roll?"Tu DM está revisando tu acción":"Acción enviada · Lanzar D20"] :
         worldMap.locked ? ["mesa","Tu DM ha detenido el movimiento"] :
         sh.offer?.length ? ["sheet","Elige una de tus cinco razas"] :
-        choices.length ? ["nearby","E  ·  "+(choices[0].gacha?"Usar ":"")+choices[0].name+(choices.length>1?"  +"+(choices.length-1):"")] :
+        choices.length ? ["nearby","E  ·  "+(choices[0].gacha?"Usar ":choices[0].kind==="npc"?"Hablar · ":"")+choices[0].name+(choices.length>1?"  +"+(choices.length-1):"")] :
         last?.final ? ["mesa",last.final] : ["",""];
       html("wEvent",msg?`<button data-do="${action}">${glyph(action)}<span>${esc(msg)}</span></button>`:"");
       if (sh.offer?.length && !lastOffer && panel==="bag") { lastOffer = true; changePage("sheet"); }
@@ -406,7 +434,7 @@ const world = (() => {
     }
     if (arena.tap(cell,tok)) return true;
     const i = choices.findIndex(t=>t.x===cell.x && t.y===cell.y);
-    if (i >= 0) { choices[i].gacha ? interact(i) : open("nearby"); return true; }
+    if (i >= 0) { choices[i].gacha||choices[i].kind==="npc" ? interact(i) : open("nearby"); return true; }
     if (tok && !tok.mine) { $("notice").textContent="Acércate a "+tok.name+" para interactuar."; return true; }
     return false;
   }
@@ -417,6 +445,29 @@ const world = (() => {
     close();
     if (t.gacha) { gachaSel = t.gacha; gachaKey = ""; open("gacha"); return; }
     if (t.container) { openBox(t); return; }
+    if (t.kind === "npc") { talk.open(t); return; }
+    if (t.open) { cross(t); return; }
+    if (t.kind === "door" && cine.play("cerrada",{text:"La puerta no se abre."})) { setTimeout(()=>{ if (active) askDM(t); },1150); return; }
+    askDM(t);
+  }
+  // Cruza una puerta abierta. La pantalla se cierra en la puerta y se abre en el otro nivel.
+  function cross(t) {
+    if (crossing) return;
+    const me = worldMap.tokens.find(x=>x.mine), here = crossing = { place:worldMap.place };
+    const go = async () => {
+      try {
+        await mesa({kind:"map",op:"cross",place:here.place,x:t.x,y:t.y});
+        live.refresh();
+        setTimeout(()=>{ if (crossing===here) { crossing=null; cine.release(); } },7000);
+      } catch (error) {
+        crossing = null; cine.release();
+        $("notice").textContent = error.name==="TimeoutError" ? "Sin respuesta. Vuelve a intentarlo." : error.message;
+      }
+    };
+    if (!cine.play("puerta",{run:go,camera:[{x:me.x,y:me.y,zoom:1,at:0},{x:t.x,y:t.y,zoom:1.5,at:.6}]})) go();
+  }
+  // Lo que el juego no resuelve solo: una acción para que conteste el DM.
+  function askDM(t) {
     const last = turns.at(-1);
     if (last && !last.final) { open("mesa"); return; }
     sync({kind:"act",last:last?.seq||0,interact:{place:worldMap.place,token:t.id,x:t.x,y:t.y}});
@@ -425,12 +476,21 @@ const world = (() => {
   function command(k) {
     switch (k) {
       case "close": return close();
+      case "cineauto": cine.setAuto(!cine.auto()); return custom(sheets[seat]);
+      case "cinetest": case "cinesend": {
+        if (!director) return;
+        const scene1 = { tipo:$("cineKind").value, titulo:$("cineTitle").value.trim(), texto:$("cineText").value.trim() };
+        if (!scene1.titulo) { $("notice").textContent = "Escribe un título."; $("cineTitle").focus(); return; }
+        if (k === "cinetest") { cine.play(scene1.tipo,{title:scene1.titulo,text:scene1.texto,sent:true}); return; }
+        mapAct({op:"cine",...scene1}).then(() => { if (worldMap?.cine?.titulo === scene1.titulo) $("notice").textContent = "Cinemática lanzada en este nivel."; });
+        return;
+      }
       case "motor": close(); return pilot ? stopPilot() : startPilot();
       case "classic": return director ? classic() : undefined;
       case "map": return director ? classic("map") : undefined;
       case "startfight": return startFight();
       case "newfight": formOpen = true; return open("fight");
-      case "nearby": if (choices.length===1 && choices[0].gacha && panel!=="nearby") return interact(0); return open(k);
+      case "nearby": if (choices.length===1 && (choices[0].gacha||choices[0].kind==="npc") && panel!=="nearby") return interact(0); return open(k);
       case "logout": return document.querySelector("header form").requestSubmit();
       case "role": return $("demoRole")?.click();
       case "audio": close(); return $("sndBtn").click();
@@ -450,7 +510,7 @@ const world = (() => {
         if (director) { focusSeat=null; scene.sel=null; update(); }
         break;
       default:
-        if (!director && ["places","audit","catalog","gacha"].includes(k)) return;
+        if (!director && ["places","audit","catalog","gacha","cine","doors"].includes(k)) return;
         if (k==="fight" && !director && !fights.length) return;
         if (k==="fight" && !director) fightSel = fights.find(f=>f.status!=="end")?.id||null;
         open(k);
@@ -463,6 +523,7 @@ const world = (() => {
     const a = b.dataset;
     if (b.closest("#wFight")) return arena.click(b);
     if (a.do) command(a.do);
+    else if (a.look) { const [x,y] = a.look.split(",").map(Number); close(); zoom = Math.max(zoom,3); lookAt({x,y}); }
     else if (a.choice !== undefined) interact(+a.choice);
     else if (director && a.level) switchLevel(+a.level);
     else if (director && a.mode) {
@@ -492,6 +553,8 @@ const world = (() => {
 
   function offset(s) { return director && s.w>600 ? (s.w>860 ? 143 : 118) : 0; }
   function scale(s) {
+    const shot = cine.view();
+    if (shot) return Math.round(Math.min(150,Math.min(102,Math.max(48,Math.min(s.w/7,s.h/8)))*zoom*shot.zoom*(arena.combat?.8:1)));
     if (director) return Math.max(3, Math.min((s.w-2*offset(s)-30)/s.data.cols,Math.max(190,s.h-212)/s.data.rows)*zoom);
     return Math.round(Math.min(102,Math.max(48,Math.min(s.w/7,s.h/8)))*zoom*(arena.combat?.8:1));
   }
@@ -569,21 +632,12 @@ const world = (() => {
     if (!pos) return;
     const pt=s.at(pos,now), x=(pt.x+.5)*cell, y=(pt.y+.6)*cell;
     const lit=sheets[seat]?.lit, time=reduced.matches?0:now;
-    const r=cell*(lit?5.1:3.2)*(1+.015*Math.sin(time/810));
+    // En pelea hay algo más de claridad: hace falta ver bien las casillas.
+    luz.draw(s,c,cell,time,pt,pos.dir,{lit,ambient:arena.combat?.4:.56});
     c.save();
-    const shade=c.createRadialGradient(x,y,0,x,y,r);
-    shade.addColorStop(0,"rgba(24,17,10,.02)"); shade.addColorStop(.5,"rgba(18,12,24,.14)"); shade.addColorStop(1,"rgba(6,5,15,.6)");
-    c.fillStyle=shade; c.fillRect(s.cam.x,s.cam.y,s.w,s.h);
-    if (lit) {
-      const [dx,dy]=({arriba:[0,-1],abajo:[0,1],derecha:[1,0],izquierda:[-1,0]})[pos.dir]||[0,1];
-      const glow=c.createRadialGradient(x,y,0,x+dx*cell*1.5,y+dy*cell*1.5,cell*2.25);
-      glow.addColorStop(0,"#ffebac80");glow.addColorStop(1,"#ffc46900");
-      c.globalCompositeOperation="screen"; c.fillStyle=glow; c.fillRect(x-r,y-r,2*r,2*r);
-      c.globalCompositeOperation="source-over";
-    }
     for (const t of s.data.tokens) {
       const p = t===me ? pt : t;
-      if (!s.open(t.x,t.y)) continue;
+      if (!s.open(t.x,t.y) || s.pos[t.id]?.sink) continue;
       const ox=(p.x+.5)*cell, oy=(p.y+.93)*cell;
       c.save(); c.translate(ox,oy); c.rotate(Math.atan2(oy-y,ox-x)*.12);
       c.scale(1,.25);
@@ -599,7 +653,7 @@ const world = (() => {
     const v=c.createRadialGradient(s.w/2,s.h/2,Math.min(s.w,s.h)*.26,s.w/2,s.h/2,Math.hypot(s.w,s.h)*.55);
     v.addColorStop(0,"#08071500");v.addColorStop(1,"#120f24b3");
     c.fillStyle=v;c.fillRect(0,0,s.w,s.h);
-    if (!reduced.matches) {
+    if (!reduced.matches && !s.fx) { // con Phaser, el polvo son partículas
       c.fillStyle="#fff0be";
       for(let i=0;i<60;i++){
         const x=(i*.618*s.w+Math.sin(now/4300+i)*21)%s.w;
@@ -610,7 +664,7 @@ const world = (() => {
     }
     c.restore();
   }
-  return { ready, enter, update, reset, navigate, open, close, touch, blocked, scale, clamp, light, air, connection,
+  return { askDM, ready, enter, update, reset, navigate, open, close, touch, blocked, scale, clamp, light, air, connection,
     offset, container, machine, pans, zoomAt, lookAt, lift, closeUp, get mode(){return mode;}, get panel(){return panel;},
     get active(){return active;}, get scene(){return scene;} };
 })();

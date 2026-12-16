@@ -80,17 +80,19 @@ test("Tora: aullido en radio 2 con recarga, potenciación cuerpo a cuerpo y zarp
   assert.equal(g.S.pending[0].final, Math.floor(plain.S.pending[0].final * 1.5 * 2));
 });
 
-test("Tora: Duelo Justo triplica, se rompe al golpear a otro y vuelve al eliminarlo", () => {
+test("Tora: Duelo Justo suma 200 % (400 % con su raíz), se rompe al golpear a otro y vuelve al eliminarlo", () => {
   const g = duelo([[2, 1], [1, 2]], 10), claws = g.ab(/^Arte/), [a, b] = g.foes;
   const final = (t) => { g.x.e.cur.pa = 4; g.eng.use(g.x, claws, t.fid); const n = g.S.pending[0].final; g.hit(); return n; };
   const first = final(a), other = final(b), broken = final(a);
-  assert.equal(first, other * 3); assert.equal(broken, other);
+  // Las garras coinciden con su raíz (Bestia): 200 % sin duelo y 400 % con él. La DM lo aclaró: se suma, no llega a 600 %.
+  assert.equal(first, other * 2); assert.equal(broken, other);
   b.e.dead = true;
   assert.equal(final(a), first);
 });
 
 test("Tora: el crítico invoca al gato al acabar el turno con la mitad del daño hecho", () => {
   const g = duelo([[2, 1]], 20), t = g.foes[0];
+  t.e.cur.pv = 100000; // que sobreviva siempre: con poca vida, el gato no llega a hacer todo su daño
   g.eng.use(g.x, g.ab(/^Arte/), t.fid);
   g.hit();
   const dealt = g.x.e.dealt, before = t.e.cur.pv, B = g.eng.D(t.e);

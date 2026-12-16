@@ -10,6 +10,7 @@ import { createApp } from "../src/app.js";
 import { openDatabase } from "../src/d1.js";
 import { TerrainLayer, mountTerrain } from "../public/phaser-terrain.js";
 import { CharacterLayer } from "../public/phaser-characters.js";
+import { ParticleLayer, curve } from "../public/phaser-particles.js";
 
 test("Phaser se entrega bajo sesión, por separado y sin publicar node_modules", async t => {
   const root = fileURLToPath(new URL("../", import.meta.url));
@@ -26,8 +27,8 @@ test("Phaser se entrega bajo sesión, por separado y sin publicar node_modules",
   const get = (url, session=true) => app.fetch(new Request("https://mesa.test"+url, {
     headers:session ? {Cookie:"__Host-mesa="+token} : {}
   }));
-  assert.doesNotMatch(await (await get("/")).text(), /vendor\/phaser|phaser-(terrain|characters)/);
-  for (const url of ["/vendor/phaser.js", "/phaser-terrain.js", "/phaser-characters.js"]) {
+  assert.doesNotMatch(await (await get("/")).text(), /vendor\/phaser|phaser-(terrain|characters|particles)/);
+  for (const url of ["/vendor/phaser.js", "/phaser-terrain.js", "/phaser-characters.js", "/phaser-particles.js"]) {
     assert.match(await (await get(url,false)).text(), /Mesa privada/);
     const response = await get(url);
     assert.equal(response.status,200);
@@ -37,7 +38,7 @@ test("Phaser se entrega bajo sesión, por separado y sin publicar node_modules",
     if (url.startsWith("/vendor")) {
       assert.match(source,/MIT License/);
       assert.match(source,/4\.3\.0/);
-    } else assert.match(source,/export (function mountTerrain|class CharacterLayer)/);
+    } else assert.match(source,/export (function mountTerrain|class (CharacterLayer|ParticleLayer))/);
   }
   assert.equal((await get("/node_modules/phaser/package.json")).status,404);
 });
@@ -203,7 +204,7 @@ test("el mapa entrega las mismas fichas a los dos motores y pinta cada una una s
   const box = {calls,console,Math,WeakMap,performance:{now:()=>1000},Image:class{},pic:x=>x,
     chibiKit:{frame:[48,48],foot:[24,45]},chibiFrame:()=>({row:0,col:0,flip:false}),lookStamp:look=>JSON.stringify(look),
     groundRing:c=>calls.push([c.name,"anillo"]),drawChibi:(c,look)=>calls.push([c.name,look.id]),
-    world:{light(){},air(){},container(){}},arena:{pose:()=>pose,ground:(s,c)=>calls.push([c.name,"casillas"]),over:(s,c)=>calls.push([c.name,"barras"])}};
+    world:{light(){},air(){},container(){}},arena:{pose:()=>pose,ground:(s,c)=>calls.push([c.name,"casillas"]),over:(s,c)=>calls.push([c.name,"barras"])},cine:{view:()=>null,offset:()=>({x:0,y:0})}};
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(new URL("../public/stage.js",import.meta.url),"utf8")+"\nthis.MapScene=MapScene",box);
   const scene = Object.create(box.MapScene.prototype);
@@ -228,4 +229,48 @@ test("el mapa entrega las mismas fichas a los dos motores y pinta cada una una s
   assert.ok(hit.x < body.x && hit.x+hit.w > body.x+body.w+20, "la estocada cabe en la caja");
   pose = {anim:"caido",k:1,dx:0,dy:0};
   assert.deepEqual(Array.from(scene.tokenViews(50,1000)[0].pieces,p=>p.key),["cuerpo"], "un caído no lleva anillo");
+});
+
+test("las partículas salen solo de lo explorado, siguen el zoom, se limitan y se limpian", t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis,"document");
+  const ctx = new Proxy({},{get:()=>()=>({addColorStop(){}}),set:()=>true});
+  globalThis.document = {createElement:()=>({getContext:()=>ctx})};
+  t.after(() => { if (previous) Object.defineProperty(globalThis,"document",previous); else delete globalThis.document; });
+  const textures = new Set(), emitters = [];
+  const scene = {textures:{addCanvas:k=>textures.add(k),remove:k=>textures.delete(k)},add:{particles:(x,y,key,config)=>{
+    const e = {key,config,shots:[],setDepth(d){this.depth=d;return this;},setScale(s){this.scale=s;},emitParticleAt(x,y,n){this.shots.push([x,y,n]);},killAll(){this.shots=[];this.kills=(this.kills||0)+1;},destroy(){this.gone=true;}};
+    emitters.push(e); return e;
+  }}};
+  const layer = new ParticleLayer(scene,()=>0); // 0: todas las fuentes sueltan en cada cuadro
+  assert.ok(emitters.every(e => e.config.emitting === false && e.config.maxAliveParticles > 0));
+  const cols = 4, tiles = "aaaaaaaa", props = "y..y....", fog = "11101110"; // la segunda forja está sin explorar
+  const map = {cell:50,w:200,h:100,cam:{x:0,y:0},pos:{},data:{place:1,shape:"a",cols,rows:2,fog,tokens:[]},
+    open:(x,y)=>fog[y*cols+x]==="1",walkable:()=>true,chr:(l,x,y)=>(l==="tiles"?tiles:props)[y*cols+x],at:p=>p};
+  layer.render(map,1000,16);
+  assert.deepEqual([...new Set(layer.sources.map(o=>Math.floor(o.x)))],[0]);
+  assert.ok(emitters.every(e => e.scale === 50));
+  map.cell = 70; layer.render(map,1016,16);
+  assert.ok(emitters.every(e => e.scale === 70), "el zoom no reinicia las partículas");
+  const total = () => emitters.reduce((n,e)=>n+e.shots.length,0);
+  let before = total(); layer.hit({type:"hit",crit:false},{x:0,y:0},{x:1,y:0},300,1016); const normal = total()-before;
+  before = total(); layer.hit({type:"hit",crit:true},{x:0,y:0},{x:1,y:0},300,1016);
+  assert.ok(total()-before > normal, "un crítico se nota más");
+  before = total(); layer.hit({type:"hit"},null,null,300,1016); assert.equal(total(),before,"sin ficha visible no se ve nada");
+  map.data = {...map.data,place:2}; layer.render(map,1032,16);
+  assert.ok(emitters.every(e => e.kills === 2), "al cambiar de nivel no queda nada del anterior");
+  layer.destroy();
+  assert.equal(textures.size,0); assert.ok(emitters.every(e=>e.gone));
+  assert.deepEqual([0,.25,.5,1].map(x=>curve([[0,0],[.5,1],[1,0]],x)),[0,.5,1,0]);
+});
+
+test("la luz se detiene en las paredes y en lo que no se ha explorado", () => {
+  const box = {Math,matchMedia:()=>({matches:false}),document:{}};
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(new URL("../public/light.js",import.meta.url),"utf8")+"\nthis.luz=luz",box);
+  const rows = ["aaaaaaa","aaawaaa","a?aaaaa"], walkT = {a:{sight:true},w:{sight:false}};
+  const s = {walkT,walkP:{},inside:(x,y)=>x>=0&&y>=0&&x<7&&y<3,chr:(l,x,y)=>l==="tiles"?rows[y][x]:"."};
+  const ray = (x,y,a) => +box.luz.ray(s,x,y,a,5).toFixed(2);
+  assert.equal(ray(1.5,1.5,0),2.3,"la pared de la columna 3 la corta y solo se ilumina su cara");
+  assert.equal(ray(1.5,.5,0),5,"sin obstáculos llega hasta su alcance");
+  assert.equal(ray(1.5,1.5,Math.PI/2),1.3,"una casilla sin explorar cuenta como pared");
 });

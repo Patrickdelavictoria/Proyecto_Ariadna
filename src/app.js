@@ -8,7 +8,8 @@ import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem
 import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice, logPull, gachaLog } from "./gachas.js";
-import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, requireMachine, listModules } from "./maps.js";
+import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, requireMachine, listModules, crossDoor } from "./maps.js";
+import { talk, CARAS } from "./dialogos.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
 import { loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./chibi.js";
@@ -628,7 +629,7 @@ async function handle(req, env, ctx) {
   if (/^\/npc\/\d{1,9}$/.test(path)) {
     const seatRow = await DB.prepare("SELECT seat FROM seats WHERE email=?").bind(email).first();
     const sql = (q, ...args) => DB.prepare(q).bind(...args);
-    const file = await npcImage(sql, { id: Number(path.slice(5)), seat: seatRow?.seat, dm: seatRow?.seat > 18 || await owner(email), images, mediaDir: npcMedia });
+    const file = await npcImage(sql, { id: Number(path.slice(5)), cara: CARAS.includes(url.searchParams.get("cara")) ? url.searchParams.get("cara") : "", seat: seatRow?.seat, dm: seatRow?.seat > 18 || await owner(email), images, mediaDir: npcMedia });
     return file ? new Response(file.body, { headers: { ...headers, "Content-Type": file.type, "Cache-Control": "private, max-age=86400" } }) : fail("Imagen no disponible.", 404);
   }
   if (/^\/banner\/up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(path)) {
@@ -645,7 +646,7 @@ async function handle(req, env, ctx) {
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Datos inválidos");
   // Solo se avisa tras confirmar una escritura. Nunca se transmite el cuerpo de una petición.
-  if (!["state", "audit", "gachaLog"].includes(b.kind) && !(b.kind === "content" && b.op === "get")) ctx.change = {};
+  if (!["state", "audit", "gachaLog", "talk"].includes(b.kind) && !(b.kind === "content" && b.op === "get") && b.op !== "dialogGet") ctx.change = {};
   const admin = await owner(email), sql = (q, ...args) => DB.prepare(q).bind(...args);
   contentEntry = await effective(DB, baseLore, baseLoot);
   lore = contentEntry.lore;
@@ -680,6 +681,10 @@ async function handle(req, env, ctx) {
         if (!dm) return fail("Solo el DM empieza peleas.", 403);
         const error = await fightAdmin(sql, { seat, dm, group, email, b: await fightFromMap(sql, { b, group }), lore, readSheet, writeSheet });
         if (error) return error;
+      } else if (b.op === "cross") {
+        if (dm) return fail("Las puertas las cruzan los jugadores.", 403);
+        if (await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
+        await crossDoor(sql, { seat, b, email, readSheet, writeSheet });
       } else {
         await mapAction(sql, { seat, dm, b, lore, types: lootTypes });
         if (b.op === "move") {
@@ -719,7 +724,20 @@ async function handle(req, env, ctx) {
     b.saved = saved;
   } else if (b.kind === "npc") {
     try {
-      await npcAction(sql, { dm, group, b, images });
+      const got = await npcAction(sql, { dm, group, b, images });
+      if (got) return json(got);
+    } catch (error) {
+      if (!error.status) throw error;
+      return fail(error.message, error.status);
+    }
+  } else if (b.kind === "talk") {
+    if (dm) return fail("Las conversaciones son de los jugadores.", 403);
+    if (await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
+    try {
+      const { sheet } = await readSheet(sql, seat);
+      const got = await talk(sql, { seat, b, map: b.op === "end" ? null : await visibleMap(sql, seat, sheet.place), name: sheet.name });
+      if (got.changed) ctx.change = {};
+      return json(got);
     } catch (error) {
       if (!error.status) throw error;
       return fail(error.message, error.status);

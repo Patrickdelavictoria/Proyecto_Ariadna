@@ -11,6 +11,9 @@ import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt 
 export const MOVE = 6;      // casillas por movimiento de un jugador
 export const VISION = 2;    // radio que se revela alrededor de los jugadores (si la visión automática está activa)
 const MAX_TOKENS = 80;
+// Cinemáticas que lanza un DM: pasajeras, así que viven en memoria y no en la base de datos.
+const CINES = new Map(), CINE_MS = 20_000, CINE_TYPES = ["revelacion", "jefe", "temblor", "apagon", "anomalia"];
+const cineOf = (place) => { const c = CINES.get(place); return c && Date.now() - c.at < CINE_MS ? { id: c.id, tipo: c.tipo, titulo: c.titulo, texto: c.texto } : undefined; };
 const MAX_LABELS = 120;
 const MAX_COLS = 120, MAX_ROWS = 80;
 // Huella corta de un texto (FNV-1a), para saber si el cliente ya tiene el plano.
@@ -49,15 +52,30 @@ async function load(sql, place) {
   const code = (await sql("SELECT code FROM places WHERE id=?", place).first())?.code;
   const t = levelTemplate(code);
   // spawn: dónde aparecen los recién llegados al nivel (si el plano oficial lo indica).
+  const doors = await doorsOf(sql, t, row);
   const spawn = t?.spawn && row && t.cols === row.cols && t.rows === row.rows ? t.spawn : !row ? t?.spawn : null;
-  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), spawn, code, fresh: false };
+  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), doors, rawDoors: row.doors || "", spawn, code, fresh: false };
   if (t) {
-    const m = { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], spawn, code, locked: 0, vision: 1, rev: 0, fresh: true };
+    const m = { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], doors, rawDoors: "", spawn, code, locked: 0, vision: 1, rev: 0, fresh: true };
     await templateTokens(sql, m, t);
     return m;
   }
   const cols = 24, rows = 14;
-  return { place, cols, rows, fog: "0".repeat(cols * rows), tiles: "", props: "", labels: [], tokens: [], code, locked: 0, vision: 1, rev: 0, fresh: true };
+  return { place, cols, rows, fog: "0".repeat(cols * rows), tiles: "", props: "", labels: [], tokens: [], doors: [], rawDoors: "", code, locked: 0, vision: 1, rev: 0, fresh: true };
+}
+
+// Puertas que llevan a otro nivel: [{x, y, to, locked}]. Si ningún DM las tocó valen las del plano oficial, que
+// señala el destino por su número. Una puerta borrada del plano deja de contar.
+const isDoor = (m, x, y) => layer(m, "props")[y * m.cols + x] === "J" || ["d", "e"].includes(layer(m, "tiles")[y * m.cols + x]);
+async function doorsOf(sql, t, row) {
+  const m = row || t;
+  let list = [];
+  if (row?.doors) list = JSON.parse(row.doors);
+  else if (t?.doors && m.cols === t.cols && m.rows === t.rows) {
+    const ids = new Map((await sql("SELECT id,code FROM places ORDER BY id DESC").all()).results.map((p) => [String(p.code), p.id]));
+    list = t.doors.map((d) => ({ x: d.x, y: d.y, to: ids.get(String(d.code)) ?? null, locked: false }));
+  }
+  return list.filter((d) => inside(m, d.x, d.y) && isDoor(m, d.x, d.y));
 }
 
 export async function saveMap(sql, m) {
@@ -66,11 +84,11 @@ export async function saveMap(sql, m) {
 async function save(sql, m) {
   const now = Date.now();
   if (m.fresh) {
-    const r = await sql("INSERT OR IGNORE INTO maps(place,cols,rows,fog,tiles,props,labels,tokens,locked,vision,rev,updated) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)", m.place, m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.labels || []), JSON.stringify(m.tokens), m.locked, m.vision, now).run();
+    const r = await sql("INSERT OR IGNORE INTO maps(place,cols,rows,fog,tiles,props,labels,tokens,doors,locked,vision,rev,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,1,?)", m.place, m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.labels || []), JSON.stringify(m.tokens), m.rawDoors || "", m.locked, m.vision, now).run();
     if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
     return;
   }
-  const r = await sql("UPDATE maps SET cols=?,rows=?,fog=?,tiles=?,props=?,labels=?,tokens=?,locked=?,vision=?,rev=rev+1,updated=? WHERE place=? AND rev=?", m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.labels || []), JSON.stringify(m.tokens), m.locked, m.vision, now, m.place, m.rev).run();
+  const r = await sql("UPDATE maps SET cols=?,rows=?,fog=?,tiles=?,props=?,labels=?,tokens=?,doors=?,locked=?,vision=?,rev=rev+1,updated=? WHERE place=? AND rev=?", m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.labels || []), JSON.stringify(m.tokens), m.rawDoors || "", m.locked, m.vision, now, m.place, m.rev).run();
   if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
 }
 
@@ -193,7 +211,7 @@ export async function readMap(sql, place) {
 export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, gacha: t.gacha ?? undefined, fell: t.fell || undefined }))
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
   // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
@@ -206,7 +224,9 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
   const plan = { tiles: shape("tiles"), props: shape("props"), labels: (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), modules: dm ? modules : undefined, template: dm ? !!levelTemplate(code) : undefined };
   const key = m.place + ":" + m.cols + "x" + m.rows + ":" + fnv(plan.tiles + "|" + plan.props + "|" + JSON.stringify(plan.labels) + "|" + JSON.stringify(plan.modules || null) + "|" + plan.template);
   const body = shapeKnown === key ? { shapeSame: true } : { ...plan, defs: tileDefs() };
-  return { place: m.place, cols: m.cols, rows: m.rows, fog: m.fog, shape: key, ...body, tokens, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE };
+  // El jugador solo sabe si una puerta ya explorada se abre, no a dónde lleva.
+  const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y }));
+  return { doors, place: m.place, cols: m.cols, rows: m.rows, fog: m.fog, shape: key, ...body, tokens, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
 }
 
 export async function mapAction(sql, ctx) {
@@ -244,7 +264,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       if (t.kind === "player" && propAt(m, t.x, t.y).hole) {
         const spots = [];
         for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (walkable(m, x, y) && !propAt(m, x, y).hole && !occupied(m, x, y, t.id) && dist(t, { x, y }) > MOVE) spots.push({ x, y });
-        if (spots.length) { Object.assign(t, spots[crypto.randomInt(spots.length)]); t.fell = Date.now(); }
+        if (spots.length) { t.from = { x: t.x, y: t.y }; Object.assign(t, spots[crypto.randomInt(spots.length)]); t.fell = Date.now(); }
       }
       if (t.kind === "player" && m.vision) reveal(m, t.x, t.y, VISION);
       break;
@@ -341,14 +361,34 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       }
       break;
     }
+    // Destino de una puerta. Sin destino, o con llave, el jugador solo puede pedirle al DM que la resuelva.
+    case "door": {
+      if (!dm) fail("Solo el DM configura las puertas.", 403);
+      if (!inside(m, b.x, b.y) || !isDoor(m, b.x, b.y)) fail("Ahí no hay una puerta.");
+      if (b.to !== null && (!Number.isSafeInteger(b.to) || !(await sql("SELECT 1 FROM places WHERE id=?", b.to).first()))) fail("Ese nivel no existe.", 404);
+      if (b.to === m.place) fail("La puerta tiene que llevar a otro nivel.");
+      m.doors = [...m.doors.filter((d) => d.x !== b.x || d.y !== b.y), { x: b.x, y: b.y, to: b.to, locked: !!b.locked }];
+      m.rawDoors = JSON.stringify(m.doors);
+      break;
+    }
     case "template": {
       if (!dm) fail("Solo el DM carga el plano oficial.", 403);
       const code = (await sql("SELECT code FROM places WHERE id=?", m.place).first())?.code;
       const t = levelTemplate(code) || fail("Este nivel no tiene plano oficial.", 404);
-      Object.assign(m, { cols: t.cols, rows: t.rows, tiles: t.tiles, props: t.props, labels: t.labels || [], fog: "0".repeat(t.cols * t.rows) });
+      Object.assign(m, { cols: t.cols, rows: t.rows, tiles: t.tiles, props: t.props, labels: t.labels || [], rawDoors: "", fog: "0".repeat(t.cols * t.rows) });
       for (const tk of m.tokens) if (!inside(m, tk.x, tk.y) || !walkable(m, tk.x, tk.y)) { const near = { x: Math.min(Math.max(tk.x, 0), t.cols - 1), y: Math.min(Math.max(tk.y, 0), t.rows - 1) }; tk.x = tk.y = -9; Object.assign(tk, freeCell(m, near)); }
       await templateTokens(sql, m, t);
       if (m.vision) for (const tk of m.tokens) if (tk.kind === "player") reveal(m, tk.x, tk.y, VISION);
+      break;
+    }
+    case "cine": {
+      if (!dm) fail("Solo el DM lanza cinemáticas.", 403);
+      const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+      const titulo = text(b.titulo, 60);
+      if (!CINE_TYPES.includes(b.tipo)) fail("Ese tipo de cinemática no existe.");
+      if (!titulo) fail("La cinemática necesita un título.");
+      // Guardar el mapa sube su revisión, y con eso llega a todos al momento.
+      CINES.set(m.place, { id: id(), tipo: b.tipo, titulo, texto: text(b.texto, 240), at: Date.now() });
       break;
     }
     case "settings": {
@@ -375,6 +415,32 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
   }
   await save(sql, m);
   return m;
+}
+
+// Cruzar una puerta abierta: el jugador pasa solo al otro nivel. Aparece junto a la puerta de vuelta, si la hay.
+export async function crossDoor(sql, { seat, b, email, readSheet, writeSheet }) {
+  const m = await readMap(sql, b.place);
+  const me = m?.tokens.find((t) => t.kind === "player" && t.seat === seat) || fail("No estás en ese nivel.", 403);
+  const door = m.doors.find((d) => d.x === b.x && d.y === b.y && d.to && !d.locked);
+  if (dist(me, b) > 1 || !revealed(m, b.x, b.y)) fail("Acércate primero a la puerta.");
+  if (!door) fail("La puerta no se abre.", 409);
+  if (m.locked) fail("El DM bloqueó el mapa por ahora.");
+  const name = async (p) => { const r = await sql("SELECT code,name FROM places WHERE id=?", p).first(); return r && "Nivel " + r.code + " " + r.name; };
+  const target = (await name(door.to)) || fail("La puerta no lleva a ninguna parte.", 409);
+  const { rev, sheet } = await readSheet(sql, seat);
+  if (sheet.place !== m.place) fail("Tu ubicación cambió.", 409);
+  if (sheet.dead) fail("A 0 PV no puedes cruzar.");
+  sheet.place = door.to;
+  if (!(await writeSheet(sql, { p: seat, rev, sheet, message: "Cruzó una puerta · " + (await name(m.place)) + " → " + target, seat, email, dm: false }))) fail("La ficha cambió. Vuelve a intentarlo.", 409);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const d = await readMap(sql, door.to), t = d.tokens.find((x) => x.kind === "player" && x.seat === seat), back = d.doors.find((x) => x.to === m.place);
+    if (!t || !back) return;
+    t.x = t.y = -9;
+    const side = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([x, y]) => ({ x: back.x + x, y: back.y + y })).find((c) => inside(d, c.x, c.y) && walkable(d, c.x, c.y) && !occupied(d, c.x, c.y));
+    Object.assign(t, side || freeCell(d, back));
+    if (d.vision) reveal(d, t.x, t.y, VISION);
+    try { return await save(sql, d); } catch (error) { if (error.status !== 409) throw error; }
+  }
 }
 
 // Una interacción inicia el turno habitual. Solo el DM puede resolverla o trasladar al personaje.

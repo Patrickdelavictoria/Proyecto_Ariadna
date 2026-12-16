@@ -8,9 +8,10 @@ Ariadna es una mesa de rol web (18 jugadores y 3 DM) ambientada en los Backrooms
 
 Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`. `main` está detrás a propósito.
 
-- **Hecho:** exploración inmersiva por casillas, fichas, gachas, contenedores, relaciones con NPC, pelea por turnos dentro del mapa, habilidades de las razas, creación de personaje (solo fichas nuevas) y tiradas de supervivencia.
-- **Phaser:** etapas 1 y 2 hechas. Es opcional; el motor original (Canvas) sigue siendo el predeterminado. No empezar la etapa 3 sin que Patrick lo pida.
-- **Pruebas:** 75 correctas con `npm test`.
+- **Hecho:** exploración inmersiva por casillas, fichas, gachas, contenedores, relaciones con NPC, pelea por turnos dentro del mapa, habilidades de las razas, creación de personaje (solo fichas nuevas), tiradas de supervivencia, luz y suelos procedurales, y cinemáticas.
+- **Phaser:** terreno, fichas y partículas. Es opcional; el motor original (Canvas) sigue siendo el predeterminado. Luz, suelos y cinemáticas funcionan en los dos; las partículas, solo con Phaser y WebGL.
+- **Diálogos, puertas y caídas:** los NPC conversan con un diálogo que editan los DM; las puertas con destino cruzan solas de nivel; agujeros y puertas tienen su transición. Los textos de los NPC son provisionales.
+- **Pruebas:** 81 correctas con `npm test`.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real y la imagen de Docker.
 - **Lo más urgente de decidir:** la regla de esquiva alarga mucho las peleas de nivel bajo. Es decisión de la DM, no un error.
 - **Todo lo pendiente y los supuestos por confirmar:** `docs/PENDIENTES.md`.
@@ -39,6 +40,12 @@ Para ver lo último que cambió: `git log -5 --stat` y `git status -sb`.
 | Casillas, alcance y línea de visión | `src/battlefield.js` | `public/battle.js` |
 | Habilidades de las razas | `src/raciales.js`, `src/razas/a.js` y `b.js` | — |
 | Mapas y niveles | `src/maps.js`, `src/tiles.js`, `src/places.js` | `public/world.js`, `public/stage.js`, `public/map.js`, `public/editor.js` |
+| Luz con paredes que la tapan | — | `public/light.js` |
+| Detalle del suelo y agua | — | `public/ground.js` |
+| Partículas (solo Phaser) | — | `public/phaser-particles.js` |
+| Cinemáticas | operación `cine` de `src/maps.js` | `public/cine.js`, estilos en `public/world.css` |
+| Diálogos con NPC y su editor | `src/dialogos.js`, `lore/dialogos.json` (solo la primera carga) | `public/talk.js` |
+| Puertas entre niveles | `crossDoor` y operación `door` de `src/maps.js` | `public/world.js`, `public/cine.js` |
 | Gachas, loot y NPC | `src/gachas.js`, `src/loot.js`, `src/npcs.js` | `public/gacha.js`, `public/npcs.js` |
 | Fórmulas, criaturas y objetos | `lore/maple.json`, `src/content.js` (cambios de los DM) | — |
 

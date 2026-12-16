@@ -63,7 +63,7 @@ Formas especiales
 - `"mods"`, `"mult"`, `"suma"`: cambian estadísticas y valores derivados (`suma` admite fórmulas).
 - `"condicion": [{ "si": "VIDA <= 50", … }]`: solo mientras se cumpla (`VIDA`, `ENERG`, `RONDA`, `si_tengo`, `si_no`) · `"umbral": { "bajo": 50, "estado": { … } }`: se dispara al bajar de ese % de vida.
 - `"aura": { "radio": 7, "lado": "aliado", "yo": true, … }`: lo mismo, para quien esté cerca · `"cuenta": { "lado", "radio", "max" }`: cuántos hay (`N` en las fórmulas).
-- `"duelo": 3`: multiplica el daño de las habilidades contra el primer enemigo golpeado; no cuentan el golpe básico ni los ataques de arma. Golpear a otro lo rompe hasta eliminar a los extra.
+- `"duelo": 3`: las habilidades hacen el 300 % contra el primer enemigo golpeado (+200 %, que se suma con el +100 % de la raíz espiritual: 400 %, no 600 %); no cuentan el golpe básico ni los ataques de arma. Golpear a otro lo rompe hasta eliminar a los extra.
 - `"critico": 50`: tras un crítico, al acabar el turno dispara a quien lo recibió ese porcentaje del daño del turno.
 - `"inmune": ["veneno"]` · `"esq"`, `"esq_primera"` (multiplican la esquiva) · `"parry"` · `"repite"` · `"reserva"` · `"revive"` · `"zancada"` (casillas por PM) · `"firme"` (no lo empujan) · `"construye"` (mejora sus invocaciones) · `"aprende"` (Ex-Machina).
 - `"otorga": [ … ]`: acciones que se usan como activas.

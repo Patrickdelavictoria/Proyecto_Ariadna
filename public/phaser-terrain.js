@@ -72,8 +72,8 @@ export class TerrainLayer {
 
 // Phaser controla el reloj y la cámara del terreno. MapScene conserva la interpolación,
 // los controles, los nombres y el ambiente. Characters (public/phaser-characters.js) es opcional:
-// sin esa capa, las fichas se siguen pintando en Canvas. La misma instancia se recupera si el piloto falla.
-export function mountTerrain(Phaser, surface, ready, fail, Characters = null) {
+// sin esa capa, las fichas se siguen pintando en Canvas. Particles (public/phaser-particles.js) también es opcional. La misma instancia se recupera si el piloto falla.
+export function mountTerrain(Phaser, surface, ready, fail, Characters = null, Particles = null) {
   const host = document.createElement("div");
   host.className = "phaserTerrain";
   host.setAttribute("aria-hidden","true");
@@ -92,6 +92,7 @@ export function mountTerrain(Phaser, surface, ready, fail, Characters = null) {
     disposed = true;
     game?.canvas?.removeEventListener("webglcontextlost", lost);
     host.remove();
+    if (surface.fx) surface.fx = null;
     if (started) {
       surface.externalLoop(false);
       surface.w = 0; // Restablecer también la transformación del contexto si falló un cuadro.
@@ -107,11 +108,17 @@ export function mountTerrain(Phaser, surface, ready, fail, Characters = null) {
       if (disposed) return;
       this.terrain = new TerrainLayer(this, surface);
       this.characters = Characters ? new Characters(this) : null;
+      // Con «reducir movimiento» o sin WebGL (no hay color por partícula) no se crean.
+      if (Particles && this.game.renderer.type === Phaser.WEBGL && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        this.particles = new Particles(this);
+        this.particles.surface = surface;
+        surface.fx = this.particles;
+      }
       this.cameras.main.setOrigin(0).setZoom(size().dpr);
       this.game.canvas.addEventListener("webglcontextlost", lost, {once:true});
     }
 
-    update() {
+    update(time, delta) {
       if (disposed || document.hidden || !surface.el.isConnected) return;
       try {
         if (!surface.data || surface.dm) throw new Error("La vista ya no pertenece al jugador.");
@@ -128,6 +135,7 @@ export function mountTerrain(Phaser, surface, ready, fail, Characters = null) {
         if (cam.zoom !== dpr) cam.setZoom(dpr);
         surface.t = performance.now();
         surface.draw(surface.t, frame => this.terrain.render(frame), this.characters);
+        this.particles?.render(surface, surface.t, delta);
         if (host.style.visibility === "hidden") {
           host.style.visibility = "visible";
           ready(this.game.renderer.type === Phaser.WEBGL ? "WebGL" : "Canvas");

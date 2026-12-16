@@ -98,6 +98,25 @@ Hecha el 15 de diciembre de 2026 en `desarrollo`. Canvas sigue siendo el motor p
 
 Pedido de Patrick, aparte de la migración. `BattleScene` ya no existe: la pelea usa `MapScene` y `public/battle.js`. Las poses salen de `tokenViews`, así que valen para los dos motores. Con el piloto activo, las casillas y los marcos van en la capa intermedia y las barras, números y proyectiles en el lienzo superior. Se abrió una pelea con Phaser WebGL y se ve igual que en Canvas; no se jugó entera con el piloto. La suite tiene ahora 46 pruebas.
 
+## Partículas, luz y cinemáticas
+
+Pedido de Patrick el 16 de diciembre de 2026. Canvas sigue siendo el motor predeterminado.
+
+- **Partículas** (`public/phaser-particles.js`, solo WebGL). `mountTerrain` crea `ParticleLayer` si el módulo carga y la deja en `surface.fx`; al desmontar vuelve a `null`. Los emisores trabajan en casillas y se escalan con el zoom. `SOURCES` dice qué suelta cada pieza del nivel y `RECIPES` cómo se ve. Solo usa casillas exploradas, con un tope de partículas por segundo. Los golpes llegan desde `arena` con `fx.hit`.
+- **Luz** (`public/light.js`, los dos motores). Sustituye a la penumbra circular. Las manchas de las lámparas se calculan una vez por plano; la del jugador, en cada cuadro.
+- **Suelo** (`public/ground.js`, los dos motores). Se pinta dentro de los bloques de 16 × 16, salvo el agua.
+- **Cinemáticas** (`public/cine.js`, los dos motores). Solo presentación: se saltan con un toque o una tecla y los golpes esperan a que terminen. `cine.view()` lleva la cámara y `cine.offset()` la sacude. Las del DM viven en memoria 20 segundos; no tocan la base de datos.
+- **Movimiento reducido:** sin partículas, sacudidas ni recorridos de cámara.
+
+| Escena con 10 o más luces | Cuadros por segundo | Dibujo por cuadro |
+| --- | --- | --- |
+| Canvas antes | 60 | 1,6 ms |
+| Canvas ahora | 60 | 1,7 ms |
+| Phaser ahora | 60 | 2,1 ms |
+| Móvil simulado, 390 × 844 a densidad 2 | 60 en los dos | 1,8 ms o menos |
+
+Medido en Chrome sin ventana. No se probó en teléfonos reales.
+
 ## Plan original de la etapa 2 · Personajes en exploración
 
 1. Extrae de `MapScene.draw` el cálculo visual de las fichas en una función compartida. Conserva `this.at`, posición, orientación, escala, aspecto, `mine` y orden por `y`. Comprueba primero que Canvas sigue dibujando lo mismo.

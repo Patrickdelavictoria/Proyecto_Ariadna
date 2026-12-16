@@ -130,11 +130,12 @@ export function engine(f, lore, field = null) {
     return derive({ ...e, activos }, formulas);
   }
   // Producto de los porcentajes «dano» o «recibe» que afectan a un ataque. Los estados del mismo nombre se suman entre sí.
-  function factor(x, key, a) {
-    const by = new Map();
+  // La raíz espiritual se suma con Duelo Justo (regla de la DM: 100 + 200 + 100 = 400 %), no lo multiplica.
+  function factor(x, key, a, duelo = 1) {
+    const by = new Map([["raiz", (duelo - 1) * 100]]);
     for (const { m, own, N } of active(x)) for (const c of arr(m[key])) {
       if (!env(c) || !fits(c, a)) continue;
-      const pct = typeof c.pct === "number" ? c.pct : Number(ev0(c.pct, vars(own, N))), k = m.turnos != null ? m.nombre : "#" + by.size;
+      const pct = typeof c.pct === "number" ? c.pct : Number(ev0(c.pct, vars(own, N))), k = m.raiz ? "raiz" : m.turnos != null ? m.nombre : "#" + by.size;
       by.set(k, (by.get(k) || 0) + pct);
     }
     return [...by.values()].reduce((t, p) => t * Math.max(0, 1 + p / 100), 1);
@@ -563,7 +564,7 @@ export function engine(f, lore, field = null) {
   }
 
   // ---------- turnos ----------
-  // Duelo Justo: multiplica las habilidades activas de daño contra un solo enemigo; golpear a otro lo rompe hasta que caiga.
+  // Duelo Justo: multiplica (3 = +200 %) las habilidades activas de daño contra un solo enemigo; golpear a otro lo rompe hasta que caiga.
   // No cuentan ni el golpe básico ni los ataques de arma.
   function duel(x, a, targets) {
     const k = traits(x.e, "duelo")[0];
@@ -837,7 +838,7 @@ export function engine(f, lore, field = null) {
       const next = (e.st || []).filter((s) => s.siguiente != null || s.verdadero), by = new Map();
       for (const s of next) { by.set(s.nombre, (by.get(s.nombre) || 0) + (s.siguiente || 0)); pure = Math.max(pure, s.verdadero || 0); extra += s.extra || 0; }
       if (next.length) drop(x, (s) => next.includes(s));
-      power = k * (crit ? 2 : 1) * duel(x, a, [...new Set(hits.map((h) => h.t))]) * boost.reduce((m, s) => m * (1 + s.dano_cac / 100), 1) * factor(x, "dano", { ...a, elem: els.join(",") }) * [...by.values()].reduce((m, p) => m * (1 + p / 100), 1) * (a.eficacia ?? 100) / 100;
+      power = k * (crit ? 2 : 1) * boost.reduce((m, s) => m * (1 + s.dano_cac / 100), 1) * factor(x, "dano", { ...a, elem: els.join(",") }, duel(x, a, [...new Set(hits.map((h) => h.t))])) * [...by.values()].reduce((m, p) => m * (1 + p / 100), 1) * (a.eficacia ?? 100) / 100;
       for (const { m } of act0) {
         for (const c of arr(m.penetra)) if (fits(c, a)) pierce += c.pct;
         if (m.verdadero_pct) pure = Math.max(pure, m.verdadero_pct);

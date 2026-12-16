@@ -1,0 +1,578 @@
+{
+ "Brando": {
+  "inicio": "hola",
+  "conocido": "vuelta",
+  "nodos": [
+   {
+    "id": "hola",
+    "texto": "¡Eh, cara nueva! Respira, que aquí nadie muerde. Bueno, yo sí, pero solo en los entrenamientos. ¿Acabas de llegar al Lobby?",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "Soy {nombre}. ¿Y tú?",
+      "a": "nombre",
+      "si": "nuevo",
+      "efecto": "presentar"
+     },
+     {
+      "texto": "¿Dónde estoy?",
+      "a": "lugar",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Ahora no puedo hablar.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "nombre",
+    "texto": "¡{nombre}! Me gusta. Yo soy Brando: recluto y entreno a los novatos de la Alianza. Si te pierdes, busca la gorra.",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "¿Qué es la Alianza?",
+      "a": "alianza",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "¿Dónde estoy?",
+      "a": "lugar",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "vuelta",
+    "texto": "¡{nombre}! Mírate, de una pieza. ¿Qué necesitas?",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "¿Qué es la Alianza?",
+      "a": "alianza",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "¿Algún consejo para sobrevivir?",
+      "a": "consejo",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Enséñame a pelear.",
+      "a": "entrenar",
+      "si": "amigo",
+      "efecto": ""
+     },
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "lugar",
+    "texto": "En el Nivel 0, el Lobby. Pasillos amarillos hasta donde te alcance la vista. Este campamento es el rincón más seguro que vas a encontrar.",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "¿Algún consejo para sobrevivir?",
+      "a": "consejo",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "¿Qué es la Alianza?",
+      "a": "alianza",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "alianza",
+    "texto": "La Alianza de Criaturas. Nos cuidamos entre nosotros y cuidamos a los que llegan. Raegar administra el nivel; yo me ocupo de que los nuevos aguanten de pie.",
+    "cara": "neutral",
+    "opciones": [
+     {
+      "texto": "¿Algún consejo para sobrevivir?",
+      "a": "consejo",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "consejo",
+    "texto": "Tres cosas: no explores solo, mira el suelo antes de pisar y, si una puerta brilla, pregúntate a dónde da antes de cruzarla.",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "¿Qué pasa con el suelo?",
+      "a": "agujeros",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Gracias, Brando.",
+      "a": "",
+      "si": "conocido",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "agujeros",
+    "texto": "Hay agujeros que te tragan y te escupen en otra parte del nivel. No duelen, pero te separan de tu grupo.",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "Entendido.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "entrenar",
+    "texto": "¡Así se habla! Los muñecos están en la zona de entrenamiento. Dile a tu DM que empezamos cuando quieras.",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "Allí estaré.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   }
+  ]
+ },
+ "Raegar": {
+  "inicio": "hola",
+  "conocido": "vuelta",
+  "nodos": [
+   {
+    "id": "hola",
+    "texto": "*Remata un acorde y baja los lentes.* ¿Vienes por la música o por el papeleo? Espero que por la música.",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "Me llamo {nombre}.",
+      "a": "nombre",
+      "si": "nuevo",
+      "efecto": "presentar"
+     },
+     {
+      "texto": "¿Quién manda aquí?",
+      "a": "manda",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "nombre",
+    "texto": "Raegar. Administrador principal del Nivel 0 y el más joven de espíritu de todo el campamento. No preguntes por el resto.",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "¿Qué hace un administrador?",
+      "a": "manda",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "¿A dónde llevan las puertas del campamento?",
+      "a": "puertas",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "vuelta",
+    "texto": "¡{nombre}! Llegas justo para el bis. ¿Qué te trae por aquí?",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "¿A dónde llevan las puertas del campamento?",
+      "a": "puertas",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "¿Cuántos años tienes?",
+      "a": "edad",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "manda",
+    "texto": "Aquí en el Nivel 0, yo. Mantengo el campamento en pie, la lista de llegadas al día y los amplificadores encendidos. En ese orden. Casi siempre.",
+    "cara": "neutral",
+    "opciones": [
+     {
+      "texto": "¿A dónde llevan las puertas del campamento?",
+      "a": "puertas",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "puertas",
+    "texto": "Al este. Una da al Nivel 4 y otra al Nivel 6. Las demás siguen sin registrar, así que de momento no se abren.",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "¿Puedo cruzarlas?",
+      "a": "cruzar",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "cruzar",
+    "texto": "Puedes. Volver ya es otra historia, así que no vayas sin tu grupo.",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "Lo tendré en cuenta.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "edad",
+    "texto": "*La guitarra desafina.* Siguiente pregunta.",
+    "cara": "sorprendido",
+    "opciones": [
+     {
+      "texto": "Perdón.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   }
+  ]
+ },
+ "Jojaro": {
+  "inicio": "hola",
+  "conocido": "vuelta",
+  "nodos": [
+   {
+    "id": "hola",
+    "texto": "*Te señala sin levantar la voz.* Tú. Acércate y di tu nombre.",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "Me llamo {nombre}.",
+      "a": "nombre",
+      "si": "nuevo",
+      "efecto": "presentar"
+     },
+     {
+      "texto": "Solo estaba mirando.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "nombre",
+    "texto": "{nombre}. Bien. Soy Jojaro. Lo recordaré.",
+    "cara": "neutral",
+    "opciones": [
+     {
+      "texto": "Mucho gusto.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "vuelta",
+    "texto": "{nombre}. Habla.",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   }
+  ]
+ },
+ "Edwin": {
+  "inicio": "hola",
+  "conocido": "vuelta",
+  "nodos": [
+   {
+    "id": "hola",
+    "texto": "*Suelta una carcajada que hace tintinear sus bolsas.* ¡Cuidado con el engranaje! ¿Quién eres?",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "Me llamo {nombre}.",
+      "a": "nombre",
+      "si": "nuevo",
+      "efecto": "presentar"
+     },
+     {
+      "texto": "Solo estaba mirando.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "nombre",
+    "texto": "¡Pues adelante, {nombre}! Edwin, para lo que haga falta.",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "Mucho gusto.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "vuelta",
+    "texto": "¡{nombre}! ¡Ja! Ya me hacía falta una visita.",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   }
+  ]
+ },
+ "Lycoris": {
+  "inicio": "hola",
+  "conocido": "vuelta",
+  "nodos": [
+   {
+    "id": "hola",
+    "texto": "*Un murciélago se posa en su cuerno mientras te mira.* ¿Te has perdido?",
+    "cara": "neutral",
+    "opciones": [
+     {
+      "texto": "Me llamo {nombre}.",
+      "a": "nombre",
+      "si": "nuevo",
+      "efecto": "presentar"
+     },
+     {
+      "texto": "Solo estaba mirando.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "nombre",
+    "texto": "{nombre}... Yo soy Lycoris. No toques las cadenas.",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "Mucho gusto.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "vuelta",
+    "texto": "Otra vez tú, {nombre}.",
+    "cara": "neutral",
+    "opciones": [
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   }
+  ]
+ },
+ "Noire": {
+  "inicio": "hola",
+  "conocido": "vuelta",
+  "nodos": [
+   {
+    "id": "hola",
+    "texto": "*Flota de lado y te tiende la mano con una sonrisa traviesa.* ¿La tomas o te da miedo?",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "Me llamo {nombre}.",
+      "a": "nombre",
+      "si": "nuevo",
+      "efecto": "presentar"
+     },
+     {
+      "texto": "Solo estaba mirando.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "nombre",
+    "texto": "¡{nombre}! Yo soy Noire. Los pequeñitos también te saludan.",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "Mucho gusto.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "vuelta",
+    "texto": "*Aparece por encima de tu hombro.* ¡Bu! Hola, {nombre}.",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   }
+  ]
+ },
+ "Kairo": {
+  "inicio": "hola",
+  "conocido": "vuelta",
+  "nodos": [
+   {
+    "id": "hola",
+    "texto": "*Un pingüino asoma del suelo. Detrás, alguien te mira con calma.* Hola.",
+    "cara": "neutral",
+    "opciones": [
+     {
+      "texto": "Me llamo {nombre}.",
+      "a": "nombre",
+      "si": "nuevo",
+      "efecto": "presentar"
+     },
+     {
+      "texto": "Solo estaba mirando.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "nombre",
+    "texto": "Kairo. *El pingüino asiente por él.*",
+    "cara": "neutral",
+    "opciones": [
+     {
+      "texto": "Mucho gusto.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "vuelta",
+    "texto": "Hola, {nombre}. *El pingüino agita una aleta.*",
+    "cara": "neutral",
+    "opciones": [
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   }
+  ]
+ }
+}
