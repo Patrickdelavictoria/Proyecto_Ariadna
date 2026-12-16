@@ -53,7 +53,20 @@ export const PROPS = {
   Q: { name: "Banco", walk: true, sight: true },
   X: { name: "Mesa de mapas", walk: false, sight: true, light: "#7fd6ff" },
   Y: { name: "Armero", walk: false, sight: true },
-  Z: { name: "Muñeco de entrenamiento", walk: false, sight: true }
+  Z: { name: "Muñeco de entrenamiento", walk: false, sight: true },
+  // Nivel 0 y campamentos de la Alianza.
+  "1": { name: "Sofá", walk: false, sight: true },
+  "2": { name: "Sillón", walk: false, sight: true },
+  "3": { name: "Sillas apiladas", walk: false, sight: true },
+  "4": { name: "Auto destartalado (dos seguidos = un auto)", walk: false, sight: true },
+  "5": { name: "Hojas en blanco", walk: true, sight: true },
+  "6": { name: "Agujero de desplazamiento", walk: true, sight: true, hole: true },
+  "7": { name: "Carpa de campamento", walk: false, sight: false },
+  "8": { name: "Puesto de comercio", walk: false, sight: true },
+  "9": { name: "Farol", walk: false, sight: true, light: "#ffc96b" },
+  "0": { name: "Mesa", walk: false, sight: true },
+  J: { name: "Puerta a otro nivel", walk: true, sight: true, light: "#b79cff" },
+  V: { name: "Saco de dormir", walk: true, sight: true }
 };
 const TILE_RE = new RegExp("^[" + Object.keys(TILES).join("").replace(".", "\\.") + "]*$");
 const PROP_RE = new RegExp("^[" + Object.keys(PROPS).join("").replace(".", "\\.") + "]*$");

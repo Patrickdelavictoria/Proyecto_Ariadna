@@ -5,7 +5,7 @@
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs } from "./tiles.js";
+import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt } from "./tiles.js";
 
 export const MOVE = 6;      // casillas por movimiento de un jugador
 export const VISION = 2;    // radio que se revela alrededor de los jugadores (si la visión automática está activa)
@@ -20,6 +20,20 @@ try {
   for (const f of fs.readdirSync(dir)) if (f.endsWith(".json")) { const t = JSON.parse(fs.readFileSync(new URL(f, dir), "utf8")); TEMPLATES.set(String(t.code), t); }
 } catch {}
 export const levelTemplate = (code) => TEMPLATES.get(String(code)) || null;
+
+// Fichas que trae el plano: NPCs (por nombre) y contenedores de loot. No repite las que ya están.
+async function templateTokens(sql, m, t) {
+  for (const k of t.tokens || []) {
+    if (!inside(m, k.x, k.y) || occupied(m, k.x, k.y)) continue;
+    if (k.npc) {
+      const n = await sql("SELECT id,name,img,updated FROM npcs WHERE name=? COLLATE NOCASE", k.npc).first();
+      if (!n || m.tokens.some((x) => x.kind === "npc" && x.npc === n.id)) continue;
+      m.tokens.push({ id: id(), kind: "npc", npc: n.id, name: n.name, img: n.img ? "/npc/" + n.id + "?v=" + n.updated : "", x: k.x, y: k.y });
+    } else if (k.container) {
+      m.tokens.push({ id: id(), kind: "object", container: k.container, name: k.name || k.container, img: "", x: k.x, y: k.y });
+    }
+  }
+}
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 const id = () => crypto.randomBytes(5).toString("hex");
 const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -31,7 +45,11 @@ async function load(sql, place) {
   // spawn: dónde aparecen los recién llegados al nivel (si el plano oficial lo indica).
   const spawn = t?.spawn && row && t.cols === row.cols && t.rows === row.rows ? t.spawn : !row ? t?.spawn : null;
   if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), spawn, fresh: false };
-  if (t) return { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], spawn, locked: 0, vision: 1, rev: 0, fresh: true };
+  if (t) {
+    const m = { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], spawn, locked: 0, vision: 1, rev: 0, fresh: true };
+    await templateTokens(sql, m, t);
+    return m;
+  }
   const cols = 24, rows = 14;
   return { place, cols, rows, fog: "0".repeat(cols * rows), tiles: "", props: "", labels: [], tokens: [], locked: 0, vision: 1, rev: 0, fresh: true };
 }
@@ -142,7 +160,7 @@ export async function readMap(sql, place) {
 export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined }))
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, fell: t.fell || undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
   // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
@@ -186,6 +204,12 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       }
       t.x = b.x;
       t.y = b.y;
+      // Agujero de desplazamiento: quien cae aparece en otra casilla al azar del mismo nivel (sin daño).
+      if (t.kind === "player" && propAt(m, t.x, t.y).hole) {
+        const spots = [];
+        for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (walkable(m, x, y) && !propAt(m, x, y).hole && !occupied(m, x, y, t.id) && dist(t, { x, y }) > MOVE) spots.push({ x, y });
+        if (spots.length) { Object.assign(t, spots[crypto.randomInt(spots.length)]); t.fell = Date.now(); }
+      }
       if (t.kind === "player" && m.vision) reveal(m, t.x, t.y, VISION);
       break;
     }
@@ -285,6 +309,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       const t = levelTemplate(code) || fail("Este nivel no tiene plano oficial.", 404);
       Object.assign(m, { cols: t.cols, rows: t.rows, tiles: t.tiles, props: t.props, labels: t.labels || [], fog: "0".repeat(t.cols * t.rows) });
       for (const tk of m.tokens) if (!inside(m, tk.x, tk.y) || !walkable(m, tk.x, tk.y)) { const near = { x: Math.min(Math.max(tk.x, 0), t.cols - 1), y: Math.min(Math.max(tk.y, 0), t.rows - 1) }; tk.x = tk.y = -9; Object.assign(tk, freeCell(m, near)); }
+      await templateTokens(sql, m, t);
       if (m.vision) for (const tk of m.tokens) if (tk.kind === "player") reveal(m, tk.x, tk.y, VISION);
       break;
     }

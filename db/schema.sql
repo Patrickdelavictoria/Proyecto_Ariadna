@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS meta (
 
 INSERT OR IGNORE INTO places(id,code,name,description,image,updated)
 SELECT column1,column2,column3,column4,column5,1 FROM (VALUES
- (1,'0','El Lobby','Pasillos interminables de papel tapiz amarillo, alfombra húmeda y el zumbido constante de los fluorescentes.','nivel-0.webp'),
+ (1,'0','El Lobby','Un complejo de interiores sin fin que recuerda a oficinas abandonadas: paredes amarillentas, alfombra húmeda, columnas cuadradas y el zumbido constante de los fluorescentes. Su arquitectura no sigue ninguna lógica. La Alianza de Criaturas tiene aquí sus campamentos, donde recibe a los recién llegados. En este nivel nadie muere.','nivel-0.webp'),
  (2,'4','Oficinas Abandonadas','Cubículos vacíos, cajas selladas y papeles por el suelo. Los letreros señalan una zona de entrenamiento, el Campamento A y la cafetería.','nivel-4.webp'),
  (3,'6','La Cafetería Infinita','Un diner de neón que se repite hasta perderse de vista. La rocola sigue sonando, aunque no hay nadie.','nivel-6.webp'),
  (4,'8','Sistema de cuevas','Galerías húmedas iluminadas por hongos violetas. Un río oscuro corre entre las rocas y algo observa desde el fondo.','nivel-8.webp'),

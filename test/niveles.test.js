@@ -32,6 +32,7 @@ test("el DM construye el nivel y los jugadores solo ven la forma de lo explorado
   const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-niveles-"));
   const DB = openDatabase(":memory:", fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
   const app = createApp({ DB, env: { ADMIN_EMAIL: "admin@example.com" }, assetsDir: path.join(root, "public"), uploadsDir });
+  await DB.prepare("UPDATE places SET code='0-prueba' WHERE id=1").run(); // sin plano oficial: se construye desde cero
   const login = async (email, id) => {
     const token = crypto.randomBytes(32).toString("base64url");
     await DB.prepare("INSERT OR IGNORE INTO members(email,discord_id) VALUES(?,?)").bind(email, id).run();
@@ -112,7 +113,7 @@ test("el DM construye el nivel y los jugadores solo ven la forma de lo explorado
   fs.rmSync(uploadsDir, { recursive: true, force: true });
 });
 
-test("el Lobby nace con su plano oficial (sede de la Alianza) y los rótulos se ven al explorar", async () => {
+test("el Lobby nace con su plano oficial (campamentos de la Alianza, NPCs y contenedores) y los rótulos se ven al explorar", async () => {
   const DB = openDatabase(":memory:", fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
   const app = createApp({ DB, env: { ADMIN_EMAIL: "admin@example.com" }, assetsDir: path.join(root, "public"), uploadsDir: fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-lobby-")) });
   const login = async (email, id) => {
@@ -140,6 +141,18 @@ test("el Lobby nace con su plano oficial (sede de la Alianza) y los rótulos se 
   assert.ok(m.labels.some((l) => l.text === "Recepción de recién llegados"));
   const me = m.tokens.find((t) => t.kind === "player");
   assert.deepEqual([me.x, me.y], [plan.spawn.x, plan.spawn.y], "el recién llegado aparece en la entrada del plano");
+  const raegar = m.tokens.find((t) => t.kind === "npc" && t.name === "Raegar");
+  assert.ok(raegar, "Raegar está en el campamento principal");
+  assert.equal(m.tokens.filter((t) => t.container?.key === "caja-carton").length, plan.tokens.filter((t) => t.container === "caja-carton").length);
+
+  // Agujero de desplazamiento: el DM deja caer al jugador en uno y aparece en otra parte del nivel.
+  const hole = [...plan.props].findIndex((k) => k === "6");
+  let r0 = await api(dm, { kind: "map", place: 1, op: "move", token: me.id, x: hole % plan.cols, y: Math.floor(hole / plan.cols) });
+  assert.equal(r0.status, 200, r0.data.error);
+  const fell = r0.data.map.tokens.find((t) => t.id === me.id);
+  assert.ok(fell.fell, "quedó marcado que cayó");
+  assert.notDeepEqual([fell.x, fell.y], [hole % plan.cols, Math.floor(hole / plan.cols)]);
+  await api(dm, { kind: "map", place: 1, op: "move", token: me.id, x: plan.spawn.x, y: plan.spawn.y });
 
   // El jugador solo ve los rótulos de lo que ya exploró.
   let pm = (await api(p1, { kind: "state" })).data.map;
@@ -148,13 +161,13 @@ test("el Lobby nace con su plano oficial (sede de la Alianza) y los rótulos se 
   assert.equal(pm.labels.some((l) => l.text === "Recepción de recién llegados"), false);
 
   // Rótulos: poner, cambiar y quitar.
-  let r = await api(p1, { kind: "map", place: 1, op: "label", x: 3, y: 16, text: "Aquí" });
+  let r = await api(p1, { kind: "map", place: 1, op: "label", x: 3, y: 20, text: "Aquí" });
   assert.equal(r.status, 403);
-  r = await api(dm, { kind: "map", place: 1, op: "label", x: 3, y: 16, text: "Mesa de bienvenida" });
+  r = await api(dm, { kind: "map", place: 1, op: "label", x: 3, y: 20, text: "Mesa de bienvenida" });
   assert.ok(r.data.map.labels.some((l) => l.text === "Mesa de bienvenida"));
   pm = (await api(p1, { kind: "state" })).data.map;
   assert.ok(pm.labels.some((l) => l.text === "Mesa de bienvenida"), "está junto a él, ya explorado");
-  r = await api(dm, { kind: "map", place: 1, op: "label", x: 3, y: 16, text: "" });
+  r = await api(dm, { kind: "map", place: 1, op: "label", x: 3, y: 20, text: "" });
   assert.equal(r.data.map.labels.some((l) => l.text === "Mesa de bienvenida"), false);
 
   // Si el DM lo cambia, puede volver al plano oficial.

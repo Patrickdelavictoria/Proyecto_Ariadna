@@ -26,10 +26,11 @@
  {
   "key": "brando",
   "name": "Brando",
-  "raza": "Tiburón",
-  "place": null,
-  "description": "Tiburón de pose imponente con gorra, abrigo largo morado y cadena dorada al cuello. Garras afiladas y una sonrisa llena de dientes.",
-  "img": "seed:brando.webp"
+  "raza": "Umikage Zoku",
+  "place": 1,
+  "description": "Tiburón de pose imponente con gorra, abrigo largo morado y cadena dorada al cuello. Garras afiladas y una sonrisa llena de dientes. Fuerte, animado y protector; comprensivo, algo presumido y guardián de los novatos. Vive en el campamento principal de la Alianza en El Lobby.",
+  "img": "seed:brando.webp",
+  "title": "Reclutador y entrenador de novatos de la Alianza"
  },
  {
   "key": "aphrodi",
@@ -90,10 +91,11 @@
  {
   "key": "raegar",
   "name": "Raegar",
-  "raza": "",
-  "place": null,
-  "description": "Tigre rockero de melena blanca y lentes redondos. Toca una guitarra morada con su emblema, rodeado de amplificadores, cadenas y un vaso de whisky.",
-  "img": "seed:raegar.webp"
+  "raza": "Tora",
+  "place": 1,
+  "description": "Tigre rockero de melena blanca y lentes redondos. Toca una guitarra morada con su emblema, rodeado de amplificadores, cadenas y un vaso de whisky. Alegre, animado y llamativo; se cree cool y bastante joven (no lo es). Vive en el campamento principal de la Alianza en El Lobby.",
+  "img": "seed:raegar.webp",
+  "title": "Administrador principal del Nivel 0"
  },
  {
   "key": "ciel",

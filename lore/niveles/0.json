@@ -1,80 +1,152 @@
 {
  "code": "0",
- "name": "El Lobby — Primera sede de la Alianza de Criaturas",
- "note": "Plano de partida generado por scripts/plano-lobby.py.",
- "cols": 50,
- "rows": 34,
- "tiles": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaawwaaaaamaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaawaaaaaawwaaaammaaaaaawaaaaaaaaaamaaaaawwwwaaaaaaaawaaaaaawwaaaamaaaaaaawaaaaaaaaammaaawwammmwammaaaaaaaaaaawwawaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaawwaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaawwaaaawaaaauuuuuuuuuuuuuuuuuuuuuuuuuuuuuuaaaaawaaawwaaaawaaaaujjjjjjjujggggggggggjuooooooouaaaaawaaawwaaaawaaaaujjjjjjjujgnnnnnnnngjuooooooouaaaaawaaawwaaaawaaaaujjjjjjjujgnnnnnnnngjuooooooouaawwwaaaawwaaaaaaaaaujjjjjjjujgnnnnnnnngjuooooooouaaaawaaaawwaaaaaawaaujjjjjjjujgnnnnnnnngjuooooooouaawawaaaawwaamaaaaaaujjjjjjjujggggddggggjuooooooouaawwammaawwaaaaaaaaaujjjjjjjujjjjjffjjjjjuooooooouaaaaammaawwaaaaaaaaauuuuduuuujjjjjffjjjjjuuuuduuuuaaaawwaaawwaaaaaaaaayffffffffffffffffffffffffffffyaaaaaaaaawwaaawaaaaayffffffffffffffffffffffffffffyaaaaaaaaawwaaawaaaaauuuuduuuuuuuuuffuuuuuuuuuduuuuaaaaaaaaawwaawwaaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaawaaawwaaawmaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaawaawwaaammaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaawwwwwaaaaaaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaaaaawwaaaaaaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaaaaawwaamaaaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaaamawwaaaaaaaaaujjjjjjjujjjjjffjjjjjucccccccuaaaaaamaawwaaaaaaaaauuuuuuuuuuuuuuyyuuuuuuuuuuuuuuaaaaaaammwwaaawaaaaaaaaaaaaaaaaajjjjjjaaaaaaaaaaaaaaaaaaammwwaaawaaaaaaaaaaaaaaaaajjjjjjaaaaaaaaaaaaaaawaaaaawwaammaaaaaaaaaaaamaaaawwmmawwwwaaaawaaaaaaawaaaaawwaamaaaaaaaaaaamwwaaaaaammaaawaawwwwaaaaaaaaaaaaawwaaaaaaawwwaaaaaaaaaaaaaaaaaawaaaamwaaaaaaaaaaaaawwaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaawwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
- "props": "..................................................................W.......O...........................O...L...L...L...L...L...L...L...L...L.......LO............................................................................................................................................................L....L...L...L...L...L...L...L...L......L...L..............................................................L.....L..............AA...AA..............W........HH.HH....P......P......L................L...L.................RR....................L.W.............HH.HH.......RR........SXS..................................P......P.................................HH.HH.....................................L....G............G....G............G...LT..L...............................................................L.......L........L.......L................................................................L...L...................................L...L............G.......P.B..........B.Y.Y.Y.Y.G.....................D..D...B.L......L.B...............................S..S....NNN....NNN.....L..................L.........L.............................L...L.............D..D........I........Z.Z.Z........................S..S....QQ......QQ...............................A.....A.P..........P.......G.............L...L...................................L...L............L...L...L...LG..L.G.L...L...L....................................................................................................................L...L...L.......L...L...L.......L...L...L...L...O............................................O...........................O..........................................................................",
+ "name": "Nivel 0 — El Lobby",
+ "note": "Plano de partida generado por scripts/plano-lobby.py a partir del documento maestro del nivel.",
+ "cols": 60,
+ "rows": 40,
+ "tiles": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwaaaaaaaammmaaaaaaaaaaaaamawwwoooooooooooooowwwaaaaaaaaaawwwwmaaaaaaammaaaaaaaaaaaaaaaawwwoooowooowooooowwwamaaaamaaawwwwaaaaaaaaaaamaaammaammaaaaawwwoooowooowooooowwwammaaamaaawwwwaaaaaaaaaaamaaamaaaaaaaaaawwwoooowooowoooooaaaaaaaaaaaawwwwwaammaaaaaaaaaaamaaaaaaaaaaaaaooooooooooooooaaaaaaaaaaaawwwwwaamaaaaaaaaaaaaaaaaaaaamaaaaaowwowwoooooooowwwaaaaaaaaawwwwwaaaaaaaaaaaaaaaaaamamammaawwwoooooooooooooowwwaaaaaaaaawwwwwaaaaaaaaaaaaaaaaaamammamaawwwoooooooooooooowwwaaaaaaaaawwwwwammaaaaaaaaaaaaaaaaaaamaaawwwoooooooooooooowwwmaaaaaaaawwwwwamaaaaaaaaaaaaaamaaaaamaaawwwwwwwwwmawwwwwwwwwwwwwwawwwwwwwwaaaaaaammaaaaaamaaaaaaaaaawwwwwwwwwaawwwwwwwwwwwwwwawwwwwwwwaaaaaaaaaaamaaaaaaaaaaaaaawwwwwwwwwaawwwwwwwwwwwwwwmwwwwwwwwamaaaaaaaammaaaaaaaaaaaaaawwwwwwwwwaawwwwwwwwwwwwwwmwwwwwwwwaamaaaamaaaaamaaaaaaaaaaaawwwwwwwwwaawwwwwwwwwwwwwwawwwwwwwwaaaaaammaaaaamaaamaaaaaaaawwwwwwwwwaawwwwwwwwwwwwwwawwwwwwwwaaaaaaaaamaaaaaaaamaaaaaaawwwwwwwwwaawwwwwwwwwwwwwwawwwwwwwwwwwwwaawwmmwwwwwwaawwwwwwwwwwwwwwwwaawwwwwwwwwwwwwwmwwwwwwwwwwwwwaawwwwwwwwwwaawwwwwwwwaaaaaaaaaammaaamaaaaaaammaaaawwaaaaaaaaaaaaaaaaaaaaawmaaaaaaaaaaaaaaaamaaaaamaaaaaaaaaaaawwaaaaaaaaaaammammaaaaaaaaaaaaaaaaawwwwwwwaawwwwwwwwwwwwwawwwwwwwwwwwwwaawwwwwmwwwwwwwwwwwaaamawwwwwaaaaaawmaaaaaaaaaaaawwwwwwwwwwwaawwwwwawwwwwwwccccccccccccwwaaaaaawaaaaaaaaamaaawwwaaaaaaaaaaaaaaaaaaaaawwccccccccccccwwaaaaaawaaaaaaaaammaawwwaaaaaaaaaaaaaaaaaaaaawwccccccccccccwwaaaaaadaaaaaaaaaaammwwwaaaaaaaaaaaaaaaaaaaaawwccccccccccccwwaaaaaawaaaaaaaaaaammwwwaaaaaaaaaaaaaaaammaaawwccccccccccccaaaaaaaawwwwwdwwwwwwwwwwwammaaaaammaaaaaaammaawwccccccccccccwwaaaaaawaaammawaaaaaawwwamaaaaaaaaaaaaaaaaaaawwccccccccccccwwwwwdwwwaaaaaawaaaaaawwwaaaaaaamaaaaaamaaaaaawwccccccccccccwwaaaaaawaaaaaawamaaaawwwaaaaammmaaaaammaaaaaawwccccccccccccwwaaaaaawaaammmwmaaaaawwwaaaaaaamaaaaaaaaaaaaawwwwwwwawwwwwwwwaaaaaawaaamamwaaaaaawwwaaaaaaaaaaaaaaammaaaawwmmaaaaaaaaaawwaaaaaawaamaaadaaaaaawwwaaaaaaaaaaaaaamaaaaaawwmammaammaaaawwaaaaaadmmmaaawaaaammwwwaaaaaaaaaaaaaaaaaaamaaaaammaammaaaawwmmaaaawmmaaamwaaaamawwwaaaaaammaaaaaaamaaaamwwaaaaaaamaaaawwamaaaawaaaammwaaaaaawwwaamaaamaaaaaaaaaaaaaawwaaaamaammaaawwaaaaaawaaaaaawaaaaaawwwwwwwwwwwwwwwwwwwwwwwwwwaaaaaaaaaaaawwaaaaaawaaaaaawaaaaaawwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+ "props": "..................................................................................................................................................................3....................L....L....L....L....L....J....D...DL..D.LA........L....L..........................B.......S...S...S..A......7...7........7..7..7.....8..8..8..B.........5......................................9...........................5..........9..........L....L..V.L....L....9....L.........L....L....L....L.........7..7..VV....8..8..8..........D.........D.........0..BB..............................J....S....D5...S5.....G..................9........Q..Q..........A.5...S........................J.L....LS..CL....L....LC......................................BB....0S...9....9........................................................C..............................................NNNNNN.........Z..Z..Z....................................J....L....L....L....L....L.........L.........................G........G.............G.................................................................................................................................................................L........................L6...L....L....LT...L...................................................5...................5........T..........2.......................................................................................................L..............L....L....L....L..A......L....1..............................BB...B.AA......D.......44.............C...C...C...C...C.....B..............S.................................................................................L....L....L5...L.........L....L.B..L.5..L.............................................A.3...B.............................C...C...C...C...C................................BB...............................BB..................C................L....44...L....L.........L....L....L33.3L....L....L..B..............................................3...................C...C...C...C...C...............M...........6........A.............................11....2......3........................L....L....L....L....L....L....L....L.3.......L....L.........2.............6..........0...................C...................................2................3..........B..B.....................................P....................................................................................",
  "labels": [
   {
-   "x": 5,
-   "y": 2,
-   "text": "Umbral"
+   "x": 15,
+   "y": 3,
+   "text": "Campamento principal de la Alianza"
   },
   {
-   "x": 44,
-   "y": 2,
-   "text": "Umbral"
-  },
-  {
-   "x": 5,
-   "y": 31,
-   "text": "Umbral"
-  },
-  {
-   "x": 44,
-   "y": 31,
-   "text": "Umbral"
-  },
-  {
-   "x": 24,
-   "y": 28,
-   "text": "Sede de la Alianza"
-  },
-  {
-   "x": 6,
+   "x": 8,
    "y": 16,
-   "text": "Puesto de seguridad"
-  },
-  {
-   "x": 43,
-   "y": 16,
-   "text": "Puesto de seguridad"
-  },
-  {
-   "x": 14,
-   "y": 10,
-   "text": "Archivos de los Backrooms"
-  },
-  {
-   "x": 14,
-   "y": 19,
-   "text": "Administración"
-  },
-  {
-   "x": 35,
-   "y": 13,
-   "text": "Inteligencia · Morrath"
-  },
-  {
-   "x": 35,
-   "y": 25,
-   "text": "Cuartel · Sharaak"
-  },
-  {
-   "x": 24,
-   "y": 14,
-   "text": "Árbol de las Esencias"
-  },
-  {
-   "x": 24,
-   "y": 22,
    "text": "Recepción de recién llegados"
+  },
+  {
+   "x": 7,
+   "y": 10,
+   "text": "Zona de descanso"
+  },
+  {
+   "x": 19,
+   "y": 7,
+   "text": "Mercado"
+  },
+  {
+   "x": 23,
+   "y": 16,
+   "text": "Entrenamiento de novatos"
+  },
+  {
+   "x": 26,
+   "y": 2,
+   "text": "Puerta al Nivel 4"
+  },
+  {
+   "x": 26,
+   "y": 10,
+   "text": "Puerta al Nivel 6"
+  },
+  {
+   "x": 5,
+   "y": 11,
+   "text": "Puerta (destino por registrar)"
+  },
+  {
+   "x": 5,
+   "y": 17,
+   "text": "Puerta (destino por registrar)"
+  },
+  {
+   "x": 53,
+   "y": 10,
+   "text": "Puesto de vigilancia de la Alianza"
+  },
+  {
+   "x": 39,
+   "y": 6,
+   "text": "Oficinas abandonadas"
+  },
+  {
+   "x": 12,
+   "y": 35,
+   "text": "Salón de las columnas"
+  },
+  {
+   "x": 30,
+   "y": 26,
+   "text": "Almacén"
+  },
+  {
+   "x": 30,
+   "y": 38,
+   "text": "Sala de descanso"
+  },
+  {
+   "x": 42,
+   "y": 27,
+   "text": "Oficina individual"
+  },
+  {
+   "x": 42,
+   "y": 33,
+   "text": "Sillas apiladas"
+  },
+  {
+   "x": 52,
+   "y": 25,
+   "text": "Pasillo de servicio"
+  },
+  {
+   "x": 48,
+   "y": 37,
+   "text": "Salón vacío"
+  },
+  {
+   "x": 55,
+   "y": 34,
+   "text": "Almacenamiento"
+  }
+ ],
+ "tokens": [
+  {
+   "npc": "Raegar",
+   "x": 8,
+   "y": 13
+  },
+  {
+   "npc": "Brando",
+   "x": 23,
+   "y": 13
+  },
+  {
+   "container": "caja-carton",
+   "name": "Caja de Cartón de Oficina",
+   "x": 28,
+   "y": 25
+  },
+  {
+   "container": "caja-carton",
+   "name": "Caja de Cartón de Oficina",
+   "x": 33,
+   "y": 29
+  },
+  {
+   "container": "archivero",
+   "name": "Archivero de Metal de Oficina",
+   "x": 35,
+   "y": 24
+  },
+  {
+   "container": "caja-carton",
+   "name": "Caja de Cartón de Oficina",
+   "x": 56,
+   "y": 36
+  },
+  {
+   "container": "archivero",
+   "name": "Archivero de Metal de Oficina",
+   "x": 57,
+   "y": 29
   }
  ],
  "spawn": {
   "x": 2,
-  "y": 16
+  "y": 20
  }
 }

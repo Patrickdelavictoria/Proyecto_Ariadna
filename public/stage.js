@@ -81,7 +81,8 @@ class MapScene extends Stage{
   if(this.pending){const t=data.tokens.find(t=>t.id===this.pending.id);if(t){t.x=this.pending.x;t.y=this.pending.y}}
   for(const t of data.tokens){
    const p=this.pos[t.id]
-   if(!p)this.pos[t.id]={x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0,dir:'abajo'}
+   if(!p)this.pos[t.id]={x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0,dir:'abajo',fell:t.fell,seen:true}
+   else if(t.fell&&t.fell!==p.fell){p.fell=t.fell;Object.assign(p,{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0});if(p.seen){sfx('magia');if(t.mine)$('notice').textContent='Caíste en un agujero y apareciste en otra parte del nivel.'}}
    else if(p.tx!==t.x||p.ty!==t.y)this.slide(t,p,now)
   }
   if(data.defs){this.walkT=Object.fromEntries(data.defs.tiles.map(d=>[d.k,d]));this.walkP=Object.fromEntries(data.defs.props.map(d=>[d.k,d]))}
@@ -205,17 +206,24 @@ class MapScene extends Stage{
   const wall=(x,y)=>this.inside(x,y)&&this.walkT?.[this.chr('tiles',x,y)]?.wall
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const k=this.chr('tiles',x,y);if(k==='.'||k==='?')continue
-   c.drawImage(tileImg(k,x,y),Math.floor(x*s),Math.floor(y*s),Math.ceil(s)+1,Math.ceil(s)+1)
-   if(this.walkT?.[k]?.wall){
-    c.fillStyle='rgba(255,255,255,.10)';c.fillRect(x*s,y*s,s,Math.max(1,s*.08))
-    if(!wall(x,y+1)){c.fillStyle='rgba(60,40,0,.42)';c.fillRect(x*s,y*s+s*.6,s,s*.4);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x*s,y*s+s*.6,s,Math.max(1,s*.05));if(this.inside(x,y+1)){const g=c.createLinearGradient(0,(y+1)*s,0,(y+1.35)*s);g.addColorStop(0,'rgba(0,0,0,.35)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,(y+1)*s,s,s*.35)}}
+   if(this.walkT?.[k]?.wall&&WALL[k]){
+    // Pared: cara visible si debajo hay suelo; filos claros donde termina.
+    const mask=(wall(x,y-1)?0:1)|(wall(x+1,y)?0:2)|(wall(x,y+1)?0:4)|(wall(x-1,y)?0:8)
+    c.drawImage(wallImg(k,x,y,mask,!wall(x,y+1)),Math.floor(x*s),Math.floor(y*s),Math.ceil(s)+1,Math.ceil(s)+1)
+    continue
    }
+   c.drawImage(tileImg(k,x,y),Math.floor(x*s),Math.floor(y*s),Math.ceil(s)+1,Math.ceil(s)+1)
+   // Sombra que proyecta la pared de arriba sobre el suelo.
+   if(wall(x,y-1)){const g=c.createLinearGradient(0,y*s,0,(y+.4)*s);g.addColorStop(0,'rgba(0,0,0,.38)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,y*s,s,s*.4)}
+   if(wall(x-1,y)){const g=c.createLinearGradient(x*s,0,(x+.18)*s,0);g.addColorStop(0,'rgba(0,0,0,.22)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,y*s,s*.18,s)}
   }
   // Un bloque de 2 × 2 del Árbol de las Esencias se dibuja como un solo árbol grande.
   const R=(x,y)=>this.inside(x,y)&&this.chr('props',x,y)==='R',big=(x,y)=>R(x,y)&&R(x+1,y)&&R(x,y+1)&&R(x+1,y+1)&&!(R(x-1,y)&&R(x-1,y+1))&&!(R(x,y-1)&&R(x+1,y-1))
   const inBig=(x,y)=>big(x,y)||big(x-1,y)||big(x,y-1)||big(x-1,y-1)
   for(let y=Math.max(0,y0-1);y<=y1;y++)for(let x=Math.max(0,x0-1);x<=x1;x++){const k=this.chr('props',x,y);if(k==='.'||k==='?')continue
    if(k==='R'&&inBig(x,y)){if(big(x,y))c.drawImage(bigTreeImg(),Math.floor(x*s),Math.floor(y*s),Math.ceil(2*s),Math.ceil(2*s));continue}
+   if(k==='4'){const left=this.inside(x-1,y)&&this.chr('props',x-1,y)==='4'&&!(this.inside(x-2,y)&&this.chr('props',x-2,y)==='4'&&!(this.inside(x-3,y)&&this.chr('props',x-3,y)==='4')),right=this.inside(x+1,y)&&this.chr('props',x+1,y)==='4'
+    if(left)continue;if(right){c.drawImage(bigCarImg(),Math.floor(x*s),Math.floor(y*s),Math.ceil(2*s),Math.ceil(s));continue}}
    if(x>=x0&&y>=y0)c.drawImage(propImg(k),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s))}
   // Luces: lámparas, letreros y salidas iluminan alrededor (las fluorescentes parpadean de vez en cuando).
   c.save();c.globalCompositeOperation='lighter'

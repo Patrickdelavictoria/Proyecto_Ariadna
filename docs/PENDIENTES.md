@@ -23,7 +23,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] **Rangos y evolución:** rango 6, raíz espiritual y las tres rutas de evolución siguen sin reglas.
 - [ ] **Clases** (máximo 3 por hoja): no tienen sistema.
 - [ ] **Creación de personaje nuevo:** cómo se reparten las estadísticas base (hoy empiezan en 10).
-- [ ] **NPCs cargados (20):** sus descripciones son provisionales, escritas a partir de su arte; faltan su historia, su oficio, sus notas secretas y en qué nivel suelen estar (solo Kaien Arashi quedó en el Nivel 62 por el faro de su arte). Sin raza en su cartel: Astrid, Edwin, Kairo, Raegar, Ciel, Orion, Sebastián, Ulfar, Hoshika, Thorgar y Akari.
+- [ ] **NPCs cargados (20):** sus descripciones son provisionales, escritas a partir de su arte; faltan su historia, su oficio, sus notas secretas y en qué nivel suelen estar (solo Kaien Arashi quedó en el Nivel 62 por el faro de su arte). Sin raza en su cartel: Astrid, Edwin, Kairo, Ciel, Orion, Sebastián, Ulfar, Hoshika, Thorgar y Akari.
 - [ ] **Brando:** la «Caja de Galletas de Brando» invoca a alguien que no está en el bestiario; si es Brando, hay que darle estadísticas para que la invocación funcione en pelea.
 - [ ] **Muerte:** Maple tenía tiradas de supervivencia (5 intentos); aquí un personaje a 0 PV solo queda «caído» hasta que el DM lo cure.
 - [x] **Monedas:** la ficha y los costes de los contenedores muestran C, P, O, Pt, E y D (cada una vale 100 de la anterior; «12345» se ve «1 O · 23 P · 45 C»). Se siguen guardando en cobre y el DM las entrega en cobre.
@@ -38,12 +38,16 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Mapa de exploración por nivel con niebla, y escena de combate animada.
 - [ ] Posiciones del mapa dentro de la pelea (alcance, cobertura, movimiento en combate).
 - [x] Mapas propios por nivel y muros que bloquean el paso y la visión: constructor de niveles por casillas con módulos y generador por tema; personajes del tamaño de una casilla y movimiento con WASD.
-- [ ] Diseñar los niveles reales del mundo con el constructor (el Lobby de la demostración sale del generador) y, si se quiere, arte propio para suelos y paredes en lugar del pixel art generado.
+- [ ] Diseñar los demás niveles del mundo con el constructor o con un plano oficial como el del Lobby.
 - [ ] NPCs que deambulen solos por el mapa (hoy el DM los coloca y los mueve).
-- [ ] **Lobby (sede de la Alianza), por confirmar con la DM:** el documento de la facción deja pendiente la distribución de la sede, así que el plano es una propuesta.
-  - Supuestos del plano: el Árbol de las Esencias está en la sede, en un invernadero de cristal con acceso restringido; la Recepción de recién llegados (manzana y paquete de ayuda) está en el Lobby; hay seis umbrales y tres portones.
-  - Falta: escudo, bandera y sello como imágenes, por si se quieren usar en el mapa; NPCs para Sharaak, Morrath y el personal; y qué hay detrás de cada umbral.
-- [x] Chibis en pixel art (48 × 48, 4 direcciones, paletas fijas) por piezas y tiras de animación para jefes (falta el arte: las piezas actuales son provisionales; guía en `docs/CHIBI.md`).
+- [ ] **Lobby (Nivel 0), por completar con la DM** (el plano sigue el documento maestro del nivel):
+  - Puertas 3 y 4 del campamento: su destino está por registrar. La conexión especial única (ubicación aleatoria) no está en el mapa.
+  - Cruzar una puerta no lleva solo al otro nivel: el DM traslada al jugador desde su ficha.
+  - Fauna (una especie) y las tres entidades: faltan sus fichas para el bestiario.
+  - Inmortalidad del Nivel 0: hoy un personaje a 0 PV solo queda caído; si se quiere que el juego lo diga o lo aplique de otra forma, hay que definirlo.
+  - Otros campamentos (el documento habla de varios): hoy hay el principal y un puesto de vigilancia.
+  - Arte propio para suelos y paredes, si se quiere reemplazar el pixel art generado.
+
 - [ ] Dibujar la prueba mínima de piezas chibi y confirmar la paleta base (colores clave) antes de dibujar todo.
 - [ ] Reemplazar los sprites y vistas de ejemplo de Dranx, Vincere, Sakury y Shiro Lin (generados con IA y reducidos) por los definitivos, y hacer los de las otras 8 fichas: Maple, Blue the Star, Richard, Mirec, tapsy, Wallers, Yanj y Kitzuri Devil.
 

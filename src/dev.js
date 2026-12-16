@@ -81,13 +81,13 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
       await call(admin, { kind: "sheet", player: seat, rev: state.sheets[seat].rev, op: "move", place });
     }
 
-    // Mapa de El Lobby (plano oficial: sede de la Alianza, lore/niveles/0.json): una zona explorada, un Pudercerdo a la vista, otro escondido, un cofre y una puerta.
+    // Mapa de El Lobby (plano oficial del Nivel 0, lore/niveles/0.json): una zona explorada, un Pudercerdo a la vista, otro escondido, un cofre y una puerta.
     const lobby = (await call(admin, { kind: "state", mapPlace: 1 })).map;
     const cells = [];
     for (let y = 2; y <= 11; y++) for (let x = 0; x <= 13; x++) cells.push(y * lobby.cols + x);
     await call(admin, { kind: "map", place: 1, op: "fog", cells, reveal: true });
     const pudId = state.catalog.creatures.find((c) => c.nombre === "Pudercerdo").id;
-    for (const [tokenKind, x, y, extra] of [["enemy", 10, 6, { creature: pudId }], ["enemy", 45, 11, { creature: pudId, hidden: true }], ["object", 12, 3, { name: "Cofre oxidado" }], ["object", 20, 5, { name: "Puerta de servicio", hidden: true }]]) {
+    for (const [tokenKind, x, y, extra] of [["enemy", 14, 26, { creature: pudId }], ["enemy", 48, 35, { creature: pudId, hidden: true }], ["object", 6, 34, { name: "Cofre oxidado" }], ["object", 57, 20, { name: "Puerta de servicio", hidden: true }]]) {
       await call(admin, { kind: "map", place: 1, op: "add", tokenKind, x, y, ...extra });
     }
 
