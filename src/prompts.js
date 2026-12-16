@@ -6,6 +6,7 @@ export const ITEM_PROMPT = `Genera el ítem en este JSON exacto, sin texto extra
 Si es un arma, "dano_base" (ej. "3d4") y "coste" son su ataque; desde/alcanza/lado/objetivo dicen a quién llega.
 "bonificaciones" usa FUE CON AGI DES INT SAB CAR o PV PMA PE ATKF ATKM DEFF DEFM ESQ PREF PREM INI PA PM.
 "consumible" solo si se gasta al usarlo (pociones, comida): lo que restaura, y sus "habilidades" son lo que hace al usarlo en pelea; si no se gasta, null.
+"ensena" solo en libros de habilidad o de clase: las habilidades que aprende para siempre quien lo usa, cada una con el mismo formato que "habilidades". Si la carta no dice cuál enseña, déjalo vacío.
 Habilidades: desde = fila desde la que se puede usar; alcanza = a qué fila llega; lado = a quién (enemigo, aliado o yo); objetivo = uno, toda la fila, todos, o aleatorio (cada golpe cae en uno al azar); golpes = cuántas veces pega; dano_base acepta dados tipo "3d4". Para invocar: tipo "invocacion", invoca = nombre exacto de una criatura del bestiario, cantidad.
 {
   "nombre": "", "identificador": "", "descripcion": "", "tipo": "Arma", "subtipo": "Espada", "clasificacion": "Arma singular", "slot": "mano",
@@ -17,7 +18,7 @@ Habilidades: desde = fila desde la que se puede usar; alcanza = a qué fila lleg
   "bonificaciones": [ { "stat": "ATKF", "valor": 0 } ],
   "habilidades": [],
   "elemento": "", "usos": "Sin límite", "recuperacion": "No aplica",
-  "consumible": null,
+  "consumible": null, "ensena": [],
   "efectos": [], "pasivas": [],
   "info": [ "" ]
 }

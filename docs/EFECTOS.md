@@ -100,6 +100,7 @@ Formas especiales
 
 - Arma: `"alcance": 4` casillas · `"municion": 60` (id del objeto que gasta). Ese objeto lleva `"disparos": 67` (usos por unidad) y `"balas": true` (solo se gasta disparando).
 - Consumible: `"disparos": 3` usos por unidad · `"radio": 5` fuera de pelea alcanza también a los compañeros a esas casillas.
+- Libro: `"ensena": [ { "codigo": "MAG-BASICA-ACT-001" } | { habilidad completa } ]`: lo que aprende para siempre quien lo usa. Sin `ensena`, queda pendiente y lo registra el DM.
 - `"habilidades": [ … ]`: acciones que da en pelea. Con `"tope": 8` cada una lleva su propia cuenta por caja · `"contra": { "pct": 10, "casilla": 10, "rareza": 2 }`: respuesta a un ataque a distancia; devuelve ese % del daño más otro por casilla.
 - `"pasivas"`: `"desvio": { "prob": 5, "rareza": 2 }` desvía ataques a distancia de hasta esa rareza (1 = Común).
 - `"suerte": { "bono": 67, "usos": [6, 7] }`: suma al d100 del próximo contenedor; los usos se sortean.

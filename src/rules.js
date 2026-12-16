@@ -8,7 +8,7 @@ import path from "node:path";
 import { evaluate } from "./formula.js";
 import { cleanAvatar, lookOf } from "./chibi.js";
 import { crear, pasivaRaiz, sobrevivir } from "./creacion.js";
-import { acciones, codeOf, darRaciales, esPocion, racial, variantes } from "./raciales.js";
+import { MECANICAS, acciones, codeOf, darRaciales, esPocion, racial, variantes } from "./raciales.js";
 
 export const STATS = ["FUE", "CON", "AGI", "DES", "INT", "SAB", "CAR"];
 export const STAT_NAMES = { FUE: "Fuerza", CON: "Constitución", AGI: "Agilidad", DES: "Destreza", INT: "Inteligencia", SAB: "Sabiduría", CAR: "Carisma" };
@@ -366,7 +366,31 @@ export function present(s, lore, { dm }) {
   return out;
 }
 
-export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, ficha: it.ficha || "", pieza: it.pieza || "", identificador: it.identificador || "", descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.balas || porTipo(it) ? null : it.consumible || null, suerte: it.suerte?.bono } : { nombre: "Objeto desconocido" });
+// Libros: «ensena» son las habilidades que aprende quien lo usa, escritas enteras o por su código ({ codigo }).
+// Un libro sin ellas (aleatorio, o que aún no está en el catálogo) no se pierde: queda pendiente para el DM.
+export const esLibro = (it) => !!it && (it.ensena?.length > 0 || /^libro de (habilidad|clase|magia)/i.test(it.nombre || ""));
+const leccion = (h) => (h.codigo && MECANICAS[h.codigo] ? { ...structuredClone(MECANICAS[h.codigo]), codigo: h.codigo } : h);
+const conoce = (s, h) => s.abilities.some((a) => (codeOf(h) ? codeOf(a) === codeOf(h) : norm(a.name) === norm(h.name)));
+function leerLibro(s, r, lore, d) {
+  const suelto = itemOf(lore, r), it = r.item === "custom" ? findItemByName(lore, suelto.nombre) || suelto : suelto;
+  const todas = (it.ensena || []).map(leccion), nuevas = todas.filter((h) => !conoce(s, h));
+  if (todas.length && !nuevas.length) throw Object.assign(Error("Ya conoces lo que enseña " + it.nombre + "."), { status: 400 });
+  dropItem(s, r);
+  if (!todas.length) {
+    (s.pendientes ||= []).push({ id: uid(), libro: true, nombre: it.nombre, raza: "" });
+    return "Lee " + it.nombre + " · el DM registrará lo que aprende";
+  }
+  const limite = Math.max(0, Math.floor(d.HAB || 6));
+  let guardadas = 0;
+  for (const h of nuevas) {
+    const a = { ...structuredClone(h), id: uid() };
+    s.abilities.push(a);
+    if (s.abEquip.length < limite) s.abEquip.push(a.id); else guardadas++;
+  }
+  return "Lee " + it.nombre + " · aprende " + nuevas.map((h) => h.name).join(", ") + (guardadas ? " (sin espacio para equipar " + guardadas + ")" : "");
+}
+
+export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, ficha: it.ficha || "", pieza: it.pieza || "", identificador: it.identificador || "", descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.balas || porTipo(it) ? null : it.consumible || null, suerte: it.suerte?.bono, libro: esLibro(it), ensena: (it.ensena || []).map((h) => leccion(h).name).filter(Boolean) } : { nombre: "Objeto desconocido" });
 
 function addItem(s, item, cant) {
   const same = !item.slot && s.inv.find((r) => r.item === item.id);
@@ -514,6 +538,7 @@ export function applyOp(s, b, { dm, lore, inFight }) {
       s.pendientes.push({ id: uid(), carta: it.efecto.carta, nombre: it.nombre, raza: s.raza });
       return "Usa " + it.nombre + " · el DM diseñará la habilidad racial (" + s.raza + ")";
     }
+    if (esLibro(it)) return leerLibro(s, r, lore, d);
     if (it?.balas) fail("La munición se gasta sola al disparar el arma.");
     if (it && porTipo(it)) fail("Se usan durante una pelea: elige ahí cuál rompes.");
     if (!it?.consumible) fail("Ese objeto no se consume así.");
@@ -747,7 +772,8 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     const name = String(b.name || "").trim().slice(0, 80), desc = String(b.desc || "").trim().slice(0, 1000);
     if (!name) fail("La habilidad necesita un nombre.");
     const cost = (v) => (clampInt(v, 0, 9999) ? v : 0);
-    s.abilities.push({ id: uid(), name, tipo: "efecto", pa: cost(b.pa ?? 1), pm: 0, mana: cost(b.mana), en: cost(b.en), base: "0", dif: 0, golpes: 1, elem: "", lado: b.lado === "aliado" ? "aliado" : b.lado === "yo" ? "yo" : "enemigo", objetivo: "uno", desde: "cualquiera", alcanza: "ambas", efectos: [], pasivas: [], pasiva: false, desc, racial: true });
+    const libro = (s.pendientes || []).some((p) => p.id === b.pendiente && p.libro);
+    s.abilities.push({ id: uid(), name, tipo: "efecto", pa: cost(b.pa ?? 1), pm: 0, mana: cost(b.mana), en: cost(b.en), base: "0", dif: 0, golpes: 1, elem: "", lado: b.lado === "aliado" ? "aliado" : b.lado === "yo" ? "yo" : "enemigo", objetivo: "uno", desde: "cualquiera", alcanza: "ambas", efectos: [], pasivas: [], pasiva: false, desc, ...(libro ? {} : { racial: true }) });
     let from = "";
     if (b.pendiente) {
       const i = (s.pendientes || []).findIndex((p) => p.id === b.pendiente);

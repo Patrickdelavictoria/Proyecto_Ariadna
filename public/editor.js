@@ -47,6 +47,7 @@ function itemForm(){
  +sec('Consumible',`<label class="inline"><input type="checkbox" id="edCons" onchange="edGather();edRender()"${d.consumible?' checked':''}> Se gasta al usarlo</label>`+(d.consumible?grid(fIn('consumible.pv','Restaura PV',{num:1}),fIn('consumible.mana','Restaura maná',{num:1}),fIn('consumible.energia','Restaura energía',{num:1})):''),!!d.consumible)
  +sec('Bonos mientras está equipado',bonoRows('bonos'),!!d.bonos?.length)
  +sec('Habilidades que da',abilityRows('habilidades'),!!d.habilidades?.length)
+ +sec('Habilidades que enseña al usarlo (libros)',abilityRows('ensena'),!!d.ensena?.length)
 }
 function creatureForm(){
  const d=edDraft;d.stats||={};d.crecimiento||={}
@@ -162,7 +163,7 @@ function edApplyJson(){
   const j=JSON.parse(t)
   if(!j||typeof j!=='object'||Array.isArray(j))throw Error('El JSON tiene que ser un objeto { … }.')
   if(edType==='item'&&j.bonificaciones&&!j.bonos)j.bonos=j.bonificaciones.map(b=>({stat:b.stat,val:b.valor??b.val}))
-  for(const h of j.habilidades||[]){if(typeof h!=='object')continue;h.name??=h.nombre;h.base??=h.dano_base;h.en??=h.energia;h.dif??=h.dificultad;h.elem??=h.elemento;h.desc??=h.descripcion}
+  for(const h of [...j.habilidades||[],...j.ensena||[]]){if(typeof h!=='object')continue;h.name??=h.nombre;h.base??=h.dano_base;h.en??=h.energia;h.dif??=h.dificultad;h.elem??=h.elemento;h.desc??=h.descripcion}
   const keep={id:edDraft.id,img:edDraft.img,efecto:edDraft.efecto}
   edDraft={...j,...Object.fromEntries(Object.entries(keep).filter(([,v])=>v!=null))}
   edRender();$('edState').textContent='JSON aplicado. Revisa y guarda.'

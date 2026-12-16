@@ -11,6 +11,7 @@ Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` qu
 - **Hecho:** exploración por casillas, fichas, gachas, dados (el jugador solo tira lo que pide su acción o su DM), contenedores, relaciones y diálogos con NPC, pelea por turnos en el mapa, habilidades de razas (también las 13 que la DM dio por listas, con estados que duran días), creación de personaje (solo fichas nuevas), supervivencia, puertas entre niveles, invocaciones, luz, suelos y cinemáticas.
 - **Pelea entre jugadores y NPC compañeros:** hechos (`src/companeros.js`). El jugador pide atacar y el DM acepta; los NPC acompañan si el DM los asigna, se dejan convencer (Carisma) o se contratan.
 - **Bestiario:** 27 criaturas. Las 16 nuevas (ids 1001 a 1016, casi todas del Nivel 6) tienen estadísticas, resistencias, botín e imagen; faltan sus objetos, que pasará Patrick, y la mayoría de sus habilidades.
+- **Libros:** al leerlos se aprende lo que diga su campo `ensena` (se edita en Catálogo). Solo está definido el de Magia Básica; los demás quedan pendientes para el DM.
 - **Para buscar fallos por raza:** `npm run razas` hace pelear a jugadores automáticos de las 50 razas (unos 4 minutos); en la demo, `/dev/razas` deja jugar con cualquiera. Última pasada: 0 fallos.
 - **Phaser** es opcional (Esc → Probar Phaser); Canvas sigue siendo el predeterminado. Cómo está montado: `docs/PHASER.md`.
 - **Mapa:** por ahora solo las Virutas andan solas por él; los Pudercerdos quedan para pruebas de combate. Pendiente: quest tutorial con el lore para jugadores nuevos.
@@ -20,7 +21,7 @@ Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` qu
 - **Notas de Diana ya aplicadas:** la esquiva es solo a vida o muerte, todo puede fallar con un 1 y las invocaciones críticas salen el doble de fuertes.
 - **Objetos con mecánica propia** completos: pistolagrapadoras, Espada de Micelunara, Escudo de Plástico, Botas Excalibur, Collar Heptaclípso, Tarot XVII y Caja de Galletas. Lo que falta para la 1.0: primera sección de `docs/PENDIENTES.md`.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real e imagen de Docker. El panel «Raza» de la ficha no se ha visto en un navegador.
-- **Pruebas:** 139 correctas con `npm test`.
+- **Pruebas:** 141 correctas con `npm test`.
 
 Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo último que cambió: `git log -5 --stat`.
 

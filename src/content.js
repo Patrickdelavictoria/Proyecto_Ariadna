@@ -7,6 +7,7 @@
 import { compile, evaluate } from "./formula.js";
 import { STATS, SLOTS, uid } from "./rules.js";
 import { RAREZAS, conMecanica } from "./objetos.js";
+import { MECANICAS } from "./raciales.js";
 import { buildLoot } from "./loot.js";
 import { cleanPiece, cleanSprite, PIECE_ID } from "./chibi.js";
 import { cleanSound } from "./sound.js";
@@ -113,7 +114,8 @@ export function cleanItem(i, old, id, images) {
     dano_base: str(i.dano_base ?? i["daño_base"], 60), tipo_dano: str(i.tipo_dano ?? i["tipo_daño"], 60), critico: str(i.critico, 200), peso: str(i.peso, 60),
     coste: { pa: int(k.pa ?? 1, 0, 20), pm: int(k.pm, 0, 50), mana: int(k.mana, 0, 1e6), energia: int(k.energia, 0, 1e6) }, ...rangeOf(i),
     efecto_base: str(i.efecto_base ?? i.efecto_principal, 2000), efectos_secundarios: str(i.efectos_secundarios, 2000), propiedades: str(i.propiedades, 2000),
-    bonos: cleanBonos(i.bonificaciones ?? i.bonos), habilidades: arrObj(i.habilidades).slice(0, 10).map(cleanAbility), elemento: str(i.elemento, 40),
+    bonos: cleanBonos(i.bonificaciones ?? i.bonos), habilidades: arrObj(i.habilidades).slice(0, 10).map(cleanAbility),
+    ensena: arrObj(i.ensena).slice(0, 20).map((h) => (Object.hasOwn(MECANICAS, h.codigo || "") ? { codigo: h.codigo, name: MECANICAS[h.codigo].name } : cleanAbility(h))), elemento: str(i.elemento, 40),
     usos: str(i.usos, 100), recuperacion: str(i.recuperacion, 200), info: Array.isArray(i.info) ? arr(i.info) : arr([i.info]),
     consumible: c && { pv: int(c.pv, 0, 1e9), mana: int(c.mana, 0, 1e9), energia: int(c.energia, 0, 1e9) },
     efectos: cleanEfectos(i.efectos), pasivas: cleanPasivas(i.pasivas)

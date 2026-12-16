@@ -43,6 +43,11 @@ Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nad
 - [ ] **Cantidades con varios dados:** las 5d4 rebanadas de la Hidra salen de 5 a 20 con la misma probabilidad cada una.
 - [ ] **Equilibrio:** en peleas automáticas (sin equipo ni estrategia), 4 personajes de nivel 1 ganan siempre a las pequeñas y nunca a las de élite, semijefes y jefes. Con 6 de nivel 20 siguen sin poder tumbar a ningún semijefe ni jefe en 25 rondas. ¿Para qué nivel son?
 
+**Libros**
+- [ ] **Qué enseña cada uno:** solo el Libro de Magia Básica está definido. Al leer cualquier otro, se gasta y queda pendiente para que el DM registre la habilidad. Faltan las de los 14 libros de habilidad con nombre que sueltan las criaturas, y las de los dos libros de clase (Pizzero Desenfrenado y Cafeinomano).
+- [ ] **Libros aleatorios** (Libro de Habilidad y Libro de Clases): ¿de qué lista sale lo que enseñan?
+- [ ] **Límite:** lo aprendido se equipa solo si hay hueco entre las 6 habilidades; si no, queda guardado en la ficha. Releer un libro ya aprendido no lo gasta.
+
 **Objetos**
 - [ ] **Pistolagrapadoras:** «alcance medio» son 4 casillas. El combo es solo Six y luego Seven, vale aunque las lleven dos personas y los 67 no cambian con críticos. Un 1 también gasta la grapa. Con las dos armas cuesta 2 PA y tumba a casi cualquier criatura de nivel bajo: ¿está bien así?
 - [ ] **Espada de Micelunara:** los 5 golpes se cuentan por cada atacante. La infección dura toda la pelea e impide recuperar energía. El golpe que duerme no despierta; el siguiente sí.
@@ -142,7 +147,7 @@ Diana es la DM y quien decide las reglas.
   - Qué hay dentro de cada distrito del campamento (sobre todo Evolución y Adaptación e Investigación y Anomalías): hoy solo hay carpas, mesas y objetos genéricos; faltan NPCs a cargo y servicios.
   - Los habitantes del campamento (multitudes, criaturas correteando) son decorado: solo los NPCs del catálogo aparecen como fichas.
   - Arte propio para suelos y paredes, si se quiere reemplazar el pixel art generado.
-  - **Quest tutorial introductoria** para jugadores nuevos (pedida por Patrick): ahí irá el lore para los jugadores. Sin diseñar.
+  - **Quest tutorial introductoria** para jugadores nuevos (pedida por Patrick): ahí irá el lore para los jugadores. En ella la Alianza entrega el Libro de Magia Básica (id 84). Sin diseñar.
 
 - [ ] Dibujar la prueba mínima de piezas chibi y confirmar la paleta base (colores clave) antes de dibujar todo.
 - [ ] Reemplazar los sprites y vistas de ejemplo de Dranx, Vincere, Sakury y Shiro Lin (generados con IA y reducidos) por los definitivos, y hacer los de las otras 8 fichas: Maple, Blue the Star, Richard, Mirec, tapsy, Wallers, Yanj y Kitzuri Devil.

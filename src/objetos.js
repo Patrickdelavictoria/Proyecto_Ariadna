@@ -23,6 +23,8 @@ const OBJETOS = {
   62: { alcance: 4, municion: 60, efectos: [marca("Seven"), { cuando: "al_golpear", si: { objetivo_tiene: "Six" }, hacer: [{ dano: "67", tipo: "verdadero" }, { quitar_estado: "Six" }, { quitar_estado: "Seven" }] }] },
   // Collar Heptaclípso: suma al d100 del siguiente contenedor
   63: { suerte: { bono: 67, usos: [6, 7] } },
+  // Libro de Magia Básica: quien lo usa aprende las seis bolas (src/razas/magia.js)
+  84: { ensena: [{ codigo: "MAG-BASICA-ACT-001" }] },
   // Carta del Tarot XVII
   87: { disparos: 3, radio: 5, habilidades: [{ ...COMUN, id: "tarot-estrella", name: "La Estrella", tipo: "cura", pa: 0, base: "B.PV", lado: "aliado", objetivo: "todos", alcance: 5, sin_linea: true,
     desc: "Restaura toda la vida, el maná y la energía de los aliados a 5 casillas, tú incluido.", efectos: [{ cuando: "al_usar", hacer: [{ curar_mana: "B.PMA" }, { curar_energia: "B.PE" }] }] }] },

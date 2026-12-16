@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadLore, newSheet, applyOp, current, findItemByName, addItem, publicItem } from "../src/rules.js";
+import { cleanItem } from "../src/content.js";
+import { loadLore, newSheet, applyOp, current, findItemByName, addItem, publicItem, abilitiesOf, sheetFromTemplate } from "../src/rules.js";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "src/catalog.json"), "utf8"));
@@ -54,4 +55,34 @@ test("fichas: las cartas raciales quedan pendientes hasta que el DM otorga la ha
   const lvl = s.nivel;
   op(s, { op: "use", uid: give(s, "caramelo_nivel") });
   assert.equal(s.nivel, lvl + 1);
+});
+
+test("libros: el de Magia Básica enseña las seis bolas a cualquiera y no se gasta si ya las conoce", () => {
+  const s = newSheet();
+  current(s, lore);
+  assert.match(op(s, { op: "use", uid: give(s, 84) }), /aprende Manifestación Elemental Básica/);
+  assert.ok(!s.inv.some((r) => r.item === 84));
+  for (const b of ["Fuego", "Agua", "Luz", "Oscuridad", "Viento", "Tierra"]) assert.ok(abilitiesOf(s, lore).some((a) => a.name === "Bola de " + b && a.mana === 10), b);
+  const otro = give(s, 84);
+  assert.throws(() => op(s, { op: "use", uid: otro }), /Ya conoces/);
+  assert.ok(s.inv.some((r) => r.uid === otro));
+  // Quien ya la traía escrita en su ficha (Vincere) tampoco la repite.
+  const v = sheetFromTemplate([...lore.characters.values()].find((c) => c.name === "Vincere"), lore);
+  current(v, lore);
+  assert.throws(() => op(v, { op: "use", uid: give(v, 84) }), /Ya conoces/);
+});
+
+test("libros: uno sin definir queda pendiente para el DM; al definirlo en el catálogo enseña solo", () => {
+  const s = newSheet();
+  current(s, lore);
+  const botin = () => { const r = { uid: "b" + s.inv.length, item: "custom", cant: 1, custom: { id: "custom", nombre: "Libro de habilidad: Onda Sónica", slot: "", bonos: [], habilidades: [] } }; s.inv.push(r); return r.uid; };
+  op(s, { op: "use", uid: botin() });
+  assert.equal(s.pendientes.length, 1);
+  op(s, { op: "grant", name: "Eco", pendiente: s.pendientes[0].id }, true);
+  assert.ok(s.abilities.some((a) => a.name === "Eco" && !a.racial));
+  const libro = cleanItem({ nombre: "Libro de habilidad: Onda Sónica", ensena: [{ nombre: "Onda Sónica", tipo: "magico", dano_base: "2d6", mana: 15, elemento: "sonido" }, { codigo: "MAG-BASICA-ACT-001" }] }, null, 5000);
+  const l2 = { ...lore, items: new Map(lore.items).set(5000, libro) };
+  s.abEquip = ["1", "2", "3", "4", "5"];
+  assert.match(applyOp(s, { op: "use", uid: botin() }, { dm: false, lore: l2 }), /Onda Sónica, Manifestación Elemental Básica \(sin espacio para equipar 1\)/);
+  assert.equal(s.abilities.find((a) => a.name === "Onda Sónica").base, "2d6");
 });
