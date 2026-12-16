@@ -68,7 +68,10 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 - [ ] Narrador por voz en Discord (el foco que definiste el 12 de diciembre): aún no existe.
 - [ ] Borradores de narración: las plantillas locales solo describen el Nivel 0.
-- [ ] Chat de la mesa y avisos en tiempo real (hoy la página consulta cada 2 segundos).
+- [x] Avisos en vivo por WebSocket, con consulta periódica si se pierde el canal.
+- [x] Vista de exploración con controles táctiles, ventanas de personaje y consola de dirección. Las puertas, objetos y NPC pueden iniciar una acción para el DM.
+- [ ] Chat de la mesa.
+- [ ] Validar latencia y reconexión con 21 participantes en dispositivos distintos detrás del proxy HTTPS de producción.
 - [x] Historial de tiradas de gacha: cada jugador ve las suyas en la página de Gachas; el DM ve las de su grupo en cada gacha, con totales por jugador, por rareza y los premios más repetidos (cuenta desde esta versión: las tiradas anteriores no quedaron registradas).
 
 ## 5. Técnico y publicación

@@ -6,7 +6,7 @@ que el DM apruebe cada narración, relevo de partidas entre DM y un registro gen
 El acceso es con Discord, sin contraseñas.
 
 Este repositorio es la versión para **servidor propio** (Node.js + SQLite) del proyecto que
-originalmente corría en Cloudflare Workers + D1. La lógica y la interfaz son las mismas.
+originalmente corría en Cloudflare Workers + D1. Se conserva la mesa clásica junto a la vista de exploración.
 
 ## Requisitos
 
@@ -110,6 +110,33 @@ Abre <http://localhost:3000/dev> y entra sin pasar por Discord (el acceso con Di
 La base de ejemplo vive aparte (`data/demo.db`). Este modo solo se activa con `npm run dev`
 (`DEV_LOGIN=1`), únicamente en `localhost` y nunca con `NODE_ENV=production`, así que no existe en el
 servidor real ni en la imagen de Docker.
+
+## Mundo y consola en vivo
+
+Con un nivel asignado se abre el mundo. La vista clásica sigue disponible en **Menú → Volver a la mesa clásica**. La preferencia se guarda por plaza en este navegador. En la mesa se vuelve con **Entrar al mundo** o **Consola en vivo**. La administración de cuentas sigue en la mesa clásica.
+
+| Control | Jugador | DM |
+| --- | --- | --- |
+| WASD o flechas | Avanzar una casilla | Mover la ficha seleccionada en modo Mover |
+| I / C | Inventario / ficha | Fichas del grupo |
+| E | Interactuar a una casilla | — |
+| T | Acción, dado e historial | Cola de revisión |
+| L | Encender o apagar la linterna si se tiene | — |
+| F / N | Pelea disponible / NPC | Peleas / NPC |
+| P / R | — | Niveles / registro general |
+| Esc | Cerrar ventana o abrir menú | Cerrar ventana o abrir menú |
+
+En móvil también se puede tocar una casilla o mantener pulsada una flecha. Los controles de cámara incluyen zoom, centrado y pantalla completa cuando el navegador lo permite. El sonido empieza tras el primer gesto y respeta las preferencias anteriores.
+
+La consola comienza en **Ver**. Selecciona un miembro del grupo para localizarlo. **Mover**, **Revelar** y **Ocultar** actúan sobre el mapa activo. **Editar escenario** abre el constructor clásico. Examinar un objeto, hablar con un NPC o intentar cruzar una puerta inicia un turno sujeto a tirada y revisión. El DM conserva el control de los traslados. Los contenedores mantienen sus costes y tiradas.
+
+### Transporte y recuperación
+
+- Las escrituras siguen pasando por la API HTTP. El servidor comprueba sesión, plaza, distancia, obstáculos, visibilidad, bloqueos y peleas. Los pasos solicitan solo el mapa de vuelta.
+- El servidor Node mantiene un WebSocket en **/live** en el mismo origen. El proxy debe permitir la actualización de conexión y preservar Origin y Cookie. PUBLIC_URL debe coincidir con la dirección del navegador. No se abre otro puerto.
+- Los suscriptores reciben el mapa de su nivel con el mismo filtro que HTTP. Los demás cambios emiten un aviso sin datos de la partida y cada cliente pide su propio estado. Hay una reconciliación cada 16 segundos. Sin WebSocket se consulta cada 2 segundos y se intenta reconectar sin repetir acciones.
+- El canal vive en un solo proceso Node. Varias instancias requerirían compartir eventos. No hay cambios de esquema. Regenerar dependencias con npm ci antes de iniciar una copia nueva.
+- Prueba rápida con npm run dev en dos perfiles de navegador separados. Entra como Mira en uno y como DM provisional en el otro. En el grupo selecciona a Mira y comprueba movimiento y bloqueo. La demostración usa su propia base de datos.
 
 ## Niveles del mundo
 

@@ -10,6 +10,7 @@ const pic=n=>!n?'':n.startsWith('/')?n:n.startsWith('up-')?'/banner/'+n:'/lore/'
 const num=v=>Math.round(v*100)/100
 const dirty=new Set()
 function changePage(p,n){
+ if(world.active)world.navigate(p)
  if(n)selected=n
  page=p;bookKey='';dirty.clear()
  $('notice').textContent=''
@@ -17,6 +18,7 @@ function changePage(p,n){
  if(typeof updateSound==='function')updateSound({})
 }
 function showBook(){
+ world.update()
  if(!director&&['audit','races','places','catalog'].includes(page))page='mesa'
  if(page==='gacha'&&!gachas.length&&!director)page='mesa'
  if(page==='fight'&&!fights.length&&!director)page='mesa'

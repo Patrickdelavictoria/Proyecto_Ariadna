@@ -54,31 +54,32 @@ class MapScene extends Stage{
  constructor(){
   super('mapStage');this.minWidth=320;this.data=null;this.pos={};this.mode='mover';this.sel=null;this.paint=null;this.hover=null;this.onAction=()=>{}
   this.zoom=(()=>{try{return +localStorage.getItem('ariadna-zoom')}catch{return NaN}})();this.cam={x:0,y:0};this.manualCam=0
-  this.build={layer:'tiles',k:'a',floor:'a',wall:'w',module:0,rot:0};this.drag=null;this.pending=null;this.lastStep=0;this.reachKey='';this.reach=new Set()
+  this.build={layer:'tiles',k:'a',floor:'a',wall:'w',module:0,rot:0};this.drag=null;this.lastStep=0;this.reachKey='';this.reach=new Set()
   const c=this.canvas
   c.addEventListener('pointerdown',e=>this.down(e));c.addEventListener('pointermove',e=>this.move(e));c.addEventListener('pointerup',e=>this.up(e));c.addEventListener('pointerleave',()=>{this.hover=null;if(this.paint||this.drag)this.up()})
   c.addEventListener('wheel',e=>{if(!this.data||this.worldW()<=this.w+1&&this.worldH()<=this.h+1)return;e.preventDefault();this.cam.x+=e.shiftKey?e.deltaY:e.deltaX;this.cam.y+=e.shiftKey?0:e.deltaY;this.manualCam=performance.now()+5000;this.clampCam()},{passive:false})
   document.addEventListener('keydown',e=>this.key(e))
  }
  // ---------- medidas y cámara ----------
- cellSize(w=this.w){if(!this.data)return 1;const fit=w/this.data.cols;return this.zoom>0?Math.max(fit,this.zoom):fit}
+ cellSize(w=this.w){if(!this.data)return 1;if(this.immersive)return world.scale(this);const fit=w/this.data.cols;return this.zoom>0?Math.max(fit,this.zoom):fit}
  get cell(){return this.cellSize()}
  worldW(){return this.data.cols*this.cell}
  worldH(){return this.data.rows*this.cell}
- ratio(w){if(!this.data||!w)return .5625;const full=this.data.rows*this.cellSize(w),max=Math.max(320,Math.round(innerHeight*.72));return Math.min(full,max)/w}
+ ratio(w){if(this.immersive&&w)return (this.el.clientHeight||innerHeight)/w;if(!this.data||!w)return .5625;const full=this.data.rows*this.cellSize(w),max=Math.max(320,Math.round(innerHeight*.72));return Math.min(full,max)/w}
  setZoom(z){this.zoom=z;try{localStorage.setItem('ariadna-zoom',String(z))}catch{};this.w=0;this.resize()}
- clampCam(){this.cam.x=Math.max(0,Math.min(this.cam.x,this.worldW()-this.w));this.cam.y=Math.max(0,Math.min(this.cam.y,this.worldH()-this.h))}
+ clampCam(){if(this.immersive)return world.clamp(this);this.cam.x=Math.max(0,Math.min(this.cam.x,this.worldW()-this.w));this.cam.y=Math.max(0,Math.min(this.cam.y,this.worldH()-this.h))}
  follow(now){
   const t=this.data.tokens.find(t=>t.id===this.sel)||this.data.tokens.find(t=>t.mine);if(!t||now<this.manualCam){this.clampCam();return}
   const p=this.at(this.pos[t.id]||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),s=this.cell
-  const tx=(p.x+.5)*s-this.w/2,ty=(p.y+.5)*s-this.h/2
+  const tx=(p.x+.5)*s-this.w/2+(this.immersive?world.offset(this):0),ty=(p.y+.5)*s-this.h/2
+  if(this.snap){this.cam.x=tx;this.cam.y=ty;this.snap=false}
   this.cam.x+=(tx-this.cam.x)*.18;this.cam.y+=(ty-this.cam.y)*.18;this.clampCam()
  }
  // ---------- datos ----------
  set(data,{dm,bg}){
   const now=performance.now()
-  // Mientras viaja un paso hecho con el teclado, la ficha se queda donde la puso el jugador.
-  if(this.pending){const t=data.tokens.find(t=>t.id===this.pending.id);if(t){t.x=this.pending.x;t.y=this.pending.y}}
+  // La predicción es solo visual. Nunca se cambian las coordenadas recibidas.
+  if(this.data?.place!==data.place){this.sel=null;this.pos={};this.snap=true;this.reachKey='';this.manualCam=0}
   for(const t of data.tokens){
    const p=this.pos[t.id]
    if(!p)this.pos[t.id]={x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0,dir:'abajo',fell:t.fell,seen:true}
@@ -124,7 +125,7 @@ class MapScene extends Stage{
  }
  // ---------- teclado: WASD o flechas, una casilla por paso ----------
  key(e){
-  if(!this.el.isConnected||!this.data||e.ctrlKey||e.metaKey||e.altKey)return
+  if(!this.el.isConnected||!this.data||world.blocked()||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.target?.closest?.('input,textarea,select,[contenteditable],dialog'))return
   const k=e.key.toLowerCase()
   if(k==='r'&&this.dm&&this.mode==='modulo'){this.build.rot=(this.build.rot+1)%4;this.onBuild?.();e.preventDefault();return}
@@ -136,19 +137,18 @@ class MapScene extends Stage{
   if(!t||now-this.lastStep<140)return
   if(!this.dm&&typeof inFight==='function'&&inFight(seat)){$('notice').textContent='Estás en una pelea: podrás moverte cuando termine.';return}
   const p=this.pos[t.id];if(p)p.dir=dx<0?'izquierda':dx>0?'derecha':dy<0?'arriba':'abajo'
-  if(this.pending&&now-this.pending.at<2500)return
-  if(typeof busy!=='undefined'&&busy)return
+  if(live.step(this,dx,dy))return
   const x=t.x+dx,y=t.y+dy
   if(!this.inside(x,y)||!this.walkable(x,y)||this.tokenAt({x,y})||(!this.dm&&(!this.open(x,y)||this.data.locked)))return
   this.lastStep=now;this.manualCam=0
-  t.x=x;t.y=y;if(p)this.slide(t,p,now)
-  this.pending={id:t.id,x,y,at:now}
-  Promise.resolve(this.onAction({op:'move',token:t.id,x,y})).finally(()=>{if(this.pending?.at===now)this.pending=null})
+  if(p)this.slide({...t,x,y},p,now)
+  this.onAction({op:'move',token:t.id,x,y})
  }
  // ---------- ratón ----------
  down(e){
   const cell=this.cellAt(e);if(!cell||!this.data)return
   const tok=this.tokenAt(cell),d=this.data
+  if(this.immersive&&world.touch(cell,tok))return
   if(this.dm&&(this.mode==='revelar'||this.mode==='ocultar')){this.paint=new Set([cell.y*d.cols+cell.x]);this.canvas.setPointerCapture?.(e.pointerId);return}
   if(this.dm&&this.mode==='pincel'){this.drag={kind:'pincel',cells:new Map()};this.brushAt(cell);this.canvas.setPointerCapture?.(e.pointerId);return}
   if(this.dm&&['rect','cuarto','copiar'].includes(this.mode)){this.drag={kind:this.mode,a:cell,b:cell};this.canvas.setPointerCapture?.(e.pointerId);return}
@@ -307,18 +307,22 @@ class MapScene extends Stage{
   c.fillStyle='#16140f';c.fillRect(0,0,this.w,this.h)
   c.save();c.translate(-Math.round(this.cam.x),-Math.round(this.cam.y))
   const x0=Math.max(0,Math.floor(this.cam.x/s)),y0=Math.max(0,Math.floor(this.cam.y/s)),x1=Math.min(d.cols-1,Math.ceil((this.cam.x+this.w)/s)),y1=Math.min(d.rows-1,Math.ceil((this.cam.y+this.h)/s))
-  if(img)this.cover(img,0,0,W,H)
+  if(this.immersive){c.fillStyle='#090911';c.fillRect(this.cam.x,this.cam.y,this.w,this.h)}
+  if(img){c.save();c.beginPath();c.rect(0,0,W,H);c.clip();this.cover(img,0,0,W,H);c.restore()}
   if(d.tiles||d.props){this.drawCached(c,s,x0,y0,x1,y1);this.drawLayers(c,s,x0,y0,x1,y1,now,{anim:true})}
+  if(this.immersive)world.light(this,c,s,now)
   // rótulos de zona
-  for(const l of d.labels||[]){c.save();c.font='bold '+Math.round(Math.max(10,Math.min(15,s*.34)))+'px Arial,sans-serif';const tw=c.measureText(l.text).width+12,cx=(l.x+.5)*s,cy=(l.y+.5)*s;c.fillStyle='rgba(15,28,59,.78)';c.fillRect(cx-tw/2,cy-s*.28,tw,s*.56);c.strokeStyle='#d4af37';c.lineWidth=1;c.strokeRect(cx-tw/2+.5,cy-s*.28+.5,tw-1,s*.56-1);c.restore();this.text(l.text,cx,cy+1,{size:Math.round(Math.max(10,Math.min(15,s*.34))),color:'#f3dd86',weight:'bold',stroke:false})}
+  for(const l of d.labels||[]){if(this.immersive&&s<16)continue;c.save();c.font='bold '+Math.round(Math.max(10,Math.min(15,s*.34)))+'px Arial,sans-serif';const tw=c.measureText(l.text).width+12,cx=(l.x+.5)*s,cy=(l.y+.5)*s;c.fillStyle='rgba(15,28,59,.78)';c.fillRect(cx-tw/2,cy-s*.28,tw,s*.56);c.strokeStyle='#d4af37';c.lineWidth=1;c.strokeRect(cx-tw/2+.5,cy-s*.28+.5,tw-1,s*.56-1);c.restore();this.text(l.text,cx,cy+1,{size:Math.round(Math.max(10,Math.min(15,s*.34))),color:'#f3dd86',weight:'bold',stroke:false})}
   // cuadrícula
+  if(!this.immersive||this.dm){
   c.strokeStyle=d.tiles?'rgba(255,240,200,.07)':'rgba(255,240,200,.14)';c.lineWidth=1;c.beginPath()
   for(let x=1;x<d.cols;x++){c.moveTo(x*s+.5,0);c.lineTo(x*s+.5,H)}
   for(let y=1;y<d.rows;y++){c.moveTo(0,y*s+.5);c.lineTo(W,y*s+.5)}
   c.stroke()
+  }
   // casillas alcanzables
   const sel=d.tokens.find(t=>t.id===this.sel)
-  if(sel&&!this.dm&&sel.mine){c.fillStyle='rgba(243,207,100,.16)';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(this.reachable(x,y))c.fillRect(x*s+1,y*s+1,s-2,s-2)}
+  if(sel&&!this.dm&&sel.mine&&!this.immersive){c.fillStyle='rgba(243,207,100,.16)';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(this.reachable(x,y))c.fillRect(x*s+1,y*s+1,s-2,s-2)}
   // niebla
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
   if(!this.dm){c.fillStyle='#07060b';c.fillRect(-s,-s,W+2*s,s);c.fillRect(-s,H,W+2*s,s);c.fillRect(-s,0,s,H);c.fillRect(W,0,s,H)}
@@ -336,7 +340,8 @@ class MapScene extends Stage{
    const p=this.at(P||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),left=p.x*s,top=p.y*s,cx=left+s/2,cy=top+s/2,r=s*.42
    const ring=t.kind==='player'?(t.mine?'#ffe08a':'#d8b560'):t.kind==='enemy'?'#e05656':t.kind==='npc'?'#b48cf0':'#62a8e6'
    const chosen=t.id===this.sel,alpha=t.hidden?.45:1
-   if(t.kind==='object'&&t.container){
+   if(this.immersive && t.container && s>=30)world.container(c,t,left,top,s,pulse)
+   else if(t.kind==='object'&&t.container){
     const k=t.container,broken=k.brokenUntil&&k.brokenUntil>Date.now(),col=k.opened?'#7d7a72':broken?'#b04b4b':'#d9a441'
     c.save();c.globalAlpha=alpha;c.shadowColor=col;c.shadowBlur=k.opened?0:8+6*pulse;c.fillStyle=col;c.fillRect(cx-r*.75,cy-r*.45,r*1.5,r*1.05);c.shadowBlur=0;c.fillStyle='#00000055';c.fillRect(cx-r*.75,cy-r*.45,r*1.5,r*.3);c.fillStyle='#fff3cf';c.fillRect(cx-r*.12,cy-r*.2,r*.24,r*.3);if(broken){c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(cx-r*.5,cy-r*.3);c.lineTo(cx+r*.5,cy+r*.5);c.stroke()}c.restore()
    }
@@ -351,12 +356,14 @@ class MapScene extends Stage{
     drawSprite(c,t.sprite,cx,top+s*.97,s,{fit:true,t:now+seed,alpha})
    }
    else this.portrait(pic(t.img),cx,cy,r,ring,{alpha,dashed:t.hidden,glow:chosen?14+10*pulse:t.mine?6:0,label:t.name})
-   if(s>=26||chosen||(this.hover&&this.hover.x===t.x&&this.hover.y===t.y))late.push([t.name,cx,top+s+8,t.kind==='enemy'?'#ffb3b3':t.kind==='npc'?'#dcc8ff':'#fff3cf'])
+   const hovered=this.hover&&this.hover.x===t.x&&this.hover.y===t.y
+   if(this.immersive ? hovered || (s>=36 && t.kind==="player" && !t.mine && !d.tokens.some(o=>o!==t && o.y===t.y && Math.abs(o.x-t.x)<=1 && (o.kind==="player" || o.x===this.hover?.x))) : s>=26||chosen||hovered)late.push([t.name,cx,top+s+8,t.kind==='enemy'?'#ffb3b3':t.kind==='npc'?'#dcc8ff':'#fff3cf'])
   }
   for(const[n,x,y,col]of late)this.text(n,x,y,{size:Math.max(10,Math.min(13,s*.26)),color:col})
   this.drawGhost(c,s)
   c.restore()
-  if(d.locked&&!this.dm)this.text('Mapa bloqueado por el DM',this.w/2,18,{size:14,color:'#f0a35e',weight:'bold'})
+  if(this.immersive)world.air(this,c,now)
+  if(!this.immersive&&d.locked&&!this.dm)this.text('Mapa bloqueado por el DM',this.w/2,18,{size:14,color:'#f0a35e',weight:'bold'})
  }
 }
 

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems } from "./rules.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice, logPull, gachaLog } from "./gachas.js";
-import { readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens, listModules } from "./maps.js";
+import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens, listModules } from "./maps.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
 import { loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./chibi.js";
@@ -43,7 +43,7 @@ function loadAssets(dir) {
   return loaded;
 }
 
-export function createApp({ DB, env, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json") }) {
+export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json") }) {
   adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   assets = loadAssets(assetsDir);
   lore = baseLore = loadLore(loreFile, catalog);
@@ -52,8 +52,29 @@ export function createApp({ DB, env, assetsDir, mediaDir = path.join(here, "..",
   lootTypes = buildLoot(baseLoot);
   images = imageStore({ mediaDir, uploadsDir: uploadsDir || path.join(here, "..", "data", "niveles") });
   audio = audioStore(path.join(path.dirname(uploadsDir || path.join(here, "..", "data", "niveles")), "sonidos"));
-  const context = { waitUntil: (promise) => void Promise.resolve(promise).catch(() => {}) };
-  return { fetch: (req) => handle(req, { ...env, DB }, context) };
+
+  const config = { ...env, DB };
+  const sql = (q, ...args) => DB.prepare(q).bind(...args);
+  async function liveSeat(req) {
+    const email = await authenticate(req, config);
+    if (typeof email !== "string") return null;
+    return (await sql("SELECT seat FROM seats WHERE email=?", email).first())?.seat || null;
+  }
+  return {
+    liveSeat,
+    async liveMap(req, watch) {
+      const seat = await liveSeat(req);
+      if (!seat || seat !== watch.seat) return null;
+      return visibleMap(sql, seat, watch.place, watch.shape);
+    },
+    async fetch(req) {
+      const ctx = { waitUntil: (task) => void Promise.resolve(task).catch(() => {}).finally(() => notify({})) };
+      const result = await handle(req, config, ctx);
+      if (result.ok && ctx.change) notify(ctx.change);
+      if (result.status === 303 && ["/logout", "/auth/discord/callback"].includes(new URL(req.url).pathname)) notify({});
+      return result;
+    }
+  };
 }
 
 async function invitationAdmin(db, b, origin) {
@@ -458,6 +479,21 @@ function dmCatalog(version) {
   };
 }
 
+// HTTP y WebSocket comparten el filtro de nivel, niebla, NPC y rol.
+async function visibleMap(sql, seat, mapPlace, shape) {
+  if (!Number.isSafeInteger(mapPlace) || !mapPlace) return null;
+  const dm = seat > 18;
+  if (!dm) {
+    const row = await sql("SELECT json_extract(sheet,'$.place') place FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1", seat).first();
+    if (row?.place !== mapPlace) return null;
+  }
+  const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
+  const knownNpcs = !dm && mapRow?.tokens.some((t) => t.kind === "npc") ? new Set((await sql("SELECT npc FROM npc_links WHERE player=?", seat).all()).results.map((r) => r.npc)) : void 0;
+  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0, code: dm ? (await sql("SELECT code FROM places WHERE id=?", mapRow.place).first())?.code : void 0, shapeKnown: typeof shape === "string" ? shape : void 0 }) : null;
+  if (map) await dressTokens(sql, map, mapRow);
+  return map;
+}
+
 // Aspecto de las fichas del mapa: chibi de cada jugador y animación dibujada de las criaturas que la tengan.
 async function dressTokens(sql, map, mapRow) {
   const seats = map.tokens.filter((t) => t.kind === "player" && Number.isInteger(t.seat)).map((t) => t.seat);
@@ -586,6 +622,8 @@ async function handle(req, env, ctx) {
   if (req.method !== "POST" || req.headers.get("x-mesa") !== "1" || req.headers.get("origin") && req.headers.get("origin") !== url.origin) return fail("Solicitud inválida", 403);
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Datos inválidos");
+  // Solo se avisa tras confirmar una escritura. Nunca se transmite el cuerpo de una petición.
+  if (!["state", "audit", "gachaLog"].includes(b.kind) && !(b.kind === "content" && b.op === "get")) ctx.change = {};
   const admin = await owner(email), sql = (q, ...args) => DB.prepare(q).bind(...args);
   contentEntry = await effective(DB, baseLore, baseLoot);
   lore = contentEntry.lore;
@@ -622,7 +660,13 @@ async function handle(req, env, ctx) {
         const error = await fightAdmin(sql, { seat, dm, group, email, b: request, lore, readSheet, writeSheet });
         if (error) return error;
         await dropTokens(sql, b.place, enemies.map((t) => t.id));
-      } else await mapAction(sql, { seat, dm, b, lore, types: lootTypes });
+      } else {
+        await mapAction(sql, { seat, dm, b, lore, types: lootTypes });
+        if (b.op === "move") {
+          ctx.change = { place: b.place };
+          if (b.mapOnly === true) return json({ map: await visibleMap(sql, seat, b.place, b.mapShape) });
+        }
+      }
     } catch (error) {
       if (!error.status) throw error;
       return fail(error.message, error.status);
@@ -675,7 +719,17 @@ async function handle(req, env, ctx) {
   } else if (!["state", "assign", "route"].includes(b.kind)) {
     let stmt;
     if (!dm && b.kind === "act") {
-      const action = typeof b.action === "string" ? b.action.trim() : "";
+      let action = typeof b.action === "string" ? b.action.trim() : "";
+      if (b.interact) {
+        if (await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
+        try {
+          const view = await visibleMap(sql, seat, b.interact.place);
+          action = describeInteraction(view, b.interact);
+        } catch (error) {
+          if (!error.status) throw error;
+          return fail(error.message, error.status);
+        }
+      }
       if (!action || action.length > 600) return fail("Escribe entre 1 y 600 caracteres.");
       const { skill } = interpret(action);
       stmt = sql("INSERT OR IGNORE INTO turns(id,action,skill) SELECT ?,?,? WHERE (SELECT coalesce(max(seq),0) FROM turns WHERE id=?)=? AND EXISTS(SELECT 1 FROM seats WHERE seat=? AND email=?)", seat, action, skill, seat, b.last ?? 0, seat, email);
@@ -738,10 +792,7 @@ async function handle(req, env, ctx) {
   const gachas = await listGachas(sql, { dm, lore });
   // Mapa: el jugador recibe el de su nivel; el DM, el del nivel que está mirando (o el de su primer jugador).
   const mapPlace = dm ? (Number.isSafeInteger(b.mapPlace) ? b.mapPlace : group.map((p) => sheets[p]?.place).find(Boolean)) : sheets[seat]?.place;
-  const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
-  const knownNpcs = !dm && mapRow?.tokens.some((t) => t.kind === "npc") ? new Set((await sql("SELECT npc FROM npc_links WHERE player=?", seat).all()).results.map((r) => r.npc)) : void 0;
-  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0, code: dm ? (await sql("SELECT code FROM places WHERE id=?", mapRow.place).first())?.code : void 0, shapeKnown: typeof b.mapShape === "string" ? b.mapShape : void 0 }) : null;
-  if (map) await dressTokens(sql, map, mapRow);
+  const map = await visibleMap(sql, seat, mapPlace, b.mapShape);
   const npcs = await listNpcs(sql, { dm, seat, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
   return json({ demo: env.DEMO_MODE === "1" && admin ? true : void 0, saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets: sent, same, places, place, templates, fights, gachas, dice, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });

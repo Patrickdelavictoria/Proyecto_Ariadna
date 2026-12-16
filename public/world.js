@@ -1,0 +1,479 @@
+// El mundo y la mesa comparten las fichas, turnos, combates y controles de inventario.
+const world = (() => {
+  let active = false, panel = "", scene, initialized = false, zoom = 1, owner = 0;
+  let returnFocus, oldParent, previousMap, lastOffer = false, padTimer, noticeTimer, contentsKey;
+  let mode = "mirar", focusSeat, choices = [];
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const names = { mesa:"Narración", sheet:"Ficha de personaje", bag:"Inventario", npcs:"Personajes",
+    nearby:"Interactuar", fight:"Combate", gacha:"Gachas", audit:"Registro general", places:"Niveles", menu:"Menú" };
+  const glyphs = {
+    drop:"M12 2Q5 11 5 15A7 7 0 0 0 19 15Q19 11 12 2ZM8 15Q8 18 11 18",
+    sheet:"M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 6 0 0 1 16 0v2Z",
+    bag:"M6 8V6a6 5 0 0 1 12 0v2M4 10Q4 7 7 7H17Q20 7 20 10V21H4ZM8 21V14H16V21M11 14V16H13V14",
+    mesa:"M12 6Q8 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q16 3 12 6V20M5 9L9 10M15 10L19 9",
+    nearby:"M12 2L22 12L12 22L2 12ZM9 12L12 9L15 12L12 15Z",
+    fight:"M3 3L7 4L19 17L17 19L4 7ZM14 21L21 14M18 18L22 22M15 8L18 4L22 3L21 7L17 11M3 21L9 15M3 14L10 21",
+    npcs:"M2 4H17V15H8L4 19V15H2ZM7 9H12M19 9H22V21L17 18H12",
+    light:"M3 13L13 3L21 11L11 21L3 13ZM7 9L15 17M13 3L18 2L22 6L21 11M6 16L2 20L4 22L8 18",
+    audio:"M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 4Q26 12 19 20",
+    menu:"M3 6H21M3 12H21M3 18H21", fullscreen:"M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15",
+    close:"M5 5L19 19M19 5L5 19", mark:"M12 1L21 6V17L12 23L3 17V6ZM3 6L12 12L21 6M12 12V23",
+    center:"M12 2V7M12 17V22M2 12H7M17 12H22M19 12A7 7 0 1 1 5 12A7 7 0 1 1 19 12",
+    audit:"M4 2H20V22H4ZM8 7H16M8 12H16M8 17H13", places:"M2 5L9 2L15 5L22 2V19L15 22L9 19L2 22ZM9 2V19M15 5V22"
+  };
+  const glyph = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`;
+  const btn = (k, title, key = "") => `<button data-do="${k}" aria-label="${title}" title="${title}${key ? ' ('+key+')' : ''}">${glyph(k)}${key ? '<kbd>'+key+'</kbd><span>'+title+'</span>' : ''}</button>`;
+  function html(id, content) {
+    const el = $(id);
+    if (el && el._last !== content) { el.innerHTML = content; el._last = content; }
+  }
+  function remember(value) {
+    try { localStorage.setItem("ariadna-vista-"+seat, value); } catch {}
+  }
+  function init() {
+    if (initialized) return;
+    initialized = true;
+    const host = document.createElement("div");
+    host.id = "wRoot";
+    host.hidden = true;
+    host.innerHTML = `<div id="wStage"></div><div id="wHud">
+      <div id="wIdentity"></div>
+      <section id="wZone"><div id="wLocation"></div><div id="wLink"></div></section>
+      <div id="wTools">${btn("audio","Sonido")}${btn("fullscreen","Pantalla completa")}${btn("menu","Menú")}</div>
+      <div id="wZoom"><button data-do="minus" aria-label="Alejar">−</button>${btn("center","Centrar cámara")}<button data-do="plus" aria-label="Acercar">+</button></div>
+      <div id="wDock"></div><div id="wEvent"></div><aside id="wDesk"></aside>
+      <div id="wPad" aria-label="Movimiento"><button data-dir="w" aria-label="Arriba">▲</button><button data-dir="a" aria-label="Izquierda">◀</button><button data-dir="s" aria-label="Abajo">▼</button><button data-dir="d" aria-label="Derecha">▶</button></div>
+      <div id="wHelp">W A S D &nbsp; · &nbsp; Moverse &nbsp;&nbsp; / &nbsp;&nbsp; E &nbsp; · &nbsp; Interactuar</div>
+      </div>
+      <div id="wShade" hidden><section id="wPanel" role="dialog" aria-modal="true" aria-labelledby="wHeading">
+        <div id="wTitle"><h2 id="wHeading"></h2>${btn("close","Cerrar ventana")}</div>
+        <div id="wScroll"><div id="wCustom"></div></div>
+      </section></div>`;
+    document.body.append(host);
+    host.addEventListener("click", click);
+    host.addEventListener("change", e => { if (e.target.id === "wLevel") switchLevel(+e.target.value); });
+    $("wPad").addEventListener("pointerdown", e => {
+      const b = e.target.closest("[data-dir]");
+      if (!b || blocked()) return;
+      e.preventDefault();
+      stopPad();
+      b.setPointerCapture(e.pointerId);
+      const walk = () => { if (active && !blocked()) scene.step(...MAP_DIRS[b.dataset.dir]); };
+      walk(); padTimer = setInterval(walk, 175);
+    });
+    for (const ev of ["pointerup","pointercancel","lostpointercapture"]) $("wPad").addEventListener(ev, stopPad);
+    addEventListener("blur", stopPad);
+    document.addEventListener("keydown", key);
+    new MutationObserver(() => {
+      clearTimeout(noticeTimer);
+      if (active && $("notice").textContent) noticeTimer = setTimeout(() => { if (active) $("notice").textContent = ""; }, 4800);
+    }).observe($("notice"), { childList:true });
+  }
+  function stopPad() { clearInterval(padTimer); }
+  function ready() {
+    init();
+    $("enterWorld").hidden = !worldMap && !director;
+    $("enterWorld").textContent = director ? "Consola en vivo" : "Entrar al mundo";
+    if (owner !== seat) {
+      owner = seat;
+      let classic = false;
+      try { classic = localStorage.getItem("ariadna-vista-"+seat) === "mesa"; } catch {}
+      if (!classic && (worldMap || director)) enter();
+    }
+  }
+  function enter() {
+    if (active || (!director && !worldMap)) return;
+    active = true; panel = ""; mode = "mirar"; zoom = 1; previousMap = null;
+    oldParent = $("book").parentElement;
+    page = "mesa"; bookKey = ""; dirty.clear();
+    $("wScroll").append($("book"), $("view"));
+    $("wRoot").hidden = false;
+    document.body.classList.add("inWorld");
+    $("wRoot").classList.toggle("isDM", director);
+    scene ||= new MapScene();
+    scene.immersive = true;
+    scene.sel = null; scene.snap = true; scene.mode = "mover"; scene.manualCam = 0;
+    scene.onAction = mapAct;
+    scene.onContainer = openBox;
+    scene.onSelect = token => { focusSeat = token.seat || null; update(); };
+    $("wStage").append(scene.el);
+    $("wDesk").hidden = !director;
+    $("wHelp").hidden = $("wPad").hidden = director;
+    $("wShade").hidden = true;
+    $("wHud").inert = false;
+    $("wStage").inert = false;
+    remember("mundo");
+    connection(live.online);
+    showBook();
+    updateSound({});
+  }
+  function leave() {
+    if (!active) return;
+    stopPad();
+    active = false; panel = ""; focusSeat = null;
+    scene.el.remove(); scene.data = null; scene.pos = {};
+    $("wRoot").hidden = true;
+    document.body.classList.remove("inWorld");
+    oldParent.insertBefore($("book"), oldParent.querySelector(".hero"));
+    oldParent.insertBefore($("view"), oldParent.querySelector("footer"));
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }
+  function reset() {
+    leave();
+    owner = 0; lastOffer = false;
+    if (initialized) {
+      for (const id of ["wCustom","wIdentity","wDesk","wEvent","wDock","wLocation"]) html(id,"");
+      $("enterWorld").hidden = true;
+    }
+  }
+  function classic(next = "mesa") {
+    remember("mesa");
+    leave(); changePage(next);
+    scrollTo(0,0);
+  }
+  function navigate(p) {
+    if (p === "map") { leave(); return; }
+    stopPad();
+    if (!panel) returnFocus = document.activeElement;
+    panel = p; contentsKey = null;
+    $("wShade").hidden = false;
+    $("wScroll").scrollTop = 0;
+    $("wHeading").textContent = p === "mesa" && director ? "Cola de revisión" : names[p] || "Ariadna";
+    $("wPanel").classList.toggle("compact", ["menu","nearby","bag"].includes(p));
+    $("wHud").inert = $("wStage").inert = true;
+    $("wCustom").hidden = !["menu","nearby","bag"].includes(p);
+    $("wShade").querySelector("[data-do=close]").focus({preventScroll:true});
+  }
+  function open(p,n) {
+    if (panel === p && !n) return close();
+    if (["menu","nearby","bag"].includes(p)) {
+      navigate(p); page = "mesa"; bookKey = ""; showBook();
+    } else changePage(p,n);
+  }
+  function close() {
+    if (!panel) return;
+    panel = ""; page = "mesa"; bookKey = ""; dirty.clear();
+    $("wShade").hidden = true;
+    $("wHud").inert = $("wStage").inert = false;
+    html("wCustom","");
+    showBook(); updateSound({});
+    if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
+  }
+  function blocked() {
+    return !!(panel || document.querySelector("dialog[open], #diceFx:not([hidden]), #sndPanel:not([hidden])") || (active && director && mode !== "mover"));
+  }
+  function connection(online) {
+    if ($("wLink")) {
+      $("wLink").classList.toggle("online",online);
+      $("wLink").textContent = online ? "En vivo" : "Sincronización periódica";
+    }
+  }
+  function vitals(sh, n) {
+    const fighter = fights.find(f => f.status === "combat" && f.fighters.some(x=>x.seat === n))?.fighters.find(x=>x.seat === n);
+    const portrait = sh.img ? `<img src="${pic(sh.img)}" alt="">` : glyph("mark");
+    const meters = [["pv","Vida","PV","maxPv"],["pma","Maná","PM","maxPma"],["pe","Energía","PE","maxPe"]].map(([k,label,short,mx]) => {
+      const value = fighter?.[k] ?? sh.cur[k], max = fighter?.[mx] ?? sh.max[k];
+      const pct = Math.max(0,Math.min(100,value*100/(max||1)));
+      return `<div class="wMeter ${k}" aria-label="${label} ${value} de ${max}" title="${label}"><i>${short}</i><b><em style="width:${pct}%"></em></b><span>${num(value)} / ${num(max)}</span></div>`;
+    }).join("");
+    return `<button class="wPortrait" data-do="sheet" aria-label="Abrir ficha">${portrait}</button>
+      <div class="wStats"><div class="wName"><b>${esc(sh.name||nameOf(n))}</b><small>Nv. ${sh.nivel}</small></div>${meters}</div>`;
+  }
+  function nearby() {
+    if (director || !worldMap) return [];
+    const me = worldMap.tokens.find(t=>t.mine);
+    if (!me) return [];
+    const near = worldMap.tokens.filter(t => ["object","npc"].includes(t.kind) && Math.max(Math.abs(t.x-me.x), Math.abs(t.y-me.y)) <= 1);
+    for (let y=me.y-1; y<=me.y+1; y++) for (let x=me.x-1; x<=me.x+1; x++) {
+      if (!scene.inside(x,y) || !scene.open(x,y)) continue;
+      if (["d","e"].includes(scene.chr("tiles",x,y)) || scene.chr("props",x,y)==="J") near.push({ x,y,kind:"door",name:"Puerta · "+(x+1)+", "+(y+1) });
+    }
+    return near;
+  }
+  function custom(sh) {
+    if (panel === "bag" && sh) {
+      const key = [sh.key, inFight(seat)].join("/");
+      if (contentsKey === key) return;
+      contentsKey = key;
+      html("wCustom", `<div class="wCoins">${sh.inv.length} objetos · ${coinText(sh.dinero)}</div>`+
+        sh.inv.map(it => itemRow(sh,it,inFight(seat)).replace('<div class="noimg"></div>', '<div class="noimg">'+glyph(it.id==="lamp"?"light":it.id==="apple"?"nearby":it.id==="water"?"drop":"bag")+'</div>')).join("")+
+        `<button data-do="sheet">${sh.offer?.length ? "Elegir mi raza" : "Ver equipo y ficha"}</button>`);
+    } else if (panel === "nearby") {
+      const locked = inFight(seat);
+      html("wCustom", (locked ? "<p>Termina la pelea para interactuar.</p>" : "")+
+        (choices.length ? choices.map((t,i) => {
+          const verb = t.container ? t.container.opened ? "Ya abierto" : "Abrir · "+lootCost(lootType(t.container.key)?.cost) :
+            t.kind === "npc" ? "Hablar" : t.kind === "door" ? "Intentar cruzar" : "Examinar";
+          const npc = t.npc && npcs.find(n=>n.id===t.npc);
+          return `<article><h3>${esc(t.name)}</h3>${npc?'<p>'+esc(npc.description||"")+'</p>':""}
+            <button data-choice="${i}" ${locked||t.container?.opened?"disabled":""}>${esc(verb)}</button>
+            ${t.container?'<details><summary>Probabilidades</summary>'+lootTable(lootType(t.container.key))+'</details>':'<p class="muted">Envía una acción para que tu DM la resuelva.</p>'}</article>`;
+        }).join("") : "<p>Acércate a un personaje, objeto o puerta para interactuar.</p>")+
+        '<button data-do="mesa">Escribir otra acción</button>');
+    } else if (panel === "menu") {
+      const list = director ? [["mesa","Revisar acciones"],["sheet","Mis jugadores"],["places","Niveles"],["map","Constructor del mapa"],["audit","Registro y relevos"],["fight","Peleas"],["catalog","Catálogo"]] :
+        [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["nearby","Interactuar"],...(fights.length?[["fight","Peleas"]]:[])];
+      list.push(["npcs","NPCs"]);
+      if (director || gachas.length) list.push(["gacha","Gachas"]);
+      list.push(["audio","Sonido"],["fullscreen","Pantalla completa"],["classic","Volver a la mesa clásica"]);
+      if ($("demoRole")) list.push(["role","Cambiar papel de prueba"]);
+      list.push(["logout","Salir de la sesión"]);
+      html("wCustom", `<div class="wList">${list.map(([k,v])=>'<button data-do="'+k+'">'+v+'</button>').join("")}</div><p class="muted">${esc($("role").textContent)} · ${esc($("presence").textContent)}</p>`);
+    }
+  }
+  function desk() {
+    const queue = turns.filter(t=>t.roll&&!t.final).length;
+    html("wIdentity", `<div class="wSeal">${glyph("mark")}</div><div><small>Consola de dirección</small><h2>${nameOf(seat)}</h2></div>`);
+    const levelList = places.map(p=>`<option value="${p.id}" ${worldMap?.place===p.id?"selected":""}>${esc(placeLabel(p))}</option>`).join("");
+    html("wDesk", `<div class="wDeskTitle"><small>Control del mundo</small></div>
+      <select id="wLevel" aria-label="Nivel en observación">${!worldMap?'<option value="">Elegir nivel</option>':''}${levelList}</select>
+      <div class="wModes">${[["mirar","Ver"],["mover","Mover"],["revelar","Revelar"],["ocultar","Ocultar"]].map(([k,l])=>`<button data-mode="${k}" aria-pressed="${mode===k}">${l}</button>`).join("")}</div>
+      ${worldMap?`<button data-do="lock">${worldMap.locked?"Permitir movimiento":"Bloquear movimiento"}</button>`:""}
+      <small>Mi grupo · ${assigned.length}</small>
+      ${assigned.map(n=>{
+        const sh=sheets[n], on=roster.some(x=>x.seat===n&&x.online);
+        return `<div class="wMember"><button data-focus="${n}" aria-pressed="${n===focusSeat}"><i class="${on?"here":""}"></i>
+        <div><b>${esc(sh.name||nameOf(n))}</b><span>${placeOf(sh.place)?"Nivel "+esc(String(placeOf(sh.place).code)):"Sin nivel"} · ${sh.cur.pv}/${sh.max.pv} PV</span></div></button><button data-sheet="${n}" aria-label="Ficha de ${nameOf(n)}">${glyph("sheet")}</button></div>`;
+      }).join("")||"<p>Sin jugadores asignados.</p>"}
+      <button class="wPrimary" data-do="mesa">Revisar acciones · ${queue}</button><button data-do="map">Editar escenario</button>`);
+  }
+  function update() {
+    if (!active) return;
+    const sh = sheets[seat];
+    if (!director && (!worldMap || !sh)) { leave(); page = "mesa"; return; }
+    if (director && !places.some(p=>p.id===worldMap?.place) && places.length && mapPlace!==places[0].id) switchLevel(places[0].id);
+    if (worldMap) {
+      if (worldMap.place !== previousMap) {
+        scene.snap = true; previousMap = worldMap.place;
+        mode = "mirar"; scene.mode = "mover"; scene.manualCam = 0;
+        zoom = focusSeat ? 3 : 1;
+      }
+      scene.set(worldMap, {dm:director,bg:placeImage(worldMap.place)});
+      if (director && focusSeat) {
+        const target = worldMap.tokens.find(t=>t.seat===focusSeat);
+        if (target) scene.sel = target.id; else if (sheets[focusSeat]?.place===worldMap.place) focusSeat=null;
+      }
+    } else scene.data = null;
+    const loc = director ? placeOf(worldMap?.place) : myPlace;
+    html("wLocation", loc ? `<small>Nivel ${esc(String(loc.code))}</small><h1>${esc(loc.name)}</h1>` : "<h1>Sin nivel</h1>");
+    choices = nearby();
+    if (director) desk();
+    else html("wIdentity",vitals(sh,seat));
+    const combat = !director && inFight(seat), lamp = !director && sh.inv.some(it=>it.id==="lamp");
+    html("wDock",director ?
+      btn("mesa","Revisión","T")+btn("sheet","Grupo","C")+btn("places","Niveles","P")+btn("fight","Peleas","F")+btn("audit","Registro","R") :
+      btn("sheet","Ficha","C")+btn("bag","Inventario","I")+btn("mesa","Narrar","T")+btn("nearby","Interactuar","E")+
+      (lamp?btn("light",sh.lit?"Apagar":"Linterna","L"):"")+(fights.length?btn("fight","Combate","F"):btn("npcs","NPCs","N")));
+    if (!director) {
+      const last = turns.at(-1);
+      const [action, msg] = combat ? ["fight","En combate · Ir a la pelea"] :
+        last && !last.final ? ["mesa",last.roll?"Tu DM está revisando tu acción":"Acción enviada · Lanzar D20"] :
+        worldMap.locked ? ["mesa","Tu DM ha detenido el movimiento"] :
+        sh.offer?.length ? ["sheet","Elige una de tus cinco razas"] :
+        choices.length ? ["nearby","E  ·  "+choices[0].name+(choices.length>1?"  +"+(choices.length-1):"")] :
+        last?.final ? ["mesa",last.final] : ["",""];
+      html("wEvent",msg?`<button data-do="${action}">${glyph(action)}<span>${esc(msg)}</span></button>`:"");
+      if (sh.offer?.length && !lastOffer && panel==="bag") { lastOffer = true; changePage("sheet"); }
+      lastOffer = !!sh.offer?.length;
+    } else html("wEvent","");
+    if (panel) custom(sh);
+  }
+  function switchLevel(place) {
+    mapPlace = place;
+    focusSeat = null; scene.sel = null; scene.snap = true;
+    mapBuilt = ""; mode = "mirar"; scene.mode = "mover";
+    live.refresh();
+  }
+  function focus(n) {
+    const sh = sheets[n];
+    if (!sh?.place) { open("sheet",n); return; }
+    if (sh.place !== worldMap?.place) switchLevel(sh.place);
+    focusSeat = n; zoom = 3; scene.snap = true; scene.manualCam = 0; update();
+  }
+  function touch(cell,tok) {
+    if (blocked() && !director) return true;
+    if (director) {
+      if (panel) return true;
+      if (mode !== "mirar") return false;
+      if (tok?.seat) focus(tok.seat);
+      else { scene.sel = null; focusSeat = null; scene.manualCam = 0; }
+      return true;
+    }
+    if (choices.some(t=>t.x===cell.x && t.y===cell.y)) { open("nearby"); return true; }
+    if (tok && !tok.mine) { $("notice").textContent="Acércate a "+tok.name+" para interactuar."; return true; }
+    return false;
+  }
+  function interact(i) {
+    const t = choices[i];
+    if (!t || director || inFight(seat)) return;
+    close();
+    if (t.container) { openBox(t); return; }
+    const last = turns.at(-1);
+    if (last && !last.final) { open("mesa"); return; }
+    sync({kind:"act",last:last?.seq||0,interact:{place:worldMap.place,token:t.id,x:t.x,y:t.y}});
+    open("mesa");
+  }
+  function command(k) {
+    switch (k) {
+      case "close": return close();
+      case "classic": return classic();
+      case "map": return classic("map");
+      case "logout": return document.querySelector("header form").requestSubmit();
+      case "role": return $("demoRole")?.click();
+      case "audio": close(); return $("sndBtn").click();
+      case "fullscreen":
+        if (!document.fullscreenEnabled) { $("notice").textContent="Este navegador no admite pantalla completa."; break; }
+        (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
+          .catch(()=>{ $("notice").textContent="No se pudo cambiar la pantalla completa."; });
+        break;
+      case "light": if (!director && sheets[seat]?.inv.some(it=>it.id==="lamp")) modify("light"); break;
+      case "lock": if (director && worldMap) mapAct({op:"settings",locked:!worldMap.locked,vision:worldMap.vision}); break;
+      case "minus": case "plus":
+        zoom = Math.min(director?9:1.65, Math.max(director?1:.55, zoom*(k==="plus"?1.3:1/1.3)));
+        scene.manualCam=0; scene.snap=true; break;
+      case "center":
+        zoom = 1; scene.manualCam = 0; scene.snap=true;
+        if (director) { focusSeat=null; scene.sel=null; update(); }
+        break;
+      default:
+        if (!director && ["places","audit","catalog"].includes(k)) return;
+        if (k==="fight" && !director && !fights.length) return;
+        if (k==="fight" && !director) fightSel = fights.find(f=>f.status!=="end")?.id||null;
+        open(k);
+    }
+  }
+  function click(e) {
+    if (e.target === $("wShade")) return close();
+    const b = e.target.closest("button");
+    if (!b) return;
+    const a = b.dataset;
+    if (a.do) command(a.do);
+    else if (a.choice !== undefined) interact(+a.choice);
+    else if (director && a.mode) {
+      mode = a.mode; scene.mode = mode==="mirar"?"mover":mode; update();
+    } else if (director && a.focus) focus(+a.focus);
+    else if (director && a.sheet) open("sheet", +a.sheet);
+  }
+  function key(e) {
+    if (!active || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.repeat || document.querySelector("dialog[open],#diceFx:not([hidden])")) return;
+    if (e.key==="Escape") {
+      for (const id of ["sndPanel","trayPanel"]) if ($(id) && !$(id).hidden) { $(id).hidden=true; return; }
+      return panel ? close() : open("menu");
+    }
+    if (e.key==="Tab" && panel) {
+      const buttons = [...$("wPanel").querySelectorAll("button:not(:disabled),input:not(:disabled),select,textarea,summary,a[href]")].filter(x=>x.getClientRects().length);
+      if (buttons.length && document.activeElement===(e.shiftKey?buttons[0]:buttons.at(-1))) {
+        e.preventDefault(); (e.shiftKey?buttons.at(-1):buttons[0]).focus();
+      }
+      return;
+    }
+    if (e.target.closest?.("input,textarea,select,[contenteditable]") || document.querySelector("#sndPanel:not([hidden]),#trayPanel:not([hidden])")) return;
+    const k = ({i:director?"sheet":"bag",c:"sheet",e:director?null:"nearby",n:"npcs",f:"fight",t:"mesa",l:director?null:"light",p:director?"places":null,r:director?"audit":null})[e.key.toLowerCase()];
+    if (k && (!panel || k===panel)) { e.preventDefault(); command(k); }
+  }
+
+  function offset(s) { return director && s.w>600 ? (s.w>860 ? 143 : 118) : 0; }
+  function scale(s) {
+    if (director) return Math.max(3, Math.min((s.w-2*offset(s)-30)/s.data.cols,Math.max(190,s.h-212)/s.data.rows)*zoom);
+    return Math.round(Math.min(102,Math.max(48,Math.min(s.w/7,s.h/8)))*zoom);
+  }
+  function clamp(s) {
+    const shift = offset(s);
+    const center = (current,size,windowSize) => Math.max(-windowSize/2,Math.min(size-windowSize/2,current));
+    if (director && !s.sel && performance.now() >= s.manualCam) {
+      s.cam.x=(s.worldW()-s.w)/2+shift;
+      s.cam.y=(s.worldH()-s.h)/2;
+    } else {
+      s.cam.x=center(s.cam.x,s.worldW(),s.w);
+      s.cam.y=center(s.cam.y,s.worldH(),s.h);
+    }
+  }
+  // Siluetas de 24 px para reconocer cada contenedor sin tapar la casilla vecina.
+  function container(c,t,x,y,size,pulse) {
+    const kind = t.container.key, used = t.container.opened || t.container.brokenUntil>Date.now();
+    c.save();
+    c.translate(Math.round(x),Math.round(y)); c.scale(size/24,size/24);
+    c.globalAlpha=t.hidden?.45:used?.62:1;
+    const rect=(col,a,b,w,h)=>{c.fillStyle=col;c.fillRect(a,b,w,h);};
+    const dark="#221b21",gold=used?"#a89d89":"#f4c674";
+    rect("#120e1680",3,20,18,2);
+    if (kind==="archivero") {
+      rect(dark,5,2,14,20);rect("#847468",6,3,12,18);
+      for (const row of [3,9,15]) {
+        rect("#413a3d",6,row,11,6);rect("#b3a28d",6,row,11,5);
+        rect("#e4ceb0",6,row,11,1);rect("#61554e",9,row+2,5,2);rect("#f0e0bb",10,row+2,3,1);
+      }
+      rect("#f3dc9d",13,12,3,3);
+    } else if (kind==="maquina-expendedora") {
+      rect(dark,4,1,16,21);rect("#964b49",5,2,14,19);rect("#df7364",5,2,14,1);
+      rect("#182236",6,4,9,13);rect("#71afbf",6,4,9,1);
+      for(let row=0;row<3;row++) for(let col=0;col<3;col++) {
+        rect(["#cc7965","#91ddcb","#e5b270"][(row+col)%3],7+col*3,6+row*4,2,3);
+        rect("#fff6cf",7+col*3,6+row*4,1,1);
+      }
+      rect("#262235",16,6,2,6);rect("#8df3df",16,7,2,2);rect(dark,7,18,10,2);
+    } else if (kind==="caja-carton") {
+      rect(dark,3,7,18,14);rect("#9c663d",4,8,16,12);rect("#c88b4e",4,10,14,10);
+      rect("#ebc386",4,8,14,2);rect("#e2b575",10,8,3,7);rect("#633d32",6,17,5,1);
+      if (used) {rect(dark,4,7,16,3);rect("#c48c57",1,6,6,3);rect("#dbad72",17,6,6,3);}
+    } else {
+      rect(dark,3,8,18,13);rect("#9c5037",4,9,16,11);rect(dark,5,6,14,4);
+      rect("#bd7842",6,7,12,3);rect(gold,5,8,2,12);rect(gold,17,8,2,12);
+      rect(dark,3,12,18,2);rect(gold,10,12,4,4);rect(dark,11,13,2,2);
+    }
+    if (!used) {
+      c.globalAlpha*=.6+pulse*.4;
+      rect("#ffdc85",20,2,1,5);rect("#fff0c6",18,4,5,1);
+    }
+    c.restore();
+  }
+  function light(s,c,cell,now) {
+    if (director) return;
+    const me = s.data.tokens.find(t=>t.mine), pos = me && s.pos[me.id];
+    if (!pos) return;
+    const pt=s.at(pos,now), x=(pt.x+.5)*cell, y=(pt.y+.6)*cell;
+    const lit=sheets[seat]?.lit, time=reduced.matches?0:now;
+    const r=cell*(lit?5.1:3.2)*(1+.015*Math.sin(time/810));
+    c.save();
+    const shade=c.createRadialGradient(x,y,0,x,y,r);
+    shade.addColorStop(0,"rgba(24,17,10,.02)"); shade.addColorStop(.5,"rgba(18,12,24,.14)"); shade.addColorStop(1,"rgba(6,5,15,.6)");
+    c.fillStyle=shade; c.fillRect(s.cam.x,s.cam.y,s.w,s.h);
+    if (lit) {
+      const [dx,dy]=({arriba:[0,-1],abajo:[0,1],derecha:[1,0],izquierda:[-1,0]})[pos.dir]||[0,1];
+      const glow=c.createRadialGradient(x,y,0,x+dx*cell*1.5,y+dy*cell*1.5,cell*2.25);
+      glow.addColorStop(0,"#ffebac80");glow.addColorStop(1,"#ffc46900");
+      c.globalCompositeOperation="screen"; c.fillStyle=glow; c.fillRect(x-r,y-r,2*r,2*r);
+      c.globalCompositeOperation="source-over";
+    }
+    for (const t of s.data.tokens) {
+      const p = t===me ? pt : t;
+      if (!s.open(t.x,t.y)) continue;
+      const ox=(p.x+.5)*cell, oy=(p.y+.93)*cell;
+      c.save(); c.translate(ox,oy); c.rotate(Math.atan2(oy-y,ox-x)*.12);
+      c.scale(1,.25);
+      const shadow=c.createRadialGradient(0,0,0,0,0,cell*.54);
+      shadow.addColorStop(0,"#08050dd9"); shadow.addColorStop(1,"#07051300");
+      c.fillStyle=shadow; c.fillRect(-cell,-cell,cell*2,cell*2);c.restore();
+    }
+    c.restore();
+  }
+  function air(s,c,now) {
+    if (director) return;
+    c.save();
+    const v=c.createRadialGradient(s.w/2,s.h/2,Math.min(s.w,s.h)*.26,s.w/2,s.h/2,Math.hypot(s.w,s.h)*.55);
+    v.addColorStop(0,"#08071500");v.addColorStop(1,"#120f24b3");
+    c.fillStyle=v;c.fillRect(0,0,s.w,s.h);
+    if (!reduced.matches) {
+      c.fillStyle="#fff0be";
+      for(let i=0;i<60;i++){
+        const x=(i*.618*s.w+Math.sin(now/4300+i)*21)%s.w;
+        const y=(s.h+(i*113.73-now*.007)%s.h)%s.h;
+        c.globalAlpha=.14+.1*Math.sin(now/950+i);
+        c.fillRect(x,y,i%4?1:2,i%4?1:2);
+      }
+    }
+    c.restore();
+  }
+  return { ready, enter, update, reset, navigate, touch, blocked, scale, clamp, light, air, connection,
+    offset, container, get active(){return active;}, get scene(){return scene;} };
+})();

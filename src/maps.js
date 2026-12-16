@@ -345,6 +345,22 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
   return m;
 }
 
+// Una interacción inicia el turno habitual. Solo el DM puede resolverla o trasladar al personaje.
+export function describeInteraction(map, target) {
+  const me = map?.tokens.find(t => t.mine);
+  if (!me || target?.place !== map.place) fail("Tu ubicación cambió.", 409);
+  const { x, y } = target;
+  if (!inside(map, x, y) || !revealed(map, x, y) || dist(me, { x, y }) > 1) fail("Acércate primero.");
+  if (target.token) {
+    const t = map.tokens.find(t => t.id === target.token && t.x === x && t.y === y);
+    if (!t || t.container || !["npc", "object"].includes(t.kind)) fail("Ese encuentro ya no está disponible.", 409);
+    return t.kind === "npc" ? "Intento hablar con " + (t.name === "Desconocido" ? "la figura desconocida" : t.name) + "." : "Examino " + t.name + ".";
+  }
+  const i = y * map.cols + x;
+  if (!["d", "e"].includes(map.tiles[i]) && map.props[i] !== "J") fail("Aquí no hay una puerta.");
+  return "Inspecciono la puerta en (" + (x + 1) + ", " + (y + 1) + ") e intento cruzarla.";
+}
+
 // Para empezar una pelea desde el mapa: los jugadores del grupo que están en el nivel y los enemigos elegidos.
 export async function fightFromMap(sql, { b, group }) {
   const m = await readMap(sql, b.place);

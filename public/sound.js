@@ -119,16 +119,20 @@ function musicLoop(theme){
  return()=>{clearInterval(timer);bus.gain.setTargetAtTime(0,c.currentTime,.25);setTimeout(()=>bus.disconnect(),1200)}
 }
 // Ambiente de los niveles: zumbido de fluorescentes, aire y acordes lejanos (cambia con cada nivel).
-function ambientLoop(seed){
+function ambientLoop(seed,code){
+ const profile=({0:[60,450,.09],4:[50,660,.055],6:[82,1200,.035],8:[39,290,.02],12:[73,820,.025],62:[46,510,.018]})[code]||[60,500+(seed%5)*180,.08]
  const c=SND.ctx,bus=c.createGain();bus.gain.value=0;bus.connect(SND.music);bus.gain.setTargetAtTime(1,c.currentTime,1.2)
  const hum=c.createOscillator(),hum2=c.createOscillator(),hf=c.createBiquadFilter(),hg=c.createGain()
- hum.type='sawtooth';hum.frequency.value=60;hum2.type='sine';hum2.frequency.value=120.4;hf.type='lowpass';hf.frequency.value=320;hg.gain.value=.08
+ hum.type='sawtooth';hum.frequency.value=profile[0];hum2.type='sine';hum2.frequency.value=profile[0]*2+.4;hf.type='lowpass';hf.frequency.value=320;hg.gain.value=profile[2]
  hum.connect(hf);hum2.connect(hf);hf.connect(hg).connect(bus);hum.start();hum2.start()
- const air=c.createBufferSource(),af=c.createBiquadFilter(),ag=c.createGain();air.buffer=SND.noiseBuf;air.loop=true;af.type='bandpass';af.frequency.value=500+(seed%5)*180;af.Q.value=.6;ag.gain.value=.04
+ const air=c.createBufferSource(),af=c.createBiquadFilter(),ag=c.createGain();air.buffer=SND.noiseBuf;air.loop=true;af.type='bandpass';af.frequency.value=profile[1];af.Q.value=.6;ag.gain.value=.04
  air.connect(af).connect(ag).connect(bus);air.start()
  const scale=[0,3,5,7,10],root=45+(seed%7)
  const timer=setInterval(()=>{
-  if(Math.random()<.35)for(let k=0;k<1+Math.floor(Math.random()*3);k++)noise(.025,{vol:.05,freq:4000,when:k*.06,dest:bus}) // parpadeo de una lámpara
+  if(["8","12","62"].includes(String(code))){
+   noise(2.7,{freq:profile[1],vol:.045,kind:"lowpass",dest:bus})
+   if(Math.random()<.5)tone(480+Math.random()*230,.22,{type:"sine",vol:.028,to:370,dest:bus})
+  }else if(Math.random()<.35)for(let k=0;k<1+Math.floor(Math.random()*3);k++)noise(.025,{vol:.05,freq:4000,when:k*.06,dest:bus}) // parpadeo de una lámpara
   if(Math.random()<.5){const a=root+scale[Math.floor(Math.random()*5)];[a,a+7,a+12].forEach((n,j)=>tone(N(n),4.5,{type:'triangle',vol:.025,attack:1.5,when:j*.3,dest:bus}))}
  },3500)
  return()=>{clearInterval(timer);bus.gain.setTargetAtTime(0,c.currentTime,.6);setTimeout(()=>{hum.stop();hum2.stop();air.stop();bus.disconnect()},2500)}
@@ -146,7 +150,7 @@ function playMusic(want){
   const el=SND.el=new Audio(want.url);el.loop=want.loop!==false;el.dataset.vol=want.vol||.8;el.volume=0
   el.play().catch(()=>{})
   let v=0;const target=()=>trackVolume(el.dataset.vol),fade=setInterval(()=>{v=Math.min(target(),v+.05);el.volume=v;if(v>=target())clearInterval(fade)},60)
- }else if(want.theme==='ambiente')SND.gen=ambientLoop(want.seed||0)
+ }else if(want.theme==='ambiente')SND.gen=ambientLoop(want.seed||0,want.code)
  else if(THEMES[want.theme])SND.gen=musicLoop(want.theme)
 }
 function stopMusic(){
@@ -184,8 +188,9 @@ function updateSound(s){
   want=P.gachas?{key:'pista:'+P.gachas.url,url:P.gachas.url,vol:P.gachas.vol}:{key:'gen:gachas',theme:'gachas'}
  }else{
   const place=director?(worldMap?.place||null):(sheets[seat]?.place||null)
+  const code=(director?placeOf(place):myPlace)?.code
   const t=(place&&SND.cfg.niveles?.[place])||P.ambiente
-  want=t?{key:'pista:'+t.url,url:t.url,vol:t.vol}:{key:'gen:ambiente:'+(place||0),theme:'ambiente',seed:place||0}
+  want=t?{key:'pista:'+t.url,url:t.url,vol:t.vol}:{key:'gen:ambiente:'+(place||0)+'/'+code,theme:'ambiente',seed:place||0,code}
  }
  // Lo que el jugador silenció no suena (la elección de pistas sigue siendo de los DM).
  const tipo=fight?'pelea':page==='gacha'?'gachas':'ambiente'

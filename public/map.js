@@ -54,6 +54,7 @@ function mapShell(){
 }
 function mapMode(k){mapScene.mode=k;for(const b of document.querySelectorAll('.maptools button'))b.classList.toggle('chosen',b.dataset.mode===k);$('mapSel').textContent={mover:'Toca una ficha y luego una casilla.',revelar:'Arrastra sobre el mapa para revelar.',ocultar:'Arrastra para cubrir con niebla.',enemigo:'Toca una casilla libre para poner la criatura elegida.',objeto:'Escribe el nombre y toca una casilla libre.',contenedor:'Elige el contenedor y toca una casilla libre. Los jugadores lo abren estando al lado.',esconder:'Toca una ficha para esconderla o mostrarla a los jugadores.',borrar:'Toca una ficha para quitarla.',npc:'Elige el NPC y toca una casilla libre. Los jugadores que no lo conocen lo ven como «Desconocido».',pincel:'Pincel: arrastra para pintar.',rect:'Rectángulo: arrastra para rellenar.',cuarto:'Cuarto: arrastra para levantar paredes y suelo.',modulo:'Toca el mapa para estampar el módulo. R lo gira.',copiar:'Arrastra sobre lo construido para guardarlo como módulo.',rotulo:'Toca una casilla para poner, cambiar o quitar un rótulo.'}[k]||'';if(typeof paintBuild==='function'&&$('buildHint'))paintBuild()}
 function mapAct(act){
+ if(act.op==='move')return live.move(act)
  if(!worldMap)return Promise.resolve()
  const extra={}
  if(act.op==='add'&&act.tokenKind==='enemy'){extra.creature=+$('mapCreature').value;extra.hidden=$('mapHidden').checked}

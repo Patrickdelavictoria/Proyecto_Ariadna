@@ -1,5 +1,6 @@
 // Servidor HTTP de Ariadna · Mesa de rol (Node.js + SQLite).
 import http from "node:http";
+import { attachLive } from "./src/live.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +28,8 @@ const dbFile = path.resolve(root, env.DATABASE_FILE || (demo ? "data/demo.db" : 
 fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 const DB = openDatabase(dbFile, fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
 if (demo) env.DEMO_MODE = "1";
-const app = createApp({ DB, env, assetsDir: path.join(root, "public"), mediaDir: path.join(root, "media/niveles"), uploadsDir: path.join(path.dirname(dbFile), "niveles") });
+let live;
+const app = createApp({ DB, env, notify: (change) => live?.notify(change), assetsDir: path.join(root, "public"), mediaDir: path.join(root, "media/niveles"), uploadsDir: path.join(path.dirname(dbFile), "niveles") });
 // Copias automáticas de data/ (no en el modo demostración). BACKUP_HOURS=0 las desactiva.
 const backups = demo ? null : scheduleBackups({ sqlite: DB.db, dataDir: path.dirname(dbFile), env });
 const dev = demo ? await setupDemo({ DB, app, origin: publicUrl.origin, adminEmail: env.ADMIN_EMAIL }) : null;
@@ -74,6 +76,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+live = attachLive(server, app, publicUrl.origin);
 server.listen(port, host, () => {
   console.log(`Ariadna escuchando en http://${host}:${port} (URL pública: ${publicUrl.origin})`);
   if (demo) console.log(`MODO DEMOSTRACIÓN: abre ${publicUrl.origin}/dev para entrar sin Discord.`);
@@ -83,6 +86,7 @@ server.listen(port, host, () => {
 });
 
 function shutdown() {
+  live.close();
   server.close(() => {
     DB.close();
     process.exit(0);

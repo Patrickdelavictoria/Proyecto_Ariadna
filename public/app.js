@@ -23,6 +23,7 @@ function assign(self){
 $('self').onclick=()=>assign(true)
 $('assignment').onsubmit=e=>{e.preventDefault();assign(false)}
 function clearGame(){
+ world.reset();live.disconnect()
  library=null;seat=0;turns=[];places=[];myPlace=null;fights=[];templates=null;fightKey='';gachas=[];gachaKey='';worldMap=null;mapPlace=null;mapBuilt='';sheets={};health=[];signature='';bookKey='';page='mesa';edited.clear()
  $('tabs').hidden=$('book').hidden=document.querySelector('.hero').hidden=true
  $('book').replaceChildren();$('view').replaceChildren();$('role').textContent=$('presence').textContent=''
@@ -55,7 +56,7 @@ function resolveTurn(seq,approve){
 async function sync(body={kind:'state'}){
  if(busy){if(body.kind!=='state'){const original=seat;setTimeout(()=>{if(original===seat)sync(body)},150)};return}
  busy=true
- const pulse=Date.now()-lastPulse>15000
+ const pulse=Date.now()-lastPulse>15000,requestedPlace=mapPlace
  try{
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({...body,activeSeat:seat,pulse,catalogVersion:director?library?.version:undefined,mapPlace:director&&mapPlace?mapPlace:undefined,mapShape:worldMap?.shape||undefined,known:Object.fromEntries(Object.entries(sheets||{}).filter(([,x])=>x?.key).map(([p,x])=>[p,x.key]))}),signal:AbortSignal.timeout(10000)})
  const s=await r.json()
@@ -74,6 +75,8 @@ async function sync(body={kind:'state'}){
  if(seat!==s.seat){clearGame();if(!s.catalog)return}
  seat=s.seat;director=seat>18;id=director?seat-18:seat
  roster=s.seats
+ // Reconstruir primero la vista autorizada. Una ficha sin cambios sigue en el grupo.
+ for(const p of s.same||[])if(sheets[p])s.sheets[p]=sheets[p]
  assigned=Object.keys(s.sheets).map(Number).filter(n=>!director||roster.some(x=>x.seat===n))
  if(!assigned.includes(selected))selected=assigned[0]
  $('role').textContent=(s.admin?'Administración · ':'')+nameOf(seat)
@@ -84,8 +87,7 @@ async function sync(body={kind:'state'}){
  library=s.catalog||library
  ensureKit(s.chibi)
  soundButton()
- templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=keepShape(s.map||null,worldMap);lootTypes=s.loot||lootTypes;npcs=s.npcs||[];relations=s.relations||relations;if(director&&worldMap)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
- for(const p of s.same||[])if(sheets[p])s.sheets[p]=sheets[p] // fichas sin cambios: se conservan
+ templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=live.mergeMap(s.map||null,worldMap);lootTypes=s.loot||lootTypes;npcs=s.npcs||[];relations=s.relations||relations;if(director&&worldMap&&requestedPlace===mapPlace)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
  sheets=s.sheets
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
  $('fightTab').hidden=!director&&!fights.length
@@ -95,17 +97,19 @@ async function sync(body={kind:'state'}){
  $('fightTab').textContent=director?'Peleas':'Pelea'+(fights.some(f=>f.status==='combat')?' ⚔':'')
  places=s.places||[];myPlace=s.place||null;drawHero()
  $('tabs').hidden=false
- health=s.health
+ turns=s.turns;health=s.health
+ world.ready()
  showBook()
  updateSound(s)
+ live.updated()
  const next=JSON.stringify([seat,roster.map(x=>[x.seat,x.username]),s.turns,s.health,Object.entries(sheets).map(([k,x])=>[k,x.rev,x.director]),fights.map(f=>[f.id,f.status])])
  if(signature===next)return
  const focused=document.activeElement,fields=[...$('view').querySelectorAll('textarea,input')].map(el=>[el.id,el.value])
- turns=s.turns;health=s.health;render();signature=next
+ render();signature=next
  for(const [k,v] of fields)if($(k)&&(k[0]!=='f'||edited.has(k)))$(k).value=v
  if(focused.id&&$(focused.id)){$(focused.id).focus({preventScroll:true});if(focused.tagName==='TEXTAREA')$(focused.id).setSelectionRange(focused.selectionStart,focused.selectionEnd)}
  }catch{$('status').textContent='Sin conexión · Reintentando…'}
- finally{busy=false}
+ finally{busy=false;live.flush()}
 }
 const edited=new Set()
 function restoreDraft(i){
@@ -129,7 +133,7 @@ function render(){
  ${bar(sheets[id].cur.pv,sheets[id].max.pv,'#93c4a2','Vida')}${bar(sheets[id].cur.pma,sheets[id].max.pma,'#4a90d9','Maná')}${bar(sheets[id].cur.pe,sheets[id].max.pe,'#e0b23a','Energía')}
  <p class="muted">${esc(sheets[id].raza||'Sin raza elegida')} · Nivel ${sheets[id].nivel} · ${sheets[id].xp}/${sheets[id].xpMax} XP</p><hr><div class="row"><small>Inventario</small><button onclick="changePage('sheet')">Abrir ficha</button></div>${sheets[id].inv.slice(0,8).map(it=>'<div class="row item"><span>'+esc(it.nombre)+'</span><span class="muted">× '+it.cant+'</span></div>').join('')}${sheets[id].inv.length>8?'<p class="muted">y '+(sheets[id].inv.length-8)+' más…</p>':''}</article></div>`
 }
-sync();setInterval(()=>{if(!document.hidden)sync()},2000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()})
+live.start()
 let links=[],freshLink=null
 function drawInvites(currentSeat){
  const target=$('inviteSeat'),old=+target.value
