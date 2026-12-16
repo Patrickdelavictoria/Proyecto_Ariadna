@@ -10,7 +10,10 @@ import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt 
 export const MOVE = 6;      // casillas por movimiento de un jugador
 export const VISION = 2;    // radio que se revela alrededor de los jugadores (si la visión automática está activa)
 const MAX_TOKENS = 80;
-const MAX_LABELS = 80;
+const MAX_LABELS = 120;
+const MAX_COLS = 120, MAX_ROWS = 80;
+// Huella corta de un texto (FNV-1a), para saber si el cliente ya tiene el plano.
+const fnv = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 
 // Planos oficiales de los niveles (lore/niveles/<número>.json): un mapa nuevo de ese nivel empieza con su plano
 // y el DM puede volver a cargarlo desde el constructor.
@@ -157,7 +160,7 @@ export async function readMap(sql, place) {
 }
 
 // Lo que recibe cada quien. Jugadores: solo fichas visibles en zonas reveladas; de los enemigos, nombre e imagen.
-export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code }) {
+export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
     .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, fell: t.fell || undefined }))
@@ -169,8 +172,11 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
     if (/^\.*$/.test(src)) return "";
     return dm ? src : [...src].map((ch, i) => (m.fog[i] === "1" ? ch : "?")).join("");
   };
-  return { place: m.place, cols: m.cols, rows: m.rows, fog: m.fog, tiles: shape("tiles"), props: shape("props"), defs: tileDefs(), modules: dm ? modules : undefined,
-    labels: (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), template: dm ? !!levelTemplate(code) : undefined, tokens, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE };
+  // El plano (suelos, objetos, rótulos, piezas y módulos) solo viaja cuando cambió: en un nivel grande pesa mucho.
+  const plan = { tiles: shape("tiles"), props: shape("props"), labels: (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), modules: dm ? modules : undefined, template: dm ? !!levelTemplate(code) : undefined };
+  const key = m.place + ":" + m.cols + "x" + m.rows + ":" + fnv(plan.tiles + "|" + plan.props + "|" + JSON.stringify(plan.labels) + "|" + JSON.stringify(plan.modules || null) + "|" + plan.template);
+  const body = shapeKnown === key ? { shapeSame: true } : { ...plan, defs: tileDefs() };
+  return { place: m.place, cols: m.cols, rows: m.rows, fog: m.fog, shape: key, ...body, tokens, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE };
 }
 
 export async function mapAction(sql, ctx) {
@@ -319,7 +325,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       if (b.vision !== undefined) m.vision = b.vision ? 1 : 0;
       if (b.cols !== undefined || b.rows !== undefined) {
         const cols = b.cols ?? m.cols, rows = b.rows ?? m.rows;
-        if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 6 || rows < 4 || cols > 60 || rows > 40) fail("La cuadrícula va de 6×4 a 60×40.");
+        if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 6 || rows < 4 || cols > MAX_COLS || rows > MAX_ROWS) fail("La cuadrícula va de 6×4 a " + MAX_COLS + "×" + MAX_ROWS + ".");
         const f = [];
         for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) f.push(x < m.cols && y < m.rows ? m.fog[y * m.cols + x] : "0");
         m.fog = f.join("");

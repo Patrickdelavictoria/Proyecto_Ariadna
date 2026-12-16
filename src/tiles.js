@@ -26,7 +26,9 @@ export const TILES = {
   j: { name: "Mármol de la Alianza", walk: true, sight: true },
   f: { name: "Alfombra esmeralda", walk: true, sight: true },
   u: { name: "Pared de la Alianza", walk: false, sight: false, wall: true },
-  y: { name: "Portón dorado", walk: true, sight: true }
+  y: { name: "Portón dorado", walk: true, sight: true },
+  s: { name: "Tablones de madera (calles del campamento)", walk: true, sight: true },
+  i: { name: "Concreto mojado (estacionamiento)", walk: true, sight: true }
 };
 export const PROPS = {
   ".": { name: "Nada", walk: true, sight: true },
@@ -66,7 +68,27 @@ export const PROPS = {
   "9": { name: "Farol", walk: false, sight: true, light: "#ffc96b" },
   "0": { name: "Mesa", walk: false, sight: true },
   J: { name: "Puerta a otro nivel", walk: true, sight: true, light: "#b79cff" },
-  V: { name: "Saco de dormir", walk: true, sight: true }
+  V: { name: "Saco de dormir", walk: true, sight: true },
+  // Campamento principal de la Alianza.
+  p: { name: "Pabellón de la Alianza (bloque de 3 × 3)", walk: false, sight: false },
+  k: { name: "Cajas de madera", walk: false, sight: true },
+  b: { name: "Barriles", walk: false, sight: true },
+  t: { name: "Tablón de anuncios", walk: false, sight: true },
+  y: { name: "Forja y yunque", walk: false, sight: true, light: "#ff8a3d" },
+  w: { name: "Banco de trabajo", walk: false, sight: true },
+  g: { name: "Guirnalda de luces", walk: true, sight: true, light: "#ffd27a" },
+  e: { name: "Espíritu animal", walk: true, sight: true, light: "#a8e8ff" },
+  z: { name: "Catre", walk: false, sight: true },
+  // Estacionamiento abandonado.
+  v: { name: "Valla", walk: false, sight: true },
+  o: { name: "Cono", walk: false, sight: true },
+  h: { name: "Columna con franjas de peligro", walk: false, sight: false },
+  u: { name: "Furgoneta destartalada (dos seguidas = una furgoneta)", walk: false, sight: false },
+  // Distritos del campamento: investigación, medicina, logística.
+  q: { name: "Mesa de investigación", walk: false, sight: true, light: "#c9a0ff" },
+  a: { name: "Anomalía contenida", walk: false, sight: true, light: "#b06bff" },
+  n: { name: "Carpa médica", walk: false, sight: false },
+  d: { name: "Dron de patrulla", walk: true, sight: true, light: "#9fe0ff" }
 };
 const TILE_RE = new RegExp("^[" + Object.keys(TILES).join("").replace(".", "\\.") + "]*$");
 const PROP_RE = new RegExp("^[" + Object.keys(PROPS).join("").replace(".", "\\.") + "]*$");

@@ -46,6 +46,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
   - Fauna (una especie) y las tres entidades: faltan sus fichas para el bestiario.
   - Inmortalidad del Nivel 0: hoy un personaje a 0 PV solo queda caído; si se quiere que el juego lo diga o lo aplique de otra forma, hay que definirlo.
   - Otros campamentos (el documento habla de varios): hoy hay el principal y un puesto de vigilancia.
+  - Qué hay dentro de cada distrito del campamento (sobre todo Evolución y Adaptación e Investigación y Anomalías): hoy solo hay carpas, mesas y objetos genéricos; faltan NPCs a cargo y servicios.
+  - Los habitantes del campamento (multitudes, criaturas correteando) son decorado: solo los NPCs del catálogo aparecen como fichas.
   - Arte propio para suelos y paredes, si se quiere reemplazar el pixel art generado.
 
 - [ ] Dibujar la prueba mínima de piezas chibi y confirmar la paleta base (colores clave) antes de dibujar todo.

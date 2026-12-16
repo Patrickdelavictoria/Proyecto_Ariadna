@@ -196,8 +196,21 @@ class MapScene extends Stage{
  }
  // Se ve al instante (el servidor confirma con la siguiente actualización).
  sendEdits(edits){
+  this.data.shape='' // si el servidor rechaza el cambio, la siguiente consulta trae el plano real
   for(const layer of ['tiles','props']){const list=edits[layer];if(!list)continue;const a=(this.data[layer]||'.'.repeat(this.data.cols*this.data.rows)).split('');for(const[i,k]of list)a[i]=k;this.data[layer]=a.join('')}
   this.onAction({op:'paint',...edits})
+ }
+ // Qué casillas forman piezas grandes (se recalcula solo cuando cambia el plano).
+ bigBlocks(){
+  const d=this.data,props=d.props||'';if(this._bigSrc===props&&this._bigCols===d.cols)return this._big
+  const out=new Map(),P=(x,y)=>this.inside(x,y)?props[y*d.cols+x]:''
+  for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++){
+   const k=P(x,y),B=BIG_PROPS[k];if(!B||out.has(y*d.cols+x))continue
+   let ok=true;for(let j=0;j<B.h&&ok;j++)for(let i=0;i<B.w;i++)if(P(x+i,y+j)!==k||out.has((y+j)*d.cols+x+i)){ok=false;break}
+   if(!ok)continue
+   for(let j=0;j<B.h;j++)for(let i=0;i<B.w;i++)out.set((y+j)*d.cols+x+i,{anchor:!i&&!j})
+  }
+  this._bigSrc=props;this._bigCols=d.cols;return this._big=out
  }
  // ---------- dibujo ----------
  drawLayers(c,s,x0,y0,x1,y1,now){
@@ -217,14 +230,16 @@ class MapScene extends Stage{
    if(wall(x,y-1)){const g=c.createLinearGradient(0,y*s,0,(y+.4)*s);g.addColorStop(0,'rgba(0,0,0,.38)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,y*s,s,s*.4)}
    if(wall(x-1,y)){const g=c.createLinearGradient(x*s,0,(x+.18)*s,0);g.addColorStop(0,'rgba(0,0,0,.22)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,y*s,s*.18,s)}
   }
-  // Un bloque de 2 × 2 del Árbol de las Esencias se dibuja como un solo árbol grande.
-  const R=(x,y)=>this.inside(x,y)&&this.chr('props',x,y)==='R',big=(x,y)=>R(x,y)&&R(x+1,y)&&R(x,y+1)&&R(x+1,y+1)&&!(R(x-1,y)&&R(x-1,y+1))&&!(R(x,y-1)&&R(x+1,y-1))
-  const inBig=(x,y)=>big(x,y)||big(x-1,y)||big(x,y-1)||big(x-1,y-1)
-  for(let y=Math.max(0,y0-1);y<=y1;y++)for(let x=Math.max(0,x0-1);x<=x1;x++){const k=this.chr('props',x,y);if(k==='.'||k==='?')continue
-   if(k==='R'&&inBig(x,y)){if(big(x,y))c.drawImage(bigTreeImg(),Math.floor(x*s),Math.floor(y*s),Math.ceil(2*s),Math.ceil(2*s));continue}
-   if(k==='4'){const left=this.inside(x-1,y)&&this.chr('props',x-1,y)==='4'&&!(this.inside(x-2,y)&&this.chr('props',x-2,y)==='4'&&!(this.inside(x-3,y)&&this.chr('props',x-3,y)==='4')),right=this.inside(x+1,y)&&this.chr('props',x+1,y)==='4'
-    if(left)continue;if(right){c.drawImage(bigCarImg(),Math.floor(x*s),Math.floor(y*s),Math.ceil(2*s),Math.ceil(s));continue}}
-   if(x>=x0&&y>=y0)c.drawImage(propImg(k),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s))}
+  // Piezas grandes: un bloque completo (árbol 2 × 2, pabellón 3 × 3, auto o furgoneta 2 × 1) se dibuja como una sola imagen.
+  const blocks=this.bigBlocks()
+  for(let y=Math.max(0,y0-2);y<=y1;y++)for(let x=Math.max(0,x0-2);x<=x1;x++){const k=this.chr('props',x,y);if(k==='.'||k==='?')continue
+   const b=blocks.get(y*d.cols+x)
+   if(b){if(b.anchor)c.drawImage(BIG_PROPS[k].img(),Math.floor(x*s),Math.floor(y*s),Math.ceil(BIG_PROPS[k].w*s),Math.ceil(BIG_PROPS[k].h*s));continue}
+   if(x<x0||y<y0)continue
+   // Espíritus que flotan y drones que patrullan alrededor de su casilla; carpas de varios colores.
+   if(k==='e'||k==='d'){const h=cellHash(x,y),sp=k==='d'?1400:2600,ox=Math.sin(now/sp+h)*s*(k==='d'?.6:.35),oy=Math.cos(now/(sp*.7)+h)*s*.15-(k==='d'?s*.25:0);c.save();c.globalAlpha=k==='e'?.7+.3*Math.sin(now/400+x):1;c.drawImage(propImg(k),Math.floor(x*s+ox),Math.floor(y*s+oy),Math.ceil(s),Math.ceil(s));c.restore();continue}
+   if(k==='7'){c.drawImage(tentImg(cellHash(x,y)%4),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s));continue}
+   c.drawImage(propImg(k),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s))}
   // Luces: lámparas, letreros y salidas iluminan alrededor (las fluorescentes parpadean de vez en cuando).
   c.save();c.globalCompositeOperation='lighter'
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){

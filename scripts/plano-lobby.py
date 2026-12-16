@@ -1,28 +1,36 @@
 #!/usr/bin/env python3
-"""Plano oficial del Nivel 0, El Lobby (según el documento maestro del nivel).
+"""Plano oficial del Nivel 0, El Lobby: documento maestro del nivel y relatos de llegada del rol original.
 
 Genera lore/niveles/0.json, que carga src/maps.js. Para cambiarlo, edita este archivo y vuelve a correrlo:
     python3 scripts/plano-lobby.py
 También se puede construir en el editor del juego: este archivo solo es el plano de partida.
 
-Qué representa (60 × 40 casillas, un trozo explorado de un nivel sin límites):
-- Un complejo irregular y nada simétrico de oficinas abandonadas: paredes amarillentas, alfombra húmeda,
-  columnas cuadradas, fluorescentes, muebles abandonados, hojas en blanco, sofás, sillas apiladas y autos
-  destartalados en sitios absurdos.
-- El campamento principal de la Alianza de Criaturas, con:
-  - Recepción de recién llegados, con Raegar (administrador principal del nivel).
-  - Mercado, zona de descanso con carpas y entrenamiento de novatos, con Brando.
-  - Las puertas a otros niveles: Nivel 4, Nivel 6 y dos con destino por registrar.
-- Un puesto de vigilancia de la Alianza, más pequeño y alejado.
-- Áreas de almacenamiento con cajas de cartón y archiveros que se pueden abrir: sus mimics son los del documento.
-- Zonas de tránsito, una sala de descanso, un salón de columnas vacío y tres agujeros de desplazamiento.
-- Los recién llegados aparecen en un pasillo vacío, cerca del campamento: el contraste entre ambos es parte del nivel.
+Representa un trozo explorado de 96 × 64 casillas de un nivel sin límites.
+
+Oeste, el Lobby de siempre:
+- Un salón enorme de columnas, pasillos vacíos donde aparecen los recién llegados, oficinas abandonadas,
+  un almacén, una sala de descanso, una sala de sillas apiladas, un salón vacío y un puesto de vigilancia.
+- Hay agujeros de desplazamiento repartidos por el nivel.
+
+Este, el campamento principal de la Alianza de Criaturas («un enorme asentamiento bajo el mismo techo amarillo»):
+- La calle principal tiene puestos de comercio, guirnaldas y espíritus flotando entre los puestos.
+- El Pabellón de la Alianza tiene estandartes verdes con emblemas dorados.
+- Los seis distritos del cartel del campamento: Comercio y Suministros (con la forja), Investigación y
+  Anomalías, Evolución y Adaptación, Entrenamiento y Exploración, Asistencia a Novatos (registro, alojamiento en
+  filas de carpas y carpa médica) y Logística y Comunicación.
+- Brando, Jojaro y Edwin reciben a los recién llegados en la entrada; Raegar está en el registro de llegadas;
+  Lycoris, Noire y Kairo, en el alojamiento.
+- Hay drones de patrulla y espíritus animales sobre el campamento, y carpas de varios colores.
+- Las puertas a los niveles 4 y 6, y dos más con destino por registrar.
+
+Sureste, un estacionamiento abandonado: concreto mojado, columnas con franjas de peligro, autos, una furgoneta,
+conos y vallas.
 """
 import json
 import pathlib
 import random
 
-W, H = 60, 40
+W, H = 96, 64
 T = [["w"] * W for _ in range(H)]
 P = [["."] * W for _ in range(H)]
 labels, tokens = [], []
@@ -43,214 +51,289 @@ def prop(x, y, k):
     P[y][x] = k
 
 
+def free(x, y):
+    return T[y][x] not in "wkluqgpx" and P[y][x] == "."
+
+
+def put(x, y, k):
+    if 0 < x < W - 1 and 0 < y < H - 1 and free(x, y):
+        P[y][x] = k
+
+
 def label(x, y, text):
     labels.append({"x": x, "y": y, "text": text})
 
 
-# ---------- espacios (de forma irregular a propósito) ----------
-carve(3, 2, 28, 17)            # salón del campamento principal
-carve(29, 6, 31, 7)            # pasillo hacia las oficinas
-carve(32, 2, 45, 10, "o")      # oficinas abandonadas
-carve(46, 5, 48, 6)            # pasillo
-carve(49, 2, 57, 10)           # puesto de vigilancia
-carve(54, 11, 54, 18)          # bajada del puesto al pasillo
-carve(38, 11, 39, 18)          # bajada de las oficinas
-carve(1, 20, 30, 21)           # gran pasillo oeste
-carve(30, 19, 58, 20)          # gran pasillo este (con escalón)
-carve(8, 18, 9, 19)            # entradas sur del campamento
-carve(20, 18, 21, 19)
-carve(2, 24, 22, 37)           # salón de las columnas
-carve(10, 22, 11, 23)
-carve(17, 22, 17, 23)
-carve(25, 23, 36, 31, "c")     # almacén
-carve(29, 22, 30, 22)
-carve(25, 33, 36, 38)          # sala de descanso
-carve(30, 32, 30, 32)
-carve(23, 35, 24, 35)
-carve(39, 22, 58, 38)          # bloque este de habitaciones
-carve(41, 21, 42, 21)
-carve(56, 21, 56, 21)
-carve(37, 27, 38, 27)          # paso del almacén al bloque este
-# Paredes interiores del bloque este (habitaciones que no encajan entre sí).
-wall(45, 22, 45, 38)
-wall(39, 29, 44, 29)
-wall(46, 27, 58, 27)
-wall(52, 28, 52, 38)
-for (x, y) in [(45, 25), (45, 34), (42, 29), (50, 27), (52, 33)]:
-    T[y][x] = "d"
-# Cubículos de las oficinas.
-for x in (36, 40):
-    wall(x, 3, x, 5)
-wall(33, 7, 37, 7)
-T[7][35] = "o"
-# Huecos en los pasillos y recodos para que nada sea simétrico.
-carve(31, 21, 33, 22)
-carve(12, 18, 13, 18)
-wall(22, 20, 22, 20)
-carve(58, 2, 58, 4)
+def block(x, y, w, h, k):
+    for j in range(h):
+        for i in range(w):
+            P[y + j][x + i] = k
 
-# Alfombra húmeda en manchas.
-for _ in range(110):
+
+# =====================  OESTE: EL LOBBY DE SIEMPRE  =====================
+carve(2, 2, 30, 21)                         # salón de las columnas
+carve(1, 23, 34, 25)                        # gran pasillo de llegada
+carve(8, 22, 9, 22)
+carve(21, 22, 22, 22)
+carve(31, 18, 35, 21)                       # paso hacia el campamento
+carve(33, 22, 34, 22)
+carve(32, 26, 34, 61)                       # pasillo norte-sur del oeste
+carve(2, 28, 16, 38, "o")                   # oficinas abandonadas
+carve(18, 28, 30, 38, "c")                  # almacén
+carve(2, 41, 16, 50)                        # sala de descanso
+carve(18, 41, 30, 50)                       # sillas apiladas
+carve(2, 53, 16, 61)                        # puesto de vigilancia
+carve(18, 53, 30, 61)                       # salón vacío
+for (x, y) in [(9, 26), (9, 27), (24, 26), (24, 27), (17, 33), (31, 33), (9, 39), (9, 40), (17, 45), (31, 45), (24, 51), (24, 52), (17, 57), (31, 57)]:
+    T[y][x] = "d" if x in (17, 31) or y in (27, 40, 52) else "a"
+for y in (26, 39, 51):
+    pass
+# Cubículos y huecos irregulares.
+wall(6, 30, 6, 33)
+wall(11, 30, 11, 33)
+wall(3, 35, 8, 35)
+carve(12, 23, 14, 23)
+wall(27, 2, 30, 5)
+wall(2, 17, 4, 21)
+
+# =====================  ESTE: CAMPAMENTO PRINCIPAL  =====================
+CX0, CY0, CX1, CY1 = 37, 2, 93, 40
+carve(CX0, CY0, CX1, CY1)
+for y in (19, 20, 21):
+    T[y][36] = "s"                           # entrada oeste
+carve(37, 19, 92, 21, "s")                  # calle principal
+carve(63, 6, 65, 39, "s")                   # calle norte-sur
+carve(58, 15, 70, 25, "s")                  # plaza central
+carve(50, 41, 52, 43)                       # bajada al estacionamiento
+
+# Pabellón de la Alianza, al norte de la plaza.
+block(63, 3, 3, 3, "p")
+for (x, y) in [(61, 4), (67, 4), (61, 7), (67, 7)]:
+    put(x, y, "G")
+label(64, 7, "Pabellón de la Alianza")
+label(64, 16, "Plaza del campamento")
+label(43, 3, "Campamento principal de la Alianza de Criaturas")
+
+# Entrada: estandartes y registro de llegadas.
+for (x, y) in [(37, 18), (37, 22), (40, 18), (40, 22)]:
+    put(x, y, "G")
+for x in range(39, 46):
+    put(x, 25, "N")
+put(46, 24, "t")
+put(38, 24, "t")
+put(45, 23, "9")
+tokens.append({"npc": "Raegar", "x": 42, "y": 24})
+tokens += [{"npc": "Brando", "x": 41, "y": 20}, {"npc": "Jojaro", "x": 42, "y": 19}, {"npc": "Edwin", "x": 42, "y": 21}]
+label(42, 27, "Registro de llegadas")
+
+# Calle del mercado: puestos a ambos lados, con cajas y barriles detrás, guirnaldas encima.
+for x in list(range(43, 57, 3)) + list(range(72, 91, 3)):
+    put(x, 18, "8")
+    put(x, 22, "8")
+    put(x, 17, R.choice("kb"))
+    put(x + 1, 23, R.choice("kb.."))
+for x in range(38, 92, 2):
+    if T[20][x] == "s":
+        put(x, 20, "g")
+for x in range(59, 70, 2):
+    put(x, 17, "g")
+    put(x, 23, "g")
+for (x, y) in [(57, 18), (71, 22), (58, 22), (71, 18)]:
+    put(x, y, "9")
+label(50, 16, "Calle del mercado")
+label(81, 16, "Calle del mercado")
+
+# Espíritus flotando entre los puestos.
+for (x, y) in [(49, 20), (61, 21), (68, 16), (77, 21), (86, 19), (54, 21)]:
+    put(x, y, "e")
+
+# Los seis distritos del cartel del campamento: Comercio y Suministros, Investigación y Anomalías,
+# Evolución y Adaptación, Entrenamiento y Exploración, Asistencia a Novatos, Logística y Comunicación.
+
+# Noroeste: Comercio y Suministros (almacén de suministros) y Entrenamiento y Exploración.
+for (x, y) in [(39, 6), (41, 6), (43, 6), (39, 10), (41, 10), (39, 13)]:
+    put(x, y, "k")
+for (x, y) in [(45, 6), (46, 6), (45, 10), (43, 13), (44, 13)]:
+    put(x, y, "b")
+for (x, y) in [(42, 8), (47, 12)]:
+    put(x, y, "w")
+put(44, 9, "9")
+label(43, 15, "Comercio y Suministros")
+for (x, y) in [(52, 7), (55, 7), (58, 7), (52, 11), (55, 11)]:
+    put(x, y, "Z")
+put(50, 5, "Y")
+put(51, 5, "Y")
+put(59, 12, "X")
+put(60, 12, "X")
+label(55, 15, "Entrenamiento y Exploración")
+
+# Noreste: forja (Comercio y Suministros) e Investigación y Anomalías.
+for (x, y) in [(70, 6), (74, 6)]:
+    put(x, y, "y")
+for (x, y) in [(70, 10), (73, 10), (76, 12), (71, 13)]:
+    put(x, y, "w")
+put(77, 6, "b")
+put(77, 7, "k")
+label(73, 15, "Forja")
+for (x, y) in [(81, 5), (85, 5), (89, 5)]:
+    put(x, y, "7")
+for (x, y) in [(81, 9), (84, 9), (87, 9), (90, 9)]:
+    put(x, y, "q")
+for (x, y) in [(83, 12), (88, 12)]:
+    put(x, y, "a")
+put(86, 7, "9")
+label(85, 15, "Investigación y Anomalías")
+
+# Suroeste: Asistencia a Novatos. Alojamiento en filas de carpas (con Lycoris, Noire y Kairo) y carpa médica.
+for y in range(29, 39, 3):
+    for x in range(41, 58, 3):
+        put(x, y, "7")
+for (x, y) in [(60, 29), (60, 33)]:
+    put(x, y, "n")
+put(61, 37, "z")
+put(59, 37, "z")
+for x in range(42, 58, 6):
+    put(x, 35, "9")
+tokens += [{"npc": "Lycoris", "x": 50, "y": 27}, {"npc": "Noire", "x": 52, "y": 27}, {"npc": "Kairo", "x": 54, "y": 27}]
+label(49, 39, "Asistencia a Novatos · alojamiento")
+label(60, 27, "Carpa médica")
+
+# Sureste: Evolución y Adaptación (carpas, sin dar detalles que la DM no definió) y Logística y Comunicación.
+for y in range(27, 39, 4):
+    for x in range(69, 80, 4):
+        put(x, y, "7")
+for (x, y) in [(70, 29), (78, 33)]:
+    put(x, y, "q")
+put(74, 35, "9")
+put(68, 25, "e")
+label(74, 39, "Evolución y Adaptación")
+for (x, y) in [(84, 27), (85, 27), (84, 33), (85, 33)]:
+    put(x, y, "k")
+put(87, 30, "X")
+for (x, y) in [(83, 30), (89, 36), (86, 24)]:
+    put(x, y, "d")
+label(87, 39, "Logística y Comunicación")
+
+# Drones de patrulla y espíritus animales sobre el campamento.
+for (x, y) in [(47, 12), (66, 28), (80, 18)]:
+    put(x, y, "d")
+for (x, y) in [(58, 9), (75, 24), (45, 33)]:
+    put(x, y, "e")
+
+# Puertas a otros niveles (en el campamento, como dice el registro de conexiones).
+for (x, y, txt) in [(93, 9, "Puerta al Nivel 4"), (93, 15, "Puerta al Nivel 6"), (93, 30, "Puerta (destino por registrar)"), (93, 36, "Puerta (destino por registrar)")]:
+    T[y][x] = "a"
+    prop(x, y, "J")
+    label(x - 4, y, txt)
+
+# Columnas originales del Lobby que quedaron dentro del campamento.
+for y in range(4, 40, 9):
+    for x in range(40, 92, 9):
+        put(x, y, "C")
+
+# =====================  SURESTE: ESTACIONAMIENTO ABANDONADO  =====================
+carve(36, 44, 93, 61, "i")
+carve(35, 52, 35, 53, "i")
+for y in range(46, 61, 5):
+    for x in range(39, 93, 7):
+        put(x, y, "h")
+for (x, y) in [(43, 48), (57, 54), (71, 49), (82, 57)]:
+    block(x, y, 2, 1, "4")
+block(86, 46, 2, 1, "u")
+block(62, 58, 2, 1, "u")
+for (x, y) in [(40, 52), (41, 53), (50, 46), (66, 52), (77, 54), (78, 54), (90, 52)]:
+    put(x, y, "o")
+for (x, y) in [(47, 52), (48, 52), (49, 52), (74, 46), (75, 46), (88, 58), (89, 58)]:
+    put(x, y, "v")
+for (x, y) in [(55, 47), (68, 57), (84, 51), (45, 58)]:
+    put(x, y, "W")
+label(64, 51, "Estacionamiento abandonado")
+
+# =====================  MUEBLES Y DETALLES DEL OESTE  =====================
+# Salón de las columnas.
+for y in range(4, 21, 4):
+    for x in range(4 + (y // 4) % 2 * 2, 30, 5):
+        put(x, y, "C")
+put(25, 17, "6")
+put(13, 12, "5")
+put(19, 6, "2")
+label(16, 10, "Salón de las columnas")
+# Oficinas abandonadas.
+for (x, y) in [(3, 29), (8, 29), (13, 29), (3, 37), (9, 36), (14, 36)]:
+    put(x, y, "D")
+    put(x, y + 1 if y < 37 else y - 1, "S")
+for (x, y) in [(15, 28), (15, 29), (2, 33)]:
+    put(x, y, "A")
+for (x, y) in [(5, 33), (10, 35), (13, 32), (8, 37)]:
+    put(x, y, "5")
+put(15, 31, "3")
+label(9, 32, "Oficinas abandonadas")
+tokens.append({"container": "archivero", "name": "Archivero de Metal de Oficina", "x": 16, "y": 37})
+# Almacén.
+for (x, y) in [(19, 29), (20, 29), (19, 30), (24, 29), (28, 31), (28, 32), (20, 36), (21, 36), (26, 37)]:
+    put(x, y, "B")
+for (x, y) in [(29, 29), (30, 29), (23, 33)]:
+    put(x, y, "A")
+put(25, 35, "3")
+label(24, 31, "Almacén")
+tokens += [
+    {"container": "caja-carton", "name": "Caja de Cartón de Oficina", "x": 21, "y": 31},
+    {"container": "caja-carton", "name": "Caja de Cartón de Oficina", "x": 27, "y": 34},
+    {"container": "archivero", "name": "Archivero de Metal de Oficina", "x": 30, "y": 30},
+]
+# Sala de descanso.
+for x in (4, 5):
+    put(x, 43, "1")
+put(9, 43, "2")
+put(12, 47, "2")
+put(7, 46, "0")
+put(16, 42, "M")
+put(3, 49, "P")
+label(9, 49, "Sala de descanso")
+# Sillas apiladas.
+for (x, y) in [(19, 42), (20, 42), (23, 43), (26, 42), (29, 44), (20, 47), (24, 48), (28, 49), (22, 45)]:
+    put(x, y, "3")
+label(24, 46, "Sillas apiladas")
+# Puesto de vigilancia.
+for (x, y) in [(4, 55), (8, 55)]:
+    put(x, y, "7")
+put(6, 58, "9")
+put(3, 60, "G")
+put(12, 55, "0")
+put(14, 60, "k")
+label(9, 60, "Puesto de vigilancia de la Alianza")
+# Salón vacío, con un auto que nadie sabe cómo llegó.
+block(23, 56, 2, 1, "4")
+put(20, 59, "6")
+put(28, 54, "C")
+label(24, 60, "Salón vacío")
+tokens += [
+    {"container": "caja-carton", "name": "Caja de Cartón de Oficina", "x": 29, "y": 60},
+]
+# Pasillos: hojas, escombros, algún sillón fuera de lugar y un agujero.
+for (x, y) in [(6, 24), (27, 24), (33, 40), (33, 55)]:
+    put(x, y, R.choice("5T"))
+put(18, 25, "2")
+put(33, 47, "6")
+
+# =====================  HUMEDAD Y LUCES  =====================
+for _ in range(260):
     x, y = R.randint(1, W - 3), R.randint(1, H - 3)
     for dx in (0, 1):
         for dy in (0, 1):
-            if T[y + dy][x + dx] == "a" and R.random() < 0.6:
+            if T[y + dy][x + dx] == "a" and R.random() < 0.55:
                 T[y + dy][x + dx] = "m"
-
-# Fluorescentes, un poco desalineados.
 for y in range(3, H - 1, 4):
     for x in range(3 + (y // 4) % 3, W - 1, 5):
-        if T[y][x] in "amoc":
-            prop(x, y, "L")
+        if T[y][x] in "amoci" and P[y][x] == ".":
+            P[y][x] = "L"
 
-# ---------- campamento principal de la Alianza ----------
-label(15, 3, "Campamento principal de la Alianza")
-# Recepción de recién llegados (junto a las entradas sur).
-for x in range(5, 11):
-    prop(x, 14, "N")
-prop(4, 16, "G")
-prop(13, 16, "G")
-label(8, 16, "Recepción de recién llegados")
-tokens.append({"npc": "Raegar", "x": 8, "y": 13})
-prop(5, 12, "B")
-prop(6, 12, "B")
-prop(11, 12, "0")
-prop(11, 11, "S")
-prop(12, 12, "S")
-# Zona de descanso: carpas y sacos de dormir.
-for (x, y) in [(4, 5), (7, 5), (10, 5), (4, 8), (7, 8)]:
-    prop(x, y, "7")
-for (x, y) in [(10, 8), (11, 8), (12, 7)]:
-    prop(x, y, "V")
-prop(9, 10, "9")
-label(7, 10, "Zona de descanso")
-# Mercado: puestos de comercio.
-for (x, y) in [(16, 5), (19, 5), (22, 5), (16, 8), (19, 8), (22, 8)]:
-    prop(x, y, "8")
-prop(25, 4, "B")
-prop(25, 5, "B")
-prop(14, 6, "9")
-prop(24, 7, "9")
-for (x, y) in [(18, 10), (21, 10)]:
-    prop(x, y, "Q")
-label(19, 7, "Mercado")
-# Entrenamiento de novatos.
-for x in (20, 23, 26):
-    prop(x, 14, "Z")
-tokens.append({"npc": "Brando", "x": 23, "y": 13})
-prop(27, 16, "G")
-label(23, 16, "Entrenamiento de novatos")
-# Columnas cuadradas que ya estaban en el salón antes del campamento.
-for (x, y) in [(14, 11), (18, 13), (26, 11)]:
-    prop(x, y, "C")
-# Puertas a otros niveles (en el campamento, como dice el registro de conexiones).
-prop(28, 3, "J")
-label(26, 2, "Puerta al Nivel 4")
-prop(28, 9, "J")
-label(26, 10, "Puerta al Nivel 6")
-prop(3, 11, "J")
-label(5, 11, "Puerta (destino por registrar)")
-prop(3, 15, "J")
-label(5, 17, "Puerta (destino por registrar)")
-prop(16, 12, "9")
-prop(21, 12, "9")
-
-# ---------- puesto de vigilancia ----------
-for (x, y) in [(51, 4), (55, 4)]:
-    prop(x, y, "7")
-prop(53, 6, "9")
-prop(50, 9, "G")
-prop(56, 8, "B")
-prop(57, 8, "B")
-prop(53, 8, "0")
-label(53, 10, "Puesto de vigilancia de la Alianza")
-
-# ---------- oficinas abandonadas ----------
-for (x, y) in [(33, 3), (37, 3), (41, 3), (33, 8), (38, 9), (43, 8)]:
-    prop(x, y, "D")
-    if P[y + 1][x] == "." and T[y + 1][x] != "w":
-        prop(x, y + 1, "S")
-for (x, y) in [(44, 3), (44, 4), (32, 10)]:
-    prop(x, y, "A")
-for (x, y) in [(35, 5), (42, 6), (39, 9), (34, 10), (44, 9)]:
-    prop(x, y, "5")
-prop(42, 2, "3")
-label(39, 6, "Oficinas abandonadas")
-
-# ---------- salón de las columnas ----------
-for y in (25, 29, 33):
-    for x in range(4 + (y // 4) % 2, 22, 4):
-        if P[y][x] == ".":
-            prop(x, y, "C")
-prop(9, 31, "4")
-prop(10, 31, "4")
-prop(19, 36, "6")
-prop(5, 36, "2")
-prop(14, 27, "5")
-label(12, 35, "Salón de las columnas")
-
-# ---------- almacén ----------
-for (x, y) in [(26, 24), (27, 24), (26, 25), (31, 24), (35, 27), (35, 28), (27, 30), (28, 30)]:
-    prop(x, y, "B")
-for (x, y) in [(33, 24), (34, 24), (29, 28)]:
-    prop(x, y, "A")
-prop(31, 28, "3")
-label(30, 26, "Almacén")
-tokens += [
-    {"container": "caja-carton", "name": "Caja de Cartón de Oficina", "x": 28, "y": 25},
-    {"container": "caja-carton", "name": "Caja de Cartón de Oficina", "x": 33, "y": 29},
-    {"container": "archivero", "name": "Archivero de Metal de Oficina", "x": 35, "y": 24},
-]
-
-# ---------- sala de descanso ----------
-for x in (27, 28):
-    prop(x, 34, "1")
-prop(26, 37, "2")
-prop(33, 34, "2")
-prop(30, 36, "0")
-prop(36, 33, "M")
-prop(35, 38, "P")
-label(30, 38, "Sala de descanso")
-
-# ---------- bloque este ----------
-prop(41, 24, "D")
-prop(41, 25, "S")
-prop(43, 23, "A")
-prop(40, 27, "5")
-label(42, 27, "Oficina individual")
-for (x, y) in [(40, 31), (41, 31), (43, 31), (40, 34), (42, 35), (44, 32), (43, 37)]:
-    prop(x, y, "3")
-label(42, 33, "Sillas apiladas")
-prop(49, 24, "4")
-prop(50, 24, "4")
-prop(55, 23, "1")
-label(52, 25, "Pasillo de servicio")
-prop(48, 33, "6")
-prop(47, 30, "C")
-prop(50, 36, "C")
-label(48, 37, "Salón vacío")
-for (x, y) in [(54, 29), (55, 29), (57, 31), (54, 37), (57, 37)]:
-    prop(x, y, "B")
-prop(57, 33, "A")
-label(55, 34, "Almacenamiento")
-tokens += [
-    {"container": "caja-carton", "name": "Caja de Cartón de Oficina", "x": 56, "y": 36},
-    {"container": "archivero", "name": "Archivero de Metal de Oficina", "x": 57, "y": 29},
-]
-
-# ---------- pasillos: objetos fuera de lugar y un agujero ----------
-prop(35, 19, "6")
-prop(26, 21, "2")
-prop(46, 20, "5")
-prop(6, 21, "5")
-for (x, y) in [(15, 21), (50, 19)]:
-    prop(x, y, "T")
-
-spawn = {"x": 2, "y": 20}
+spawn = {"x": 2, "y": 24}
+BLOCK = set("CDABMNXYZGR12347890UFpkbtywzvohu8qan")
 
 
 def walk(x, y):
-    return T[y][x] not in "wkluqgpx" and P[y][x] not in "CDABMNXYZGR12347890UF8"
+    return T[y][x] not in "wkluqgpx" and P[y][x] not in BLOCK
 
 
 def check():
@@ -266,14 +349,14 @@ def check():
     lost = [(x, y) for y in range(H) for x in range(W) if walk(x, y) and (x, y) not in seen]
     assert not lost, "casillas a las que no se llega: %s" % lost[:12]
     for t in tokens:
-        assert walk(t["x"], t["y"]) or P[t["y"]][t["x"]] == ".", t
+        assert walk(t["x"], t["y"]) and P[t["y"]][t["x"]] in ".L", t
 
 
 check()
 out = {
     "code": "0",
     "name": "Nivel 0 — El Lobby",
-    "note": "Plano de partida generado por scripts/plano-lobby.py a partir del documento maestro del nivel.",
+    "note": "Plano de partida generado por scripts/plano-lobby.py (documento maestro del nivel y relatos del rol).",
     "cols": W,
     "rows": H,
     "tiles": "".join("".join(r) for r in T),
@@ -284,6 +367,6 @@ out = {
 }
 path = pathlib.Path(__file__).resolve().parent.parent / "lore" / "niveles" / "0.json"
 path.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf8")
-print("Plano escrito en", path)
+print("Plano escrito en", path, "·", len(labels), "rótulos ·", len(tokens), "fichas")
 for y in range(H):
     print("".join(P[y][x] if P[y][x] != "." else T[y][x] for x in range(W)))

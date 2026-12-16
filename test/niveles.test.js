@@ -138,7 +138,12 @@ test("el Lobby nace con su plano oficial (campamentos de la Alianza, NPCs y cont
   assert.deepEqual([m.cols, m.rows], [plan.cols, plan.rows]);
   assert.equal(m.tiles, plan.tiles);
   assert.equal(m.template, true);
-  assert.ok(m.labels.some((l) => l.text === "Recepción de recién llegados"));
+  // Si el cliente ya tiene el plano, no se vuelve a enviar.
+  const again = (await api(dm, { kind: "state", mapPlace: 1, mapShape: m.shape })).data.map;
+  assert.equal(again.shapeSame, true);
+  assert.equal(again.tiles, undefined);
+  assert.equal(again.shape, m.shape);
+  assert.ok(m.labels.some((l) => l.text === "Registro de llegadas"));
   const me = m.tokens.find((t) => t.kind === "player");
   assert.deepEqual([me.x, me.y], [plan.spawn.x, plan.spawn.y], "el recién llegado aparece en la entrada del plano");
   const raegar = m.tokens.find((t) => t.kind === "npc" && t.name === "Raegar");
@@ -158,16 +163,16 @@ test("el Lobby nace con su plano oficial (campamentos de la Alianza, NPCs y cont
   let pm = (await api(p1, { kind: "state" })).data.map;
   assert.equal(pm.template, undefined);
   assert.ok(pm.labels.every((l) => pm.fog[l.y * pm.cols + l.x] === "1"));
-  assert.equal(pm.labels.some((l) => l.text === "Recepción de recién llegados"), false);
+  assert.equal(pm.labels.some((l) => l.text === "Registro de llegadas"), false);
 
   // Rótulos: poner, cambiar y quitar.
-  let r = await api(p1, { kind: "map", place: 1, op: "label", x: 3, y: 20, text: "Aquí" });
+  let r = await api(p1, { kind: "map", place: 1, op: "label", x: 3, y: 24, text: "Aquí" });
   assert.equal(r.status, 403);
-  r = await api(dm, { kind: "map", place: 1, op: "label", x: 3, y: 20, text: "Mesa de bienvenida" });
+  r = await api(dm, { kind: "map", place: 1, op: "label", x: 3, y: 24, text: "Mesa de bienvenida" });
   assert.ok(r.data.map.labels.some((l) => l.text === "Mesa de bienvenida"));
   pm = (await api(p1, { kind: "state" })).data.map;
   assert.ok(pm.labels.some((l) => l.text === "Mesa de bienvenida"), "está junto a él, ya explorado");
-  r = await api(dm, { kind: "map", place: 1, op: "label", x: 3, y: 20, text: "" });
+  r = await api(dm, { kind: "map", place: 1, op: "label", x: 3, y: 24, text: "" });
   assert.equal(r.data.map.labels.some((l) => l.text === "Mesa de bienvenida"), false);
 
   // Si el DM lo cambia, puede volver al plano oficial.

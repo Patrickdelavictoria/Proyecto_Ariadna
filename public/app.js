@@ -56,7 +56,7 @@ async function sync(body={kind:'state'}){
  busy=true
  const pulse=Date.now()-lastPulse>15000
  try{
- const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({...body,activeSeat:seat,pulse,catalogVersion:director?library?.version:undefined,mapPlace:director&&mapPlace?mapPlace:undefined,known:Object.fromEntries(Object.entries(sheets||{}).filter(([,x])=>x?.key).map(([p,x])=>[p,x.key]))}),signal:AbortSignal.timeout(10000)})
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({...body,activeSeat:seat,pulse,catalogVersion:director?library?.version:undefined,mapPlace:director&&mapPlace?mapPlace:undefined,mapShape:worldMap?.shape||undefined,known:Object.fromEntries(Object.entries(sheets||{}).filter(([,x])=>x?.key).map(([p,x])=>[p,x.key]))}),signal:AbortSignal.timeout(10000)})
  const s=await r.json()
  if(!r.ok){$('notice').textContent=s.error||'Error de conexión';if(r.status===401){clearGame();location.replace("/")};return}
  if(pulse)lastPulse=Date.now()
@@ -83,7 +83,7 @@ async function sync(body={kind:'state'}){
  library=s.catalog||library
  ensureKit(s.chibi)
  soundButton()
- templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=s.map||null;lootTypes=s.loot||lootTypes;npcs=s.npcs||[];relations=s.relations||relations;if(director&&worldMap)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
+ templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=keepShape(s.map||null,worldMap);lootTypes=s.loot||lootTypes;npcs=s.npcs||[];relations=s.relations||relations;if(director&&worldMap)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
  for(const p of s.same||[])if(sheets[p])s.sheets[p]=sheets[p] // fichas sin cambios: se conservan
  sheets=s.sheets
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
@@ -172,4 +172,10 @@ $('copyLink').onclick=async()=>{
 function playerLabel(n){
  const user=roster.find(x=>x.seat===n)
  return [nameOf(n),user?.username?'@'+user.username:'',sheets[n]?.name].filter(Boolean).join(' · ')
+}
+
+// El servidor no repite el plano del mapa si no cambió: se conserva el que ya teníamos.
+function keepShape(next,prev){
+ if(next?.shapeSame){if(prev&&prev.shape===next.shape)for(const k of ['tiles','props','labels','defs','modules','template'])next[k]=prev[k];else{next.shape='';next.tiles=next.props='';next.labels=[]}}
+ return next
 }
