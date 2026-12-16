@@ -68,16 +68,33 @@ test("el administrador gestiona plazas e invitaciones y los jugadores completan 
 
   r = await api(player, { kind: "state", pulse: true });
   assert.equal(r.data.seat, 1);
-  const fullHp = r.data.sheets[1].max.pv;
+  let fullHp = r.data.sheets[1].max.pv;
   assert.equal(r.data.sheets[1].hp, fullHp);
-  assert.ok(r.data.sheets[1].inv.some((i) => i.id === "apple"));
+  assert.deepEqual(r.data.sheets[1].inv.map((i) => i.id), ["bag"], "empieza solo con una mochila");
   assert.equal(r.data.catalog.races.length, 0);
 
-  // Manzana → cinco razas → elección permanente
-  r = await api(player, { kind: "sheet", player: 1, rev: 0, op: "apple" });
-  assert.equal(r.data.sheets[1].offer.length, 5);
-  const race = r.data.sheets[1].offer[0];
-  r = await api(player, { kind: "sheet", player: 1, rev: r.data.sheets[1].rev, op: "choose", race });
+  // Creación: datos → raíz → cinco razas → 3d6. Sigue siendo humano hasta que come la manzana.
+  const sheetOp = async (who, args) => { const x = await api(who, { kind: "sheet", player: 1, rev: r.data.sheets[1].rev, ...args }); if (x.status === 200) r = x; return x.status; };
+  const crear = (paso, args = {}) => sheetOp(player, { op: "crear", paso, ...args });
+  assert.equal(await crear("raiz"), 400, "los pasos van en orden");
+  assert.equal(await crear("datos", { name: "Noa", altura: 170, peso: 60 }), 200);
+  assert.equal(await crear("raiz"), 200);
+  assert.equal(await crear("raiz"), 400, "la raíz se tira una vez");
+  assert.equal(await crear("razas"), 200);
+  const race = r.data.sheets[1].creacion.razas[0];
+  assert.equal(await crear("elegir", { race }), 200);
+  assert.equal(await crear("dados"), 200);
+  const KEYS = ["FUE", "CON", "AGI", "DES", "INT", "SAB", "CAR"], dados = r.data.sheets[1].creacion.dados;
+  assert.equal(await crear("repartir", { stats: Object.fromEntries(KEYS.map((k) => [k, 18])) }), dados.every((v) => v === 18) ? 200 : 400);
+  assert.equal(await crear("repartir", { stats: Object.fromEntries(KEYS.map((k, i) => [k, dados[i]])) }), 200);
+  assert.ok(!r.data.sheets[1].creacion && !r.data.sheets[1].raza && r.data.sheets[1].name === "Noa");
+  r = await api(admin, { kind: "state" });
+  assert.equal(await sheetOp(admin, { op: "give", item: "apple", cant: 1 }), 200);
+  r = await api(player, { kind: "state" });
+  assert.equal(await sheetOp(player, { op: "apple" }), 200);
+  r = await api(player, { kind: "state" });
+  fullHp = r.data.sheets[1].max.pv;
+  assert.equal(r.data.sheets[1].hp, fullHp);
   assert.equal(r.data.sheets[1].raza, r.data.catalog.races.find((x) => x.id === race).name);
   assert.ok(r.data.sheets[1].bonos.length > 0, "la raza suma su bono inicial");
   assert.equal(r.data.sheets[1].offer.length, 0);

@@ -1,0 +1,333 @@
+// La pelea dentro del mapa. Dibuja sobre la escena del mundo (casillas, barras, golpes) y maneja los turnos.
+// Las posiciones, el alcance y los pasos los decide el servidor (src/battlefield.js); aquí solo se muestran y se eligen.
+const arena = (() => {
+  let assist = null; // el DM pidió actuar por este jugador durante su turno
+  let fight = null, picked = {}, queue = [], anim = null, floats = [], shown = {}, lastK = 0, lastTurn = null, lastStatus = null, lootTimer;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+  // ---------- quién puede actuar ----------
+  const fighter = fid => fight?.fighters.find(x => x.fid === fid);
+  const ofToken = t => fight?.fighters.find(x => x.token === t.id);
+  const me = () => fight?.fighters.find(x => x.seat === seat);
+  const combat = () => fight?.status === "combat";
+  // El luchador que este usuario maneja ahora sobre el mapa (el DM puede actuar por cualquiera en su turno).
+  function actor() {
+    if (!combat()) return null;
+    if (fight.mode === "declarada") { const x = me(); return x && !x.dead && !x.fled ? x : null; }
+    if (fight.pending) return null;
+    const x = fighter(fight.turn);
+    return x?.abilities && (director ? !x.seat || assist === x.fid : x.seat === seat) ? x : null;
+  }
+  const usable = x => x.abilities.filter(a => a.tipo !== "pasiva").sort((a,b) => !!b.usable - !!a.usable); // las bloqueadas, al final
+  function ability(x) {
+    const list = x.abilities, kept = list.find(a => a.i === picked[x.fid]);
+    if (kept?.usable) return kept;
+    const hits = list.filter(a => a.usable && a.lado === "enemigo" && a.tipo !== "invocacion");
+    return hits.find(a => a.reach?.length) || hits[0] || null;
+  }
+  const spread = a => ["todos","fila","aleatorio","cruz"].includes(a.objetivo);
+  const fits = (a,x,y) => a.lado === "yo" ? y === x : a.lado === "cualquiera" || (a.lado === "aliado") === (y.side === x.side);
+  const direct = a => a.lado === "yo" || spread(a); // no hace falta tocar a nadie: se usa con el botón
+  const canHit = (a,fid) => a.reach ? a.reach.includes(fid) : true;
+  const cellIn = (x,cell) => !!x.cells?.includes(cell.y*worldMap.cols+cell.x);
+
+  // ---------- datos nuevos ----------
+  function set() {
+    const next = !worldMap ? null : fights.find(f => f.grid && ["combat","loot"].includes(f.status) && f.place === worldMap.place) || null;
+    if (next?.id !== fight?.id) {
+      queue = []; floats = []; anim = null; shown = {}; picked = {}; lastTurn = null; lastStatus = null;
+      lastK = next?.fxSeq || 0;
+      clearTimeout(lootTimer);
+    } else if (next) {
+      for (const e of next.fx) if (e.k > lastK) queue.push(e);
+      if (queue.length > 12) queue = queue.slice(-12);
+      lastK = Math.max(lastK, next.fxSeq || 0);
+    }
+    fight = next;
+    if (!fight) return;
+    if (combat() && fight.turn !== lastTurn) {
+      const first = lastTurn === null;
+      lastTurn = fight.turn;
+      assist = null;
+      spotlight(fight.turn, first);
+      if (!first && actor()?.seat === seat && !director) sfx("aviso");
+    }
+    if (lastStatus === "combat" && fight.status === "loot") {
+      const id = fight.id;
+      lootTimer = setTimeout(() => { if (world.active && fight?.id === id && !world.panel) { fightSel = id; world.open("fight"); } }, 2200);
+    }
+    lastStatus = fight.status;
+  }
+  // El DM ve a quién le toca sin buscarlo; el jugador conserva su propia cámara.
+  function spotlight(fid, force) {
+    const s = world.scene, t = worldMap?.tokens.find(k => k.id === fighter(fid)?.token);
+    if (!director || !s || !t) return;
+    world.lookAt(t, { zoom: force });
+  }
+
+  // ---------- gestos ----------
+  function send(args) {
+    if (busy) return;
+    fightAct(fight.id, args);
+  }
+  function useOn(x, a, target) {
+    if (fight.mode === "declarada") return declare(x, { accion:"atacar", ab:a.i, target });
+    if (x.side === "B") send({ op:"enemy", ab:a.i, target });
+    else send({ op:"use", ab:a.i, target, approach:true });
+  }
+  function declare(x, action) {
+    send({ op:"declare", fid:x.fid, esquivar:$("afDodge")?.value || fight.decl[x.fid]?.esquivar || "auto", ...action });
+  }
+  function walk(x, cell) {
+    if (fight.mode === "declarada") declare(x, { accion:"mover", x:cell.x, y:cell.y });
+    else send({ op:"move", x:cell.x, y:cell.y });
+  }
+  // Devuelve true si la pelea se queda con el toque.
+  function tap(cell, tok) {
+    if (!combat() || (!director && (!me() || me().fled))) return false;
+    const x = actor();
+    if (!x) {
+      if (director) return false;
+      $("notice").textContent = fight.pending ? "Falta que alguien decida si esquiva." : me().dead ? "Estás fuera de combate." : "Espera tu turno.";
+      return true;
+    }
+    const y = tok && ofToken(tok);
+    if (y) {
+      if (y.dead || y.fled) return true;
+      const a = ability(x);
+      if (!a) { $("notice").textContent = "No te queda ninguna acción que puedas pagar."; return true; }
+      const wanted = fits(a,x,y);
+      if (!wanted) {
+        if (y !== x) $("notice").textContent = "«"+a.name+"» no se usa sobre "+y.name+".";
+        return true;
+      }
+      if (fight.mode === "tactica" && !canHit(a,y.fid)) $("notice").textContent = y.name+" queda lejos de «"+a.name+"» en este turno. Acércate primero.";
+      else useOn(x, a, y.fid);
+      return true;
+    }
+    if (cellIn(x,cell)) { walk(x,cell); return true; }
+    if (director) return false;
+    $("notice").textContent = tok ? tok.name+" no participa en la pelea." : x.pm ? "Esa casilla queda fuera de tus "+x.pm+" PM." : "Ya no te quedan PM.";
+    return true;
+  }
+  function step(dx,dy) {
+    if (!combat() || director || !me() || me().fled) return false;
+    const x = actor(), t = x && worldMap.tokens.find(k => k.id === x.token);
+    if (!t) { if (!me().dead) $("notice").textContent = "Espera tu turno."; return true; }
+    const cell = { x:t.x+dx, y:t.y+dy };
+    if (cellIn(x,cell)) walk(x,cell);
+    else if (!x.pm) $("notice").textContent = "Ya no te quedan PM.";
+    return true;
+  }
+  function key(e) {
+    const x = actor(), n = +e.key;
+    if (!x || !n) return false;
+    const a = usable(x)[n-1];
+    if (!a?.usable) return true;
+    picked[x.fid] = a.i; hud();
+    return true;
+  }
+
+  // ---------- panel de turno ----------
+  const cost = a => [a.pa && a.pa+" PA", a.pm && a.pm+" PM", a.mana && a.mana+" maná", a.en && a.en+" energía", a.vida && a.vida+" PV"].filter(Boolean).join(" · ") || "Gratis";
+  const reachText = a => a.lado === "yo" ? "Sobre ti" : a.range > 1 ? "Alcance "+a.range : "Cuerpo a cuerpo";
+  function tray(x) {
+    const now = ability(x);
+    return `<div class="afSkills">${usable(x).map((a,i) => `<button data-ab="${a.i}" aria-pressed="${a===now}" ${a.usable?"":"disabled"} title="${esc((a.blocked||a.desc||"").replaceAll('"',"'"))}">
+      ${i<9?"<kbd>"+(i+1)+"</kbd>":""}<b>${esc(a.name)}</b><span>${cost(a)}</span><span>${a.blocked?esc(a.blocked):reachText(a)}</span></button>`).join("")}</div>`;
+  }
+  function turnOrder() {
+    const left = fight.order.map(fighter).filter(x => x && !x.dead && !x.fled);
+    return `<div class="afOrder" aria-label="Orden de turnos"><small>Ronda ${fight.round}</small>${left.map(x => `<button data-look="${x.fid}" class="${x.side==="B"?"foe":""}${x.fid===fight.turn?" now":""}" title="${esc(x.name.replaceAll('"',"'"))} · ${x.pv}/${x.maxPv} PV">
+      ${x.img?`<img alt="" src="${pic(x.img)}">`:`<i>${esc(x.name[0])}</i>`}<em style="width:${Math.max(0,Math.min(100,x.pv*100/x.maxPv))}%"></em></button>`).join("")}</div>`;
+  }
+  function decision() {
+    const p = fight.pending, t = fighter(p.tgt), a = fighter(p.atk);
+    return `<p>${p.crit?"<b>¡Crítico!</b> ":""}<b>${esc(a?.name||"?")}</b> ataca a <b>${esc(t?.name||"?")}</b> con ${esc(p.ab)}. ${p.mine ? `Recibirlo con defensa quita <b>${p.final}</b>; si fallas al esquivar, <b>${p.lleno??p.bruto}</b>.` : "Esperando a que decida."}</p>
+      ${p.mine?`<div class="afRow"><button data-act="take">Recibir · −${p.final}</button><button class="go" data-act="dodge">Esquivar</button>${p.quedan>1?`<button data-act="takeAll">Recibir los ${p.quedan}</button><button data-act="dodgeAll">Esquivar los ${p.quedan}</button>`:""}</div>`:""}`;
+  }
+  function body() {
+    if (fight.status === "loot") return `<p><b>${fight.defeat?"Derrota":fight.fled?"El grupo escapó":"¡Victoria!"}</b> ${fight.loot.length?"Hay botín por repartir.":"No hay botín."}</p>
+      <div class="afRow"><button class="go" data-act="loot">${fight.loot.length?"Ver el botín":director?"Cerrar la pelea":"Ver el resultado"}</button></div>`;
+    if (fight.pending) return decision();
+    const x = actor(), cur = fighter(fight.turn);
+    if (fight.mode === "declarada") {
+      const waiting = fight.fighters.filter(y => y.side==="A" && !y.auto && !y.dead && !y.fled && !fight.declared.includes(y.fid)).map(y => y.name);
+      const lack = waiting.length ? "Faltan: "+esc(waiting.join(", "))+"." : "Todos declararon.";
+      if (director) return `<p>${lack}</p><div class="afRow"><button data-act="log">Acciones de los enemigos</button><button class="go" data-act="resolve">Resolver ronda</button></div>`;
+      if (!x) return `<p>${lack}</p>`;
+      const d = fight.decl[x.fid], a = ability(x);
+      const said = !d ? "Elige una habilidad y toca a tu objetivo, o toca una casilla para moverte." :
+        d.accion==="atacar" ? "Declaraste «"+(x.abilities.find(k=>k.i===d.ab)?.name||"")+"» sobre "+(fighter(d.target)?.name||"ti")+"." :
+        d.accion==="mover" ? "Declaraste moverte." : d.accion==="huir" ? "Declaraste huir." : "Declaraste no actuar.";
+      return `<p>${esc(said)} <span>${lack}</span></p>${tray(x)}<div class="afRow"><label>Si me atacan <select id="afDodge">${[["auto","decidir solo"],["si","esquivar"],["no","recibir"]].map(([k,l])=>`<option value="${k}" ${(d?.esquivar||"auto")===k?"selected":""}>${l}</option>`).join("")}</select></label>
+        ${a&&direct(a)?`<button class="go" data-act="cast">Declarar ${esc(a.name)}</button>`:""}<button data-act="nothing">No actuar</button><button data-act="flee">Huir</button></div>`;
+    }
+    if (!cur) return "";
+    if (!x) return `<p>Turno de <b>${esc(cur.name)}</b>.${cur.side==="B"?" El DM está resolviendo su acción.":""}</p>${director?`<div class="afRow"><button data-act="assist">Actuar por ${esc(cur.name)}</button></div>`:""}`;
+    const a = ability(x), points = `<span class="afPoints">${x.pa} PA · ${x.pm} PM</span>`;
+    if (x.side === "B") {
+      const plan = fight.plan, ab = plan && x.abilities.find(k=>k.i===plan.ab), to = plan && fighter(plan.target);
+      const text = !plan ? "No tiene nada que pueda hacer." : ab ? (plan.to?"Se acerca y usa ":"Usa ")+"«"+ab.name+"» contra "+(to?.name||"el grupo")+"." : "Avanza hacia el grupo.";
+      return `<p><b>${esc(x.name)}</b> ${points} Propuesta: ${esc(text)}</p>${tray(x)}<div class="afRow"><button class="go" data-act="plan">Ejecutar propuesta</button>${a&&direct(a)?`<button data-act="cast">Usar ${esc(a.name)}</button>`:""}<button data-act="skip">Saltar turno</button></div>`;
+    }
+    return `<p><b>${x.seat===seat?"Tu turno":"Turno de "+esc(x.name)}</b> ${points}${x.reservas?.length?" <span class='afPoints'>"+esc(x.reservas.join(" · "))+"</span>":""} Toca una casilla azul para moverte${a&&!direct(a)?" o a "+({aliado:"un aliado",cualquiera:"cualquiera"}[a.lado]||"un enemigo")+" para usar «"+esc(a.name)+"»":""}.</p>${tray(x)}
+      <div class="afRow">${a&&direct(a)?`<button class="go" data-act="cast">Usar ${esc(a.name)}</button>`:""}<button ${x.pa?"":"class='go'"} data-act="end">Terminar turno</button><button data-act="flee">Huir</button></div>`;
+  }
+  function tools() {
+    if (!director || !combat()) return "";
+    return `<div class="afRow afTools">${fight.mode==="tactica"?`<label><input type="checkbox" data-act="auto" ${fight.auto?"checked":""}> Enemigos actúan solos</label>`:""}<label>Ambiente <select data-act="ambiente"><option value="">${esc(fight.ambiente.join(", ")||"normal")}</option>${(fight.ambientes||[]).map(k=>`<option value="${k}">${fight.ambiente.includes(k)?"Quitar":"Poner"}: ${k}</option>`).join("")}</select></label><button data-act="log">Registro</button><button data-act="finish">Dar por ganada</button><button data-act="cancel">Cancelar pelea</button></div>`;
+  }
+  function hud() {
+    const el = $("wFight");
+    if (!el) return;
+    const on = !!fight;
+    $("wRoot").classList.toggle("fighting", on);
+    el.hidden = !on;
+    const next = on ? `<div class="afTop">${turnOrder()}${tools()}</div><div class="afBody">${body()}</div>` : "";
+    if (el.dataset.key === next) return;
+    const focused = el.contains(document.activeElement) && document.activeElement.dataset, scroll = el.querySelector(".afSkills")?.scrollLeft;
+    el.dataset.key = next; el.innerHTML = next;
+    if (scroll) { const s = el.querySelector(".afSkills"); if (s) s.scrollLeft = scroll; }
+    if (focused) el.querySelector(focused.ab ? `[data-ab="${focused.ab}"]` : focused.act ? `[data-act="${focused.act}"]` : null)?.focus({preventScroll:true});
+  }
+  function click(b) {
+    if (!fight) return;
+    const x = actor(), a = x && ability(x), d = b.dataset;
+    if (d.look) { const t = worldMap.tokens.find(k => k.id === fighter(d.look)?.token); if (t) world.lookAt(t); return; }
+    if (d.ab !== undefined) { if (x) { picked[x.fid] = +d.ab; hud(); } return; }
+    switch (d.act) {
+      case "take": return send({ op:"dodge", esquivar:false });
+      case "dodge": return send({ op:"dodge", esquivar:true });
+      case "takeAll": return send({ op:"dodge", esquivar:false, todos:true });
+      case "dodgeAll": return send({ op:"dodge", esquivar:true, todos:true });
+      case "ambiente": return send({ op:"ambiente", valor:b.value });
+      case "end": return send({ op:"end" });
+      case "flee":
+        if (!confirm("¿Intentar huir? Si falla, pierdes el turno.")) return;
+        return fight.mode === "declarada" ? declare(x,{accion:"huir"}) : send({ op:"flee" });
+      case "nothing": return declare(x,{accion:"nada"});
+      case "cast": {
+        if (!a) return;
+        const target = a.lado === "yo" ? x.fid : (a.reach || fight.fighters.filter(y => !y.dead && !y.fled && fits(a,x,y)).map(y => y.fid))[0];
+        if (!target) { $("notice").textContent = "No alcanzas a nadie con «"+a.name+"»."; return; }
+        return useOn(x,a,target);
+      }
+      case "assist": assist = fight.turn; hud(); return;
+      case "plan": return send({ op:"enemy" });
+      case "skip": return send({ op:"enemy", skip:true });
+      case "auto": return send({ op:"auto", on:b.checked });
+      case "resolve": return send({ op:"resolve" });
+      case "loot": case "log": fightSel = fight.id; return world.open("fight");
+      case "finish": if (confirm("¿Dar la pelea por ganada y pasar al botín?")) send({ op:"finish" }); return;
+      case "cancel": if (confirm("¿Cancelar la pelea? No se guardará nada en las fichas.")) send({ op:"cancel" }); return;
+    }
+  }
+
+  // ---------- animación ----------
+  const TIME = { attack:420,hit:380,dodge:420,miss:300,heal:520,fall:420,cast:420,summon:420,flee:350,rescue:500 };
+  function tick(s,now) {
+    if (anim && now-anim.t0 >= anim.dur) anim = null;
+    if (anim || !queue.length) return;
+    // Primero termina de llegar quien va caminando.
+    for (const x of fight.fighters) { const p = s.pos[x.token]; if (p?.at && now-p.at < (p.dur||350)) return; }
+    const e = queue.shift();
+    sfx({attack:e.magic?"magia":null,hit:e.crit?"golpeCritico":"golpe",miss:"falla",dodge:"esquiva",heal:"cura",cast:"magia",summon:"invoca",fall:"cae",flee:"huye",rescue:"rescate"}[e.type]);
+    anim = { e, t0:now, dur:TIME[e.type]||300 };
+    const from = s.data.tokens.find(t => t.id === fighter(e.from)?.token), to = s.data.tokens.find(t => t.id === fighter(e.to)?.token);
+    if (from && to && from !== to) for (const [a,b] of [[from,to],[to,from]]) { const p = s.pos[a.id]; if (p && b.x !== a.x && (a===from || e.type!=="heal")) p.dir = b.x<a.x ? "izquierda" : "derecha"; }
+    const say = { hit:[(e.crit?"¡−"+e.amount+"!":"−"+e.amount),e.crit?"#ffd25e":"#ff8a80",e.crit?22:18], miss:["Falla","#d9d4c8",15], dodge:["¡Esquiva!","#7fe0ff",16], heal:["+"+e.amount,"#7dffa8",18], fall:["Cae","#fff",15], flee:["Huye","#d9d4c8",15], rescue:["¡Rescate!","#ffd25e",17] }[e.type];
+    if (say && (e.type!=="heal" || e.amount)) floats.push({ to:e.to, text:say[0], color:say[1], size:say[2], t0:now });
+  }
+  // Pose de una ficha que pelea. dx y dy son fracciones de casilla.
+  function pose(t,now) {
+    const x = fight && ofToken(t);
+    if (!x) return null;
+    const out = { anim:"quieto", k:0, dx:0, dy:0, gray:false, turn:combat()&&fight.turn===x.fid, faded:x.fled };
+    const e = anim?.e, k = anim ? Math.min(1,(now-anim.t0)/anim.dur) : 1, soon = queue.some(q => q.type==="fall" && q.to===x.fid);
+    if (x.dead && !soon) {
+      const falling = e?.type==="fall" && e.to===x.fid;
+      return { ...out, anim:falling?"caer":"caido", k:falling?k:1, gray:!falling };
+    }
+    if (!e) return out;
+    const other = worldMap.tokens.find(o => o.id === fighter(e.from===x.fid?e.to:e.from)?.token);
+    const bump = still.matches ? 0 : Math.sin(Math.PI*k);
+    if (e.from === x.fid && e.type === "attack") {
+      const n = other && Math.max(1,Math.hypot(other.x-t.x,other.y-t.y));
+      return { ...out, anim:e.magic?"magia":"ataque", k, ...(!e.magic&&other?{dx:(other.x-t.x)/n*.45*bump,dy:(other.y-t.y)/n*.45*bump}:{}) };
+    }
+    if (e.from === x.fid && ["cast","summon","heal"].includes(e.type)) return { ...out, anim:"magia", k };
+    if (e.to !== x.fid) return out;
+    if (e.type === "hit") return { ...out, anim:"golpe", k, dx:still.matches?0:Math.sin(k*40)*(1-k)*.08 };
+    if (e.type === "dodge") return { ...out, anim:"esquiva", k, dx:(other&&other.x>t.x?-1:1)*.35*bump, dy:-.12*bump };
+    return out;
+  }
+
+  // ---------- dibujo en coordenadas del mundo ----------
+  // Sobre el suelo: casillas a las que se llega, objetivos y a quién le toca.
+  function ground(s,c,cell,now) {
+    if (!fight) return;
+    tick(s,now);
+    if (!combat()) return;
+    const x = actor(), cols = s.data.cols, pulse = .5+.5*Math.sin(now/260);
+    c.save();
+    if (x?.cells) {
+      c.fillStyle = "rgba(104,170,236,.2)"; c.strokeStyle = "rgba(150,205,255,.42)"; c.lineWidth = 1;
+      for (const i of x.cells) { const px = i%cols*cell, py = Math.floor(i/cols)*cell; c.fillRect(px+1,py+1,cell-2,cell-2); c.strokeRect(px+1.5,py+1.5,cell-3,cell-3); }
+      const h = s.hover;
+      if (h && cellIn(x,h)) { c.strokeStyle = "#e3f2ff"; c.lineWidth = 2; c.strokeRect(h.x*cell+2,h.y*cell+2,cell-4,cell-4); }
+    }
+    for (const z of fight.zonas||[]) if (z.x != null) {
+      c.fillStyle = z.side==="A" ? "rgba(120,200,255,.07)" : "rgba(255,120,90,.08)"; c.strokeStyle = z.side==="A" ? "rgba(150,215,255,.55)" : "rgba(255,150,120,.55)"; c.lineWidth = 2;
+      const q = [(z.x-z.radio)*cell,(z.y-z.radio)*cell,(2*z.radio+1)*cell,(2*z.radio+1)*cell];
+      c.fillRect(...q); c.strokeRect(...q);
+      if (s.text) s.text(z.nombre+" · "+z.quedan,(z.x+.5)*cell,(z.y+.5)*cell-cell*.9,{size:11,color:"#e8f4ff"});
+    }
+    const frame = (t,color,dashed) => { c.save(); c.strokeStyle = color; c.lineWidth = Math.max(2,cell*.045); if (dashed) c.setLineDash([cell*.14,cell*.1]); c.strokeRect(t.x*cell+3,t.y*cell+3,cell-6,cell-6); c.restore(); };
+    const turn = fight.mode==="tactica" && s.data.tokens.find(t => t.id === fighter(fight.turn)?.token);
+    if (turn) { c.globalAlpha = .55+.45*pulse; frame(turn,"#f5d27a"); c.globalAlpha = 1; }
+    const a = x && ability(x);
+    if (a && a.lado !== "yo") for (const t of s.data.tokens) {
+      const y = ofToken(t);
+      if (!y || y.dead || y.fled || !fits(a,x,y) || !canHit(a,y.fid)) continue;
+      const near = a.targets ? a.targets.includes(y.fid) : true;
+      c.fillStyle = a.lado==="aliado" ? "rgba(125,255,168,.16)" : "rgba(235,80,70,.2)"; c.fillRect(t.x*cell+3,t.y*cell+3,cell-6,cell-6);
+      frame(t, a.lado==="aliado" ? "#7dffa8" : "#ff6f61", !near);
+    }
+    const d = x && fight.mode==="declarada" && fight.decl[x.fid];
+    if (d?.accion === "mover") { c.strokeStyle = "#f5d27a"; c.lineWidth = 3; c.strokeRect(d.x*cell+3,d.y*cell+3,cell-6,cell-6); }
+    c.restore();
+  }
+  // Encima de todo: vida, estados, proyectiles y números.
+  function over(s,c,cell,now) {
+    if (!fight) return;
+    const where = fid => { const t = s.data.tokens.find(k => k.id === fighter(fid)?.token); if (!t) return null; const p = s.at(s.pos[t.id]||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now); return { x:(p.x+.5)*cell, y:(p.y+.5)*cell, top:p.y*cell }; };
+    for (const x of fight.fighters) {
+      const p = where(x.fid);
+      if (!p || x.fled) continue;
+      const target = x.pv/Math.max(1,x.maxPv), hold = queue.some(e => e.to===x.fid && e.type==="hit");
+      const v = shown[x.fid] = (shown[x.fid]??target)+(hold?0:(target-(shown[x.fid]??target))*.14);
+      if (x.dead && v < .01) continue;
+      const w = cell*.82, h = Math.max(4,cell*.075), y = p.top-h-3;
+      c.fillStyle = "#0a0810d9"; c.fillRect(p.x-w/2-1,y-1,w+2,h+2);
+      c.fillStyle = v>.5?"#6cc98a":v>.25?"#e5b643":"#e05a52"; c.fillRect(p.x-w/2,y,w*Math.max(0,Math.min(1,v)),h);
+      if (x.st.length && cell>=34) s.text(x.st.slice(0,2).join(" · "),p.x,y-8,{size:10,color:"#d5bcff"});
+    }
+    const e = anim?.e;
+    if (e) {
+      const k = Math.min(1,(now-anim.t0)/anim.dur), from = where(e.from), to = where(e.to);
+      c.save();
+      if (e.type==="attack" && e.magic && from && to) {
+        c.shadowColor = "#b46cff"; c.shadowBlur = 20; c.fillStyle = "#ecd6ff"; c.beginPath();
+        c.arc(lerp(from.x,to.x,ease(k)),lerp(from.y,to.y,ease(k))-Math.sin(Math.PI*k)*cell*.35,Math.max(4,cell*.1),0,Math.PI*2); c.fill();
+      } else if (to && ["hit","cast","summon"].includes(e.type)) {
+        c.globalAlpha = 1-k; c.strokeStyle = e.type==="hit"?(e.crit?"#ffd25e":"#ff6b6b"):"#c8a8ff"; c.lineWidth = Math.max(2,cell*.05);
+        for (let i=0;i<3;i++) { const g = i*2.1+k*2; c.beginPath(); c.moveTo(to.x+Math.cos(g)*cell*.1,to.y+Math.sin(g)*cell*.1); c.lineTo(to.x+Math.cos(g)*cell*.45*(1+k),to.y+Math.sin(g)*cell*.45*(1+k)); c.stroke(); }
+      } else if (to && e.type==="heal") { c.globalAlpha = 1-k; c.strokeStyle = "#7dffa8"; c.lineWidth = 3; c.beginPath(); c.arc(to.x,to.y,cell*.4*(1+k*.6),0,Math.PI*2); c.stroke(); }
+      c.restore();
+    }
+    floats = floats.filter(f => now-f.t0 < 1100);
+    for (const f of floats) { const p = where(f.to), q = (now-f.t0)/1100; if (p) s.text(f.text,p.x,p.top-cell*.18-q*cell*.5,{size:f.size,color:f.color,weight:"bold",alpha:1-q*q}); }
+  }
+  return { set, tap, step, key, hud, click, pose, ground, over, get fight(){ return fight; }, get combat(){ return combat(); } };
+})();

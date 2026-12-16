@@ -2,14 +2,15 @@
 // y pistas que suben los DM (ambiente por nivel, pelea, jefe, gachas y victoria).
 // El navegador no deja sonar nada hasta el primer clic o toque: el sonido arranca entonces.
 const SND={ctx:null,master:null,music:null,sfx:null,noiseBuf:null,want:null,playing:null,gen:null,el:null,cfg:{pistas:{},niveles:{}},lastFightStatus:{},lastLevel:null,victoryUntil:0}
-// Cada jugador decide qué oye; lo que suena lo eligen los DM.
+// Categorías que un DM puede silenciar para sí mismo. Las pistas que oye la mesa también las eligen los DM.
 const SND_MUSICA=[['ambiente','Ambiente de los niveles'],['pelea','Música de pelea, jefe y victoria'],['gachas','Música de las gachas']]
 const SND_GRUPOS=[['dados','Dados'],['combate','Golpes y hechizos'],['gachas','Premios de gachas'],['cofres','Cofres'],['pasos','Pasos en el mapa'],['aviso','Aviso cuando otro tira dados'],['nivel','Subida de nivel'],['interfaz','Clics']]
 const SFX_GRUPO={dado:'dados',dadoCae:'dados',critico:'dados',pifia:'dados',giro:'gachas',premio:'gachas',paso:'pasos',cofre:'cofres',monedas:'cofres',objeto:'cofres',nada:'cofres',mimic:'cofres',explosion:'cofres',roto:'cofres',aviso:'aviso',nivel:'nivel',click:'interfaz'}
 const SND_DEFAULT={on:true,master:.8,music:.45,sfx:.8,sinMusica:[],sinEfectos:[]}
 let sndSet=(()=>{try{const v={...SND_DEFAULT,...JSON.parse(localStorage.getItem('ariadna-sonido')||'{}')};for(const k of ['sinMusica','sinEfectos'])if(!Array.isArray(v[k]))v[k]=[];return v}catch{return{...SND_DEFAULT}}})()
-const musicaOn=k=>!sndSet.sinMusica.includes(k)
-const efectoOn=k=>!sndSet.sinEfectos.includes(k)
+// El jugador solo enciende y ajusta volúmenes; elegir qué suena es cosa de dirección.
+const musicaOn=k=>!director||!sndSet.sinMusica.includes(k)
+const efectoOn=k=>!director||!sndSet.sinEfectos.includes(k)
 function sndToggle(list,k,on){const a=sndSet[list]=sndSet[list].filter(x=>x!==k);if(!on)a.push(k);saveSnd();if(list==='sinMusica'){SND.playing=null;updateSound({})}}
 function saveSnd(){try{localStorage.setItem('ariadna-sonido',JSON.stringify(sndSet))}catch{}applyVolumes()}
 
@@ -178,7 +179,7 @@ function updateSound(s){
  SND.lastLevel=lvl
  if(Date.now()<SND.victoryUntil)return
  // Música según dónde está el usuario.
- const fight=fights.find(f=>f.status==='combat'&&(director?page==='fight':f.fighters?.some(x=>x.seat===seat)))
+ const fight=fights.find(f=>f.status==='combat'&&(director?page==='fight'||world.active&&f.place===worldMap?.place:f.fighters?.some(x=>x.seat===seat)))
  let want
  if(fight){
   const boss=fight.fighters.some(x=>x.side==='B'&&!x.dead&&x.sprite)
@@ -214,12 +215,12 @@ function renderSndPanel(){
  p.innerHTML=`<div class="row"><h2>Sonido</h2><button onclick="$('sndPanel').hidden=true">Cerrar</button></div>
  <label class="inline"><input type="checkbox" ${sndSet.on?'checked':''} onchange="sndSet.on=this.checked;saveSnd();paintSndBtn();if(sndSet.on){SND.playing=null;playMusic(SND.want)}else stopMusic()"> Sonido activado</label>
  ${sl('master','Volumen general')}${sl('music','Música y ambiente')}${sl('sfx','Efectos')}
- <details class="sndDetalle"><summary>Elegir qué suena</summary>
+ ${director?`<details class="sndDetalle"><summary>Elegir qué suena</summary>
  <h3>Música</h3>${SND_MUSICA.map(([k,l])=>chk('sinMusica',k,l)).join('')}
  <h3>Efectos</h3>${SND_GRUPOS.map(([k,l])=>chk('sinEfectos',k,l)).join('')}
  </details>
- <div class="row"><button onclick="sfx('dado')">Probar dado</button><button onclick="sfx('premio','Mítico')">Probar premio</button><button onclick="sfx('golpeCritico')">Probar golpe</button></div>
- <p class="muted small">Esto solo cambia lo que oyes tú; la música la eligen los DM. Se guarda en este navegador. Si no oyes nada, haz clic en cualquier parte de la página: el navegador pide un clic antes de sonar.</p>`
+ <div class="row"><button onclick="sfx('dado')">Probar dado</button><button onclick="sfx('premio','Mítico')">Probar premio</button><button onclick="sfx('golpeCritico')">Probar golpe</button></div>`:''}
+ <p class="muted small">Esto solo cambia el volumen en este equipo; la música la pone tu DM. Se guarda en este navegador. Si no oyes nada, haz clic en cualquier parte de la página: el navegador pide un clic antes de sonar.</p>`
 }
 
 // ---------- panel del DM: pistas de audio (Catálogo → Sonido) ----------

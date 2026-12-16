@@ -5,6 +5,7 @@
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { openGachas } from "./gachas.js";
 import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt } from "./tiles.js";
 
 export const MOVE = 6;      // casillas por movimiento de un jugador
@@ -39,22 +40,24 @@ async function templateTokens(sql, m, t) {
 }
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 const id = () => crypto.randomBytes(5).toString("hex");
-const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+export const tokenId = id;
+export const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
+export { load as loadMap };
 async function load(sql, place) {
   const row = await sql("SELECT * FROM maps WHERE place=?", place).first();
   const code = (await sql("SELECT code FROM places WHERE id=?", place).first())?.code;
   const t = levelTemplate(code);
   // spawn: dónde aparecen los recién llegados al nivel (si el plano oficial lo indica).
   const spawn = t?.spawn && row && t.cols === row.cols && t.rows === row.rows ? t.spawn : !row ? t?.spawn : null;
-  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), spawn, fresh: false };
+  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), spawn, code, fresh: false };
   if (t) {
-    const m = { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], spawn, locked: 0, vision: 1, rev: 0, fresh: true };
+    const m = { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], spawn, code, locked: 0, vision: 1, rev: 0, fresh: true };
     await templateTokens(sql, m, t);
     return m;
   }
   const cols = 24, rows = 14;
-  return { place, cols, rows, fog: "0".repeat(cols * rows), tiles: "", props: "", labels: [], tokens: [], locked: 0, vision: 1, rev: 0, fresh: true };
+  return { place, cols, rows, fog: "0".repeat(cols * rows), tiles: "", props: "", labels: [], tokens: [], code, locked: 0, vision: 1, rev: 0, fresh: true };
 }
 
 export async function saveMap(sql, m) {
@@ -71,8 +74,8 @@ async function save(sql, m) {
   if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
 }
 
-const inside = (m, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < m.cols && y < m.rows;
-const revealed = (m, x, y) => m.fog[y * m.cols + x] === "1";
+export const inside = (m, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < m.cols && y < m.rows;
+export const revealed = (m, x, y) => m.fog[y * m.cols + x] === "1";
 // Revela alrededor de (cx, cy) lo que se ve: una pared tapa lo que hay detrás (se ve la pared, no lo de atrás).
 export function reveal(m, cx, cy, r) {
   const f = m.fog.split("");
@@ -80,7 +83,7 @@ export function reveal(m, cx, cy, r) {
     for (let x = Math.max(0, cx - r); x <= Math.min(m.cols - 1, cx + r); x++) if (lineOfSight(m, cx, cy, x, y)) f[y * m.cols + x] = "1";
   m.fog = f.join("");
 }
-function lineOfSight(m, x0, y0, x1, y1) {
+export function lineOfSight(m, x0, y0, x1, y1) {
   const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let err = dx - dy, x = x0, y = y0;
   while (x !== x1 || y !== y1) {
@@ -111,8 +114,8 @@ export function steps(m, from, to, { limit = Infinity, except = null, fogged = f
   }
   return Infinity;
 }
-const occupied = (m, x, y, except) => m.tokens.some((t) => t.id !== except && t.x === x && t.y === y);
-function freeCell(m, near = { x: 1, y: 1 }) {
+export const occupied = (m, x, y, except) => m.tokens.some((t) => t.id !== except && t.x === x && t.y === y);
+export function freeCell(m, near = { x: 1, y: 1 }) {
   for (let r = 0; r < Math.max(m.cols, m.rows); r++)
     for (let y = near.y - r; y <= near.y + r; y++)
       for (let x = near.x - r; x <= near.x + r; x++) if (inside(m, x, y) && walkable(m, x, y) && !occupied(m, x, y)) return { x, y };
@@ -144,11 +147,38 @@ async function syncPlayers(sql, m) {
   return changed;
 }
 
+// Las máquinas de gacha están en la Alianza, en el nivel 0: una por cada gacha abierto, alrededor del pabellón.
+// El DM puede moverlas; se retiran solas cuando el gacha se cierra.
+const MACHINE_LEVEL = "0";
+const MACHINE_SPOTS = [[62, 7], [66, 6], [62, 9], [66, 9], [62, 11], [66, 11], [61, 6], [67, 6], [62, 13], [66, 13]];
+async function syncMachines(sql, m) {
+  if (m.code !== MACHINE_LEVEL) return false;
+  const open = new Map((await openGachas(sql)).map((g) => [g.id, g.name]));
+  const before = m.tokens.length;
+  m.tokens = m.tokens.filter((t) => !t.gacha || open.has(t.gacha));
+  let changed = m.tokens.length !== before;
+  for (const [gacha, name] of open) {
+    const t = m.tokens.find((x) => x.gacha === gacha);
+    if (t) { if (t.name !== name) { t.name = name; changed = true; } continue; }
+    const spot = MACHINE_SPOTS.find(([x, y]) => inside(m, x, y) && walkable(m, x, y) && !occupied(m, x, y));
+    m.tokens.push({ id: id(), kind: "object", gacha, name, img: "", ...(spot ? { x: spot[0], y: spot[1] } : freeCell(m, m.spawn || undefined)) });
+    changed = true;
+  }
+  return changed;
+}
+// Para usar un gacha hay que estar junto a su máquina.
+export async function requireMachine(sql, { seat, place, gacha }) {
+  const m = place ? await readMap(sql, place) : null;
+  const me = m?.tokens.find((t) => t.kind === "player" && t.seat === seat), t = m?.tokens.find((x) => x.gacha === gacha && !x.hidden);
+  if (!me || !t || dist(me, t) > 1) fail("Acércate a la máquina de ese gacha: están en la Alianza, en el nivel 0.", 403);
+}
+
 export async function readMap(sql, place) {
   if (!Number.isSafeInteger(place) || !(await sql("SELECT 1 FROM places WHERE id=?", place).first())) return null;
   for (let attempt = 0; attempt < 3; attempt++) {
     const m = await load(sql, place);
-    if (!(await syncPlayers(sql, m)) && !m.fresh) return m;
+    const players = await syncPlayers(sql, m), machines = await syncMachines(sql, m);
+    if (!players && !machines && !m.fresh) return m;
     try {
       await save(sql, m);
       return await load(sql, place);
@@ -163,7 +193,7 @@ export async function readMap(sql, place) {
 export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, fell: t.fell || undefined }))
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, gacha: t.gacha ?? undefined, fell: t.fell || undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
   // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
@@ -202,7 +232,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       if (!dm) {
         if (t.seat !== seat) fail("Solo puedes mover tu propia ficha.", 403);
         if (m.locked) fail("El DM bloqueó el mapa por ahora.");
-        if (await sql("SELECT 1 FROM fights f, json_each(f.state,'$.seats') s WHERE f.status IN ('combat','loot') AND s.value=?", seat).first()) fail("No puedes moverte durante una pelea.");
+        if (await sql("SELECT 1 FROM fights f, json_each(f.state,'$.fighters') s WHERE f.status='combat' AND json_extract(s.value,'$.seat')=? AND coalesce(json_extract(s.value,'$.fled'),0)=0", seat).first()) fail("Estás en una pelea: muévete en tu turno.");
         if (!revealed(m, b.x, b.y)) fail("No puedes entrar a una zona sin explorar.");
         if (dist(t, b) > MOVE) fail("Solo puedes avanzar " + MOVE + " casillas por movimiento.");
         if (!walkable(m, b.x, b.y)) fail("Ahí no se puede pasar.");
@@ -243,8 +273,8 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
         const type = types?.get(b.container) || fail("Ese contenedor no existe.");
         m.tokens.push({ id: id(), kind: "object", container: type.key, name: type.name, img: "", x: b.x, y: b.y, hidden: !!b.hidden });
       } else if (b.tokenKind === "npc") {
-        if (!Number.isInteger(b.npc)) fail("Elige un NPC.");
-        const n = (await sql("SELECT id,name,img,updated FROM npcs WHERE id=?", b.npc).first()) || fail("Ese NPC no existe.", 404);
+        if (!Number.isInteger(b.npc)) fail("Elige un personaje.");
+        const n = (await sql("SELECT id,name,img,updated FROM npcs WHERE id=?", b.npc).first()) || fail("Ese personaje no existe.", 404);
         if (m.tokens.some((t) => t.kind === "npc" && t.npc === n.id)) fail(n.name + " ya está en este mapa.");
         m.tokens.push({ id: id(), kind: "npc", npc: n.id, name: n.name, img: n.img ? "/npc/" + n.id + "?v=" + n.updated : "", x: b.x, y: b.y, hidden: !!b.hidden });
       } else if (b.tokenKind === "object") {
@@ -257,6 +287,8 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       if (!dm) fail("Solo el DM retira fichas.", 403);
       const t = token(b.token);
       if (t.kind === "player") fail("Las fichas de jugador se quitan moviendo al jugador a otro nivel.");
+      if (t.gacha) fail("Esa máquina se retira cerrando su gacha.");
+      if (await sql("SELECT 1 FROM fights f, json_each(f.state,'$.fighters') s WHERE f.status='combat' AND f.place=? AND json_extract(s.value,'$.token')=?", m.place, t.id).first()) fail(t.name + " está peleando: termina o cancela la pelea antes de quitarlo.");
       m.tokens = m.tokens.filter((x) => x !== t);
       break;
     }
@@ -353,7 +385,7 @@ export function describeInteraction(map, target) {
   if (!inside(map, x, y) || !revealed(map, x, y) || dist(me, { x, y }) > 1) fail("Acércate primero.");
   if (target.token) {
     const t = map.tokens.find(t => t.id === target.token && t.x === x && t.y === y);
-    if (!t || t.container || !["npc", "object"].includes(t.kind)) fail("Ese encuentro ya no está disponible.", 409);
+    if (!t || t.container || t.gacha || !["npc", "object"].includes(t.kind)) fail("Ese encuentro ya no está disponible.", 409);
     return t.kind === "npc" ? "Intento hablar con " + (t.name === "Desconocido" ? "la figura desconocida" : t.name) + "." : "Examino " + t.name + ".";
   }
   const i = y * map.cols + x;
@@ -361,30 +393,22 @@ export function describeInteraction(map, target) {
   return "Inspecciono la puerta en (" + (x + 1) + ", " + (y + 1) + ") e intento cruzarla.";
 }
 
-// Para empezar una pelea desde el mapa: los jugadores del grupo que están en el nivel y los enemigos elegidos.
+// Para empezar una pelea desde el mapa: los jugadores del grupo que están en el nivel y los enemigos elegidos
+// (sin elegir, los que estén a la vista y cerca del grupo). Todos pelean desde donde están.
+const NEARBY = 20;
 export async function fightFromMap(sql, { b, group }) {
   const m = await readMap(sql, b.place);
   if (!m) fail("Ese nivel no existe.", 404);
   const chosen = new Set(Array.isArray(b.tokens) ? b.tokens : []);
-  const enemies = m.tokens.filter((t) => t.kind === "enemy" && t.creature != null && (chosen.size ? chosen.has(t.id) : !t.hidden));
+  const party = m.tokens.filter((t) => t.kind === "player" && group.includes(t.seat));
+  if (!party.length) fail("No hay jugadores de tu grupo en este nivel.");
+  let enemies = m.tokens.filter((t) => t.kind === "enemy" && t.creature != null && (chosen.size ? chosen.has(t.id) : !t.hidden));
+  if (!chosen.size) { const near = enemies.filter((t) => party.some((p) => dist(p, t) <= NEARBY)); if (near.length) enemies = near; }
   if (!enemies.length) fail("Elige al menos un enemigo del mapa.");
-  const players = m.tokens.filter((t) => t.kind === "player" && group.includes(t.seat)).map((t) => t.seat);
-  if (!players.length) fail("No hay jugadores de tu grupo en este nivel.");
-  const counts = new Map();
-  for (const t of enemies) {
-    const key = t.creature + "/" + (t.nivel ?? "");
-    counts.set(key, { creature: t.creature, n: (counts.get(key)?.n || 0) + 1, ...(Number.isInteger(t.nivel) ? { nivel: t.nivel } : {}) });
-  }
-  return { m, enemies, request: { op: "create", name: String(b.name || "").trim() || "Pelea en el mapa", mode: b.mode === "declarada" ? "declarada" : "tactica", place: m.place, players, enemies: [...counts.values()], auto: !!b.auto } };
+  const players = party.map((t) => t.seat);
+  return { op: "create", name: String(b.name || "").trim() || "Pelea en el mapa", mode: b.mode === "declarada" ? "declarada" : "tactica", place: m.place, players, tokens: enemies.map((t) => t.id), auto: !!b.auto };
 }
 
-export async function dropTokens(sql, place, ids) {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const m = await load(sql, place);
-    m.tokens = m.tokens.filter((t) => !ids.includes(t.id));
-    try { await save(sql, m); return; } catch (error) { if (error.status !== 409) throw error; }
-  }
-}
 
 // ---------- módulos guardados por los DM (piezas de nivel reutilizables, compartidas entre DM) ----------
 export async function listModules(sql) {

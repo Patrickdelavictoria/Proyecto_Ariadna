@@ -1,6 +1,9 @@
 // Adaptador de presentación. Solo consume el mapa ya filtrado de MapScene.
 // No importa la red, la base de datos, el catálogo ni los planos oficiales.
 const CHUNK = 16; // Mismo tamaño que MapScene.chunk y drawCached.
+// Tope de la escena (2560 × 1440). Por encima baja la densidad, nunca por debajo de 1:
+// subir la niebla a resolución 4K en cada cuadro hacía perder fluidez.
+const MAX_PIXELS = 2560*1440;
 
 export class TerrainLayer {
   constructor(scene, surface) {
@@ -68,14 +71,21 @@ export class TerrainLayer {
 }
 
 // Phaser controla el reloj y la cámara del terreno. MapScene conserva la interpolación,
-// los controles y la capa superior. La misma instancia se recupera si el piloto falla.
-export function mountTerrain(Phaser, surface, ready, fail) {
+// los controles, los nombres y el ambiente. Characters (public/phaser-characters.js) es opcional:
+// sin esa capa, las fichas se siguen pintando en Canvas. La misma instancia se recupera si el piloto falla.
+export function mountTerrain(Phaser, surface, ready, fail, Characters = null) {
   const host = document.createElement("div");
   host.className = "phaserTerrain";
   host.setAttribute("aria-hidden","true");
   host.style.visibility = "hidden";
   surface.el.prepend(host);
   let game, disposed = false, started = false;
+  // La escena se dibuja a la densidad de la pantalla, como el lienzo original, hasta MAX_PIXELS.
+  // El zoom de la cámara mantiene el mundo en píxeles CSS.
+  const size = () => {
+    const dpr = Math.min(surface.dpr || 1, Math.max(1, Math.sqrt(MAX_PIXELS/(surface.w*surface.h))));
+    return { dpr, width:Math.floor(surface.w*dpr), height:Math.floor(surface.h*dpr) };
+  };
   const lost = () => fail(new Error("Se perdió el contexto gráfico."));
   function dispose() {
     if (disposed) return;
@@ -96,6 +106,8 @@ export function mountTerrain(Phaser, surface, ready, fail) {
     create() {
       if (disposed) return;
       this.terrain = new TerrainLayer(this, surface);
+      this.characters = Characters ? new Characters(this) : null;
+      this.cameras.main.setOrigin(0).setZoom(size().dpr);
       this.game.canvas.addEventListener("webglcontextlost", lost, {once:true});
     }
 
@@ -108,12 +120,14 @@ export function mountTerrain(Phaser, surface, ready, fail) {
           surface.externalLoop(true);
         }
         surface.resize();
-        if (this.scale.width !== surface.w || this.scale.height !== surface.h) {
-          this.scale.resize(surface.w, surface.h);
-          this.cameras.main.setSize(surface.w, surface.h);
+        const { dpr, width, height } = size(), cam = this.cameras.main;
+        if (this.scale.width !== width || this.scale.height !== height) {
+          this.scale.resize(width, height);
+          cam.setSize(width, height);
         }
+        if (cam.zoom !== dpr) cam.setZoom(dpr);
         surface.t = performance.now();
-        surface.draw(surface.t, frame => this.terrain.render(frame));
+        surface.draw(surface.t, frame => this.terrain.render(frame), this.characters);
         if (host.style.visibility === "hidden") {
           host.style.visibility = "visible";
           ready(this.game.renderer.type === Phaser.WEBGL ? "WebGL" : "Canvas");
@@ -128,7 +142,7 @@ export function mountTerrain(Phaser, surface, ready, fail) {
   try {
     surface.resize();
     game = new Phaser.Game({
-      type: Phaser.AUTO, parent: host, width: surface.w, height: surface.h,
+      type: Phaser.AUTO, parent: host, width: size().width, height: size().height,
       scale: { mode: Phaser.Scale.NONE }, backgroundColor: "#090911",
       input: false, audio: { noAudio:true }, autoFocus:false,
       banner:false, pixelArt:true, roundPixels:true, scene: Exploration

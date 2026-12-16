@@ -1,15 +1,15 @@
-// Gachas: probabilidades, tirada con vales, segunda jugada y administración por temporada (DM).
+// Gachas: el jugador los usa en su máquina de la Alianza (nivel 0). Probabilidades, tirada con vales, segunda jugada y administración por temporada (DM).
 let gachas=[],gachaSel=null,gachaKey='',gachaEdit=null
 const prizeIcon=(img,hue)=>img?'<img class="prize'+(hue!==null&&hue!==undefined?'" style="filter:hue-rotate('+hue+'deg)':'')+'" alt="" src="'+pic(img)+'">':'<span class="prize none"></span>'
 function openGachas(){
- const g=gachas.find(x=>x.id===gachaSel)||gachas.find(x=>x.open)||gachas[0]
+ const g=gachas.find(x=>x.id===gachaSel)||(director?gachas.find(x=>x.open)||gachas[0]:null)
  const s=director?null:sheets[seat]
  const key=JSON.stringify([g?.id,g?.updated,gachas.map(x=>[x.id,x.updated,x.active]),s?.rev,gachaEdit])
  if(gachaKey===key&&bookKey==='gacha')return
  if(bookKey==='gacha'&&document.activeElement?.closest?.('#gachaForm'))return
  gachaKey=key;bookKey='gacha'
- const tabs=gachas.length>1?'<div class="subtabs">'+gachas.map(x=>'<button class="'+(x.id===g?.id?'chosen':'')+'" onclick="gachaSel='+x.id+';gachaEdit=null;gachaKey=\'\';openGachas()">'+esc(x.name)+(director&&!x.open?' · inactivo':'')+'</button>').join('')+'</div>':''
- $('book').innerHTML='<small>'+(director?'Dirección · Gachas':'Gachas')+'</small><h1>Gachas</h1>'+tabs+(g&&gachaEdit===null?gachaView(g,s):'')+(director?gachaAdminView(g):'')+(!g&&!director?'<article>No hay gachas activos ahora.</article>':'')+(g&&gachaEdit===null?'<article id="gachaLog"><p class="muted">Cargando historial…</p></article>':'')
+ const tabs=director&&gachas.length>1?'<div class="subtabs">'+gachas.map(x=>'<button class="'+(x.id===g?.id?'chosen':'')+'" onclick="gachaSel='+x.id+';gachaEdit=null;gachaKey=\'\';openGachas()">'+esc(x.name)+(director&&!x.open?' · inactivo':'')+'</button>').join('')+'</div>':''
+ $('book').innerHTML='<small>'+(director?'Dirección · Gachas':'Máquina de la Alianza')+'</small><h1>'+(director||!g?'Máquinas de gacha':esc(g.name))+'</h1>'+tabs+(g&&gachaEdit===null?gachaView(g,s):'')+(director?gachaAdminView(g):'')+(!g&&!director?'<article>Esta máquina está apagada. Busca otra en la Alianza, en el nivel 0.</article>':'')+(g&&gachaEdit===null?'<article id="gachaLog"><p class="muted">Cargando historial…</p></article>':'')
  if(g&&gachaEdit===null)loadGachaLog(g)
 }
 // Historial: el jugador ve sus tiradas (de todos los gachas); el DM, las de su grupo en este gacha con estadísticas.
@@ -58,7 +58,7 @@ async function rerollGacha(id){
 function gachaAdminView(g){
  const editing=gachaEdit!==null,src=editing&&gachaEdit!=='new'?gachas.find(x=>x.id===gachaEdit):editing&&gachaEdit==='new'&&g?{...g,id:null,name:g.name+' (copia)',active:false}:null
  const toDate=v=>v?new Date(v-new Date(v).getTimezoneOffset()*6e4).toISOString().slice(0,10):''
- const list=`<article><h2>Administrar gachas</h2><p class="muted">Crea gachas por temporada o evento, actívalos y desactívalos. Los jugadores solo ven los activos dentro de sus fechas.</p>${gachas.map(x=>`<div class="gear row"><span><b>${esc(x.name)}</b> <span class="muted">${esc(x.season||'')} · d${x.die} · ${x.open?'visible':x.active?'activo fuera de fechas':'inactivo'}</span></span><span class="row"><button onclick="sync({kind:'gacha',op:'toggle',id:${x.id},active:${!x.active}})">${x.active?'Desactivar':'Activar'}</button><button onclick="gachaEdit=${x.id};gachaKey='';openGachas()">Editar</button></span></div>`).join('')}<div class="row"><button class="primary" onclick="gachaEdit='new';gachaKey='';openGachas()">Nuevo gacha${g?' (a partir del seleccionado)':''}</button></div></article>`
+ const list=`<article><h2>Administrar gachas</h2><p class="muted">Cada gacha activo es una máquina junto al Pabellón de la Alianza, en el nivel 0: los jugadores tienen que ir hasta ella para usarla. Al desactivarlo, su máquina se retira. Puedes mover las máquinas desde el mapa.</p>${gachas.map(x=>`<div class="gear row"><span><b>${esc(x.name)}</b> <span class="muted">${esc(x.season||'')} · d${x.die} · ${x.open?'visible':x.active?'activo fuera de fechas':'inactivo'}</span></span><span class="row"><button onclick="sync({kind:'gacha',op:'toggle',id:${x.id},active:${!x.active}})">${x.active?'Desactivar':'Activar'}</button><button onclick="gachaEdit=${x.id};gachaKey='';openGachas()">Editar</button></span></div>`).join('')}<div class="row"><button class="primary" onclick="gachaEdit='new';gachaKey='';openGachas()">Nuevo gacha${g?' (a partir del seleccionado)':''}</button></div></article>`
  if(!editing)return list
  const table=src?src.entries.map(e=>e.n+': '+e.premio+(e.cant!=='1'?' ('+e.cant+')':'')).join('\n'):''
  return `<article id="gachaForm"><h2>${src?.id?'Editar '+esc(src.name):'Nuevo gacha'}</h2>

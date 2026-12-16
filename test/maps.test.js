@@ -97,7 +97,7 @@ test("mapa: fichas automáticas, niebla, movimiento, enemigos escondidos y pelea
   assert.equal(m.tokens.some((t) => t.seat === 2), false);
   await move(2, 1);
 
-  // Pelea desde el mapa: entran los jugadores del nivel y los enemigos visibles, que salen del mapa.
+  // Pelea desde el mapa: entran los jugadores del nivel y los enemigos visibles, que pelean desde donde están.
   r = await api(dm, { kind: "map", place: 1, op: "fight", mode: "tactica" });
   assert.equal(r.status, 200, r.data.error);
   const fight = r.data.fights[0];
@@ -105,7 +105,8 @@ test("mapa: fichas automáticas, niebla, movimiento, enemigos escondidos y pelea
   assert.equal(fight.fighters.filter((x) => x.side === "B").length, 1, "solo el visible");
   assert.ok(Array.isArray(fight.fx), "la pelea envía efectos para animar");
   m = (await api(dm, { kind: "state", mapPlace: 1 })).data.map;
-  assert.deepEqual(m.tokens.filter((t) => t.kind === "enemy").map((t) => t.name), ["Pudercerdo 2"]);
+  assert.deepEqual(m.tokens.filter((t) => t.kind === "enemy").map((t) => t.name), ["Pudercerdo", "Pudercerdo 2"]);
+  assert.equal(fight.fighters.find((x) => x.side === "B").token, m.tokens.find((t) => t.name === "Pudercerdo").id, "el luchador es su ficha del mapa");
   // Durante la pelea el jugador no se mueve por el mapa.
   const me = m.tokens.find((t) => t.seat === 1);
   assert.equal((await api(p1, { kind: "map", place: 1, op: "move", token: me.id, x: me.x, y: Math.max(0, me.y - 1) })).status, 400);

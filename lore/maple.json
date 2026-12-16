@@ -13,24 +13,25 @@
   "PREF": "DES + 0.25*FUE",
   "PREM": "0.5*INT + 0.5*SAB",
   "INI": "AGI + 0.25*SAB",
-  "PA": "4 + floor(NIVEL/10)",
-  "PM": "5 + floor(AGI/20)",
+  "PA": "4 + (NIVEL >= 10 ? 1 : 0) + (NIVEL >= 100 ? 1 : 0) + floor(NIVEL/1000)",
+  "PM": "5 + (AGI >= 100 ? 1 : 0) + (AGI >= 500 ? 1 : 0) + (AGI >= 1000 ? floor(AGI/500) - 1 : 0)",
   "HAB": "6"
  },
  "rules": {
-  "iniciativa": "d(100) + floor(A.INI/10)",
+  "iniciativa": "A.INI",
   "golpeF": "d(100) + floor(A.PREF/10) >= DIF",
   "golpeM": "d(100) + floor(A.PREM/10) >= DIF",
   "brutoF": "BASE + floor(A.ATKF/10)",
   "brutoM": "BASE + floor(A.ATKM/10)",
   "reducF": "max(1, DMG - floor(B.DEFF/10))",
   "reducM": "max(1, DMG - floor(B.DEFM/10))",
-  "esquiva": "d(100) + floor(B.ESQ/20)",
+  "esquiva": "d(100) + floor(B.ESQ/10)",
   "esquivaMeta": "B.AGI >= A.AGI ? DMG : 2*DMG",
   "huida": "d(100) + floor(A.AGI/10) >= 60",
   "rescate": "d(100) <= 5",
   "evento": "d(100) <= 15",
-  "consumoPA": "1"
+  "consumoPA": "1", "tirada": "d(20)",
+    "supervivencia": "10"
  },
  "items": [
   {

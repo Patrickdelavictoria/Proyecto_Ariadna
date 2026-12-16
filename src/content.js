@@ -39,6 +39,7 @@ function rangeOf(a) {
   const tipo = String(a.tipo ?? "");
   const far = (Number(a.alcance) || 1) >= 2 || /cur|sana/i.test(tipo);
   return {
+    ...(a.alcance != null && a.alcance !== "" && Number(a.alcance) >= 1 ? { alcance: int(a.alcance, 1, 20) } : {}), // casillas en el mapa
     desde: pick(a.desde === "ambas" ? "cualquiera" : a.desde, ["vanguardia", "retaguardia", "cualquiera"], far ? "cualquiera" : "vanguardia"),
     alcanza: pick(a.alcanza === "cualquiera" ? "ambas" : a.alcanza, ["vanguardia", "retaguardia", "ambas"], far ? "ambas" : "vanguardia"),
     lado: pick(a.lado, ["enemigo", "aliado", "yo"], /cur|sana/i.test(tipo) ? "aliado" : /invoc/i.test(tipo) ? "yo" : "enemigo"),
@@ -207,14 +208,16 @@ export function cleanLoot(i, old, key) {
 
 // ---------- reglas (fórmulas) ----------
 const NEED_F = ["PV", "PMA", "PE", "ATKF", "ATKM", "DEFF", "DEFM", "ESQ", "PREF", "PREM", "INI", "PA", "PM", "HAB"];
-const NEED_R = ["iniciativa", "golpeF", "golpeM", "brutoF", "brutoM", "reducF", "reducM", "esquiva", "esquivaMeta", "huida", "rescate", "evento", "consumoPA"];
+const NEED_R = ["iniciativa", "golpeF", "golpeM", "brutoF", "brutoM", "reducF", "reducM", "esquiva", "esquivaMeta", "huida", "rescate", "evento", "consumoPA", "tirada", "supervivencia"];
 export const RULE_HELP = {
   PV: "Vida máxima", PMA: "Maná máximo", PE: "Energía máxima", ATKF: "Ataque físico", ATKM: "Ataque mágico", DEFF: "Defensa física", DEFM: "Defensa mágica",
   ESQ: "Esquiva", PREF: "Precisión física", PREM: "Precisión mágica", INI: "Iniciativa", PA: "PA por ronda", PM: "PM por ronda", HAB: "Habilidades equipables",
-  iniciativa: "Tirada de iniciativa (A = quien tira)", golpeF: "¿Acierta un golpe físico? (DIF = dificultad)", golpeM: "¿Acierta un golpe mágico?",
+  iniciativa: "Iniciativa (A = quien actúa): empieza la más alta; los empates se deciden con 1d20", golpeF: "¿Acierta un golpe físico? (DIF = dificultad)", golpeM: "¿Acierta un golpe mágico?",
   brutoF: "Daño bruto físico (BASE = daño de la habilidad)", brutoM: "Daño bruto mágico", reducF: "Daño tras la defensa física (DMG = daño bruto, B = objetivo)",
-  reducM: "Daño tras la defensa mágica", esquiva: "Tirada de esquiva del objetivo", esquivaMeta: "Lo que la esquiva tiene que superar", huida: "¿Logra huir?",
-  rescate: "¿Llega un rescate al caer?", evento: "¿Ocurre un evento en el turno?", consumoPA: "PA que cuesta usar un consumible en pelea (curitas, pociones…)"
+  reducM: "Daño tras la defensa mágica", esquiva: "Tirada de esquiva del objetivo (la ESQ se divide entre 10)", esquivaMeta: "Lo que la esquiva tiene que superar", huida: "¿Logra huir?",
+  rescate: "¿Llega un rescate al caer?", evento: "¿Ocurre un evento en el turno?", consumoPA: "PA que cuesta usar un consumible en pelea (curitas, pociones…); +1 si no llevas equipado un anillo dimensional",
+  tirada: "Tirada de cada acción: 1 falla y 20 duplica el resultado",
+  supervivencia: "PV con los que queda quien supera su tirada de supervivencia (10: a criterio de Patrick, la DM aún no lo fijó)"
 };
 // Las fórmulas tratan como 0 una variable que no existe; aquí se avisa para que un error de dedo no pase.
 function unknownVars(src, bare, props) {

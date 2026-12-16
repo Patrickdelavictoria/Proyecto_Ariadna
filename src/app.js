@@ -5,9 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems } from "./rules.js";
+import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice, logPull, gachaLog } from "./gachas.js";
-import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, dropTokens, listModules } from "./maps.js";
+import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, requireMachine, listModules } from "./maps.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
 import { loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./chibi.js";
@@ -344,18 +345,20 @@ async function updateSheet(sql, seat, b, email) {
   if (!Number.isInteger(p) || p < 1 || p > 18 || b.player !== p) return fail("Plaza inválida.", 403);
   const { rev, sheet: s } = await readSheet(sql, p);
   if (b.rev !== rev) return fail("La ficha cambió. Revisa los nuevos valores.", 409);
-  const inFight = !!(await activeFightOf(sql, p));
+  const inFight = await activeFightOf(sql, p);
   let message, pull;
   if (dm && b.op === "move") {
     const target = b.place === null ? null : await findPlace(sql, b.place);
     if (b.place !== null && !target) return fail("Ese nivel ya no existe.", 404);
     if ((s.place ?? null) === (target?.id ?? null)) return fail("El jugador ya está ahí.");
+    if (inFight?.grid) return fail("Está peleando en el mapa: termina o cancela la pelea antes de trasladarlo.", 409);
     const before = s.place ? await findPlace(sql, s.place) : null;
     s.place = target?.id ?? null;
     message = "Traslado · " + (before ? "Nivel " + before.code + " " + before.name : "Sin nivel") + " → " + (target ? "Nivel " + target.code + " " + target.name : "Sin nivel");
   } else if (!dm && (b.op === "gacha" || b.op === "reroll")) {
     if (inFight) return fail("No se puede durante una pelea.", 409);
     try {
+      await requireMachine(sql, { seat: p, place: s.place, gacha: b.gacha });
       ({ message, pull } = await rollGacha(sql, s, b, lore));
     } catch (error) {
       return fail(error.message, error.status || 400);
@@ -373,7 +376,8 @@ async function updateSheet(sql, seat, b, email) {
     message = "Personaje asignado · " + t.name + (t.jugador ? " (de " + t.jugador + ")" : "");
   } else {
     try {
-      message = applyOp(s, b, { dm, lore, inFight });
+      message = applyOp(s, b, { dm, lore, inFight: !!inFight });
+      if (!s.dead) delete s.intentos;
     } catch (error) {
       return fail(error.message, error.status || 400);
     }
@@ -506,7 +510,7 @@ async function dressTokens(sql, map, mapRow) {
     }
   }
   const raw = new Map(mapRow.tokens.map((t) => [t.id, t]));
-  for (const t of map.tokens) if (t.kind === "enemy") t.sprite = spriteForClient(lore.creatures.get(raw.get(t.id)?.creature)?.sprite);
+  for (const t of map.tokens) if (t.kind === "enemy" || t.kind === "ally") t.sprite = spriteForClient(lore.creatures.get(raw.get(t.id)?.creature)?.sprite);
 }
 
 // Objeto, criatura, receta o reglas completos para abrirlos en el editor.
@@ -674,10 +678,8 @@ async function handle(req, env, ctx) {
     try {
       if (b.op === "fight") {
         if (!dm) return fail("Solo el DM empieza peleas.", 403);
-        const { enemies, request } = await fightFromMap(sql, { b, group });
-        const error = await fightAdmin(sql, { seat, dm, group, email, b: request, lore, readSheet, writeSheet });
+        const error = await fightAdmin(sql, { seat, dm, group, email, b: await fightFromMap(sql, { b, group }), lore, readSheet, writeSheet });
         if (error) return error;
-        await dropTokens(sql, b.place, enemies.map((t) => t.id));
       } else {
         await mapAction(sql, { seat, dm, b, lore, types: lootTypes });
         if (b.op === "move") {
@@ -786,6 +788,7 @@ async function handle(req, env, ctx) {
     const damage = raw.version === 2 ? 0 : h.results.find((x) => x.id === player)?.total || 0;
     const sheet = present(upgradeSheet(raw, lore, damage), lore, { dm });
     if (dm) sheet.offer = [];
+    if (sheet.creacion) sheet.porcentajes = PORCENTAJES;
     sheet.director = routes[player];
     // Huella de lo que ve el cliente: revisión, catálogo editado, DM asignado y modo (DM o jugador).
     const key = [rows[0]?.rev || 0, contentEntry.key, routes[player], +dm, damage].join("|");
@@ -804,7 +807,7 @@ async function handle(req, env, ctx) {
   const places = dm ? await allPlaces(sql) : void 0;
   const place = dm ? void 0 : publicPlace(await findPlace(sql, sheets[seat].place)) || null;
   const version = catalog.version + "/" + lore.source + "/" + contentEntry.key + "/fichas3";
-  const library = dm ? (b.catalogVersion === version ? void 0 : dmCatalog(version)) : { races: catalog.races.filter((r) => sheets[seat].offer.includes(r.id) || sheets[seat].raza === r.name).map(({ id, name, bonus }) => ({ id, name, bonus })) };
+  const library = dm ? (b.catalogVersion === version ? void 0 : dmCatalog(version)) : { races: catalog.races.filter((r) => sheets[seat].offer.includes(r.id) || sheets[seat].creacion?.razas?.includes(r.id) || sheets[seat].razaElegida === r.id || sheets[seat].raza === r.name).map(({ id, name, bonus }) => ({ id, name, bonus })) };
   const templates = dm ? await templateList(sql) : void 0;
   const fights = await fightsFor(sql, { seat, dm, group, lore });
   const gachas = await listGachas(sql, { dm, lore });

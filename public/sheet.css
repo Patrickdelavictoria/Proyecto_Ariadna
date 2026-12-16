@@ -53,6 +53,11 @@
 #placeDialog input{width:auto}
 #pdPreview{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-top:8px}
 
+/* Creación de personaje */
+#book .step small{color:var(--y);letter-spacing:1px}#book .step.done{border-color:#4c6b45}#book .step.done small::after{content:" · hecho"}
+#book .odds3{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}#book .odds3 h3{margin:0 0 8px}
+.odds{display:grid;gap:4px;font-size:15px}.odds b{display:inline-block;min-width:52px;color:var(--y)}
+
 /* Ficha con el sistema de Maple */
 .warn{color:#f0a35e}.down{color:#e66b6b}.now{color:var(--y)}
 .stat{margin:8px 0}.stat .row{font-size:14px}.stat .bar{margin:6px 0 4px}

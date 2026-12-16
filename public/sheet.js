@@ -4,7 +4,7 @@ const STATS=['FUE','CON','AGI','DES','INT','SAB','CAR']
 const STAT_NAMES={FUE:'Fuerza',CON:'Constitución',AGI:'Agilidad',DES:'Destreza',INT:'Inteligencia',SAB:'Sabiduría',CAR:'Carisma'}
 const CATALOG_ORDER=['FUE','AGI','DES','CON','INT','SAB','CAR']
 const DERIVED=[['PV','Vida'],['PMA','Maná'],['PE','Energía'],['ATKF','Ataque físico'],['ATKM','Ataque mágico'],['DEFF','Defensa física'],['DEFM','Defensa mágica'],['ESQ','Esquiva'],['PREF','Precisión física'],['PREM','Precisión mágica'],['INI','Iniciativa'],['PA','PA por ronda'],['PM','PM por ronda'],['HAB','Habilidades equipables']]
-const SLOT_GROUPS=[['Cabeza',[['casco','Casco'],['cara','Facial']]],['Cuerpo',[['armadura','Armadura'],['capa','Capa'],['hombro_i','Hombrera izq.'],['hombro_d','Hombrera der.'],['guantes','Guantes'],['cinturon','Cinturón'],['piernas','Piernas'],['botas','Botas']]],['Armas',[['mano1','Mano 1'],['mano2','Mano 2'],['pesada','Arma pesada'],['secundaria','Escudo / secundaria']]],['Joyería',[...Array.from({length:8},(_,i)=>['anillo'+(i+1),'Anillo '+(i+1)]),['pulsera1','Pulsera 1'],['pulsera2','Pulsera 2']]],['Especiales',[['foco','Foco / grimorio'],...Array.from({length:5},(_,i)=>['reliquia'+(i+1),'Reliquia '+(i+1)]),...Array.from({length:5},(_,i)=>['talisman'+(i+1),'Talismán '+(i+1)]),...Array.from({length:3},(_,i)=>['especial'+(i+1),'Especial '+(i+1)])]]]
+const SLOT_GROUPS=[['Cabeza',[['casco','Casco'],['cara','Facial']]],['Cuerpo',[['armadura','Armadura'],['capa','Capa'],['hombro_i','Hombrera izq.'],['hombro_d','Hombrera der.'],['guantes','Guantes'],['cinturon','Cinturón'],['piernas','Piernas'],['botas','Botas']]],['Armas',[['mano1','Mano 1'],['mano2','Mano 2']]],['Joyería',[...Array.from({length:8},(_,i)=>['anillo'+(i+1),'Anillo '+(i+1)]),['pulsera1','Pulsera 1'],['pulsera2','Pulsera 2']]],['Especiales',[['foco','Foco / grimorio'],...Array.from({length:5},(_,i)=>['reliquia'+(i+1),'Reliquia '+(i+1)]),...Array.from({length:5},(_,i)=>['talisman'+(i+1),'Talismán '+(i+1)]),...Array.from({length:3},(_,i)=>['especial'+(i+1),'Especial '+(i+1)])]]]
 const raceOf=k=>library?.races?.find(r=>r.id===k)
 const pic=n=>!n?'':n.startsWith('/')?n:n.startsWith('up-')?'/banner/'+n:'/lore/'+n
 const num=v=>Math.round(v*100)/100
@@ -20,7 +20,7 @@ function changePage(p,n){
 function showBook(){
  world.update()
  if(!director&&['audit','races','places','catalog'].includes(page))page='mesa'
- if(page==='gacha'&&!gachas.length&&!director)page='mesa'
+ if(page==='gacha'&&!gachas.length&&!director||page==='map'&&!director)page='mesa'
  if(page==='fight'&&!fights.length&&!director)page='mesa'
  const mesa=page==='mesa'
  $('view').hidden=document.querySelector('.hero').hidden=!mesa
@@ -58,12 +58,13 @@ function renderSheet(n,s){
  const gear=(s.bonosEquipo||[])
  const total=k=>d[k]
  return `<div class="row"><h1>${esc(s.name||nameOf(n))}</h1>${director?'<select aria-label="Ficha del jugador" onchange="changePage(\'sheet\',+this.value)">'+assigned.map(k=>'<option value="'+k+'" '+(k===n?'selected':'')+'>'+esc(playerLabel(k))+'</option>').join('')+'</select>':''}</div>
- ${busy?'<p class="warn">En pelea: el equipo, los consumibles y las recetas se bloquean hasta que termine.</p>':''}
+ ${busy?'<p class="warn">En pelea: cambiar una pieza de equipo cuesta 1 PA y solo en tu turno. Los consumibles se usan desde el panel de pelea; las recetas esperan.</p>':''}
+ ${s.creacion?creation.render(s):''}${survival(s,busy)}
  ${offer?`<section class="offer"><small>Elección única · Fuera de la narración</small><h2>Elige una de tus cinco razas</h2><p>Estas opciones se conservan al salir. La elección es permanente para esta ficha.</p><div class="cards">${s.offer.map(k=>card(raceOf(k),true)).join('')}</div></section>`:''}
  <div class="grid sheet2"><section>
  <article class="hero2">${s.img?'<img class="portrait" alt="" src="'+pic(s.img)+'">':'<div class="portrait none">'+esc((s.name||'?')[0])+'</div>'}<div class="who">
  <small>${esc(nameOf(n))}${s.jugador?' · de '+esc(s.jugador):''}</small><h2>${esc(s.name||'Personaje sin nombre')}</h2>
- <div class="chips">${[s.raza||'Sin raza','Nivel '+s.nivel,s.raiz,s.clases].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')}</div>
+ <div class="chips">${[s.raza||(s.razaElegida?'Humano · será '+(raceOf(s.razaElegida)?.name||'otra raza'):'Sin raza'),'Nivel '+s.nivel,s.altura&&s.altura+' cm',s.peso&&s.peso+' kg',s.raiz,s.clases].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')}</div>
  ${bar(s.xp,s.xpMax,'var(--y)','Experiencia')}${bar(s.cur.pv,s.max.pv,'#d9534f','Vida (PV)')}${bar(s.cur.pma,s.max.pma,'#4a90d9','Maná')}${bar(s.cur.pe,s.max.pe,'#e0b23a','Energía')}
  <div class="row muted"><span title="${s.dinero} en cobre">Dinero: ${coinText(s.dinero)}</span><span>${s.dead?'<b class="down">A 0 PV</b>':''}</span></div></div></article>
  ${chibiCard(n,s)}
@@ -74,10 +75,10 @@ function renderSheet(n,s){
  <div class="traits">${DERIVED.map(([k,l])=>'<div>'+l+'<b>'+num(d[k]??0)+'</b></div>').join('')}</div>
  ${s.bonos.length?'<details><summary>Origen de los bonos</summary>'+s.bonos.map(b=>'<div class="gear row"><span>'+esc(b.src)+'</span><span>'+b.stat+' '+(b.val>0?'+':'')+b.val+'</span></div>').join('')+'</details>':''}
  ${[['Rasgos',s.rasgos],['Descripción',s.desc],['Notas',s.notas],['Secuelas',s.secuelas],['Aliados',s.aliados],['Resistencias',s.res],['Debilidades',s.deb],['Inmunidades',s.inm]].filter(([,v])=>v).map(([l,v])=>'<small>'+l+'</small><p>'+esc(v)+'</p>').join('')}</article>
- <article><h2>Habilidades</h2><p class="muted">Equipadas ${s.abEquip.length} de ${Math.floor(d.HAB||6)}. Las equipadas se pueden usar en pelea; siempre queda el golpe básico.</p>${s.abilities.map(a=>`<div class="gear"><div class="row"><b>${esc(a.name)}</b>${(director||!busy)?`<button onclick="modify('ability',{id:'${a.id}'})">${a.equipped?'Guardar':'Equipar'}</button>`:''}</div><p class="muted">${a.pasiva?'Pasiva':esc(a.tipo)} · ${[a.pa&&a.pa+' PA',a.mana&&a.mana+' maná',a.en&&a.en+' energía'].filter(Boolean).join(' · ')||'sin coste'}${a.base&&a.base!=='0'?' · daño base '+esc(a.base):''}${a.equipped?' · <b>equipada</b>':''}</p><details><summary>Descripción</summary><p>${esc(a.desc||'')}</p></details></div>`).join('')||'<p class="muted">Sin habilidades propias.</p>'}</article>
+ <article><h2>Habilidades</h2><p class="muted">Equipadas ${s.abEquip.length} de ${Math.floor(d.HAB||6)}. Las equipadas se pueden usar en pelea; siempre queda el golpe básico.</p>${s.abilities.map(a=>`<div class="gear"><div class="row"><b>${esc(a.name)}</b>${(director||!busy)?`<button onclick="modify('ability',{id:'${a.id}'})">${a.equipped?'Guardar':'Equipar'}</button>`:''}</div><p class="muted">${a.pasiva?'Pasiva':esc(a.tipo)} · ${[a.pa&&a.pa+' PA',a.mana&&a.mana+' maná',a.en&&a.en+' energía',a.recarga&&'recarga '+a.recarga+' t',a.usos&&a.usos+'/combate',a.dias&&(a.por_dia||1)+(a.dias>1?' cada '+a.dias+' días':'/día'),a.aprendida&&'aprendida, '+a.eficacia+' % de eficacia'].filter(Boolean).join(' · ')||'sin coste'}${a.base&&a.base!=='0'?' · daño base '+esc(a.base):''}${a.equipped?' · <b>equipada</b>':''}</p><details><summary>Descripción</summary><p>${esc(a.desc||'')}</p>${a.nota?'<p class="muted">Para el DM: '+esc(a.nota)+'</p>':''}</details></div>`).join('')||'<p class="muted">Sin habilidades propias.</p>'}</article>
  ${s.recetas.length?`<article><h2>Recetas</h2>${s.recetas.map(r=>`<div class="gear"><div class="row"><b>${esc(r.nombre)}</b>${busy?'':`<button onclick="modify('craft',{recipe:${r.id}})">Fabricar</button>`}</div><p class="muted">${r.ingredientes.map(g=>esc(g.objeto)+' ×'+g.cant).join(' + ')} → ${esc(r.resultado.objeto)} ×${r.resultado.cant}</p></div>`).join('')}</article>`:''}
  <article><h2>Actividad de la ficha</h2>${s.log.map(x=>'<div class="gear">'+esc(x.message)+'<div class="muted">'+nameOf(x.actor)+' · '+new Date(x.created).toLocaleString('es-MX')+'</div></div>').join('')||'<p class="muted">Sin cambios registrados.</p>'}</article></section>
- <section><article><h2>Equipo</h2>${SLOT_GROUPS.map(([g,slots])=>{const used=slots.filter(([k])=>s.equip[k]);return '<small>'+g+'</small><div class="slots">'+(g==='Joyería'||g==='Especiales'?used:slots).map(([k,l])=>{const it=s.inv.find(i=>i.uid===s.equip[k]);return '<div class="slot'+(it?' on':'')+'" title="'+esc(l)+'">'+(it?.img?'<img alt="" src="'+pic(it.img)+'">':'')+'<span>'+esc(l)+'</span><b>'+(it?esc(it.nombre):'—')+'</b>'+(it&&!busy?'<button onclick="modify(\'unequip\',{slot:\''+k+'\'})">Quitar</button>':'')+'</div>'}).join('')+(g==='Joyería'||g==='Especiales'?(used.length?'':'<span class="muted">Vacío</span>'):'')+'</div>'}).join('')}</article>
+ <section><article><h2>Equipo</h2>${SLOT_GROUPS.map(([g,slots])=>{const used=slots.filter(([k])=>s.equip[k]);return '<small>'+g+'</small><div class="slots">'+(g==='Joyería'||g==='Especiales'?used:slots).map(([k,l])=>{const it=s.inv.find(i=>i.uid===s.equip[k]);return '<div class="slot'+(it?' on':'')+'" title="'+esc(l)+'">'+(it?.img?'<img alt="" src="'+pic(it.img)+'">':'')+'<span>'+esc(l)+'</span><b>'+(it?esc(it.nombre):'—')+'</b>'+(it&&(!busy||!director)?'<button onclick="gear(\'unequip\',{slot:\''+k+'\'})">Quitar</button>':'')+'</div>'}).join('')+(g==='Joyería'||g==='Especiales'?(used.length?'':'<span class="muted">Vacío</span>'):'')+'</div>'}).join('')}</article>
  <article><h2>Inventario</h2>${s.inv.map(it=>itemRow(s,it,busy)).join('')||'<p class="muted">Vacío.</p>'}</article></section></div>`
 }
 function itemRow(s,it,busy,extra=''){
@@ -85,7 +86,7 @@ function itemRow(s,it,busy,extra=''){
  const b=[]
  if(it.id==='apple'&&!director&&!s.raza&&!s.offer.length)b.push(`<button class="primary" onclick="modify('apple')">Usar manzana</button>`)
  if(it.id==='lamp'&&!director)b.push(`<button onclick="modify('light')">${s.lit?'Apagar':'Encender'}</button>`)
- if(!busy&&it.slot&&!equipped)b.push(`<button onclick="modify('equip',{uid:'${it.uid}'})">Equipar</button>`)
+ if((!busy||!director)&&it.slot&&!equipped)b.push(`<button onclick="gear('equip',{uid:'${it.uid}'})">Equipar</button>`)
  if(!busy&&(it.consumible||it.efecto&&!it.efecto.reroll)&&it.id!=='apple')b.push(`<button onclick="modify('use',{uid:'${it.uid}'})">Usar</button>`)
  if(director&&!busy)b.push(`<button onclick="takeItem('${it.uid}',${it.cant})">Retirar</button>`)
  const info=[it.rareza,it.rango&&'Rango '+it.rango,it.tipo,it.slot&&'Casilla: '+it.slot,it.dano_base&&'Daño '+it.dano_base,it.consumible&&[it.consumible.pv&&'+'+it.consumible.pv+' PV',it.consumible.mana&&'+'+it.consumible.mana+' maná',it.consumible.energia&&'+'+it.consumible.energia+' energía'].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
@@ -94,7 +95,7 @@ function itemRow(s,it,busy,extra=''){
 function dmPanel(n,s){
  const tpl=templates||[],free=tpl.filter(t=>t.seat===null)
  const raceOptions=(library.races||[]).map(r=>'<option value="'+r.id+'">'+esc(r.name)+'</option>').join('')
- const items=(library.items||[]).filter(i=>!['apple'].includes(i.id)).sort((a,b)=>a.nombre.localeCompare(b.nombre))
+ const items=(library.items||[]).filter(i=>i.id).sort((a,b)=>a.nombre.localeCompare(b.nombre))
  return `<article><small>Dirección · ${nameOf(seat)}</small><h2>Editar personaje</h2>
  <div class="row"><label>Nombre<input style="width:min(260px,100%)" id="charName" maxlength="48" value="${esc(s.name||'')}"></label></div>
  <div class="row">${[['pv','PV',s.max.pv],['pma','Maná',s.max.pma],['pe','Energía',s.max.pe]].map(([k,l,m])=>`<label>${l} (máx. ${m})<input type="number" min="0" max="${m}" id="cur_${k}" value="${s.cur[k]}"></label>`).join('')}</div>
@@ -111,11 +112,26 @@ function dmPanel(n,s){
  ${s.template?'':`<hr><h2>Personaje del grupo</h2><p class="muted">Asigna a esta plaza una de las hojas importadas del proyecto de Maple. Sustituye la ficha actual (se conservan las notas y el nivel del mundo).</p>${free.length?`<div class="row"><select id="tplSel" aria-label="Personaje">${free.map(t=>'<option value="'+t.id+'">'+esc(t.name)+(t.jugador?' · de '+esc(t.jugador):'')+'</option>').join('')}</select><button onclick="adopt()">Asignar</button></div>`:'<p class="muted">Todas las hojas ya están asignadas.</p>'}`}
  ${s.notes&&/sin confirmar/.test(s.notes)?'':''}</article>`
 }
+// A 0 PV: hasta cinco intentos de 1d100. El servidor decide; aquí se ve qué hace falta.
+const SURVIVE=[90,80,70,60,50]
+function survival(s,busy){
+ if(s.muerto)return `<article class="call"><h2>Muerte definitiva</h2><p>${director?'Puedes empezar una ficha nueva para esta plaza; conserva sus objetos Error404.':'Tu personaje no sobrevivió al quinto intento. Habla con tu DM para crear otro.'}</p>${director?`<button onclick="if(confirm('¿Empezar una ficha nueva? La actual queda en el historial.'))modify('nuevaFicha')">Empezar ficha nueva</button>`:''}</article>`
+ if(!s.dead||busy)return ''
+ const n=s.intentos||0
+ return `<article class="call"><h2>Entre la vida y la muerte</h2><p>Intento ${n+1} de 5: necesitas <b>${SURVIVE[n]} o más</b> en 1d100. ${n<4?'Si falla, queda una secuela permanente.':'Si falla, es la muerte definitiva.'}</p><button class="primary" onclick="if(confirm('¿Hacer la tirada de supervivencia?'))modify('sobrevivir')">Tirar 1d100</button></article>`
+}
+// Equiparse: libre fuera de combate; en tu turno de pelea cuesta 1 PA.
+function gear(op,args){
+ const n=director?selected:seat,f=fights.find(x=>x.status==='combat'&&x.fighters.some(y=>y.seat===n&&!y.fled))
+ if(!f)return modify(op,args)
+ if(f.fighters.find(x=>x.fid===f.turn)?.seat!==n){$('notice').textContent='En pelea solo puedes cambiar de equipo en tu turno.';return}
+ fightAct(f.id,{op:'gear',accion:op,...args})
+}
 function modify(op,args={}){
  const player=director?selected:seat
- if(op==='apple'&&!confirm('¿Consumir la única manzana de esta ficha? Las cinco opciones quedarán guardadas.'))return
+ if(op==='apple'&&!confirm(sheets[seat].razaElegida?'¿Comer la manzana? Dejarás de ser humano y tomarás la raza «'+(raceOf(sheets[seat].razaElegida)?.name||'')+'» para siempre.':'¿Comer la manzana? Saldrán cinco razas para elegir y quedarán guardadas.'))return
  dirty.clear()
- sync({kind:'sheet',player,rev:sheets[player].rev,op,...args})
+ return sync({kind:'sheet',player,rev:sheets[player].rev,op,...args})
 }
 function pick(race){if(confirm('¿Elegir '+raceOf(race).name+' definitivamente?'))modify('choose',{race})}
 function giveVales(){const n=Number($('valeN').value),g=gachas.find(x=>x.id===+$('valeG').value);if(!Number.isInteger(n)||!n||!g){$('notice').textContent='Cantidad de vales inválida.';return}modify('vales',{gacha:g.id,amount:n,gachaName:g.name})}

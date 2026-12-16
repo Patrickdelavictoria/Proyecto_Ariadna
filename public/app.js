@@ -90,9 +90,9 @@ async function sync(body={kind:'state'}){
  templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=live.mergeMap(s.map||null,worldMap);lootTypes=s.loot||lootTypes;npcs=s.npcs||[];relations=s.relations||relations;if(director&&worldMap&&requestedPlace===mapPlace)mapPlace=worldMap.place;receiveDice(s.dice||[]);diceTray()
  sheets=s.sheets
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
- $('fightTab').hidden=!director&&!fights.length
- $('gachaTab').hidden=!director&&!gachas.length
- $('mapTab').hidden=!director&&!worldMap
+ // Fuera del mundo el jugador solo tiene la mesa, su ficha y sus relaciones; lo demás ocurre en el mapa.
+ $('fightTab').hidden=!director&&!fights.some(f=>!f.grid&&f.status!=='end')
+ $('gachaTab').hidden=$('mapTab').hidden=!director
  $('npcTab').hidden=false
  $('fightTab').textContent=director?'Peleas':'Pelea'+(fights.some(f=>f.status==='combat')?' ⚔':'')
  places=s.places||[];myPlace=s.place||null;drawHero()

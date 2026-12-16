@@ -4,8 +4,8 @@ const world = (() => {
   let returnFocus, oldParent, previousMap, lastOffer = false, padTimer, noticeTimer, contentsKey;
   let mode = "mirar", focusSeat, choices = [];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const names = { mesa:"Narración", sheet:"Ficha de personaje", bag:"Inventario", npcs:"Personajes",
-    nearby:"Interactuar", fight:"Combate", gacha:"Gachas", audit:"Registro general", places:"Niveles", menu:"Menú" };
+  const names = { mesa:"Narración", sheet:"Ficha de personaje", bag:"Inventario", npcs:"Relaciones",
+    nearby:"Interactuar", fight:"Pelea", gacha:"Gachas", audit:"Registro general", places:"Niveles", menu:"Menú" };
   const glyphs = {
     drop:"M12 2Q5 11 5 15A7 7 0 0 0 19 15Q19 11 12 2ZM8 15Q8 18 11 18",
     sheet:"M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 6 0 0 1 16 0v2Z",
@@ -41,7 +41,7 @@ const world = (() => {
       <section id="wZone"><div id="wLocation"></div><div id="wLink"></div></section>
       <div id="wTools">${btn("audio","Sonido")}${btn("fullscreen","Pantalla completa")}${btn("menu","Menú")}</div>
       <div id="wZoom"><button data-do="minus" aria-label="Alejar">−</button>${btn("center","Centrar cámara")}<button data-do="plus" aria-label="Acercar">+</button></div>
-      <div id="wDock"></div><div id="wEvent"></div><aside id="wDesk"></aside>
+      <div id="wDock"></div><div id="wEvent"></div><section id="wFight" aria-label="Pelea" hidden></section><aside id="wDesk"></aside>
       <div id="wPad" aria-label="Movimiento"><button data-dir="w" aria-label="Arriba">▲</button><button data-dir="a" aria-label="Izquierda">◀</button><button data-dir="s" aria-label="Abajo">▼</button><button data-dir="d" aria-label="Derecha">▶</button></div>
       <div id="wHelp">W A S D &nbsp; · &nbsp; Moverse &nbsp;&nbsp; / &nbsp;&nbsp; E &nbsp; · &nbsp; Interactuar</div>
       </div>
@@ -51,7 +51,10 @@ const world = (() => {
       </section></div>`;
     document.body.append(host);
     host.addEventListener("click", click);
-    host.addEventListener("change", e => { if (e.target.id === "wLevel") switchLevel(+e.target.value); });
+    host.addEventListener("change", e => {
+      if (e.target.id === "wLevel") switchLevel(+e.target.value);
+      else if (e.target.dataset.act && e.target.closest("#wFight")) arena.click(e.target);
+    });
     $("wPad").addEventListener("pointerdown", e => {
       const b = e.target.closest("[data-dir]");
       if (!b || blocked()) return;
@@ -62,8 +65,9 @@ const world = (() => {
       walk(); padTimer = setInterval(walk, 175);
     });
     for (const ev of ["pointerup","pointercancel","lostpointercapture"]) $("wPad").addEventListener(ev, stopPad);
-    addEventListener("blur", stopPad);
+    addEventListener("blur", () => { stopPad(); held.clear(); });
     document.addEventListener("keydown", key);
+    document.addEventListener("keyup", e => held.delete(e.key.toLowerCase()));
     new MutationObserver(() => {
       clearTimeout(noticeTimer);
       if (active && $("notice").textContent) noticeTimer = setTimeout(() => { if (active) $("notice").textContent = ""; }, 4800);
@@ -74,11 +78,13 @@ const world = (() => {
     init();
     $("enterWorld").hidden = !worldMap && !director;
     $("enterWorld").textContent = director ? "Consola en vivo" : "Entrar al mundo";
+    // El jugador vive en el mundo siempre que esté en un nivel. Solo dirección alterna con la mesa clásica.
+    if (!director) { owner = seat; if (worldMap) enter(); return; }
     if (owner !== seat) {
       owner = seat;
       let classic = false;
       try { classic = localStorage.getItem("ariadna-vista-"+seat) === "mesa"; } catch {}
-      if (!classic && (worldMap || director)) enter();
+      if (!classic) enter();
     }
   }
   function enter() {
@@ -133,7 +139,7 @@ const world = (() => {
     scrollTo(0,0);
   }
   function navigate(p) {
-    if (p === "map") { leave(); return; }
+    if (p === "map") { if (director) leave(); return; }
     stopPad();
     if (!panel) returnFocus = document.activeElement;
     panel = p; contentsKey = null;
@@ -186,14 +192,16 @@ const world = (() => {
     };
     current.timeout = setTimeout(() => failed(new Error("Tiempo de inicio agotado")),15000);
     try {
-      const [module, Phaser] = await Promise.all([import("/phaser-terrain.js"),import("/vendor/phaser.js")]);
+      const [module, Phaser, actors] = await Promise.all([import("/phaser-terrain.js"),import("/vendor/phaser.js"),
+        // Capa opcional: si no carga, Canvas sigue pintando las fichas sobre el terreno de Phaser.
+        import("/phaser-characters.js").catch(error => { console.warn("Ariadna · personajes en Canvas",error); return null; })]);
       if (current !== pilot) return;
       current.dispose = module.mountTerrain(Phaser, scene, renderer => {
         if (current !== pilot) return;
         clearTimeout(current.timeout);
         current.label = "Phaser · " + renderer;
         connection(live.online);
-      }, failed);
+      }, failed, actors?.CharacterLayer);
     } catch (error) { failed(error); }
   }
   function connection(online) {
@@ -217,6 +225,7 @@ const world = (() => {
     if (director || !worldMap) return [];
     const me = worldMap.tokens.find(t=>t.mine);
     if (!me) return [];
+    if (arena.combat) return [];
     const near = worldMap.tokens.filter(t => ["object","npc"].includes(t.kind) && Math.max(Math.abs(t.x-me.x), Math.abs(t.y-me.y)) <= 1);
     for (let y=me.y-1; y<=me.y+1; y++) for (let x=me.x-1; x<=me.x+1; x++) {
       if (!scene.inside(x,y) || !scene.open(x,y)) continue;
@@ -236,21 +245,19 @@ const world = (() => {
       const locked = inFight(seat);
       html("wCustom", (locked ? "<p>Termina la pelea para interactuar.</p>" : "")+
         (choices.length ? choices.map((t,i) => {
-          const verb = t.container ? t.container.opened ? "Ya abierto" : "Abrir · "+lootCost(lootType(t.container.key)?.cost) :
+          const verb = t.gacha ? "Usar la máquina" : t.container ? t.container.opened ? "Ya abierto" : "Abrir · "+lootCost(lootType(t.container.key)?.cost) :
             t.kind === "npc" ? "Hablar" : t.kind === "door" ? "Intentar cruzar" : "Examinar";
           const npc = t.npc && npcs.find(n=>n.id===t.npc);
           return `<article><h3>${esc(t.name)}</h3>${npc?'<p>'+esc(npc.description||"")+'</p>':""}
             <button data-choice="${i}" ${locked||t.container?.opened?"disabled":""}>${esc(verb)}</button>
-            ${t.container?'<details><summary>Probabilidades</summary>'+lootTable(lootType(t.container.key))+'</details>':'<p class="muted">Envía una acción para que tu DM la resuelva.</p>'}</article>`;
+            ${t.gacha?'<p class="muted">Tienes '+(sheets[seat]?.vales?.[t.gacha]||0)+' vales para esta máquina.</p>':t.container?'<details><summary>Probabilidades</summary>'+lootTable(lootType(t.container.key))+'</details>':'<p class="muted">Envía una acción para que tu DM la resuelva.</p>'}</article>`;
         }).join("") : "<p>Acércate a un personaje, objeto o puerta para interactuar.</p>")+
         '<button data-do="mesa">Escribir otra acción</button>');
     } else if (panel === "menu") {
-      const list = director ? [["mesa","Revisar acciones"],["sheet","Mis jugadores"],["places","Niveles"],["map","Constructor del mapa"],["audit","Registro y relevos"],["fight","Peleas"],["catalog","Catálogo"]] :
-        [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["nearby","Interactuar"],...(fights.length?[["fight","Peleas"]]:[])];
-      list.push(["npcs","NPCs"]);
-      if (director || gachas.length) list.push(["gacha","Gachas"]);
-      if (!director) list.push(["motor",pilot ? "Volver al motor original" : "Probar Phaser"]);
-      list.push(["audio","Sonido"],["fullscreen","Pantalla completa"],["classic","Volver a la mesa clásica"]);
+      const list = director ? [["mesa","Revisar acciones"],["sheet","Mis jugadores"],["places","Niveles"],["map","Constructor del mapa"],["audit","Registro y relevos"],["fight","Peleas"],["catalog","Catálogo"],["npcs","Relaciones"],["gacha","Máquinas de gacha"]] :
+        [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["npcs","Relaciones"],["motor",pilot ? "Volver al motor original" : "Probar Phaser"]];
+      list.push(["audio","Sonido"],["fullscreen","Pantalla completa"]);
+      if (director) list.push(["classic","Volver a la mesa clásica"]);
       if ($("demoRole")) list.push(["role","Cambiar papel de prueba"]);
       list.push(["logout","Salir de la sesión"]);
       html("wCustom", `<div class="wList">${list.map(([k,v])=>'<button data-do="'+k+'">'+v+'</button>').join("")}</div><p class="muted">${esc($("role").textContent)} · ${esc($("presence").textContent)}</p>`);
@@ -259,11 +266,15 @@ const world = (() => {
   function desk() {
     const queue = turns.filter(t=>t.roll&&!t.final).length;
     html("wIdentity", `<div class="wSeal">${glyph("mark")}</div><div><small>Consola de dirección</small><h2>${nameOf(seat)}</h2></div>`);
+    const foes = worldMap ? closeEnemies().length : 0;
+    const battle = fights.find(f => f.status !== "end" && f.grid && f.place !== worldMap?.place);
     const levelList = places.map(p=>`<option value="${p.id}" ${worldMap?.place===p.id?"selected":""}>${esc(placeLabel(p))}</option>`).join("");
     html("wDesk", `<div class="wDeskTitle"><small>Control del mundo</small></div>
       <select id="wLevel" aria-label="Nivel en observación">${!worldMap?'<option value="">Elegir nivel</option>':''}${levelList}</select>
       <div class="wModes">${[["mirar","Ver"],["mover","Mover"],["revelar","Revelar"],["ocultar","Ocultar"]].map(([k,l])=>`<button data-mode="${k}" aria-pressed="${mode===k}">${l}</button>`).join("")}</div>
       ${worldMap?`<button data-do="lock">${worldMap.locked?"Permitir movimiento":"Bloquear movimiento"}</button>`:""}
+      ${arena.fight?"":foes?`<button class="wPrimary" data-do="startfight">Pelear aquí · ${foes} ${foes===1?"enemigo":"enemigos"}</button>`:`<button data-do="newfight">Preparar pelea</button>`}
+      ${battle?`<button data-level="${battle.place}">Ir a «${esc(battle.name)}»</button>`:""}
       <small>Mi grupo · ${assigned.length}</small>
       ${assigned.map(n=>{
         const sh=sheets[n], on=roster.some(x=>x.seat===n&&x.online);
@@ -271,6 +282,18 @@ const world = (() => {
         <div><b>${esc(sh.name||nameOf(n))}</b><span>${placeOf(sh.place)?"Nivel "+esc(String(placeOf(sh.place).code)):"Sin nivel"} · ${sh.cur.pv}/${sh.max.pv} PV</span></div></button><button data-sheet="${n}" aria-label="Ficha de ${nameOf(n)}">${glyph("sheet")}</button></div>`;
       }).join("")||"<p>Sin jugadores asignados.</p>"}
       <button class="wPrimary" data-do="mesa">Revisar acciones · ${queue}</button><button data-do="map">Editar escenario</button>`);
+  }
+  // Los mismos que elegiría el servidor: a la vista y a 20 casillas o menos del grupo (o todos si no hay cercanos).
+  function closeEnemies() {
+    const party = worldMap.tokens.filter(t=>t.kind==="player" && assigned.includes(t.seat));
+    const foes = party.length ? worldMap.tokens.filter(t=>t.kind==="enemy" && !t.hidden) : [];
+    const near = foes.filter(t=>party.some(p=>Math.max(Math.abs(t.x-p.x),Math.abs(t.y-p.y))<=20));
+    return near.length ? near : foes;
+  }
+  function startFight() {
+    const foes = closeEnemies();
+    if (!foes.length || !confirm("¿Empezar la pelea contra "+foes.map(t=>t.name).join(", ")+"? Ocurre aquí mismo, desde donde está cada quien.")) return;
+    sync({kind:"map",op:"fight",place:worldMap.place,mode:"tactica",tokens:foes.map(t=>t.id),name:"Encuentro en "+(placeOf(worldMap.place)?.name||"el mapa")});
   }
   function update() {
     if (!active) return;
@@ -284,28 +307,30 @@ const world = (() => {
         zoom = focusSeat ? 3 : 1;
       }
       scene.set(worldMap, {dm:director,bg:placeImage(worldMap.place)});
+      arena.set();
       if (director && focusSeat) {
         const target = worldMap.tokens.find(t=>t.seat===focusSeat);
         if (target) scene.sel = target.id; else if (sheets[focusSeat]?.place===worldMap.place) focusSeat=null;
       }
-    } else scene.data = null;
+    } else { scene.data = null; arena.set(); }
     const loc = director ? placeOf(worldMap?.place) : myPlace;
     html("wLocation", loc ? `<small>Nivel ${esc(String(loc.code))}</small><h1>${esc(loc.name)}</h1>` : "<h1>Sin nivel</h1>");
     choices = nearby();
     if (director) desk();
     else html("wIdentity",vitals(sh,seat));
-    const combat = !director && inFight(seat), lamp = !director && sh.inv.some(it=>it.id==="lamp");
+    arena.hud();
+    const combat = !director && fighting(seat) && !arena.fight, lamp = !director && sh.inv.some(it=>it.id==="lamp");
     html("wDock",director ?
       btn("mesa","Revisión","T")+btn("sheet","Grupo","C")+btn("places","Niveles","P")+btn("fight","Peleas","F")+btn("audit","Registro","R") :
       btn("sheet","Ficha","C")+btn("bag","Inventario","I")+btn("mesa","Narrar","T")+btn("nearby","Interactuar","E")+
-      (lamp?btn("light",sh.lit?"Apagar":"Linterna","L"):"")+(fights.length?btn("fight","Combate","F"):btn("npcs","NPCs","N")));
+      (lamp?btn("light",sh.lit?"Apagar":"Linterna","L"):"")+(fights.some(f=>f.status!=="end")?btn("fight","Pelea","F"):btn("npcs","Relaciones","N")));
     if (!director) {
       const last = turns.at(-1);
       const [action, msg] = combat ? ["fight","En combate · Ir a la pelea"] :
         last && !last.final ? ["mesa",last.roll?"Tu DM está revisando tu acción":"Acción enviada · Lanzar D20"] :
         worldMap.locked ? ["mesa","Tu DM ha detenido el movimiento"] :
         sh.offer?.length ? ["sheet","Elige una de tus cinco razas"] :
-        choices.length ? ["nearby","E  ·  "+choices[0].name+(choices.length>1?"  +"+(choices.length-1):"")] :
+        choices.length ? ["nearby","E  ·  "+(choices[0].gacha?"Usar ":"")+choices[0].name+(choices.length>1?"  +"+(choices.length-1):"")] :
         last?.final ? ["mesa",last.final] : ["",""];
       html("wEvent",msg?`<button data-do="${action}">${glyph(action)}<span>${esc(msg)}</span></button>`:"");
       if (sh.offer?.length && !lastOffer && panel==="bag") { lastOffer = true; changePage("sheet"); }
@@ -323,25 +348,74 @@ const world = (() => {
     const sh = sheets[n];
     if (!sh?.place) { open("sheet",n); return; }
     if (sh.place !== worldMap?.place) switchLevel(sh.place);
-    focusSeat = n; zoom = 3; scene.snap = true; scene.manualCam = 0; update();
+    focusSeat = n; zoom = Math.max(zoom,3); scene.snap = true; scene.manualCam = 0; update();
+  }
+  // ---------- cámara de dirección ----------
+  // Con «Ver» y «Mover» el arrastre mueve el mapa; con las herramientas de niebla, pinta.
+  const pans = () => mode === "mirar" || mode === "mover";
+  const LIMIT = { dm:[1,9], player:[.55,1.65] };
+  function zoomTo(value) {
+    const [a,b] = LIMIT[director?"dm":"player"];
+    zoom = Math.min(b,Math.max(a,value));
+  }
+  // Acerca o aleja dejando quieto el punto (x, y) de la pantalla.
+  function zoomAt(x,y,factor) {
+    const before = scene.cell, wx = (scene.cam.x+x)/before, wy = (scene.cam.y+y)/before;
+    zoomTo(zoom*factor);
+    scene.cam.x = wx*scene.cell-x; scene.cam.y = wy*scene.cell-y;
+    scene.manualCam = Infinity; scene.glide = null; scene.clampCam();
+  }
+  // Al empezar una pelea: casillas lo bastante grandes para tocarlas, sin perder de vista los alrededores.
+  function closeUp() { const x = scene.w/2-offset(scene), y = scene.h/2, g = scene.glide; if (scene.cell < 46 || scene.cell > 80) zoomAt(x,y,(scene.cell < 46 ? 58 : 80)/scene.cell); scene.glide = g; }
+  // El panel de pelea tapa la parte de abajo: lo que se mira se centra en el hueco que queda.
+  function lift() { const el = $("wFight"); return el && !el.hidden ? (el.offsetHeight+90)/2-45 : 0; }
+  function lookAt(t,{zoom:close=false}={}) {
+    scene.snap = false;
+    scene.glide = { x:t.x, y:t.y, close, end:performance.now()+1200 };
+    scene.manualCam = director ? Infinity : performance.now()+3500;
+  }
+  // WASD o flechas: desplazan el mapa de forma continua mientras no muevan una ficha.
+  const held = new Set();
+  let roaming = 0;
+  function roam(now) {
+    if (!held.size || !active || panel || !scene?.data) { held.clear(); roaming = 0; return; }
+    const dt = Math.min(50,now-roaming), v = .9*dt*(held.has("shift")?2:1);
+    let dx = 0, dy = 0;
+    for (const k of held) if (MAP_DIRS[k]) { dx += MAP_DIRS[k][0]; dy += MAP_DIRS[k][1]; }
+    scene.pan(-Math.sign(dx)*v,-Math.sign(dy)*v);
+    roaming = now; requestAnimationFrame(roam);
+  }
+  function steer(e) {
+    const k = e.key.toLowerCase();
+    if (!director || !MAP_DIRS[k] || panel || !scene?.data || (mode === "mover" && scene.sel)) return false;
+    e.preventDefault(); held.add(k);
+    if (e.shiftKey) held.add("shift"); else held.delete("shift");
+    if (!roaming) { roaming = performance.now(); requestAnimationFrame(roam); }
+    return true;
   }
   function touch(cell,tok) {
     if (blocked() && !director) return true;
     if (director) {
       if (panel) return true;
+      if (mode === "mirar" && arena.tap(cell,tok)) return true;
+      if (mode === "mover" && !tok && scene.sel && !scene.walkable(cell.x,cell.y)) { drop(); return true; }
       if (mode !== "mirar") return false;
-      if (tok?.seat) focus(tok.seat);
-      else { scene.sel = null; focusSeat = null; scene.manualCam = 0; }
+      if (tok?.seat && assigned.includes(tok.seat)) { focusSeat = tok.seat; scene.sel = tok.id; scene.manualCam = Infinity; update(); }
+      else { drop(); if (tok) $("notice").textContent = tok.name+(tok.hidden?" · escondido":""); }
       return true;
     }
-    if (choices.some(t=>t.x===cell.x && t.y===cell.y)) { open("nearby"); return true; }
+    if (arena.tap(cell,tok)) return true;
+    const i = choices.findIndex(t=>t.x===cell.x && t.y===cell.y);
+    if (i >= 0) { choices[i].gacha ? interact(i) : open("nearby"); return true; }
     if (tok && !tok.mine) { $("notice").textContent="Acércate a "+tok.name+" para interactuar."; return true; }
     return false;
   }
+  function drop() { scene.sel = null; focusSeat = null; scene.manualCam = Infinity; update(); }
   function interact(i) {
     const t = choices[i];
     if (!t || director || inFight(seat)) return;
     close();
+    if (t.gacha) { gachaSel = t.gacha; gachaKey = ""; open("gacha"); return; }
     if (t.container) { openBox(t); return; }
     const last = turns.at(-1);
     if (last && !last.final) { open("mesa"); return; }
@@ -352,8 +426,11 @@ const world = (() => {
     switch (k) {
       case "close": return close();
       case "motor": close(); return pilot ? stopPilot() : startPilot();
-      case "classic": return classic();
-      case "map": return classic("map");
+      case "classic": return director ? classic() : undefined;
+      case "map": return director ? classic("map") : undefined;
+      case "startfight": return startFight();
+      case "newfight": formOpen = true; return open("fight");
+      case "nearby": if (choices.length===1 && choices[0].gacha && panel!=="nearby") return interact(0); return open(k);
       case "logout": return document.querySelector("header form").requestSubmit();
       case "role": return $("demoRole")?.click();
       case "audio": close(); return $("sndBtn").click();
@@ -365,14 +442,15 @@ const world = (() => {
       case "light": if (!director && sheets[seat]?.inv.some(it=>it.id==="lamp")) modify("light"); break;
       case "lock": if (director && worldMap) mapAct({op:"settings",locked:!worldMap.locked,vision:worldMap.vision}); break;
       case "minus": case "plus":
-        zoom = Math.min(director?9:1.65, Math.max(director?1:.55, zoom*(k==="plus"?1.3:1/1.3)));
+        if (director) { if (scene.data) zoomAt(scene.w/2-offset(scene),scene.h/2,k==="plus"?1.35:1/1.35); break; }
+        zoomTo(zoom*(k==="plus"?1.3:1/1.3));
         scene.manualCam=0; scene.snap=true; break;
       case "center":
-        zoom = 1; scene.manualCam = 0; scene.snap=true;
+        zoom = 1; scene.manualCam = 0; scene.glide = null; scene.snap=true;
         if (director) { focusSeat=null; scene.sel=null; update(); }
         break;
       default:
-        if (!director && ["places","audit","catalog"].includes(k)) return;
+        if (!director && ["places","audit","catalog","gacha"].includes(k)) return;
         if (k==="fight" && !director && !fights.length) return;
         if (k==="fight" && !director) fightSel = fights.find(f=>f.status!=="end")?.id||null;
         open(k);
@@ -383,14 +461,17 @@ const world = (() => {
     const b = e.target.closest("button");
     if (!b) return;
     const a = b.dataset;
+    if (b.closest("#wFight")) return arena.click(b);
     if (a.do) command(a.do);
     else if (a.choice !== undefined) interact(+a.choice);
+    else if (director && a.level) switchLevel(+a.level);
     else if (director && a.mode) {
       mode = a.mode; scene.mode = mode==="mirar"?"mover":mode; update();
     } else if (director && a.focus) focus(+a.focus);
     else if (director && a.sheet) open("sheet", +a.sheet);
   }
   function key(e) {
+    if (active && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest?.("input,textarea,select,[contenteditable]") && !document.querySelector("dialog[open],#diceFx:not([hidden])") && steer(e)) return;
     if (!active || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.repeat || document.querySelector("dialog[open],#diceFx:not([hidden])")) return;
     if (e.key==="Escape") {
       for (const id of ["sndPanel","trayPanel"]) if ($(id) && !$(id).hidden) { $(id).hidden=true; return; }
@@ -404,6 +485,7 @@ const world = (() => {
       return;
     }
     if (e.target.closest?.("input,textarea,select,[contenteditable]") || document.querySelector("#sndPanel:not([hidden]),#trayPanel:not([hidden])")) return;
+    if (!panel && arena.key(e)) { e.preventDefault(); return; }
     const k = ({i:director?"sheet":"bag",c:"sheet",e:director?null:"nearby",n:"npcs",f:"fight",t:"mesa",l:director?null:"light",p:director?"places":null,r:director?"audit":null})[e.key.toLowerCase()];
     if (k && (!panel || k===panel)) { e.preventDefault(); command(k); }
   }
@@ -411,7 +493,7 @@ const world = (() => {
   function offset(s) { return director && s.w>600 ? (s.w>860 ? 143 : 118) : 0; }
   function scale(s) {
     if (director) return Math.max(3, Math.min((s.w-2*offset(s)-30)/s.data.cols,Math.max(190,s.h-212)/s.data.rows)*zoom);
-    return Math.round(Math.min(102,Math.max(48,Math.min(s.w/7,s.h/8)))*zoom);
+    return Math.round(Math.min(102,Math.max(48,Math.min(s.w/7,s.h/8)))*zoom*(arena.combat?.8:1));
   }
   function clamp(s) {
     const shift = offset(s);
@@ -463,6 +545,24 @@ const world = (() => {
     }
     c.restore();
   }
+  // Máquina de gacha: globo con cápsulas de colores sobre una base con palanca y ranura.
+  function machine(c,t,x,y,size,pulse) {
+    const body = ["#a8443f","#3f6ea8","#6a4a9c","#3d8a63","#a8793a"][t.gacha%5], lightBody = ["#d9695f","#6a9bd9","#9a78cf","#63b98c","#dba85a"][t.gacha%5];
+    c.save();
+    c.translate(Math.round(x),Math.round(y)); c.scale(size/24,size/24);
+    c.globalAlpha = t.hidden?.45:1;
+    const rect=(col,a,b,w,h)=>{c.fillStyle=col;c.fillRect(a,b,w,h);};
+    rect("#120e1680",3,21,18,2);
+    rect("#221b21",5,1,14,12);rect("#221b21",4,3,16,8);rect("#221b21",4,12,16,10);
+    rect("#a9d3e0",6,2,12,10);rect("#a9d3e0",5,4,14,6);rect("#d8f1f7",6,3,3,2);
+    [["#e9695f",6,9],["#f3cf64",9,9],["#78c98f",12,9],["#8fb1ff",15,9],["#c58fe8",7,6],["#f09a52",10,6],["#e9695f",13,6],["#78c98f",15,6]].forEach(([col,a,b])=>{rect(col,a,b,3,3);rect("#ffffffaa",a,b,1,1);});
+    rect(body,5,13,14,8);rect(lightBody,5,13,14,1);rect(lightBody,5,13,1,8);
+    rect("#f0e0bb",8,15,3,3);rect("#8a7a60",9,15,1,3);
+    rect("#1a1418",13,16,4,4);rect("#f3cf64",14,18,2,2);
+    c.globalAlpha *= .45+.55*pulse;
+    rect("#ffe9a6",11,0,2,1);rect("#ffe9a6",3,5,1,2);rect("#ffe9a6",20,5,1,2);
+    c.restore();
+  }
   function light(s,c,cell,now) {
     if (director) return;
     const me = s.data.tokens.find(t=>t.mine), pos = me && s.pos[me.id];
@@ -510,6 +610,7 @@ const world = (() => {
     }
     c.restore();
   }
-  return { ready, enter, update, reset, navigate, touch, blocked, scale, clamp, light, air, connection,
-    offset, container, get active(){return active;}, get scene(){return scene;} };
+  return { ready, enter, update, reset, navigate, open, close, touch, blocked, scale, clamp, light, air, connection,
+    offset, container, machine, pans, zoomAt, lookAt, lift, closeUp, get mode(){return mode;}, get panel(){return panel;},
+    get active(){return active;}, get scene(){return scene;} };
 })();

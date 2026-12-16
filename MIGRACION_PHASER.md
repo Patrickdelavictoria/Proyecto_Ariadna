@@ -2,7 +2,7 @@
 
 ## Encargo para Claude Code
 
-> Trabaja exclusivamente en la copia local de `desarrollo`. Lee esta guía y examina el código antes de editar. Continúa solo con la etapa 2, los personajes de la exploración. Conserva el motor original como predeterminado y el botón para volver. No toques `main` sin aprobación explícita de Patrick. Deja las pruebas, el resultado y los pendientes en este documento. No publiques ni despliegues.
+> Trabaja exclusivamente en la copia local de `desarrollo`. Lee esta guía y examina el código antes de editar. Las etapas 1 y 2 están hechas (ver «Resultado de la etapa 2»). No empieces otra etapa sin que Patrick revise la paridad. Conserva el motor original como predeterminado y el botón para volver. No toques `main` sin aprobación explícita de Patrick. Deja las pruebas, el resultado y los pendientes en este documento. No publiques ni despliegues.
 
 Usa la carpeta local `C:\Users\nidea\Proyecto_Ariadna`. La carpeta antigua `ariadna_base` pertenece a otra versión. **Abrir solo el repositorio de GitHub omite el trabajo local** en el momento de esta entrega. La base inmersiva está en `e0556c4`. El siguiente commit incorpora este documento y Phaser. `main` y la referencia local `origin/desarrollo` estaban en `3d83659`. Verifica el estado actual antes de continuar.
 
@@ -46,10 +46,10 @@ Abre [la demo local](http://localhost:3000/dev). Si el puerto ya está ocupado, 
 2. Pulsa **Esc → Probar Phaser**. El indicador superior muestra `Phaser · WebGL` o `Phaser · Canvas` cuando la escena está lista. El estado de la conexión se indica por separado.
 3. Usa WASD o las flechas, `I` para el inventario y `E` junto al archivero. El nivel 4 permite caminar y usa una ilustración de fondo.
 4. Elige **Menú → Volver al motor original**. Verifica la misma posición y ficha. Vuelve a activar Phaser. Recargar o salir del mundo también desactiva el piloto. El cambio de motor es local y no modifica la partida.
-5. En `/dev` prueba **Patrick · jugar con Vincere**. En el Lobby hay terreno por bloques, niebla y otro personaje. La demo inicial incluye combate y puede impedir caminar. Prueba el movimiento con Mira.
+5. En `/dev` prueba **Patrick · jugar con Vincere**. En el Lobby hay terreno por bloques, niebla y otro personaje. La demo inicial incluye una pelea en ese mapa y solo se camina en el turno propio. Prueba el movimiento con Mira.
 6. Elige **Patrick · dirigir como DM provisional** para comprobar la consola. Los DM conservan su vista habitual y el editor. El selector del motor está reservado al jugador en el mundo inmersivo.
 
-La primera etapa migra el fondo y el terreno estático. Phaser dirige el ciclo de dibujo y proyecta la cámara calculada por el juego. La capa superior de Canvas 2D conserva los objetos animados, la luz, los rótulos, la niebla, las fichas y la interacción. Los paneles y las barras siguen en HTML. El combate, la mesa clásica y la consola del DM conservan sus motores actuales. No se ha medido una mejora de rendimiento.
+La primera etapa migró el fondo y el terreno estático, y la segunda las fichas. Phaser dirige el ciclo de dibujo y proyecta la cámara calculada por el juego. Un lienzo intermedio pinta objetos animados, luz, rótulos y niebla, y sube como textura entre el terreno y las fichas. El Canvas 2D superior conserva los nombres, el ambiente y la interacción. Los paneles y las barras siguen en HTML. La mesa clásica y la consola del DM conservan sus motores actuales. Phaser todavía no mejora el rendimiento: hoy lo iguala.
 
 ## Dónde continuar
 
@@ -57,10 +57,11 @@ La primera etapa migra el fondo y el terreno estático. Phaser dirige el ciclo d
 | --- | --- |
 | `src/app.js` | Sirve `GET /vendor/phaser.js` tras autenticar, con la licencia del paquete. Carga solo el módulo ESM permitido. `public/` sirve el adaptador. El arranque normal no descarga Phaser. |
 | `public/world.js` | `startPilot` importa el motor y el adaptador al elegirlos. `stopPilot` invalida cargas pendientes, desmonta y devuelve el control. `leave` lo llama antes de salir. La espera máxima de inicio es de 15 segundos. |
-| `public/stage.js` | `Stage.externalLoop(true)` suspende el ciclo original de esa superficie. `MapScene.draw(now, terrain)` mantiene la cámara, el zoom y el orden de dibujo. Sin el segundo argumento recorre el camino original. |
+| `public/stage.js` | `Stage.externalLoop(true)` suspende el ciclo original de esa superficie. `MapScene.draw(now, terrain, actors)` mantiene la cámara, el zoom y el orden de dibujo; sin los dos últimos argumentos recorre el camino original. `tokenViews` calcula las fichas una vez para ambos motores. |
 | `public/phaser-terrain.js` | `mountTerrain(Phaser, surface, ready, fail)` devuelve una función de desmontaje idempotente. La escena `Exploracion` controla el reloj. `TerrainLayer` reutiliza el fondo y los bloques visibles de `MapScene.chunk` de 16 × 16 celdas. Reemplaza texturas cuando cambia el lienzo fuente y retira las que salen de pantalla. |
+| `public/phaser-characters.js` | `CharacterLayer` (opcional). `under(surface)` entrega el lienzo intermedio y `render(views)` coloca una imagen por pieza de ficha, ordenada por profundidad. Si el módulo no carga, Canvas sigue pintando las fichas sobre el terreno de Phaser. |
 | `public/world.css` | `.phaserTerrain` queda detrás del lienzo de la partida. Solo la superficie superior recibe los gestos. Phaser tiene desactivados entrada y audio. |
-| `public/chibi.js` | `drawChibi` compone el aspecto y `chibiFrame` elige el fotograma. Son la referencia para la próxima etapa. |
+| `public/chibi.js` | `drawChibi` compone el aspecto y `chibiFrame` elige el fotograma. `lookStamp` y `spriteStamp` indican cuándo hay que volver a pintar un cuadro. |
 | `test/phaser.test.js` | Cubre entrega autenticada y diferida, cámara, bloques de borde, descarte de texturas y recuperación del reloj con una pérdida de contexto simulada. |
 
 El adaptador recibe `{s, img, W, H, x0, y0, x1, y1}`. `s` mide una celda en píxeles CSS, `W/H` son las dimensiones del mundo y los límites de celdas son inclusivos. Redondea `surface.cam` igual que Canvas. Mantén alineados terreno, fichas, niebla y `cellAt` durante zoom y cambio de tamaño. Evita multiplicar el desplazamiento por la densidad de pantalla.
@@ -73,7 +74,31 @@ El adaptador recibe `{s, img, W, H, x0, y0, x1, y1}`. `s` mide una celda en píx
 - **Partida.** Conserva invitaciones, permisos de los 18 jugadores y 3 DM, relevo, auditoría y aprobación humana de propuestas de IA. Esta migración gráfica no requiere cambios en datos ni en autenticación.
 - **Recuperación.** Mantén un único reloj de exploración y una sola ruta de entrada. Una importación fallida, el tiempo agotado o la pérdida del contexto deben devolver la misma instancia de `MapScene` al motor original. Limpia texturas, eventos y referencias al cambiar de nivel o de plaza. Una importación tardía no debe reactivar el piloto.
 
-## Etapa 2 · Personajes en exploración
+## Resultado de la etapa 2
+
+Hecha el 15 de diciembre de 2026 en `desarrollo`. Canvas sigue siendo el motor predeterminado.
+
+**Cómo quedó.** Orden de las capas: terreno (−1 y 0), efectos y niebla (1), fichas de atrás hacia delante (2 en adelante) y, en el lienzo superior, nombres y ambiente. Pasaron a Phaser todas las fichas, no solo las que tienen `look`: anillos, contenedores, retratos y objetos se intercalan por `y`, así que dejar algunos en Canvas rompería el orden. El cuerpo de un personaje es una textura de 48 × 48 que se repinta solo al cambiar el aspecto o el fotograma. Los halos que laten se repintan por pasos.
+
+**Cambio en el terreno.** La escena de Phaser se dibuja ahora a la densidad de la pantalla; en la etapa 1 era siempre 1. Hacía falta para que las fichas y los rótulos no se vieran borrosos en móvil. Tiene un tope de 2560 × 1440 píxeles (`MAX_PIXELS`): sin él, en 3840 × 2160 reales bajaba a 41 cuadros por segundo.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `npm test` | 42 pruebas correctas. Dos nuevas: orden, duplicados, texturas y aspecto; y que cada ficha se pinta una sola vez en un solo motor. |
+| Canvas antes y después de extraer `tokenViews` | Idéntico, 0 píxeles distintos, en los dos niveles a densidad 1, 1,25 y 2, con y sin fichas solapadas. |
+| Canvas frente a Phaser, misma escena congelada | Menos del 0,7 % de píxeles distintos, por muestreo de un píxel en bordes. Mismo orden y posición. |
+| Uso en Chrome | Mover, girar, inventario, tres cambios de motor, entrada y salida de fichas, cambio de aspecto, cambio de plaza por el DM, corte de red sin repetir pasos, 390 × 844, giro de pantalla y recarga. El DM ve la misma casilla. |
+| Fallos simulados | Sin Phaser vuelve a Canvas con la sesión viva. Sin la capa de personajes queda el terreno en Phaser. La pérdida real de contexto WebGL vuelve a Canvas. |
+| Canvas interno de Phaser | Funciona con WebGL desactivado (pendiente de la etapa 1, resuelto). |
+| Fluidez (Intel UHD, 1920 × 1080 a densidad 1 y 2, y 390 × 844 a densidad 2) | 60 cuadros por segundo en los dos motores. |
+
+**Pendientes.** Teléfonos y gestos en dispositivos físicos. Mesa con 21 personas reales. Memoria: no se midió. Por encima de 2560 × 1440 píxeles reales, Phaser se ve algo menos nítido que Canvas. La textura intermedia se sube entera en cada cuadro; migrar luz y niebla a Phaser quitaría ese coste y debería ser la siguiente etapa, si Patrick la aprueba.
+
+## Cambio posterior: la pelea ocurre en el mapa
+
+Pedido de Patrick, aparte de la migración. `BattleScene` ya no existe: la pelea usa `MapScene` y `public/battle.js`. Las poses salen de `tokenViews`, así que valen para los dos motores. Con el piloto activo, las casillas y los marcos van en la capa intermedia y las barras, números y proyectiles en el lienzo superior. Se abrió una pelea con Phaser WebGL y se ve igual que en Canvas; no se jugó entera con el piloto. La suite tiene ahora 46 pruebas.
+
+## Plan original de la etapa 2 · Personajes en exploración
 
 1. Extrae de `MapScene.draw` el cálculo visual de las fichas en una función compartida. Conserva `this.at`, posición, orientación, escala, aspecto, `mine` y orden por `y`. Comprueba primero que Canvas sigue dibujando lo mismo.
 2. Implementa una capa de personajes opcional en un módulo independiente. Empieza por un personaje con `look`. Reutiliza `drawChibi` para preparar los fotogramas en una textura y actualízala solo al cambiar el aspecto o fotograma. Usa el identificador de ficha dentro de la plaza y del nivel actuales. Retira los objetos al desaparecer de la vista autorizada.
@@ -81,7 +106,7 @@ El adaptador recibe `{s, img, W, H, x0, y0, x1, y1}`. `s` mide una celda en píx
 4. Mantén desactivadas las físicas y entradas adicionales. Usa la interpolación existente entre posiciones aceptadas por el servidor. Prueba ambos niveles, movimiento, cambio de dirección, entradas y salidas de fichas, cambio de plaza, aparición de niebla y regreso a Canvas.
 5. Amplía las pruebas para verificar eliminación de texturas, cambio de aspecto, orden y ausencia de duplicados. Registra resultados y pendientes. Detente tras esta etapa para revisar la paridad.
 
-Más adelante se pueden migrar efectos y luces, valorar un importador de mapas fuera del cliente y abordar el combate por separado. Antes de cambiar el motor predeterminado, compara tiempos de cuadro, memoria y latencia en escritorio y móvil y pide la aprobación de Patrick.
+Más adelante se pueden migrar efectos y luces, y valorar un importador de mapas fuera del cliente. Antes de cambiar el motor predeterminado, compara tiempos de cuadro, memoria y latencia en escritorio y móvil y pide la aprobación de Patrick.
 
 ## Comprobaciones de entrega
 

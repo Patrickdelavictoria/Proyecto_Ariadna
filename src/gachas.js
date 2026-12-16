@@ -23,6 +23,8 @@ export async function ensureGachas(DB, sql, file) {
 
 const isOpen = (g, now = Date.now()) => !!g.active && (!g.starts || g.starts <= now) && (!g.ends || g.ends > now);
 
+export const openGachas = async (sql) => (await sql("SELECT id,name,active,starts,ends FROM gachas ORDER BY id").all()).results.filter((g) => isOpen(g));
+
 // Resume la tabla: probabilidad de cada premio según cuántos números le tocan.
 function summary(g, lore) {
   const groups = new Map();

@@ -46,9 +46,11 @@ test("inventario, equipo, consumibles y experiencia", () => {
   assert.equal(s.inv.includes(band), false, "el consumible se gasta");
   assert.throws(() => applyOp(s, { op: "xp", amount: 50 }, opts), /no disponible/);
   applyOp(s, { op: "xp", amount: 250 }, { dm: true, lore });
-  assert.deepEqual([s.nivel, s.xp], [2, 50]);
+  assert.deepEqual([s.nivel, s.xp, s.puntosLibres], [2, 50, 6]);
   // Ficha nueva: manzana → cinco razas → bono inicial de la raza.
   const n = newSheet();
+  delete n.creacion; // ficha anterior al sistema de creación
+  n.inv.push({ uid: "m", item: "apple", cant: 1 });
   current(n, lore);
   applyOp(n, { op: "apple" }, opts);
   assert.equal(n.offer.length, 5);
@@ -60,7 +62,7 @@ test("inventario, equipo, consumibles y experiencia", () => {
 // (Con las reglas de Maple los golpes pequeños casi siempre se esquivan y las peleas se alargan mucho.)
 function testLore(dir) {
   const raw = JSON.parse(fs.readFileSync(path.join(root, "lore/maple.json"), "utf8"));
-  raw.rules = { ...raw.rules, esquiva: "0", rescate: "0" };
+  raw.rules = { ...raw.rules, esquiva: "0", rescate: "0", tirada: "10" };
   const file = path.join(dir, "lore.json");
   fs.writeFileSync(file, JSON.stringify(raw));
   return file;
@@ -223,13 +225,13 @@ test("consumibles en pelea: cuestan PA (Reglas → consumoPA), curan a quien los
     const me = (await api(p1, { kind: "state" })).data.fights[0].fighters.find((x) => x.fid === cur.fid);
     const cur1 = me.abilities.find((a) => a.tipo === "consumo" && a.name.startsWith("Usar Curitas"));
     assert.ok(cur1, "las curitas aparecen como acción");
-    assert.equal(cur1.pa, 1);
+    assert.equal(cur1.pa, 2, "sin anillo dimensional equipado hay que sacarla de la mochila");
     assert.match(cur1.desc, /\+15 PV/);
     const pa = me.pa;
     r = await api(p1, { kind: "fight", op: "use", fight: fight.id, ab: cur1.i });
     assert.equal(r.status, 200, r.data.error);
     const after = r.data.fights[0].fighters.find((x) => x.fid === cur.fid);
-    assert.equal(after.pa, pa - 1);
+    assert.equal(after.pa, pa - 2);
     assert.ok(r.data.fights[0].log.some((l) => /Vincere usa Curitas/.test(l.text)));
     used = true;
   }

@@ -11,6 +11,8 @@ originalmente corría en Cloudflare Workers + D1. Se conserva la mesa clásica j
 En `desarrollo`, el jugador puede elegir **Menú → Probar Phaser** para dibujar el terreno.
 El motor original sigue activo al entrar. La [guía de migración a Phaser](MIGRACION_PHASER.md) explica cómo probarlo, volver al motor original y continuar por etapas.
 
+Para continuar el desarrollo con GPT, Claude u otro asistente, empieza por [AGENTS.md](AGENTS.md): resume el estado, las reglas de trabajo y dónde está cada cosa.
+
 ## Requisitos
 
 - Node.js 20.12 o superior (se recomienda 22).
@@ -116,22 +118,24 @@ servidor real ni en la imagen de Docker.
 
 ## Mundo y consola en vivo
 
-Con un nivel asignado se abre el mundo. La vista clásica sigue disponible en **Menú → Volver a la mesa clásica**. La preferencia se guarda por plaza en este navegador. En la mesa se vuelve con **Entrar al mundo** o **Consola en vivo**. La administración de cuentas sigue en la mesa clásica.
+Con un nivel asignado se abre el mundo, y el jugador juega siempre desde ahí: su menú solo tiene ficha, inventario, narración, relaciones, sonido y pantalla completa (más la prueba de Phaser). Sin nivel ve la mesa clásica hasta que su DM lo traslada. El DM puede alternar con **Menú → Volver a la mesa clásica** y **Consola en vivo**; la preferencia se guarda por plaza en este navegador. La administración de cuentas sigue en la mesa clásica.
 
 | Control | Jugador | DM |
 | --- | --- | --- |
-| WASD o flechas | Avanzar una casilla | Mover la ficha seleccionada en modo Mover |
+| WASD o flechas | Avanzar una casilla | Desplazar el mapa; en modo Mover, mover la ficha seleccionada |
+| Arrastrar / rueda | — | Desplazar el mapa / zoom hacia el cursor |
+| 1 a 9 | Elegir habilidad en la pelea | Elegir habilidad de quien actúa |
 | I / C | Inventario / ficha | Fichas del grupo |
 | E | Interactuar a una casilla | — |
 | T | Acción, dado e historial | Cola de revisión |
 | L | Encender o apagar la linterna si se tiene | — |
-| F / N | Pelea disponible / NPC | Peleas / NPC |
+| F / N | Pelea disponible / relaciones | Peleas / relaciones |
 | P / R | — | Niveles / registro general |
 | Esc | Cerrar ventana o abrir menú | Cerrar ventana o abrir menú |
 
 En móvil también se puede tocar una casilla o mantener pulsada una flecha. Los controles de cámara incluyen zoom, centrado y pantalla completa cuando el navegador lo permite. El sonido empieza tras el primer gesto y respeta las preferencias anteriores.
 
-La consola comienza en **Ver**. Selecciona un miembro del grupo para localizarlo. **Mover**, **Revelar** y **Ocultar** actúan sobre el mapa activo. **Editar escenario** abre el constructor clásico. Examinar un objeto, hablar con un NPC o intentar cruzar una puerta inicia un turno sujeto a tirada y revisión. El DM conserva el control de los traslados. Los contenedores mantienen sus costes y tiradas.
+La consola comienza en **Ver**. Arrastra el mapa, usa la rueda (o pellizca en pantalla táctil) o WASD para recorrerlo sin elegir a nadie; seleccionar a un miembro del grupo lo localiza. En **Mover** también se arrastran las fichas. **Mover**, **Revelar** y **Ocultar** actúan sobre el mapa activo. **Editar escenario** abre el constructor clásico. Examinar un objeto, hablar con un NPC o intentar cruzar una puerta inicia un turno sujeto a tirada y revisión. El DM conserva el control de los traslados. Los contenedores mantienen sus costes y tiradas.
 
 ### Transporte y recuperación
 
@@ -154,17 +158,32 @@ La consola comienza en **Ver**. Selecciona un miembro del grupo para localizarlo
 El sistema de juego viene de [maplehugs/backrooms-rpg](https://github.com/maplehugs/backrooms-rpg) (reglas del grupo de rol, DM: Gwen):
 
 - **Lore** en `lore/maple.json` (3 MB con imágenes): fórmulas, reglas de combate, 11 criaturas, 47 objetos, recetas y las 12 hojas de personaje del grupo. Se generó una sola vez con `scripts/importar-maple.py`; el material original de Discord (~650 MB) no se copia.
-- **Fichas**: 7 estadísticas, valores derivados con las fórmulas del lore (PV, maná, energía, ataque, defensa, esquiva, iniciativa, PA, PM…), 38 casillas de equipo, inventario, habilidades equipables, recetas y dinero. Las fórmulas se evalúan con un intérprete propio (`src/formula.js`), nunca con `eval`.
+- **Fichas**: 7 estadísticas, valores derivados con las fórmulas del lore (PV, maná, energía, ataque, defensa, esquiva, iniciativa, PA, PM…), 36 casillas de equipo, inventario, habilidades equipables, recetas y dinero. Las fórmulas se evalúan con un intérprete propio (`src/formula.js`), nunca con `eval`.
 - **Personajes del grupo**: el DM asigna una hoja importada a una plaza desde la ficha. Las seis hojas sin raza traen como nota la raza que corresponde a su tirada en el catálogo, sin aplicarla.
 - **Experiencia**: al llegar a `xpMax` sube de nivel. El bono racial se aplica con el botón «Aplicar bono racial» (las hojas del grupo separan el bono de raza del de nivel).
 - **Combate** (`src/combat.js`), en dos modos que el DM elige al crear la pelea:
   - *Táctico*: cada quien actúa en su turno con sus PA; quien recibe un ataque decide si lo recibe con defensa o intenta esquivarlo.
   - *Declarado*: todos declaran su acción y su preferencia de esquiva; el DM resuelve la ronda y el motor tira los dados en orden de iniciativa.
   - Los enemigos proponen su acción automáticamente y el DM la confirma o la cambia (o activa «Enemigos sin revisión»).
-  - Los consumibles que recuperan PV, maná o energía (curitas, barritas, pociones) se usan en el turno como acción «Usar …» sobre uno mismo; cuestan 1 PA (regla «consumoPA», editable en Catálogo → Reglas) y se descuentan de la ficha al cerrar la pelea.
+  - Los consumibles que recuperan PV, maná o energía (curitas, barritas, pociones) se usan en el turno como acción «Usar …» sobre uno mismo; cuestan 1 PA con un anillo dimensional equipado y 2 sin él (regla «consumoPA», editable en Catálogo → Reglas) y se descuentan de la ficha al cerrar la pelea.
   - Al terminar se reparte el botín (sorteo entre quienes lo marcan), se da experiencia y se guardan en las fichas los PV, maná y energía finales.
+  - Cada ataque o cura de un luchador tira 1d20 (regla «tirada»): con 1 falla y gasta la acción, con 20 duplica el resultado. Los consumibles no tiran.
+  - **Habilidades raciales** (`src/raciales.js`, `src/razas/`): las del documento de la DM. Se reciben todas con la raza; cada una se reconoce por su identificador oficial (`RAC-TORA-ACT-001`). Lo que el motor no puede aplicar aparece como nota para el DM.
+  - El motor está en `src/motor.js`, sin base de datos. `src/combat.js` guarda la pelea y comprueba permisos.
+  - El DM pone el **ambiente** (luna, sol, agua, tormenta…) durante la pelea: varias razas dependen de él. Al crearla puede marcar una emboscada.
+  - Cambiar de equipo en el turno propio cuesta 1 PA. Si una habilidad da varios golpes, se pueden recibir o esquivar juntos.
+- **Creación de personaje** (`src/creacion.js`, `public/creacion.js`): solo para fichas nuevas. Datos, raíz espiritual, cinco razas para preseleccionar una y siete 3d6 para repartir. El servidor tira y guarda cada paso, y el jugador solo ve porcentajes. Empieza humano, de nivel 0 y con una mochila; toma su raza al comer la Manzana de las Esencias Raciales. El DM puede dar por terminada la creación.
+- **Supervivencia**: a 0 PV el jugador tira 1d100 (90, 80, 70, 60 y 50). Cada fallo deja una secuela; el quinto es la muerte definitiva y solo conserva los objetos Error404. Sobrevivir deja 10 PV (regla «supervivencia», editable).
   - Los jugadores solo ven las peleas en las que participan, sin las estadísticas ni los planes de los enemigos.
 - Formato de efectos y estados: [`docs/EFECTOS.md`](docs/EFECTOS.md).
+
+- **La pelea ocurre en el mapa** (`src/battlefield.js`, `public/battle.js`): la ficha de cada quien es su posición.
+  - Cada punto de movimiento (PM) es una casilla. Las paredes frenan el paso y tapan la vista.
+  - Golpes y habilidades de vanguardia alcanzan 1 casilla; las demás, 6. Una habilidad o arma puede traer su propio `alcance` en casillas.
+  - En su turno el jugador toca una casilla azul para moverse o a un enemigo para atacarlo; si no llega, se acerca con los PM que le queden. El DM puede «Actuar por» un jugador ausente.
+  - Con «Pelear aquí» el DM empieza contra los enemigos cercanos del mapa. Con «Preparar pelea» elige jugadores, enemigos presentes y enemigos nuevos. Todos deben estar en el mismo nivel.
+  - El botín, su reparto, la experiencia y el cierre funcionan igual que antes. Al cerrar se retiran los enemigos vencidos; si se cancela, los que ya estaban en el mapa se quedan.
+  - Las peleas creadas antes de este cambio se terminan con el panel anterior, sin posiciones.
 
 ## Mapa y combate visual
 
@@ -191,11 +210,11 @@ Se dibujan en el navegador con canvas, sin librerías externas (`public/stage.js
     - Sureste: un estacionamiento abandonado. Hay agujeros de desplazamiento: quien cae aparece en otra parte del nivel.
 - **Movimiento con teclado y zoom**: los chibis y sprites miden exactamente una casilla. Con W A S D o las flechas tu personaje avanza de casilla en casilla (el DM mueve así la ficha que elija). Los botones Ajustar · 32 · 48 · 64 cambian el tamaño de la casilla; con zoom la cámara sigue a tu personaje y el DM se desplaza con la rueda del ratón.
 - **Rendimiento del mapa**: el suelo, las paredes, los objetos y sus luces se dibujan una vez en trozos de 16 × 16 casillas y se reutilizan hasta que cambia el plano o el zoom; la niebla es una imagen de un píxel por casilla estirada con suavizado. En el Lobby completo, un cuadro pasó de unos 57 ms a menos de 1 ms.
-- **Combate visual** (pestaña Pelea): escena con el fondo del nivel, retratos, embestidas, proyectiles mágicos, números de daño flotantes, esquivas, curas y caídas. Tocar a un luchador en la escena lo elige como objetivo.
+- **Combate visual**: embestidas, proyectiles mágicos, números de daño, esquivas, curas y caídas se dibujan sobre el propio mapa. El panel de Peleas conserva el registro, el botín y la creación.
 
-## NPCs y contenedores de loot
+## Relaciones y contenedores de loot
 
-- **NPCs** (pestaña NPCs, `src/npcs.js`): vienen cargados los 20 NPCs del grupo (`lore/npcs.json`, arte en `media/npcs/`). El DM crea y edita NPCs con nombre, raza, título, descripción general, nivel donde suelen estar, imagen y notas secretas. El retrato de un NPC solo se sirve a dirección y a quien lo conoce. Decide qué jugador de su grupo conoce a cada NPC y su relación (Aliado, Amistoso, Neutral, Desconfiado, Hostil o Desconocida, con una nota). Cada jugador solo recibe los NPCs que conoce, sin las notas secretas.
+- **Relaciones y conocidos** (`src/npcs.js`): el jugador ve a la gente que conoce agrupada por su relación con ella. Vienen cargados los 20 NPCs del grupo (`lore/npcs.json`, arte en `media/npcs/`). El DM crea y edita NPCs con nombre, raza, título, descripción general, nivel donde suelen estar, imagen y notas secretas. El retrato de un NPC solo se sirve a dirección y a quien lo conoce. Decide qué jugador de su grupo conoce a cada NPC y su relación (Aliado, Amistoso, Neutral, Desconfiado, Hostil o Desconocida, con una nota). Cada jugador solo recibe los NPCs que conoce, sin las notas secretas.
 - **Contenedores de loot** (`src/loot.js`, tablas en `lore/loot.json`): Máquina expendedora, Bolsa / Mochila Olvidada, Mochila Dorada, Archivero de Metal de Oficina, Caja de Cartón de Oficina y Caja de Cobre de Oficina.
   - El DM los coloca en el mapa con «Poner contenedor». El jugador que está a una casilla paga el coste (energía, maná o monedas) y tira d100.
   - Resultados: monedas (cobre, plata = 100 C, oro = 10 000 C), objetos del catálogo de la categoría y rareza indicadas (si no hay ninguno, un objeto «por definir» para el DM), mimic (el contenedor se vuelve un enemigo en el mapa), explosión (20 % de la vida máxima a quienes estén a 3 casillas), máquina descompuesta (una semana), maldición o bendición (marca para el DM) y evolución a otro contenedor.
@@ -224,15 +243,16 @@ En **Catálogo** cualquier DM crea, edita y borra **objetos, criaturas, recetas,
 
 - **Sin archivos de audio en el repositorio**: los efectos (dados, gachas según la rareza del premio, golpes, críticos, esquivas, curas, magia, caídas, pasos, cofres, monedas, mimics, explosiones, subida de nivel, victoria y derrota) y la música de respaldo (ambiente de cada nivel, pelea, jefe y gachas, en estilo chiptune) se generan en el navegador con Web Audio (`public/sound.js`).
 - **Pistas propias**: en Catálogo → Sonido el DM sube pistas (MP3, OGG, WAV, M4A, WEBM o FLAC; hasta 20 MB) para la pelea, la pelea contra un jefe (una criatura con animación dibujada), las gachas, la victoria, el ambiente por defecto y el ambiente de cada nivel. Se guardan junto a la base de datos en `data/sonidos/` (fuera de Git) y solo se sirven con sesión (`/sonido/...`, con rangos). Los jugadores solo reciben la pista de su nivel.
-- Solo los DM eligen qué música suena. Cada jugador controla lo que oye con el botón 🔊: volumen general, de música y de efectos, y en «Elegir qué suena» puede silenciar el ambiente, la música de pelea o la de gachas, y grupos de efectos (dados, golpes, premios, cofres, pasos, el aviso cuando otro tira dados, subida de nivel, clics). Se guarda en su navegador. El navegador solo deja sonar audio después del primer clic.
+- Solo los DM eligen qué música suena. Cada jugador controla lo que oye con el botón 🔊: volumen general, de música y de efectos, y nada más. «Elegir qué suena» (silenciar tipos de música y grupos de efectos) y los sonidos de prueba son solo del DM. Se guarda en su navegador. El navegador solo deja sonar audio después del primer clic.
 
 ## Gachas y dados
 
 - **Gachas** (`src/gachas.js`): ruletas de premios con su dado (d100 por defecto) y una tabla número → premio. Cada tirada gasta un vale de ese gacha; el DM entrega los vales desde la ficha del jugador. Los jugadores ven las probabilidades calculadas a partir de la tabla y el cartel del gacha.
+- **Máquinas en la Alianza**: cada gacha activo tiene su máquina en el pabellón del Nivel 0. Para tirar hay que estar a una casilla (E o tocarla); el servidor lo comprueba. Aparecen y se retiran solas al activar o desactivar el gacha, y el DM puede moverlas.
 - Vienen precargados la **Ruleta Especial** y la **Ruleta Rey Mimic — Diciembre** (`lore/gachas.json`).
 - Premios con efecto: caramelos de atributo (+1 permanente), Caramelo de Punto Libre (punto para asignar), Caramelo de Nivel (+1 nivel) y Dado de la Segunda Jugada (repite una tirada de gacha, una vez).
 - El DM crea, edita, activa y desactiva gachas por temporada o evento, con fechas de inicio y fin y su propio cartel.
-- **Historial**: cada jugador ve sus tiradas en la página de Gachas; el DM ve las de su grupo en cada gacha, con totales por jugador, por rareza y los premios más repetidos (tabla `gacha_pulls`).
+- **Historial**: cada jugador ve sus tiradas en la máquina; el DM ve las de su grupo en cada gacha, con totales por jugador, por rareza y los premios más repetidos (tabla `gacha_pulls`).
 - **Monedas**: el dinero se guarda en cobre y se muestra en las seis monedas del lore (C, P, O, Pt, E y D; cada una vale 100 de la anterior).
 - **Bandeja de dados**: botón flotante para tirar 1–20 dados (d4 a d100) con modificador. La tirada la hace el servidor y se muestra animada. El DM ve las de su grupo; los jugadores ven las suyas y las públicas de su DM. El DM puede tirar en secreto.
 
@@ -257,11 +277,13 @@ src/d1.js          Adaptador SQLite con la interfaz de Cloudflare D1
 src/rules.js       Fichas: estadísticas, equipo, inventario, habilidades, recetas
 src/formula.js     Intérprete seguro de fórmulas y dados
 src/combat.js      Peleas (modo táctico y declarado)
+src/raciales.js    Habilidades raciales oficiales, por identificador
+src/battlefield.js Posiciones, alcance y pasos de la pelea en el mapa
 src/places.js      Niveles del mundo
 src/gachas.js      Gachas y bandeja de dados
 src/maps.js        Mapas de exploración y niebla
 src/loot.js        Contenedores de loot del mapa
-src/npcs.js        NPCs y relación con cada jugador
+src/npcs.js        Personajes del mundo y relación con cada jugador
 src/content.js     Catálogo editable por los DM (validación y capa sobre lore/)
 src/prompts.js     Instrucciones para convertir fichas en JSON con una IA
 src/sound.js       Pistas de audio subidas por los DM y configuración de sonido

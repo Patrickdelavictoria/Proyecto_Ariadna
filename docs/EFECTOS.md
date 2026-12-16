@@ -25,3 +25,55 @@ Ejemplo (Pistolagrapadora Six + Seven):
 "efectos": [
   { "cuando": "al_golpear", "si": { "objetivo_tiene": "Seven" }, "hacer": [ { "dano": "67", "tipo": "verdadero" }, { "quitar_estado": "Seven" } ] },
   { "cuando": "al_golpear", "hacer": [ { "estado": { "nombre": "Six", "turnos": 99 } } ] } ]
+
+Esto es todo lo que entiende el motor (`src/motor.js`). Las razas (`src/razas/`) lo usan entero y sirven de ejemplo. Donde se pide una cantidad vale un número o una fórmula: `A` es quien actúa y `B` quien recibe (`A.INT`, `B.PV`…). Los porcentajes se escriben como número: `100` = +100 %.
+
+## Campos de la habilidad
+
+Costes y límites
+- `pa`, `pm`, `mana`, `en`, `vida`: lo que cuesta. `"gasta_todo": true` gasta todo lo que quede de PA, maná y energía.
+- `"recarga": 5` turnos antes de repetirla · `"usos": 3` por combate · `"dias": 1, "por_dia": 3` usos cada tantos días reales.
+- `"requiere": "Botón del Destino"`: hace falta ese estado · `"requiere_reserva"` / `"reserva"`: hace falta o gasta lo acumulado (`"parte": 50` = la mitad; en la fórmula es `RES`).
+
+Daño y alcance
+- `"tipo"`: `fisico`, `magico`, `mixto` (usa la media de las dos defensas), `verdadero` (ignora defensa), `cura`, `efecto` o `invocacion`. `"elem": "fuego,luz"`.
+- `"alcance": 2` casillas · `"cac": true` cuenta como cuerpo a cuerpo · `"sin_linea": true` no necesita ver al objetivo.
+- `"golpes"`: un número o dados (`"1d6"`). `"base": "BASICO"` usa el daño básico del nivel.
+- `"objetivo"`: `uno`, `todos`, `aleatorio`, `linea`, `fila`, `cruz` · `"ancho": 3` ensancha la línea · `"estalla": 1` alcanza también a esa distancia del objetivo · `"lado"`: `enemigo`, `aliado`, `yo`, `cualquiera`.
+- `"oleadas": [{ "base": "5", "alcance": 1 }, …]`: daño distinto según la distancia · `"reparte_dano": true` lo divide entre los alcanzados.
+- `"penetra": { "pct": 20 }`: ignora esa parte de la defensa · `"empuja": { "n": 2, "si": "A.FUE > B.CON" }` · `"carga"`: embestida; `N` son las casillas recorridas.
+
+Formas especiales
+- `"elige": [ … ]`: variantes de la misma habilidad; comparten recarga y usos. `"segun": [{ "tengo": "Armadura de Luz", … }]` cambia sola según el estado.
+- `"tabla": { "dado": "d(10)", "filas": [{ "h": 3, "n": "Bombas", "hacer": [ … ] }] }`: se tira y vale la primera fila cuyo `h` alcance el resultado.
+- `"zona": { "radio": "6", "turnos": 3, "todos" | "aliados" | "enemigos": { … }, "lluvia": { … }, "tabla": { … } }`: campo fijo en el mapa.
+- `"crea": { "nombre", "pct" o "pv", "max", "cantidad", "ataques", "fija" }`: invocaciones. `pct` es la parte de las estadísticas del dueño.
+- `"nota"`: lo que el DM aplica a mano. Se enseña en la ficha.
+
+## Más acciones de los efectos
+
+- `"grupo"` en lugar de `"a"`: `aliados`, `otros`, `enemigos`, `junto`, `herido`, `cercano`, `enemigo_azar`, `caido`; con `"radio"` y `"max"`.
+- `{ "escudo": "B.PV*0.2", "turnos": 2 }` · `{ "curar_golpe": 100 }` y `{ "dano_golpe": 5 }` (% del daño hecho) · `{ "revive": 30 }` · `{ "roba": 10 }` · `{ "quitar_estado": "malos" }` (o una lista).
+- `{ "golpe": { … } }`: otro ataque completo, que se puede esquivar · `{ "azar": 30, "hacer": [ … ] }` · `{ "uno_de": [ … ] }` · `"veces"`.
+- Condiciones nuevas de `"si"`: `{ "ataque": { "solo": "mano" } }`, `{ "vence": "A.FUE >= B.FUE" }`, `{ "cerca": 1 }`, `{ "cada": 2 }`. `"cuando"` admite también `al_esquivar`.
+
+## Campos de las pasivas
+
+- `"dano"`, `"recibe"`: `{ "pct": 50, "solo": "fisico" | "magico" | "mixto" | "arma" | "mano" | "habilidad", "elem": ["agua"], "con": "embestida", "ambiente": "luna creciente" }`. Las pasivas se multiplican entre sí.
+- `"mods"`, `"mult"`, `"suma"`: cambian estadísticas y valores derivados (`suma` admite fórmulas).
+- `"condicion": [{ "si": "VIDA <= 50", … }]`: solo mientras se cumpla (`VIDA`, `ENERG`, `RONDA`, `si_tengo`, `si_no`) · `"umbral": { "bajo": 50, "estado": { … } }`: se dispara al bajar de ese % de vida.
+- `"aura": { "radio": 7, "lado": "aliado", "yo": true, … }`: lo mismo, para quien esté cerca · `"cuenta": { "lado", "radio", "max" }`: cuántos hay (`N` en las fórmulas).
+- `"duelo": 3`: multiplica el daño de las habilidades contra el primer enemigo golpeado; no cuentan el golpe básico ni los ataques de arma. Golpear a otro lo rompe hasta eliminar a los extra.
+- `"critico": 50`: tras un crítico, al acabar el turno dispara a quien lo recibió ese porcentaje del daño del turno.
+- `"inmune": ["veneno"]` · `"esq"`, `"esq_primera"` (multiplican la esquiva) · `"parry"` · `"repite"` · `"reserva"` · `"revive"` · `"zancada"` (casillas por PM) · `"firme"` (no lo empujan) · `"construye"` (mejora sus invocaciones) · `"aprende"` (Ex-Machina).
+- `"otorga": [ … ]`: acciones que se usan como activas.
+
+## Campos de un estado
+
+- Los de las pasivas (`dano`, `recibe`, `mods`, `mult`, `suma`, `penetra`, `efectos`) y además:
+- `"malo": true` lo pueden limpiar · `"acumula": true` se suma en vez de renovarse · `"luego": [ … ]` lo que pasa al terminar · `"fragil": "ataque" | "control"` cuándo se interrumpe.
+- `"pierde_turno"`, `"inmovil"`, `"no_ataca"`, `"no_magia"`, `"sin_mana"`, `"sin_energia"`, `"solo_basico"` · `"falla": 25` % de fallar · `"desvario": "azar"` ataca a cualquiera.
+- `"siguiente": 50`: solo potencia el próximo ataque · `"escudo"`, `"refleja"`, `"desvia"`, `"senuelos"`.
+- `"mantiene": { "mana": 15, "sube": 5 }`: cobra maná cada turno · `"crece": 5` su daño aumenta · `"libera": 30` % de soltarse por turno.
+- `"dano_cac": 50`: % de daño extra en cuerpo a cuerpo · `"elem_cac": "electricidad"`: cambia el elemento de esos ataques.
+- `"del_golpe": 10`: pierde por turno ese % del daño que lo provocó (`"del_golpe_en"`, en energía).

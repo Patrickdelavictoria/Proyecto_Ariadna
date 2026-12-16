@@ -4,7 +4,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 ## 1. Decisiones de reglas (necesitan al grupo o a la DM)
 
-- [ ] **Regla de esquiva.** Hoy compara un d100 contra el número de daño, así que los golpes pequeños (12 o menos) se esquivan casi el 90 % de las veces y una pelea de nivel 0 pasa de 30 rondas. Propuesta: que dependa de la Esquiva del defensor contra la Precisión del atacante. Ya no hace falta código: cualquier DM puede cambiarla en Catálogo → Reglas («esquiva» y «esquivaMeta») y restaurar la original.
+- [ ] **Regla de esquiva.** Se aplica la de la DM: 1d100 + Esquiva ÷ 10 tiene que superar el daño bruto (el doble si el atacante tiene más Agilidad). Como compara con el daño, los golpes pequeños casi siempre se esquivan: dos jugadores de nivel 0–1 contra dos Pudercerdos, a golpes básicos, pasaron de 30 rondas. Cualquier DM puede cambiarla en Catálogo → Reglas («esquiva» y «esquivaMeta»). Los multiplicadores (crítico, pasivas) suben el daño pero no hacen más difícil esquivar: por confirmar.
 - [x] **Carteles que no cuadraban:** la Ruleta Especial, la Bolsa / Mochila Olvidada, la Mochila Dorada, la Caja de Cartón y la Caja de Cobre se ajustaron a los porcentajes de su resumen, cambiando solo los números sobrantes (cada tabla dice cuáles en `lore/loot.json`; el 1 y el 100 no se tocaron en las ruletas de loot). El resumen de la Bolsa sumaba 102 %: Vacío quedó en 38 %. Falta actualizar los carteles para que muestren la misma lista.
 - [ ] **Caja de Cartón:** el cartel dice «1–10 monedas de cobre (1d20)»; se usa 1d10.
 - [ ] **Ruletas de loot por definir:** qué criatura es cada Mimic (hoy: Archivoro en el archivero, Cartomimic en el resto; el Mimic de Cobre +3 niveles y el Dorado +5), la tabla de la Caja de Oficina de Plata, los efectos de Maldición y Bendición permanente, y si el coste se cobra aunque salga «Vacío».
@@ -17,26 +17,38 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Cartas raciales (creativa y de aprendizaje): al usarlas queda una «habilidad racial pendiente» y el DM la registra desde la ficha. El límite de habilidades de la carta de aprendizaje lo revisa el DM a mano.
 - [ ] **Botas Excalibur:** la habilidad Excalibur existe en pelea, pero el daño devuelto y el coste en vida (15 %) se aplican a mano.
 - [ ] ¿El Caramelo de Idiomas debe venir en el equipo inicial de los recién llegados, como dice su ficha?
+- [x] **Pasivas y activas por raza:** hechas las del documento de la DM, todas de rango 4 y entregadas completas al recibir la raza (también a las fichas que ya la tenían). Ex-Machina aprende las habilidades que ve o recibe. Ryūzoku no tiene habilidades en el documento.
+- [ ] **Razas, por confirmar con la DM** (valores que la carta no da o contradice):
+  - Alcances y duraciones: Prensa Hidráulica 6 casillas, Tijera 3 turnos, estocada de Datenshi 6, lanza de Wani 3, efecto del Oni 3 turnos, mareo 25 % y ceguera 50 % de fallo.
+  - El Coloso cuenta como 30 (no 300) y en las habilidades de sangre 1 PV pagado = 1 de daño.
+  - La inmunidad de Ex-Machina no distingue el rango del efecto. Las invocaciones del grupo actúan solas.
+  - Duelo Justo: no cuentan los golpes básicos ni los ataques de arma; se recupera al eliminar a los enemigos extra.
+  - Lo que el motor no hace se lee como nota en la habilidad y lo aplica el DM (terreno, almacenes, pociones, pesadillas, colas…).
+- [x] **Reglamento de combate:** esquiva entre 10, iniciativa más alta primero (empate, 1d20), el d20 solo decide fallo o crítico, daño básico por nivel, daño físico-mágico, cambio de equipo por 1 PA y emboscadas. La precisión solo se usa en habilidades con dificultad.
+- [ ] **Daño básico:** la tabla de la DM llega a nivel 100; por encima se queda ese valor.
+- [ ] **Inventario:** ya son las 36 casillas del documento. Los objetos no guardan en qué contenedor están: el coste de usarlos se decide por el anillo equipado.
 - [ ] **Bono racial:** cuándo se aplica otro avance (hoy, a mano con un botón del DM).
-- [ ] **Experiencia:** cuánto crece `xpMax` por nivel (hoy queda fijo en 100) y qué da cada nivel (puntos libres, PA, habilidades).
+- [ ] **Experiencia:** cada nivel da 3 puntos libres. Falta cuánto crece `xpMax` (hoy fijo en 100).
 - [ ] **Razas pendientes de 6 personajes** (por su tirada en el catálogo): Richard → Hamusuta, Mirec → Shika, Sakury → Ninfa, tapsy → Vampir, Wallers → Wani, Yanj → Phantasma. Maple tiene tirada 38 (Koizoku) pero su hoja dice Humano Alterado.
-- [ ] **Rangos y evolución:** rango 6, raíz espiritual y las tres rutas de evolución siguen sin reglas.
+- [ ] **Rangos y evolución:** rango 6 y las tres rutas de evolución siguen sin reglas.
 - [ ] **Clases** (máximo 3 por hoja): no tienen sistema.
-- [ ] **Creación de personaje nuevo:** cómo se reparten las estadísticas base (hoy empiezan en 10).
+- [x] **Creación de personaje** para jugadores nuevos, con las ruletas corregidas y mostradas solo en porcentajes.
+- [ ] **Ruletas, por confirmar:** dentro de cada grupo los elementos son igual de probables; «Artillería» se cuenta como Alquimia; falta qué gana la raíz Invocación en cantidad de criaturas.
 - [ ] **NPCs cargados (20):** sus descripciones son provisionales, escritas a partir de su arte; faltan su historia, su oficio, sus notas secretas y en qué nivel suelen estar (solo Kaien Arashi quedó en el Nivel 62 por el faro de su arte). Sin raza en su cartel: Astrid, Edwin, Kairo, Ciel, Orion, Sebastián, Ulfar, Hoshika, Thorgar y Akari.
 - [ ] **Brando:** la «Caja de Galletas de Brando» invoca a alguien que no está en el bestiario; si es Brando, hay que darle estadísticas para que la invocación funcione en pelea.
-- [ ] **Muerte:** Maple tenía tiradas de supervivencia (5 intentos); aquí un personaje a 0 PV solo queda «caído» hasta que el DM lo cure.
+- [ ] **Muerte:** tiradas de supervivencia hechas (5 intentos: 90, 80, 70, 60 y 50 en 1d100). Quien sobrevive queda con **10 PV, valor puesto a criterio de Patrick**; se cambia en Catálogo → Reglas («supervivencia»). Cada secuela concreta la decide el DM.
 - [x] **Monedas:** la ficha y los costes de los contenedores muestran C, P, O, Pt, E y D (cada una vale 100 de la anterior; «12345» se ve «1 O · 23 P · 45 C»). Se siguen guardando en cobre y el DM las entrega en cobre.
 
 ## 2. Combate
 
-- [x] Usar consumibles normales (curitas, pociones) durante la pelea: aparecen como acción «Usar …», recuperan PV, maná o energía de quien los usa y se descuentan de la ficha al cerrar la pelea. Cuestan 1 PA como en Maple; cualquier DM lo cambia en Catálogo → Reglas («consumoPA»).
+- [x] Usar consumibles normales (curitas, pociones) durante la pelea: aparecen como acción «Usar …», recuperan PV, maná o energía de quien los usa y se descuentan de la ficha al cerrar la pelea. Cuestan 1 PA con anillo dimensional equipado y 2 sin él; cualquier DM lo cambia en Catálogo → Reglas («consumoPA»).
 - [ ] Filas vanguardia / retaguardia (Maple las tenía en los datos pero las desactivó).
 - [ ] Invocaciones: las criaturas que invocan algunos objetos (Espíritu Tiburón, Brando) no están en el bestiario.
 - [ ] Efectos de los niveles del mundo en la pelea (oscuridad, gravedad rara…).
 - [ ] 10 de las 11 criaturas solo tienen el golpe básico: faltan sus habilidades.
 - [x] Mapa de exploración por nivel con niebla, y escena de combate animada.
-- [ ] Posiciones del mapa dentro de la pelea (alcance, cobertura, movimiento en combate).
+- [x] Posiciones del mapa dentro de la pelea: movimiento por PM, alcance y paredes que tapan la vista.
+- [ ] Cobertura parcial, y revisar el alcance de cada habilidad (las que no lo indican usan 1 o 6 casillas).
 - [x] Mapas propios por nivel y muros que bloquean el paso y la visión: constructor de niveles por casillas con módulos y generador por tema; personajes del tamaño de una casilla y movimiento con WASD.
 - [ ] Diseñar los demás niveles del mundo con el constructor o con un plano oficial como el del Lobby.
 - [ ] NPCs que deambulen solos por el mapa (hoy el DM los coloca y los mueve).

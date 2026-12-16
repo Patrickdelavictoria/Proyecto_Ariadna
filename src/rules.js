@@ -1,18 +1,20 @@
 // Sistema de reglas de Ariadna, portado del proyecto de Maple (maplehugs/backrooms-rpg):
-// estadísticas, fórmulas derivadas, inventario con 38 casillas de equipo, habilidades y recetas.
+// estadísticas, fórmulas derivadas, inventario con 36 casillas de equipo, habilidades y recetas.
 // El catálogo (objetos, criaturas, recetas, fórmulas) vive en lore/maple.json.
 import fs from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";
 import { evaluate } from "./formula.js";
 import { cleanAvatar, lookOf } from "./chibi.js";
+import { crear, pasivaRaiz, sobrevivir } from "./creacion.js";
+import { acciones, darRaciales, racial } from "./raciales.js";
 
 export const STATS = ["FUE", "CON", "AGI", "DES", "INT", "SAB", "CAR"];
 export const STAT_NAMES = { FUE: "Fuerza", CON: "Constitución", AGI: "Agilidad", DES: "Destreza", INT: "Inteligencia", SAB: "Sabiduría", CAR: "Carisma" };
 // Orden de los bonos en src/catalog.json (transcripción de «Razas jugables»).
 const CATALOG_ORDER = ["FUE", "AGI", "DES", "CON", "INT", "SAB", "CAR"];
 
-// Las 38 casillas equipables («Sistema de espacios equipables»).
+// Las 36 casillas equipables («Sistema de espacios equipables»).
 const group = (g, type, label, n = 1) => Array.from({ length: n }, (_, i) => ({ key: n > 1 ? type + (i + 1) : type, label: n > 1 ? label + " " + (i + 1) : label, group: g, type }));
 export const SLOTS = [
   ...group("Cabeza", "casco", "Casco / corona"), ...group("Cabeza", "cara", "Facial"),
@@ -21,10 +23,10 @@ export const SLOTS = [
   ...group("Cuerpo", "guantes", "Guantes"), ...group("Cuerpo", "cinturon", "Cinturón"), ...group("Cuerpo", "piernas", "Piernas"), ...group("Cuerpo", "botas", "Botas"),
   ...group("Joyería", "anillo", "Anillo", 8), ...group("Joyería", "pulsera", "Pulsera", 2),
   { key: "mano1", label: "Mano 1", group: "Armas", type: "mano" }, { key: "mano2", label: "Mano 2", group: "Armas", type: "mano" },
-  ...group("Armas", "pesada", "Arma pesada"), ...group("Armas", "secundaria", "Escudo / secundaria"),
   ...group("Especiales", "foco", "Foco / grimorio"), ...group("Especiales", "reliquia", "Reliquia", 5), ...group("Especiales", "talisman", "Talismán", 5), ...group("Especiales", "especial", "Especial", 3)
 ];
-export const slotKeys = (type) => (type === "dosmanos" ? ["mano1", "mano2"] : SLOTS.filter((s) => s.type === type).map((s) => s.key));
+// Un arma pesada ocupa las dos manos; un escudo, una.
+export const slotKeys = (type) => (type === "secundaria" ? slotKeys("mano") : ["dosmanos", "pesada"].includes(type) ? ["mano1", "mano2"] : SLOTS.filter((s) => s.type === type).map((s) => s.key));
 
 // Objetos propios de Ariadna (equipo inicial de la demo original). No están en el catálogo de Maple.
 const BUILTIN = {
@@ -101,6 +103,12 @@ export const GACHA_ITEMS = Object.fromEntries([
 
 // Si alguien no tiene con qué atacar, siempre puede dar un golpe: así ninguna pelea se traba.
 export const BASIC = { id: "golpe-basico", name: "Golpe", tipo: "fisico", pa: 1, pm: 0, mana: 0, en: 0, base: "1d4", dif: 0, golpes: 1, elem: "", desc: "A mano limpia: siempre disponible", lado: "enemigo", objetivo: "uno", efectos: [], pasivas: [], pasiva: false };
+// Daño del golpe básico según el nivel («Sistema de Daño Básico»). La tabla llega a 100; por encima se mantiene la última fila.
+export function basico(nivel = 0) {
+  if (nivel <= 20) return nivel <= 5 ? "1d4" : nivel <= 10 ? "1d6" : nivel <= 15 ? "1d10" : "1d4+1d6";
+  const t = Math.min(16, Math.ceil((nivel - 20) / 5));
+  return t % 2 ? (t + 3) / 2 + "d6" : t / 2 + "d6+1d10";
+}
 
 export function loadLore(file, catalog) {
   const raw = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -135,7 +143,7 @@ export function newSheet() {
     version: 2, name: "", img: "", jugador: "", raza: "", raiz: "", clases: "", faccion: "", desc: "", rasgos: "", secuelas: "", aliados: "", notas: "",
     res: "", deb: "", inm: "", nivel: 0, xp: 0, xpMax: 100, dinero: 0, dadosEsq: 1,
     stats: Object.fromEntries(STATS.map((s) => [s, 10])), bonos: [], abilities: [], abEquip: [], recetas: [],
-    inv: [{ uid: uid(), item: "lamp", cant: 1 }, { uid: uid(), item: "bag", cant: 1 }, { uid: uid(), item: "water", cant: 2 }, { uid: uid(), item: "apple", cant: 1 }],
+    inv: [{ uid: uid(), item: "bag", cant: 1 }], creacion: {}, // «creacion» marca una ficha por hacer (src/creacion.js)
     equip: {}, cur: null, st: [], dead: false, offer: [], place: null, template: null, notes: "", puntosLibres: 0, vales: {}, pendientes: []
   };
 }
@@ -146,9 +154,16 @@ export function upgradeSheet(s, lore, damage = 0) {
     s.vales ||= {};
     s.puntosLibres ??= 0;
     s.pendientes ||= [];
+    if (s.raza) darRaciales(s);
+    for (const k of ["pesada", "secundaria"]) if (s.equip?.[k]) { // casillas que ya no existen: pasa a una mano libre o vuelve a la mochila
+      const free = ["mano1", "mano2"].filter((h) => !s.equip[h]), need = k === "pesada" ? 2 : 1;
+      if (free.length >= need) for (const h of free.slice(0, need)) s.equip[h] = s.equip[k];
+      delete s.equip[k];
+    }
     return s;
   }
   const v2 = newSheet();
+  delete v2.creacion;
   v2.name = s?.name || "";
   v2.notes = s?.notes || "";
   v2.place = s?.place ?? null;
@@ -167,6 +182,7 @@ export function upgradeSheet(s, lore, damage = 0) {
 
 export function sheetFromTemplate(t) {
   const s = newSheet();
+  delete s.creacion;
   for (const k of ["name", "img", "vista", "avatar", "jugador", "raza", "raiz", "clases", "faccion", "desc", "rasgos", "secuelas", "aliados", "notas", "res", "deb", "inm", "nivel", "xp", "xpMax", "dinero", "dadosEsq", "stats", "bonos", "abilities", "abEquip", "recetas"]) {
     if (t[k] !== undefined && t[k] !== null) s[k] = structuredClone(t[k]);
   }
@@ -191,13 +207,13 @@ export const equippedItems = (s, lore) => [...new Set(Object.values(s.equip || {
 const weaponAttack = (it) => (it.dano_base ? [{
   id: "arma-" + it.id, name: "Atacar con " + it.nombre, tipo: /m[aá]gic/i.test(it.tipo_dano) ? "magico" : "fisico",
   pa: it.coste?.pa ?? 1, pm: it.coste?.pm ?? 0, mana: it.coste?.mana ?? 0, en: it.coste?.energia ?? 0,
-  base: it.dano_base, dif: 0, elem: String(it.elemento || "").toLowerCase(), desc: it.tipo_dano || "", lado: it.lado || "enemigo", objetivo: it.objetivo || "uno",
+  base: it.dano_base, dif: 0, elem: String(it.elemento || "").toLowerCase(), desc: it.tipo_dano || "", alcanza: it.alcanza, alcance: it.alcance, lado: it.lado || "enemigo", objetivo: it.objetivo || "uno",
   efectos: it.efectos || [], golpes: 1, pasiva: false, pasivas: []
 }] : []);
 
 // Habilidades usables: las equipadas, los ataques de las armas equipadas, las de consumibles y el golpe básico.
 export function abilitiesOf(s, lore) {
-  const own = s.abilities.filter((a) => s.abEquip.includes(a.id));
+  const own = s.abilities.filter((a) => s.abEquip.includes(a.id)).map(racial).flatMap(acciones);
   const gear = equippedItems(s, lore).flatMap((it) => [...weaponAttack(it), ...(it.habilidades || [])]);
   const consumables = s.inv.map((r) => [r, itemOf(lore, r)]).filter(([, it]) => it?.consumible && it.habilidades?.length)
     .flatMap(([r, it]) => it.habilidades.map((h) => ({ ...h, name: h.name + " (" + it.nombre + ")", item: r.uid, cant: r.cant })));
@@ -205,11 +221,11 @@ export function abilitiesOf(s, lore) {
   // Lo que cuestan en PA está en Reglas («consumoPA»); combat.js lo pone al crear al luchador.
   const restore = s.inv.map((r) => [r, itemOf(lore, r)]).filter(([, it]) => it?.consumible && !it.habilidades?.length && (it.consumible.pv > 0 || it.consumible.mana > 0 || it.consumible.energia > 0))
     .map(([r, it]) => ({ id: "consumo-" + r.uid, name: "Usar " + it.nombre, tipo: "consumo", pa: 1, pm: 0, mana: 0, en: 0, base: "0", dif: 0, golpes: 1, elem: "", desc: [["PV", it.consumible.pv], ["maná", it.consumible.mana], ["energía", it.consumible.energia]].filter(([, v]) => v > 0).map(([k, v]) => "+" + v + " " + k).join(", ") + " · te quedan " + r.cant, lado: "yo", objetivo: "uno", efectos: [], pasivas: [], restore: { pv: it.consumible.pv || 0, pma: it.consumible.mana || 0, pe: it.consumible.energia || 0 }, item: r.uid, cant: r.cant }));
-  return [...own, ...gear, ...consumables, ...restore, BASIC];
+  return [...own, ...gear, ...consumables, ...restore, { ...BASIC, base: basico(s.nivel) }];
 }
 
 export function pasivasOf(s, lore) {
-  return [...equippedItems(s, lore).flatMap((it) => it.pasivas || []), ...s.abilities.filter((a) => a.pasiva && s.abEquip.includes(a.id)).flatMap((a) => a.pasivas || [])];
+  return [...pasivaRaiz(s), ...equippedItems(s, lore).flatMap((it) => it.pasivas || []), ...s.abilities.filter((a) => s.abEquip.includes(a.id)).map(racial).filter((a) => a.pasiva).flatMap((a) => a.pasivas || [])];
 }
 
 export function bonosOf(s, lore) {
@@ -217,12 +233,15 @@ export function bonosOf(s, lore) {
 }
 
 // Estadísticas derivadas (PV, PMA, PE, ATKF…) a partir de las fórmulas del lore.
-// e: { stats, nivel, bonos, pasivas, st (estados), mult }
+// e: { stats, nivel, bonos, pasivas, st (estados), mult, fijo }. En pelea, «activos» sustituye a pasivas y estados (auras y zonas incluidas).
 export function derive(e, formulas) {
-  const bon = [...(e.bonos || []), ...(e.st || []).flatMap((x) => Object.entries(x.mods || {}).map(([stat, val]) => ({ stat, val }))), ...(e.pasivas || []).flatMap((p) => Object.entries(p.mods || {}).map(([stat, val]) => ({ stat, val })))];
+  const on = e.activos || [...(e.st || []), ...(e.pasivas || [])];
+  const bon = [...(e.bonos || []), ...on.flatMap((x) => Object.entries(x.mods || {}).map(([stat, val]) => ({ stat, val })))];
   const sum = (k) => bon.reduce((t, b) => t + (b.stat === k ? Number(b.val) || 0 : 0), 0);
   const ctx = { NIVEL: e.nivel ?? 0 };
   for (const k of STATS) ctx[k] = (e.stats?.[k] ?? 0) + sum(k);
+  const scale = (base) => { for (const p of on) for (const [k, m] of Object.entries(p.mult || {})) if (k in ctx && STATS.includes(k) === base) ctx[k] = Math.floor(ctx[k] * (typeof m === "number" ? m : evaluate(m, { ...ctx, N: 0 }))); };
+  scale(true); // multiplicar Fuerza o Agilidad cambia todo lo que sale de ellas
   for (const [k, f] of Object.entries(formulas)) {
     try {
       ctx[k] = evaluate(f, ctx) + sum(k);
@@ -230,9 +249,11 @@ export function derive(e, formulas) {
       ctx[k] = 0;
     }
   }
+  const plain = { ...ctx };
+  for (const p of on) for (const [k, f] of Object.entries(p.suma || {})) ctx[k] = Math.floor((ctx[k] || 0) + evaluate(f, plain));
   if (e.mult && e.mult !== 1) for (const k of ["PV", "PMA", "PE"]) ctx[k] = Math.floor(ctx[k] * e.mult);
-  for (const p of e.pasivas || []) for (const [k, m] of Object.entries(p.mult || {})) if (k in ctx) ctx[k] = Math.floor(ctx[k] * m);
-  return ctx;
+  scale(false);
+  return Object.assign(ctx, e.fijo);
 }
 
 export const sheetEntity = (s, lore) => ({ stats: s.stats, nivel: s.nivel, bonos: bonosOf(s, lore), pasivas: pasivasOf(s, lore), st: s.st });
@@ -280,6 +301,25 @@ const nkey = (s) => norm(s).split(/\s+/).map((w) => w.replace(/s$/, "")).join(" 
 export const findItemByName = (lore, name) => [...lore.items.values()].find((i) => norm(i.nombre) === norm(name)) || [...lore.items.values()].find((i) => nkey(i.nombre) === nkey(name)) || null;
 export { addItem, dropItem };
 
+// Estrenar raza: sus bonos y todas sus habilidades. Quien estaba al máximo sigue al máximo.
+function takeRace(s, race, lore, before) {
+  s.bonos.push(...raceBonos(race, "Raza " + race.name));
+  darRaciales(s, Math.floor(before.HAB));
+  const after = derived(s, lore);
+  for (const [k, v] of [["pv", "PV"], ["pma", "PMA"], ["pe", "PE"]]) if (s.cur[k] >= before[v]) s.cur[k] = after[v];
+}
+// Experiencia ganada (o perdida). Cada nivel da 3 puntos libres. Devuelve cuántos niveles sube.
+export function ganarXp(s, n) {
+  const before = s.nivel;
+  s.xp = Math.max(0, s.xp + n);
+  while (s.xpMax > 0 && s.xp >= s.xpMax) { s.xp -= s.xpMax; subirNivel(s); }
+  return s.nivel - before;
+}
+export function subirNivel(s, n = 1) {
+  s.nivel += n;
+  s.puntosLibres = (s.puntosLibres || 0) + 3 * n;
+}
+
 const clampInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 // Operaciones sobre la ficha. Devuelve el mensaje para la actividad o lanza un Error con el motivo.
@@ -295,7 +335,14 @@ export function applyOp(s, b, { dm, lore, inFight }) {
   if (!dm && op === "apple") {
     const apple = s.inv.find((r) => r.item === "apple");
     if (!apple || s.raza || s.offer.length) fail("La manzana no está disponible.");
+    if (s.creacion) fail("Termina primero de crear tu personaje.");
     dropItem(s, apple);
+    if (s.razaElegida) { // la eligió al crear el personaje; hasta ahora seguía siendo humano
+      const race = lore.races.get(s.razaElegida);
+      s.raza = race.name;
+      takeRace(s, race, lore, d);
+      return "Manzana consumida · deja de ser humano: " + race.name;
+    }
     const pool = [...lore.races.keys()];
     s.offer = Array.from({ length: 5 }, () => pool.splice(crypto.randomInt(pool.length), 1)[0]);
     return "Manzana consumida · elección pendiente";
@@ -304,8 +351,8 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     if (s.raza || !s.offer.includes(b.race)) fail("Esa raza no está entre tus opciones.");
     const race = lore.races.get(b.race);
     s.raza = race.name;
-    s.bonos.push(...raceBonos(race, "Raza " + race.name));
     s.offer = [];
+    takeRace(s, race, lore, d);
     return "Raza elegida · " + race.name;
   }
   if (!dm && op === "light") {
@@ -313,6 +360,13 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     s.lit = !s.lit;
     return s.lit ? "Linterna encendida" : "Linterna apagada";
   }
+  if (!dm && op === "crear") return crear(s, b, lore);
+  if (op === "sobrevivir") {
+    busy();
+    return sobrevivir(s, lore, Math.max(1, Math.min(d.PV, Math.floor(evaluate(lore.rules.supervivencia ?? "10", d)))));
+  }
+  if (s.muerto && !(dm && op === "nuevaFicha")) fail("Este personaje murió definitivamente. El DM puede empezar una ficha nueva.");
+  if (s.dead && !dm && op === "use" && s.intentos) fail("Está entre la vida y la muerte: primero, su tirada de supervivencia.");
   if (op === "equip") {
     busy();
     const r = ref(b.uid), it = itemOf(lore, r);
@@ -320,7 +374,7 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     const keys = slotKeys(it.slot);
     if (!keys.length) fail("Ese objeto no tiene casilla de equipo.");
     if (Object.values(s.equip).includes(r.uid)) fail("Ya está equipado.");
-    const targets = it.slot === "dosmanos" ? keys : [b.slot && keys.includes(b.slot) ? b.slot : keys.find((k) => !s.equip[k]) || keys[0]];
+    const targets = ["dosmanos", "pesada"].includes(it.slot) ? keys : [b.slot && keys.includes(b.slot) ? b.slot : keys.find((k) => !s.equip[k]) || keys[0]];
     const displaced = new Set(targets.map((k) => s.equip[k]).filter(Boolean));
     for (const [k, v] of Object.entries(s.equip)) if (displaced.has(v)) delete s.equip[k];
     for (const k of targets) s.equip[k] = r.uid;
@@ -349,7 +403,7 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     }
     if (it?.efecto?.nivel) {
       dropItem(s, r);
-      s.nivel += it.efecto.nivel;
+      subirNivel(s, it.efecto.nivel);
       return "Consume " + it.nombre + " · sube a nivel " + s.nivel;
     }
     if (it?.efecto?.idioma) {
@@ -430,6 +484,16 @@ export function applyOp(s, b, { dm, lore, inFight }) {
   if (!dm) throw Object.assign(Error("Operación no disponible para esta ficha."), { status: 403 });
 
   // ----- dirección -----
+  if (op === "nuevaFicha") {
+    if (!s.muerto) fail("Solo tras una muerte definitiva.");
+    const next = newSheet();
+    next.place = s.place; next.notes = s.notes; next.vales = s.vales;
+    next.inv.push(...s.inv); // solo le quedaban los de rareza Error404
+    Object.keys(s).forEach((k) => delete s[k]);
+    Object.assign(s, next);
+    return "Ficha nueva: el jugador crea otro personaje";
+  }
+  if (op === "creacionLista") { if (!s.creacion) fail("Esa ficha ya está hecha."); delete s.creacion; return "El DM da por terminada la creación"; }
   // Vista: ilustración de cuerpo completo (pixel art) que se ve al abrir la ficha e inventario.
   if (op === "vista") {
     const img = String(b.img ?? "");
@@ -465,21 +529,15 @@ export function applyOp(s, b, { dm, lore, inFight }) {
   }
   if (op === "xp") {
     if (!clampInt(b.amount, -1e7, 1e7) || b.amount === 0) fail("Indica una cantidad entera de experiencia, distinta de cero.");
-    const before = s.nivel;
-    s.xp = Math.max(0, s.xp + b.amount);
-    while (s.xpMax > 0 && s.xp >= s.xpMax) {
-      s.xp -= s.xpMax;
-      s.nivel++;
-    }
-    const up = s.nivel - before;
-    return "Experiencia " + (b.amount > 0 ? "+" : "−") + Math.abs(b.amount) + " → " + s.xp + "/" + s.xpMax + (up ? " · Sube a nivel " + s.nivel : "");
+    const up = ganarXp(s, b.amount);
+    return "Experiencia " + (b.amount > 0 ? "+" : "−") + Math.abs(b.amount) + " → " + s.xp + "/" + s.xpMax + (up ? " · Sube a nivel " + s.nivel + " (+" + 3 * up + " puntos libres)" : "");
   }
   if (op === "race") {
     const race = lore.races.get(b.race) || fail("Esa raza no existe en el catálogo.");
     if (s.raza) fail("Este personaje ya tiene raza.");
     s.raza = race.name;
     s.offer = [];
-    s.bonos.push(...raceBonos(race, "Raza " + race.name));
+    takeRace(s, race, lore, d);
     return "Raza asignada por dirección · " + race.name;
   }
   if (op === "raceStep") {

@@ -41,9 +41,9 @@ test("gachas: probabilidades, vales, premios con efecto, segunda jugada y bandej
   assert.equal(mimic.summary.find((x) => x.cant === "6d7").pct, 1);
   assert.equal(mimic.summary.reduce((t, x) => t + x.numbers.length, 0), 100);
 
-  // Sin vales no se tira.
+  // Sin estar junto a la máquina no se tira.
   r = await api(p1, { kind: "sheet", player: 1, rev: r.data.sheets[1].rev, op: "gacha", gacha: especial.id });
-  assert.equal(r.status, 400);
+  assert.equal(r.status, 403);
   // El DM da vales; el jugador no puede dárselos.
   r = await api(p1, { kind: "sheet", player: 1, rev: 0, op: "vales", gacha: especial.id, amount: 5 });
   assert.equal(r.status, 403);
@@ -55,6 +55,31 @@ test("gachas: probabilidades, vales, premios con efecto, segunda jugada y bandej
   r = await api(p1, { kind: "state" });
   let sheet = r.data.sheets[1];
   assert.equal(sheet.vales[especial.id], 30);
+
+  // Los gachas son máquinas de la Alianza, en el nivel 0: hay que estar junto a la suya.
+  const pull = () => api(p1, { kind: "sheet", player: 1, rev: sheet.rev, op: "gacha", gacha: especial.id });
+  assert.equal((await pull()).status, 403, "sin nivel no hay máquina");
+  const lobby = (await api(dm, { kind: "state" })).data.places.find((p) => p.code === "0").id;
+  await api(dm, { kind: "sheet", player: 1, rev: sheet.rev, op: "move", place: lobby });
+  r = await api(p1, { kind: "state" });
+  sheet = r.data.sheets[1];
+  assert.equal((await pull()).status, 403, "en el nivel pero lejos");
+  let map = (await api(dm, { kind: "state", mapPlace: lobby })).data.map;
+  const machines = map.tokens.filter((t) => t.gacha);
+  assert.deepEqual(machines.map((t) => t.gacha).sort(), [mimic.id, especial.id].sort(), "una máquina por gacha abierto");
+  const mine = machines.find((t) => t.gacha === especial.id), him = map.tokens.find((t) => t.seat === 1);
+  assert.equal((await api(dm, { kind: "map", place: lobby, op: "remove", token: mine.id })).status, 400, "se retira cerrando el gacha");
+  r = await api(dm, { kind: "map", place: lobby, op: "move", token: him.id, x: mine.x, y: mine.y + 1 });
+  assert.equal(r.status, 200, r.data.error);
+  assert.equal((await api(p1, { kind: "sheet", player: 1, rev: sheet.rev, op: "gacha", gacha: mimic.id })).status, 403, "la otra máquina queda más lejos");
+  const his = machines.find((t) => t.gacha === mimic.id);
+  await api(dm, { kind: "map", place: lobby, op: "move", token: him.id, x: his.x, y: his.y + 1 });
+  assert.equal((await api(p1, { kind: "sheet", player: 1, rev: sheet.rev, op: "gacha", gacha: mimic.id })).status, 400, "junto a la máquina, pero sin vales");
+  await api(dm, { kind: "map", place: lobby, op: "move", token: him.id, x: mine.x, y: mine.y + 1 });
+  r = await api(dm, { kind: "gacha", op: "toggle", id: mimic.id, active: false });
+  assert.deepEqual((await api(dm, { kind: "state", mapPlace: lobby })).data.map.tokens.filter((t) => t.gacha).map((t) => t.gacha), [especial.id], "al cerrarse, se va su máquina");
+  await api(dm, { kind: "gacha", op: "toggle", id: mimic.id, active: true });
+
   r = await api(p1, { kind: "sheet", player: 1, rev: sheet.rev, op: "gacha", gacha: especial.id });
   assert.equal(r.status, 200, r.data.error);
   sheet = r.data.sheets[1];

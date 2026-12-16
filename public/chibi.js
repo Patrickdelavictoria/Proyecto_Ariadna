@@ -81,7 +81,8 @@ function drawChibi(ctx,look,x,y,h,{anim='quieto',dir='abajo',k=0,t=performance.n
  if(fr.optional){
   // ¿La hoja del cuerpo trae esa fila? Si no, se usa el cuadro de pie mirando a la derecha y se mueve por código.
   const body=draws.find(d=>d[2]==='cuerpo'),img=body&&loadImg(body[1].url)
-  if(img&&img.naturalHeight<(fr.row+1)*FH){const side=chibiFrame('quieto',dir==='izquierda'?'izquierda':'derecha',0,t);move=fallbackMove(anim,k,t,sc);fr=side}
+  if(img&&img.naturalHeight<(fr.row+1)*FH){const side=chibiFrame('quieto',dir==='izquierda'?'izquierda':'derecha',0,t);move=fallbackMove(anim,k,t,sc);fr=side;if(dir==='izquierda'&&!side.flip&&move.dx)move.dx=-move.dx}
+  else if(dir==='izquierda')fr={...fr,flip:true}
  }
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha
  ctx.translate(Math.round(x)+(move.dx||0)*(flip!==fr.flip?-1:1),Math.round(y)+(move.dy||0));if(flip!==fr.flip)ctx.scale(-1,1)
@@ -92,6 +93,19 @@ function drawChibi(ctx,look,x,y,h,{anim='quieto',dir='abajo',k=0,t=performance.n
  for(const [,l] of draws){const img=recolored(l.url,look.colors);if(img&&(img.naturalHeight||img.height)>=(fr.row+1)*FH)ctx.drawImage(img,fr.col*FW,fr.row*FH,FW,FH,dx,dy,FW*sc,FH*sc)}
  ctx.restore();return true
 }
+
+// Huella del cuadro que pintaría drawChibi en el mapa: cambia con el aspecto, la pose o al terminar de cargar una pieza.
+// Los gestos de pelea avanzan con k; se redondea para no repintar más de lo que se nota.
+const LOOK_TEXT=new WeakMap()
+const gestureStamp=({anim,dir,k=0,gray,flip})=>[anim,dir,Math.round(k*16),!!gray,!!flip].join()
+function lookStamp(look,{anim,dir,t,k=0,gray}){
+ let text=LOOK_TEXT.get(look);if(!text)LOOK_TEXT.set(look,text=JSON.stringify(look))
+ const fr=chibiFrame(anim,dir,k,t);let ready=''
+ for(const id of Object.values(look.parts||{}))for(const l of(look.pieces?.[id]||chibiKit.pieceMap[id])?.layers||[])if(l.url)ready+=loadImg(l.url)?1:0
+ return[chibiKitKey,fr.row,fr.col,fr.flip,ready,fr.optional?gestureStamp({anim,dir,k,gray}):'',text].join('|')
+}
+// Lo mismo para drawSprite.
+function spriteStamp(sprite,pose){const a=sprite.anims?.[pose.anim]||sprite.anims?.quieto;return a?[a.url,!!loadImg(a.url),sprite.escala,Math.floor(pose.t/1000*a.fps)%a.frames,gestureStamp(pose)].join('|'):''}
 
 // Tiras de animación dibujadas (jefes): cada animación es una fila de cuadros del mismo tamaño, mirando a la izquierda.
 function drawSprite(ctx,sprite,x,y,h,{anim='quieto',k=0,t=performance.now(),flip=false,alpha=1,gray=false,fit=false}={}){

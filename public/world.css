@@ -159,3 +159,66 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 #wCustom .noimg svg{width:26px;height:26px;stroke-width:1.4}
 #wDesk{scrollbar-color:#725f45 #17141d}
 @media(max-width:370px){#wIdentity{transform:scale(.54)}#wDock button span{font-size:8px}}
+/* Pelea en el mapa: orden de turnos, habilidades y acciones. */
+#wHud #wFight{bottom:113px;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 28px));display:grid;gap:8px;padding:10px 14px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);box-shadow:0 8px 28px #0009}
+#wHud #wFight[hidden]{display:none}
+#wFight p{margin:0;font-size:14px;line-height:1.45}
+#wFight p span{color:#cfc6b4}
+#wFight .afPoints{color:#9fd0ff;font-weight:650;margin:0 4px;white-space:nowrap}
+#wFight .afBody{display:grid;gap:8px;min-width:0}
+.afOrder,.afRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.afOrder{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#wHud .afOrder small{margin:0 6px 0 0;white-space:nowrap}
+#wHud .afOrder button{position:relative;flex:none;width:36px;height:36px;padding:0;border-radius:8px;overflow:hidden;opacity:.72;border-color:#d8b56077}
+#wHud .afOrder button.foe{border-color:#d05c56aa}
+#wHud .afOrder button.now{opacity:1;box-shadow:0 0 0 2px #f5d27a}
+.afOrder img{width:100%;height:100%;object-fit:cover;min-height:0}
+.afOrder i{font:600 16px Georgia,serif}
+.afOrder em{position:absolute;left:0;bottom:0;height:4px;background:#6cc98a}
+.afOrder .foe em{background:#e05a52}
+.afSkills{display:flex;gap:6px;overflow-x:auto;padding-bottom:3px;scrollbar-width:thin;scrollbar-color:#725f45 transparent}
+#wHud .afSkills button{position:relative;flex:none;width:132px;min-height:58px;display:grid;gap:1px;align-content:start;justify-items:start;text-align:left;padding:7px 9px}
+.afSkills b{font-size:13px;line-height:1.2;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;padding-right:12px}
+.afSkills span{font-size:11px;color:#cabfa9}
+.afSkills kbd{position:absolute;top:5px;right:7px;font:11px Consolas,monospace;color:#c5ac79}
+#wHud .afSkills button:disabled{opacity:.42;cursor:default}
+#wHud #wFight .afRow button{padding:8px 14px}
+#wHud #wFight .afRow .go{background:#dfc182;color:#201915;font-weight:650}
+.afRow label{display:flex;align-items:center;gap:7px;font:13px system-ui;color:#d8cfbd;letter-spacing:0;text-transform:none;margin:0}
+.afRow select{font-size:13px;padding:6px}
+.afTop{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;min-width:0;flex-wrap:wrap}
+.afTop .afOrder{min-width:0;flex:0 1 auto}
+.afTools input,.afRow input{width:auto;margin:0}
+#wHud #wFight .afTools button{font-size:12px;padding:5px 10px}
+.fighting #wEvent,.fighting #wHelp,.fighting #wPad{display:none!important}
+#wRoot.isDM #wHud #wFight{left:calc(50% - 130px);width:min(680px,calc(100vw - 320px))}
+.isDM #wStage .mapStage canvas{cursor:grab}
+.relGroup{margin:26px 0 10px}
+@media(max-width:860px){
+ #wRoot.isDM #wHud #wFight{left:calc(50% - 112px);width:calc(100vw - 250px)}
+}
+@media(pointer:coarse),(max-width:680px){
+ #wHud #wFight{bottom:84px;padding:8px 10px}
+ #wHud .afSkills button{width:118px;min-height:54px}
+ .afSkills kbd{display:none}
+}
+@media(max-width:600px){
+ .fighting #wDesk{display:none!important}
+ #wRoot.isDM #wHud #wFight{left:50%;width:calc(100vw - 20px)}
+}
+@media(min-width:1000px) and (min-height:561px){
+ #wRoot:not(.isDM) #wHud #wFight{width:min(940px,calc(100vw - 40px));display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+ #wRoot:not(.isDM) #wHud #wFight[hidden]{display:none}
+ #wRoot:not(.isDM) #wFight .afBody{display:contents}
+ #wRoot:not(.isDM) #wFight p{flex:1 1 320px}
+ #wRoot:not(.isDM) .afSkills{flex:1 1 60%;min-width:0}
+}
+@media(max-height:560px){
+ #wHud #wFight{bottom:50px;display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;padding:6px 8px;max-height:calc(100dvh - 110px);overflow:auto}
+ #wHud #wFight[hidden]{display:none}
+ #wFight .afBody{display:contents}
+ #wFight p{flex:1 1 240px;font-size:12px;line-height:1.3}
+ .afSkills{flex:1 1 55%;min-width:0}
+ #wHud .afSkills button{min-height:44px;padding:4px 8px}
+ #wHud .afOrder button{width:30px;height:30px}
+}

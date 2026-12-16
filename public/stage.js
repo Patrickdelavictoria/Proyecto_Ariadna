@@ -1,4 +1,4 @@
-// Motor visual en canvas (sin librerías): mapa de exploración y escena de combate animada.
+// Motor visual en canvas (sin librerías): el mapa, donde se explora y se pelea.
 const IMG={}
 function loadImg(src){
  if(!src)return null
@@ -63,9 +63,14 @@ class MapScene extends Stage{
   super('mapStage');this.minWidth=320;this.data=null;this.pos={};this.mode='mover';this.sel=null;this.paint=null;this.hover=null;this.onAction=()=>{}
   this.zoom=(()=>{try{return +localStorage.getItem('ariadna-zoom')}catch{return NaN}})();this.cam={x:0,y:0};this.manualCam=0
   this.build={layer:'tiles',k:'a',floor:'a',wall:'w',module:0,rot:0};this.drag=null;this.lastStep=0;this.reachKey='';this.reach=new Set()
+  this.fingers=new Map();this.hand=null;this.pinch=null;this.glide=null
   const c=this.canvas
-  c.addEventListener('pointerdown',e=>this.down(e));c.addEventListener('pointermove',e=>this.move(e));c.addEventListener('pointerup',e=>this.up(e));c.addEventListener('pointerleave',()=>{this.hover=null;if(this.paint||this.drag)this.up()})
-  c.addEventListener('wheel',e=>{if(!this.data||this.worldW()<=this.w+1&&this.worldH()<=this.h+1)return;e.preventDefault();this.cam.x+=e.shiftKey?e.deltaY:e.deltaX;this.cam.y+=e.shiftKey?0:e.deltaY;this.manualCam=performance.now()+5000;this.clampCam()},{passive:false})
+  c.addEventListener('pointerdown',e=>{if(!this.grab(e))this.down(e)});c.addEventListener('pointermove',e=>{if(!this.pull(e))this.move(e)});c.addEventListener('pointerup',e=>{if(!this.release(e))this.up(e)})
+  c.addEventListener('pointercancel',e=>{this.fingers.delete(e.pointerId);this.hand=this.pinch=this.paint=this.drag=null})
+  c.addEventListener('pointerleave',()=>{this.hover=null;if(this.paint||this.drag)this.up()})
+  c.addEventListener('contextmenu',e=>{if(this.roams())e.preventDefault()})
+  c.addEventListener('wheel',e=>{if(this.data&&this.roams()){e.preventDefault();if(e.shiftKey)this.pan(-(e.deltaX||e.deltaY),0);else{const p=this.point(e);world.zoomAt(p.x,p.y,Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?30:1)))*.0016))}return}
+   if(!this.data||this.worldW()<=this.w+1&&this.worldH()<=this.h+1)return;e.preventDefault();this.cam.x+=e.shiftKey?e.deltaY:e.deltaX;this.cam.y+=e.shiftKey?0:e.deltaY;this.manualCam=performance.now()+5000;this.clampCam()},{passive:false})
   document.addEventListener('keydown',e=>this.key(e))
  }
  // ---------- medidas y cámara ----------
@@ -76,10 +81,56 @@ class MapScene extends Stage{
  ratio(w){if(this.immersive&&w)return (this.el.clientHeight||innerHeight)/w;if(!this.data||!w)return .5625;const full=this.data.rows*this.cellSize(w),max=Math.max(320,Math.round(innerHeight*.72));return Math.min(full,max)/w}
  setZoom(z){this.zoom=z;try{localStorage.setItem('ariadna-zoom',String(z))}catch{};this.w=0;this.resize()}
  clampCam(){if(this.immersive)return world.clamp(this);this.cam.x=Math.max(0,Math.min(this.cam.x,this.worldW()-this.w));this.cam.y=Math.max(0,Math.min(this.cam.y,this.worldH()-this.h))}
+ // ---------- cámara libre de dirección ----------
+ // Arrastrar desplaza el mapa, la rueda o dos dedos acercan, y con «Mover» se arrastra una ficha hasta su casilla.
+ // Se decide al soltar: sin arrastre, es un toque normal. El botón derecho o central desplaza con cualquier herramienta.
+ roams(){return !!(this.immersive&&this.dm)}
+ pan(dx,dy){this.cam.x-=dx;this.cam.y-=dy;this.manualCam=Infinity;this.glide=null;this.clampCam()}
+ grab(e){
+  if(!this.data||!this.roams()||world.panel)return false
+  const p=this.point(e);this.fingers.set(e.pointerId,p)
+  if(this.fingers.size===2){const[a,b]=[...this.fingers.values()];this.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2};this.hand=this.paint=this.drag=null;return true}
+  if(this.pinch)return true
+  const side=e.button===1||e.button===2
+  if(!side&&!world.pans())return false
+  if(side)e.preventDefault()
+  const cell=this.cellAt(e),tok=!side&&world.mode==='mover'&&this.tokenAt(cell)
+  this.hand={id:e.pointerId,x:p.x,y:p.y,lx:p.x,ly:p.y,side,token:tok||null,moved:false}
+  this.canvas.setPointerCapture?.(e.pointerId);return true
+ }
+ pull(e){
+  if(!this.fingers.has(e.pointerId))return false
+  const p=this.point(e);this.fingers.set(e.pointerId,p)
+  if(this.pinch){
+   if(this.fingers.size<2)return true
+   const[a,b]=[...this.fingers.values()],d=Math.hypot(a.x-b.x,a.y-b.y),x=(a.x+b.x)/2,y=(a.y+b.y)/2
+   this.pan(x-this.pinch.x,y-this.pinch.y);if(this.pinch.d>8)world.zoomAt(x,y,d/this.pinch.d);this.pinch={d,x,y};return true
+  }
+  const h=this.hand;if(!h||h.id!==e.pointerId)return false
+  if(!h.moved&&Math.hypot(p.x-h.x,p.y-h.y)<(e.pointerType==='touch'?9:5))return true
+  h.moved=true;this.hover=this.cellAt(e)
+  if(!h.token){this.canvas.style.cursor='grabbing';this.pan(p.x-h.lx,p.y-h.ly)}
+  h.lx=p.x;h.ly=p.y;return true
+ }
+ release(e){
+  this.fingers.delete(e.pointerId)
+  if(this.pinch){if(!this.fingers.size)this.pinch=null;return true}
+  const h=this.hand;if(!h||h.id!==e.pointerId)return false
+  this.hand=null;this.canvas.style.cursor=''
+  if(!h.moved){if(!h.side)this.down(e)}
+  else if(h.token){const cell=this.cellAt(e);if(cell&&!this.tokenAt(cell))this.onAction({op:'move',token:h.token.id,x:cell.x,y:cell.y})}
+  return true
+ }
  follow(now){
+  if(this.glide){
+   const g=this.glide
+   if(g.close){g.close=false;world.closeUp()}
+   const s=this.cell,tx=(g.x+.5)*s-this.w/2+world.offset(this),ty=(g.y+.5)*s-this.h/2+world.lift(),dx=tx-this.cam.x,dy=ty-this.cam.y
+   this.cam.x+=dx*.16;this.cam.y+=dy*.16;this.clampCam();if(Math.abs(dx)+Math.abs(dy)<2||now>g.end)this.glide=null;return
+  }
   const t=this.data.tokens.find(t=>t.id===this.sel)||this.data.tokens.find(t=>t.mine);if(!t||now<this.manualCam){this.clampCam();return}
   const p=this.at(this.pos[t.id]||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),s=this.cell
-  const tx=(p.x+.5)*s-this.w/2+(this.immersive?world.offset(this):0),ty=(p.y+.5)*s-this.h/2
+  const tx=(p.x+.5)*s-this.w/2+(this.immersive?world.offset(this):0),ty=(p.y+.5)*s-this.h/2+(this.immersive?world.lift():0)
   if(this.snap){this.cam.x=tx;this.cam.y=ty;this.snap=false}
   this.cam.x+=(tx-this.cam.x)*.18;this.cam.y+=(ty-this.cam.y)*.18;this.clampCam()
  }
@@ -87,7 +138,7 @@ class MapScene extends Stage{
  set(data,{dm,bg}){
   const now=performance.now()
   // La predicción es solo visual. Nunca se cambian las coordenadas recibidas.
-  if(this.data?.place!==data.place){this.sel=null;this.pos={};this.snap=true;this.reachKey='';this.manualCam=0}
+  if(this.data?.place!==data.place){this.sel=null;this.pos={};this.snap=true;this.reachKey='';this.manualCam=0;this.glide=null}
   for(const t of data.tokens){
    const p=this.pos[t.id]
    if(!p)this.pos[t.id]={x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0,dir:'abajo',fell:t.fell,seen:true}
@@ -143,7 +194,8 @@ class MapScene extends Stage{
  step(dx,dy){
   const now=performance.now(),t=this.data.tokens.find(t=>t.id===this.sel&&(this.dm||t.mine))||(!this.dm&&this.data.tokens.find(t=>t.mine))
   if(!t||now-this.lastStep<140)return
-  if(!this.dm&&typeof inFight==='function'&&inFight(seat)){$('notice').textContent='Estás en una pelea: podrás moverte cuando termine.';return}
+  if(arena.step(dx,dy)){this.lastStep=now;return}
+  if(!this.dm&&fighting(seat)){$('notice').textContent='Estás en una pelea: podrás moverte cuando termine.';return}
   const p=this.pos[t.id];if(p)p.dir=dx<0?'izquierda':dx>0?'derecha':dy<0?'arriba':'abajo'
   if(live.step(this,dx,dy))return
   const x=t.x+dx,y=t.y+dy
@@ -169,7 +221,7 @@ class MapScene extends Stage{
   if(!this.dm&&tok?.container){this.onContainer?.(tok);return}
   if(this.dm&&this.mode==='borrar'){if(tok&&tok.kind!=='player')this.onAction({op:'remove',token:tok.id});return}
   if(this.dm&&this.mode==='esconder'){if(tok&&tok.kind!=='player')this.onAction({op:'hide',token:tok.id,hidden:!tok.hidden});return}
-  if(tok&&(this.dm||tok.mine)){this.sel=tok.id;this.manualCam=0;this.onSelect?.(tok);return}
+  if(tok&&(this.dm||tok.mine)){this.sel=tok.id;if(!this.roams())this.manualCam=0;else this.manualCam=Infinity;this.onSelect?.(tok);return}
   if(this.sel&&this.reachable(cell.x,cell.y)){const t=this.data.tokens.find(t=>t.id===this.sel);this.onAction({op:'move',token:t.id,x:cell.x,y:cell.y})}
  }
  move(e){
@@ -307,11 +359,31 @@ class MapScene extends Stage{
   c.restore()
   const g=this.drag;if(g&&g.a){const x0=Math.min(g.a.x,g.b.x),y0=Math.min(g.a.y,g.b.y),w=Math.abs(g.a.x-g.b.x)+1,hh=Math.abs(g.a.y-g.b.y)+1;c.save();c.setLineDash([6,4]);c.lineWidth=2;c.strokeStyle=g.kind==='copiar'?'#62a8e6':'#f3cf64';c.fillStyle=g.kind==='copiar'?'rgba(98,168,230,.15)':'rgba(243,207,100,.15)';c.fillRect(x0*s,y0*s,w*s,hh*s);c.strokeRect(x0*s,y0*s,w*s,hh*s);c.restore();this.text(w+' × '+hh,(x0+w/2)*s,y0*s-10,{size:12,color:'#fff3cf'})}
  }
- draw(now,terrain=null){
+ // terrain y actors son opcionales (public/phaser-terrain.js y public/phaser-characters.js). Sin ellos todo se pinta aquí.
+ // Orden fijo: terreno, efectos y niebla, fichas, nombres y ambiente.
+ draw(now,terrain=null,actors=null){
   const c=this.ctx,d=this.data;c.clearRect(0,0,this.w,this.h)
   if(!d)return
-  const s=this.cell,img=loadImg(this.bg),W=this.worldW(),H=this.worldH()
+  const s=this.cell
   this.follow(now)
+  if(actors)this.paintOn(actors.under(this),g=>this.drawGround(g,s,now,terrain))
+  else this.drawGround(c,s,now,terrain)
+  const views=this.tokenViews(s,now,actors?.dpr)
+  c.save();c.translate(-Math.round(this.cam.x),-Math.round(this.cam.y))
+  // Cada ficha se pinta una sola vez: en la capa de personajes o en este lienzo.
+  if(actors)actors.render(views)
+  else for(const v of views)for(const piece of v.pieces)piece.paint(c)
+  for(const{label}of views)if(label)this.text(...label)
+  if(this.immersive)arena.over(this,c,s,now)
+  this.drawGhost(c,s)
+  c.restore()
+  if(this.immersive)world.air(this,c,now)
+  if(!this.immersive&&d.locked&&!this.dm)this.text('Mapa bloqueado por el DM',this.w/2,18,{size:14,color:'#f0a35e',weight:'bold'})
+ }
+ // Los métodos de dibujo usan this.ctx: se cambia solo mientras dura fn.
+ paintOn(c,fn){const own=this.ctx;this.ctx=c;try{fn(c)}finally{this.ctx=own}}
+ drawGround(c,s,now,terrain){
+  const d=this.data,img=loadImg(this.bg),W=this.worldW(),H=this.worldH()
   if(!terrain){c.fillStyle='#16140f';c.fillRect(0,0,this.w,this.h)}
   c.save();c.translate(-Math.round(this.cam.x),-Math.round(this.cam.y))
   const x0=Math.max(0,Math.floor(this.cam.x/s)),y0=Math.max(0,Math.floor(this.cam.y/s)),x1=Math.min(d.cols-1,Math.ceil((this.cam.x+this.w)/s)),y1=Math.min(d.rows-1,Math.ceil((this.cam.y+this.h)/s))
@@ -343,142 +415,60 @@ class MapScene extends Stage{
   // Las casillas ocultas quedan del todo tapadas para el jugador (el suavizado solo afecta al borde).
   if(!this.dm){c.fillStyle='#07060b';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!this.open(x,y)&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>this.inside(x+a,y+b)&&this.open(x+a,y+b)))c.fillRect(x*s,y*s,s+.6,s+.6)}
   c.restore()
+  if(this.immersive)arena.ground(this,c,s,now)
+  if(this.hand?.moved&&this.hand.token&&this.hover){const t=this.hand.token,ok=!this.tokenAt(this.hover);c.save();c.strokeStyle=ok?'#f3cf64':'#e05656';c.lineWidth=3;c.setLineDash([6,5]);c.beginPath();c.moveTo((t.x+.5)*s,(t.y+.5)*s);c.lineTo((this.hover.x+.5)*s,(this.hover.y+.5)*s);c.stroke();c.restore()}
   if(this.paint)for(const i of this.paint){const x=i%d.cols,y=Math.floor(i/d.cols);c.fillStyle=this.mode==='revelar'?'rgba(120,220,160,.35)':'rgba(10,8,14,.8)';c.fillRect(x*s,y*s,s,s)}
   if(this.hover&&this.dm&&!['pincel','modulo'].includes(this.mode)){c.strokeStyle='rgba(243,207,100,.7)';c.lineWidth=2;c.strokeRect(this.hover.x*s+1,this.hover.y*s+1,s-2,s-2)}
   else if(this.hover&&sel&&!this.dm&&this.reachable(this.hover.x,this.hover.y)){c.strokeStyle='#f3cf64';c.lineWidth=2;c.strokeRect(this.hover.x*s+1,this.hover.y*s+1,s-2,s-2)}
-  // fichas: cada personaje ocupa exactamente una casilla
-  const pulse=.5+.5*Math.sin(now/300),late=[]
-  for(const t of [...d.tokens].sort((a,b)=>a.y-b.y)){
+  c.restore()
+ }
+ // Fichas de atrás hacia delante, con lo necesario para pintarlas en cualquier motor. Cada personaje ocupa una casilla.
+ // Una pieza tiene su caja en píxeles CSS del mundo, la densidad de su textura, paint(c) en coordenadas del mundo y
+ // stamp(), que solo cambia cuando hay que volver a pintarla.
+ tokenViews(s,now,dpr=this.dpr||1){
+  const d=this.data,pulse=.5+.5*Math.sin(now/300)
+  return [...d.tokens].sort((a,b)=>a.y-b.y).map(t=>{
    const P=this.pos[t.id],seed=[...t.id].reduce((n,ch)=>n+ch.charCodeAt(0)*37,0)%5000
-   const p=this.at(P||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),left=p.x*s,top=p.y*s,cx=left+s/2,cy=top+s/2,r=s*.42
-   const ring=t.kind==='player'?(t.mine?'#ffe08a':'#d8b560'):t.kind==='enemy'?'#e05656':t.kind==='npc'?'#b48cf0':'#62a8e6'
-   const chosen=t.id===this.sel,alpha=t.hidden?.45:1
-   if(this.immersive && t.container && s>=30)world.container(c,t,left,top,s,pulse)
+   const B=this.immersive?arena.pose(t,now):null // en pelea: gesto, desplazamiento y caída
+   const p=this.at(P||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),left=(p.x+(B?.dx||0))*s,top=(p.y+(B?.dy||0))*s,cx=left+s/2,cy=top+s/2,r=s*.42
+   const ring=t.kind==='player'?(t.mine?'#ffe08a':'#d8b560'):t.kind==='enemy'?'#e05656':t.kind==='npc'?'#b48cf0':t.kind==='ally'?'#7fd6a0':'#62a8e6'
+   const chosen=B?B.turn:t.id===this.sel,alpha=t.hidden?.45:B?.faded?.4:1,down=B?.anim==='caido',beat=Math.round(pulse*20),pieces=[]
+   const add=(key,paint,stamp,box)=>pieces.push({key,paint,stamp,...(box||{x:left-28,y:top-28,w:s+56,h:s+56,density:dpr})})
+   const halo=glow=>add('anillo',c=>groundRing(c,cx,top+s*.9,s*.36,ring,glow),()=>ring+'|'+Math.round(glow*2))
+   if(t.gacha)add('objeto',c=>world.machine(c,t,left,top,s,pulse),()=>['gacha',t.gacha,alpha,beat].join('|'))
+   else if(this.immersive && t.container && s>=30)add('objeto',c=>world.container(c,t,left,top,s,pulse),()=>[t.container.key,!!t.container.opened,t.container.brokenUntil>Date.now(),alpha,beat].join('|'))
    else if(t.kind==='object'&&t.container){
     const k=t.container,broken=k.brokenUntil&&k.brokenUntil>Date.now(),col=k.opened?'#7d7a72':broken?'#b04b4b':'#d9a441'
+    add('objeto',c=>{
     c.save();c.globalAlpha=alpha;c.shadowColor=col;c.shadowBlur=k.opened?0:8+6*pulse;c.fillStyle=col;c.fillRect(cx-r*.75,cy-r*.45,r*1.5,r*1.05);c.shadowBlur=0;c.fillStyle='#00000055';c.fillRect(cx-r*.75,cy-r*.45,r*1.5,r*.3);c.fillStyle='#fff3cf';c.fillRect(cx-r*.12,cy-r*.2,r*.24,r*.3);if(broken){c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(cx-r*.5,cy-r*.3);c.lineTo(cx+r*.5,cy+r*.5);c.stroke()}c.restore()
+    },()=>[col,!!broken,alpha,k.opened?0:beat].join('|'))
    }
-   else if(t.kind==='object'){c.save();c.globalAlpha=alpha;c.translate(cx,cy);c.rotate(Math.PI/4);c.fillStyle='#62a8e6';c.shadowColor='#62a8e6';c.shadowBlur=10;c.fillRect(-r*.55,-r*.55,r*1.1,r*1.1);c.restore()}
+   else if(t.kind==='object')add('objeto',c=>{c.save();c.globalAlpha=alpha;c.translate(cx,cy);c.rotate(Math.PI/4);c.fillStyle='#62a8e6';c.shadowColor='#62a8e6';c.shadowBlur=10;c.fillRect(-r*.55,-r*.55,r*1.1,r*1.1);c.restore()},()=>'rombo|'+alpha)
    else if(t.look&&chibiKit){
-    const moving=P&&P.at&&now-P.at<(P.dur||350)+30,[FW,FH]=chibiKit.frame
-    groundRing(c,cx,top+s*.9,s*.36,ring,chosen?14+10*pulse:t.mine?6:0)
-    drawChibi(c,t.look,cx,top+s*(chibiKit.foot[1]+1)/FH,0,{scale:s/FH,anim:moving?'caminar':'quieto',dir:P?.dir||'abajo',t:now+seed,alpha})
+    const moving=P&&P.at&&now-P.at<(P.dur||350)+30,[FW,FH]=chibiKit.frame,[fx,fy]=chibiKit.foot,sc=s/FH
+    const act=B&&B.anim!=='quieto',side=P?.dir==='izquierda'?'izquierda':'derecha'
+    const pose={scale:sc,anim:act?B.anim:moving?'caminar':'quieto',dir:act?side:P?.dir||'abajo',k:B?.k||0,gray:down,t:now+seed,alpha},foot=top+s*(fy+1)/FH,flip=chibiFrame(pose.anim,pose.dir,0,pose.t).flip
+    if(!down)halo(chosen?14+10*pulse:t.mine?6:0)
+    // Los gestos de pelea (y la caída) se salen del cuadro: su caja es más grande, con la misma densidad exacta.
+    if(act)add('cuerpo',c=>drawChibi(c,t.look,cx,foot,0,pose),()=>lookStamp(t.look,pose)+'|'+alpha,{x:Math.round(cx)-FW*1.5*sc,y:Math.round(foot)-Math.round(FH*1.3)*sc,w:FW*3*sc,h:FH*2*sc,density:1/sc})
+    else
+    // La textura guarda el cuadro original (48 × 48), así que no depende del zoom ni de la densidad de la pantalla.
+    add('cuerpo',c=>drawChibi(c,t.look,cx,foot,0,pose),()=>lookStamp(t.look,pose)+'|'+alpha,
+     {x:Math.round(cx)-(flip?FW-fx:fx)*sc,y:Math.round(foot)-(fy+1)*sc,w:FW*sc,h:FH*sc,density:1/sc})
    }
    else if(t.sprite){
-    groundRing(c,cx,top+s*.9,s*.36,ring,chosen?14+10*pulse:0)
-    drawSprite(c,t.sprite,cx,top+s*.97,s,{fit:true,t:now+seed,alpha})
+    const at=now+seed,big=s*Math.max(1,t.sprite.escala||1)+4,pose={fit:true,t:at,alpha,anim:down?'caer':B?.anim||'quieto',k:B?.k||0,gray:down&&!t.sprite.anims?.caer,flip:!!B&&P?.dir==='derecha'}
+    if(!down)halo(chosen?14+10*pulse:0)
+    add('cuerpo',c=>drawSprite(c,t.sprite,cx,top+s*.97,s,pose),()=>spriteStamp(t.sprite,pose)+'|'+alpha,{x:cx-big/2,y:top+s*.97-big+2,w:big,h:big,density:dpr})
    }
-   else this.portrait(pic(t.img),cx,cy,r,ring,{alpha,dashed:t.hidden,glow:chosen?14+10*pulse:t.mine?6:0,label:t.name})
+   else{
+    const src=pic(t.img),glow=chosen?14+10*pulse:t.mine?6:0
+    const fade=down?.5:alpha
+    add('retrato',c=>this.paintOn(c,()=>this.portrait(src,cx,cy,r,ring,{alpha:fade,gray:down,dashed:t.hidden,glow:down?0:glow,label:t.name})),()=>[src,!!loadImg(src),ring,fade,down,Math.round(glow*2),t.name].join('|'))
+   }
    const hovered=this.hover&&this.hover.x===t.x&&this.hover.y===t.y
-   if(this.immersive ? hovered || (s>=36 && t.kind==="player" && !t.mine && !d.tokens.some(o=>o!==t && o.y===t.y && Math.abs(o.x-t.x)<=1 && (o.kind==="player" || o.x===this.hover?.x))) : s>=26||chosen||hovered)late.push([t.name,cx,top+s+8,t.kind==='enemy'?'#ffb3b3':t.kind==='npc'?'#dcc8ff':'#fff3cf'])
-  }
-  for(const[n,x,y,col]of late)this.text(n,x,y,{size:Math.max(10,Math.min(13,s*.26)),color:col})
-  this.drawGhost(c,s)
-  c.restore()
-  if(this.immersive)world.air(this,c,now)
-  if(!this.immersive&&d.locked&&!this.dm)this.text('Mapa bloqueado por el DM',this.w/2,18,{size:14,color:'#f0a35e',weight:'bold'})
- }
-}
-
-// ---------- escena de combate ----------
-class BattleScene extends Stage{
- constructor(){
- super('battleStage');this.f=null;this.lastK=null;this.queue=[];this.anim=null;this.floats=[];this.hp={};this.onPick=null;this.pickable=new Set()
- this.canvas.addEventListener('pointerdown',e=>{const p=this.point(e),hit=this.layout().find(l=>Math.hypot(l.x-p.x,l.y-p.y)<l.r);if(hit&&this.onPick&&this.pickable.has(hit.f.fid))this.onPick(hit.f.fid)})
- }
- ratio(){return this.w&&this.w<560?.8:.48}
- set(f,bg){
- if(this.f?.id!==f.id){this.lastK=f.fxSeq;this.queue=[];this.floats=[]}
- else for(const e of f.fx)if(e.k>this.lastK)this.queue.push(e)
- if(this.queue.length>10)this.queue=this.queue.slice(-10)
- this.lastK=Math.max(this.lastK??0,f.fxSeq||0);this.f=f;this.bg=bg
- }
- layout(){
- if(!this.f)return[]
- const out=[],W=this.w,H=this.h
- for(const side of['A','B']){
- const list=this.f.fighters.filter(x=>x.side===side),n=list.length,cols=Math.ceil(n/4),rows=Math.min(4,n)
- const r=Math.max(14,Math.min(W*.055,H/(rows*2.9),W*.2/(cols*2.3)))
- list.forEach((f,i)=>{const col=Math.floor(i/4),row=i%4,inCol=Math.min(4,n-col*4)
- const x=side==='A'?W*.2+col*r*2.6:W*.8-col*r*2.6,y=H*.5+(row-(inCol-1)/2)*r*2.9+(side==='A'?r*.15:-r*.15)
- out.push({f,x,y,r})})
- }
- return out
- }
- draw(now){
- const c=this.ctx,W=this.w,H=this.h;c.clearRect(0,0,W,H)
- const img=loadImg(this.bg)
- c.fillStyle='#120f18';c.fillRect(0,0,W,H)
- if(img){c.save();c.globalAlpha=.55;this.cover(img,0,0,W,H);c.restore()}
- const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0008');g.addColorStop(.6,'#0002');g.addColorStop(1,'#000c');c.fillStyle=g;c.fillRect(0,0,W,H)
- if(!this.f)return
- // animación actual
- if(!this.anim&&this.queue.length)this.start(this.queue.shift(),now)
- const a=this.anim,k=a?Math.min(1,(now-a.t0)/a.dur):1
- if(a&&k>=1)this.anim=null
- const L=this.layout(),byId=Object.fromEntries(L.map(l=>[l.f.fid,l])),pulse=.5+.5*Math.sin(now/260)
- const late=[]
- for(const l of [...L].sort((a,b)=>a.y-b.y)){
- let{x,y}=l;const f=l.f,seed=(f.fid.charCodeAt(0)*131+f.fid.charCodeAt(1)*7)%4000
- if(a&&k<1){
- const from=byId[a.e.from],to=byId[a.e.to]
- if(a.e.type==='attack'&&!a.e.magic&&f.fid===a.e.from&&to){const m=Math.sin(Math.PI*k)*.42;x=lerp(x,to.x,m);y=lerp(y,to.y,m)}
- if(a.e.type==='hit'&&f.fid===a.e.to){x+=Math.sin(k*40)*(1-k)*l.r*.25}
- if(a.e.type==='dodge'&&f.fid===a.e.to){x+=Math.sin(Math.PI*k)*l.r*(f.side==='A'?-.8:.8);y-=Math.sin(Math.PI*k)*l.r*.3}
- }
- const target=f.pv/Math.max(1,f.maxPv),shown=this.hp[f.fid]??target;this.hp[f.fid]=shown+(target-shown)*.12
- const ring=f.side==='A'?'#e9c46a':'#e05656',turn=this.f.turn===f.fid&&this.f.status==='combat'
- if(this.pickable.has(f.fid)){c.save();c.strokeStyle='rgba(255,255,255,.35)';c.setLineDash([5,5]);c.beginPath();c.arc(x,y,l.r+6,0,Math.PI*2);c.stroke();c.restore()}
- if(this.picked===f.fid){c.save();c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(x,y,l.r+7,0,Math.PI*2);c.stroke();c.restore()}
- const look=f.look&&chibiKit?f.look:null,spr=f.sprite
- l.top=look||spr?y-l.r*2.3:y-l.r
- if(look||spr){
- let anim='quieto',ak=0
- if(f.dead){const falling=a&&k<1&&a.e.type==='fall'&&a.e.to===f.fid;anim=falling?'caer':'caido';ak=falling?k:1}
- else if(a&&k<1){const e=a.e;ak=k
-  if(e.from===f.fid&&e.type==='attack')anim=e.magic?'magia':'ataque'
-  else if(e.from===f.fid&&['cast','summon','heal'].includes(e.type))anim='magia'
-  else if(e.to===f.fid&&e.type==='hit')anim='golpe'
-  else if(e.to===f.fid&&e.type==='dodge')anim='esquiva'}
- groundRing(c,x,y+l.r*.95,l.r*.95,ring,turn?16+14*pulse:0)
- const o={anim,k:ak,t:now+seed,alpha:f.fled?.2:1,gray:f.dead&&anim==='caido'}
- if(look)drawChibi(c,look,x,y+l.r,l.r*3.3,{...o,dir:f.side==='B'?'izquierda':'derecha'})
- else drawSprite(c,spr,x,y+l.r,l.r*3.3,{...o,anim:anim==='caido'?'caer':anim,flip:f.side==='A'})
- }
- else this.portrait(pic(f.img),x,y,l.r,ring,{alpha:f.fled?.2:f.dead?.55:1,gray:f.dead,glow:turn?16+14*pulse:0,label:f.name})
- const bw=l.r*2,by=y+l.r+7,hpv=this.hp[f.fid],top=l.top,chibi=look||spr
- late.push(()=>{ // barras y nombres encima de todos los personajes
- c.fillStyle='#000a';c.fillRect(x-bw/2,by,bw,5);c.fillStyle=hpv>.5?'#5fbf7f':hpv>.25?'#e0b23a':'#d9534f';c.fillRect(x-bw/2,by,bw*Math.max(0,hpv),5)
- this.text(f.name,x,by+15,{size:Math.max(10,Math.min(13,l.r*.32)),color:f.dead?'#999':'#f4efe0'})
- if(f.st?.length)this.text(f.st.slice(0,2).join(' · '),x,top-9,{size:10,color:'#c8a8ff'})
- if(f.dead&&!chibi)this.text('✝',x+l.r*.7,y-l.r*.7,{size:l.r*.5,color:'#ddd'})
- })
- }
- for(const fn of late)fn()
- // proyectil mágico / chispa
- if(a&&k<1){
- const from=byId[a.e.from],to=byId[a.e.to]
- if(a.e.type==='attack'&&a.e.magic&&from&&to){const px=lerp(from.x,to.x,ease(k)),py=lerp(from.y,to.y,ease(k))-Math.sin(Math.PI*k)*30;c.save();c.shadowColor='#b46cff';c.shadowBlur=24;c.fillStyle='#e7c9ff';c.beginPath();c.arc(px,py,7,0,Math.PI*2);c.fill();c.restore()}
- if((a.e.type==='hit'||a.e.type==='cast'||a.e.type==='summon')&&to){c.save();c.globalAlpha=1-k;c.strokeStyle=a.e.type==='hit'?(a.e.crit?'#ffd25e':'#ff6b6b'):'#c8a8ff';c.lineWidth=4;for(let i=0;i<3;i++){const ang=i*2.1+k*2;c.beginPath();c.moveTo(to.x+Math.cos(ang)*to.r*.2,to.y+Math.sin(ang)*to.r*.2);c.lineTo(to.x+Math.cos(ang)*to.r*(1+k),to.y+Math.sin(ang)*to.r*(1+k));c.stroke()}c.restore()}
- if(a.e.type==='heal'&&to){c.save();c.globalAlpha=1-k;c.strokeStyle='#7dffa8';c.lineWidth=4;c.beginPath();c.arc(to.x,to.y,to.r*(1+k*.6),0,Math.PI*2);c.stroke();c.restore()}
- }
- // números flotantes
- this.floats=this.floats.filter(fl=>now-fl.t0<1100)
- for(const fl of this.floats){const l=byId[fl.to];if(!l)continue;const q=(now-fl.t0)/1100;this.text(fl.text,l.x,(l.top??l.y-l.r)-14-q*34,{size:fl.size,color:fl.color,weight:'bold',alpha:1-q*q})}
- if(this.f.status!=='combat')this.text(this.f.defeat?'Derrota':this.f.fled?'Huida':this.f.status==='end'?'Pelea terminada':'¡Victoria!',W/2,28,{size:22,color:'#f3cf64',weight:'bold'})
- else this.text('Ronda '+this.f.round,W/2,22,{size:15,color:'#f3cf64',weight:'bold'})
- }
- start(e,now){
- sfx({attack:e.magic?'magia':null,hit:e.crit?'golpeCritico':'golpe',miss:'falla',dodge:'esquiva',heal:'cura',cast:'magia',summon:'invoca',fall:'cae',flee:'huye',rescue:'rescate'}[e.type])
- const dur={attack:420,hit:380,dodge:420,miss:300,heal:520,fall:420,cast:420,summon:420,flee:350,rescue:500}[e.type]||300
- this.anim={e,t0:now,dur}
- const add=(text,color,size=18)=>this.floats.push({to:e.to,text,color,size,t0:now+(e.type==='attack'?0:0)})
- if(e.type==='hit')add(e.crit?'¡−'+e.amount+'!':'−'+e.amount,e.crit?'#ffd25e':'#ff7373',e.crit?24:19)
- if(e.type==='miss')add('Falla','#cfcfcf',16)
- if(e.type==='dodge')add('¡Esquiva!','#7fe0ff',17)
- if(e.type==='heal')add('+'+e.amount,'#7dffa8',19)
- if(e.type==='fall')add('Cae','#ffffff',16)
- if(e.type==='flee')add('Huye','#cfcfcf',16)
- if(e.type==='rescue')add('¡Rescate!','#ffd25e',18)
+   const named=this.immersive ? hovered || (t.gacha && s>=36) || (s>=36 && t.kind==="player" && !t.mine && !d.tokens.some(o=>o!==t && o.y===t.y && Math.abs(o.x-t.x)<=1 && (o.kind==="player" || o.x===this.hover?.x))) : s>=26||chosen||hovered
+   return{id:t.id,pieces,label:named&&[t.name,cx,top+s+8,{size:Math.max(10,Math.min(13,s*.26)),color:t.kind==='enemy'?'#ffb3b3':t.kind==='npc'?'#dcc8ff':t.gacha?'#ffd98a':'#fff3cf'}]}
+  })
  }
 }
