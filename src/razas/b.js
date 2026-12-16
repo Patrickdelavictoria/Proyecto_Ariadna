@@ -18,8 +18,8 @@ export default {
   SHIRONEZUMI: [
     P("Alquimia Prodigiosa", {}, "Las pociones que fabricas valen el doble y son, como mínimo, de rango C.", "La fabricación la lleva el DM."),
     P("Almacén Alquímico", {}, "Espacio dimensional con 80 huecos para pociones e ingredientes.", "El contenido lo lleva el DM."),
-    A("Medicina de Emergencia", { pa: 1, mana: 10, en: 10 }, { ...yo, manual: true }, "Fabricas al instante una poción de tu rango o menor si tienes sus ingredientes.", "La poción la entrega el DM."),
-    A("Arsenal de Frascos: Lluvia de Elixires", { pa: 4, mana: 50 }, { ...yo, recarga: 5, manual: true }, "Llueven hasta 3 tipos de poción de tu catálogo en un área de 5 × 5, hasta 20 casillas, sin gastar ingredientes. Recarga: 5 turnos.", "El efecto de las pociones elegidas lo aplica el DM.")
+    A("Medicina de Emergencia", { pa: 1, mana: 10, en: 10 }, { ...yo, manual: true, fabrica: true }, "Fabricas al instante una poción de tu rango o menor si tienes sus ingredientes.", "Sale una acción por cada poción que sabes fabricar y tienes con qué; sin ninguna, la poción la entrega el DM."),
+    A("Arsenal de Frascos: Lluvia de Elixires", { pa: 4, mana: 50 }, { ...yo, recarga: 5, manual: true, lluvia: { lado: "aliado", estalla: 2, alcance: 20 } }, "Llueven hasta 3 tipos de poción de tu catálogo en un área de 5 × 5, hasta 20 casillas, sin gastar ingredientes. Recarga: 5 turnos.", "Sale una acción por cada poción que sabes fabricar, con un tipo de poción por uso; sin ninguna, el efecto lo aplica el DM."),
   ],
   WASHI: [
     P("Dominio de los Cielos", { ambiente: ["cielo abierto"], zancada: 3 }, "A cielo abierto vuelas con el triple de movimiento y un bono de esquiva.", "El bono de esquiva en vuelo lo decide el DM."),
@@ -74,7 +74,7 @@ export default {
       { h: 5, n: "La Procesión de las Mil Estrellas", hacer: pluma("Corazón de Inteligencia", { turnos: 5, mult: { INT: 3 } }) }, { h: 6, n: "El Gran Teatro de la Eternidad", hacer: pluma("Corazón de Sabiduría", { turnos: 5, mult: { SAB: 3 } }) }, { h: 7, n: "El Circo del Caos", hacer: pluma("Corazón de Carisma", { turnos: 5, mult: { CAR: 3 } }) }] } }, "Un d7 triplica una de tus estadísticas 5 turnos y llama a su ente: tu siguiente ataque ×10, curar y revivir al grupo, reflejar 3 ataques, copias que se duplican… Tres usos al día.")
   ],
   CHOZOKU: [
-    P("Error de Anomalía", { anomalia: 3 }, "Cuando un enemigo acumula 3 debilitaciones tuyas distintas se funden en una sola que suma sus turnos, y deja de distinguir amigos de enemigos.", "La corrupción al intentar purificarla (10 %) la decide el DM."),
+    P("Error de Anomalía", { anomalia: 3 }, "Cuando un enemigo acumula 3 debilitaciones tuyas distintas se funden en una sola que suma sus turnos, y deja de distinguir amigos de enemigos. Quien intente purificarla tiene un 10 % de corromperse.", "Lo que le hace la corrupción lo decide el DM."),
     P("Aleteo Glitcheado", { glitch: 10 }, "10 % de que un ataque contra ti desaparezca y golpee a su autor un turno después."),
     A("Mariposas de la Desgracia", { pa: 2, mana: 20 }, { objetivo: "aleatorio", golpes: "1d6", alcance: 15, elem: "entropia,caos,glitch", efectos: [golpea({ uno_de: [
       mal("Mareo", 5, { falla: 25 }), mal("Petrificación parcial", 3, { inmovil: true }), paraliza("Sueño pesado", 3), mal("Frenesí", 2, { dano: { pct: 300 }, desvario: "cercano" }), mal("Sequía de Maná", 2, { sin_mana: true }),
@@ -85,7 +85,7 @@ export default {
     P("Núcleo de la Tormenta", { reserva: { nombre: "tormenta", hace: 10, elem: ["electricidad"] } }, "Guardas el 10 % del daño que haces con habilidades eléctricas. No caduca ni tiene límite."),
     P("Ascensión del Rey de las Tormentas", { tormenta: 5, dano: { pct: "5*TORM" } }, "+5 % de daño por cada turno que pases dentro de una tormenta, hasta el final del combate."),
     A("Tormenta del Rey Cuervo", { pa: 2, mana: 26 }, { ...yo, elem: "electricidad,agua,viento", zona: { nombre: "Tormenta", radio: "13", turnos: 2, suma: true, lluvia: { lado: "todos", veces: 5, prob: 40, base: "16", tipo: "magico", elem: "electricidad", a_reserva: "tormenta" } } }, "Tormenta de 13 casillas durante 2 turnos: cada turno, cinco rayos por persona (tú incluido), con 4 posibilidades de 10 de acertar: 16 de daño mágico eléctrico. El que recibes tú carga tu Núcleo. Repetirla la prolonga 2 turnos."),
-    A("Juicio del Trueno Celestial", {}, { tipo: "magico", elem: "electricidad", objetivo: "linea", ancho: 3, alcance: 25, reserva: "tormenta", parte: 100, base: "RES", gasta_todo: true, vida: "A.PV*0.5", efectos: [sobreMi([mal("Debilidad Extrema", 999, { recibe: { pct: 200 } }), paraliza("Inconsciente", 999)])] }, "Liberas todo tu Núcleo en un rayo de 3 × 25 casillas. Consume todos tus PA, maná y energía y la mitad de tu vida; quedas inconsciente y recibes el triple de daño.", "Los 7 días de inconsciencia después de la pelea los lleva el DM.")
+    A("Juicio del Trueno Celestial", {}, { tipo: "magico", elem: "electricidad", objetivo: "linea", ancho: 3, alcance: 25, reserva: "tormenta", parte: 100, base: "RES", gasta_todo: true, vida: "A.PV*0.5", efectos: [sobreMi([mal("Debilidad Extrema", 999, { recibe: { pct: 200 } }), mal("Inconsciente", 999, { pierde_turno: true, dias: 7 })])] }, "Liberas todo tu Núcleo en un rayo de 3 × 25 casillas. Consume todos tus PA, maná y energía y la mitad de tu vida; quedas inconsciente 7 días y recibes el triple de daño durante la pelea.")
   ],
   KOIZOKU: [
     P("Arte Secreto: Danza del Dragón Gemelo", { dano: { pct: 100, solo: "mano" } }, "Tus ataques cuerpo a cuerpo sin armas hacen el doble de daño, con Agua y Fuego."),
@@ -162,7 +162,7 @@ export default {
   ],
   GORIRA: [
     P("Fuerza Descomunal", { dano: { pct: 100, solo: "fisico" } }, "Tu daño físico se duplica."),
-    P("Furia Desenfrenada", { adapta: { pct: 1, max: 50 } }, "Cada golpe recibido te da un 1 % de resistencia a ese tipo de daño, hasta un 50 % por tipo.", "Se mantiene hasta el final del día: entre peleas lo lleva el DM."),
+    P("Furia Desenfrenada", { adapta: { pct: 1, max: 50 } }, "Cada golpe recibido te da un 1 % de resistencia a ese tipo de daño, hasta un 50 % por tipo. Se mantiene hasta el final del día."),
     A("Ola de los Colosos", { pa: 4, mana: 20, en: 30 }, { tipo: "fisico", base: "20", elem: "tierra,madera,bestia", objetivo: "cono", alcance: 4, oleadas: [1, 2, 3, 4].map((n) => ({ base: "20", alcance: n })), empuja: { n: 1 } }, "Golpeas el suelo y cuatro filas de troncos avanzan en V hasta 4 casillas: 20 de daño físico y 1 casilla de empuje por cada una que te alcance (hasta 80)."),
     A("Puños de la Montaña", { pa: 2, mana: 20, en: 20 }, { tipo: "fisico", base: "20", golpes: "1d6", elem: "tierra,bestia", objetivo: "linea", ancho: 3, alcance: 10 }, "1d6 puños de roca de 3 × 3 avanzan en línea recta hasta 10 casillas: 20 de daño físico cada uno.")
   ]

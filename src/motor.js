@@ -26,6 +26,9 @@ const isWeapon = (a) => String(a.id || "").startsWith("arma-");
 export const isBasic = (a) => a.id === BASIC.id;
 export const claveDe = (a) => a.clave || a.id; // las variantes de una habilidad comparten recarga y usos
 const turnsText = (n) => (n >= 99 ? "" : " (" + n + " turno" + (n > 1 ? "s" : "") + ")");
+// Estados que duran días o meses (el debilitamiento del Fénix, la inconsciencia del Arashigarasu…): sobreviven al combate y se guardan en la ficha.
+const caduca = (s) => { const d = new Date(); if (s.meses) d.setMonth(d.getMonth() + s.meses); return d.getTime() + (s.dias || 0) * DIA; };
+export const duradero = (s) => s.caduca > Date.now();
 
 export function engine(f, lore, field = null) {
   const S = f.state, formulas = lore.formulas, rules = lore.rules;
@@ -167,6 +170,8 @@ export function engine(f, lore, field = null) {
     const x = of(e), a = x ? shape(x, raw) : raw, foe = a.lado === "enemigo" && a.tipo !== "invocacion";
     let s;
     if (gone(a)) return "Ya no la tienes";
+    if (a.falta) return a.falta;
+    if ((s = flag(e, "solo_puede")) && !new RegExp(s.solo_puede).test(norm(a.name)) && (!s.mientras || S.fighters.some((y) => alive(y) && (y.e.st || []).some((k) => k.de === x?.fid && norm(k.nombre) === norm(s.mientras))))) return "Mientras aprietas solo puedes morder";
     if ((s = flag(e, "pierde_turno")) && !a.conserva) return "Tiene " + s.nombre + ": no puede actuar";
     if ((s = foe && flag(e, "no_ataca"))) return "Tiene " + s.nombre + ": no puede atacar";
     if ((s = foe && flag(e, "forma_arma"))) return "Eres un arma: no puedes atacar por tu cuenta";
@@ -183,6 +188,10 @@ export function engine(f, lore, field = null) {
     if (a.reserva && !(e.reservas?.[a.reserva] > 0)) return "No tienes energía acumulada";
     if (a.cede && !(flag(e, "forma_arma")?.cupo?.[a.cede] > 0)) return "Ya compartiste todo lo que permite la resonancia";
     if (a.anima && !a.crea.estructura) return "Necesitas una estructura construida por ti";
+    if (a.colas && !(e.reservas?.colas > 0)) return "No te quedan colas";
+    if (a.fabrica?.usa?.some((u) => (e.used?.[u.uid] || 0) + u.n > u.cant)) return "Te faltan ingredientes";
+    const kept = a.crea?.guardado && x && S.fighters.find((y) => y.dueno === x.fid && y.e.guardado === a.crea.guardado.id);
+    if (kept) return kept.e.dead ? "Ya cayó" : "Ya está en la pelea";
     const built = a.crea?.estructura && x && S.fighters.find((y) => y.dueno === x.fid && y.e.estructura === a.crea.estructura.id);
     if (built) return built.e.dead ? "La destruyeron" : "Ya está en la pelea";
     if (a.crea && x && room(x, a) < 1) return "Ya tienes el máximo";
@@ -294,8 +303,8 @@ export function engine(f, lore, field = null) {
     const phoenix = traits(e, "revive")[0];
     if (phoenix && !spent(e, "revive", phoenix.dias).length) {
       spend(e, "revive", phoenix.dias);
-      e.st = [];
-      if (phoenix.estado) e.st.push({ ...structuredClone(phoenix.estado), de: x.fid, propio: true });
+      e.st = (e.st || []).filter(duradero);
+      if (phoenix.estado) e.st.push({ ...structuredClone(phoenix.estado), de: x.fid, propio: true, ...(phoenix.estado.dias || phoenix.estado.meses ? { caduca: caduca(phoenix.estado) } : {}) });
       e.cur.pv = Math.max(1, Math.floor(D(e).PV * phoenix.pv / 100));
       fx("rescue", { to: x.fid, from: x.fid });
       return note + ". ✦ " + e.name + " renace de sus cenizas con " + e.cur.pv + " PV";
@@ -316,6 +325,7 @@ export function engine(f, lore, field = null) {
     unbind(x);
     e.dead = true;
     fx("fall", { to: x.fid });
+    if (e.prision) { for (const y of S.fighters) drop(y, (s) => s.atado === x.fid); return note + ". Las raíces se rompen: quien estaba atrapado queda libre"; }
     return note + ". " + e.name + " cae";
   }
   function thresholds(x) {
@@ -339,6 +349,7 @@ export function engine(f, lore, field = null) {
     const e = x.e, n = norm(est.nombre);
     if (immune(x, est.nombre, rank)) return e.name + " es inmune a " + est.nombre;
     const s = { ...structuredClone(est), de: src.fid, malo: est.malo ?? (src.side !== x.side) };
+    if (s.dias || s.meses) s.caduca = caduca(s);
     if (own) s.propio = true; else if (!ticking && current() === x) s.nuevo = true; // recibido en pleno turno: este no cuenta
     if (est.del_golpe) s.por_turno = { ...s.por_turno, dano: String(Math.max(1, Math.floor(dmg * est.del_golpe / 100))) };
     if (est.del_golpe_en) s.por_turno = { ...s.por_turno, energia: -Math.max(1, Math.floor(dmg * est.del_golpe_en / 100)) };
@@ -420,13 +431,16 @@ export function engine(f, lore, field = null) {
     else if (act.curar_energia != null) { const n = int(act.curar_energia, { A, B }); w.cur.pe = Math.min(B.PE, w.cur.pe + n); out.push(w.name + " +" + n + " energía"); }
     else if (act.quitar_mana != null) { w.cur.pma = Math.max(0, w.cur.pma - act.quitar_mana); out.push(w.name + " −" + act.quitar_mana + " maná"); }
     else if (act.quitar_energia != null) { w.cur.pe = Math.max(0, w.cur.pe - act.quitar_energia); out.push(w.name + " −" + act.quitar_energia + " energía"); }
+    else if (act.prision) out.push(roots(act, src, who));
     else if (act.estado) out.push(giveSt(who, act.estado, ctx.dmg, src, ctx.propio || src === who, rankOf(ctx.a)));
     else if (act.escudo != null) out.push(giveSt(who, { nombre: "Escudo", turnos: act.turnos || 999, escudo: Math.floor(ev(act.escudo, { A, B })), malo: false }, 0, src));
     else if (act.quitar_estado) {
       const list = arr(act.quitar_estado).map(norm), gone = drop(who, (s) => (act.quitar_estado === "malos" ? s.malo : list.some((k) => (Array.isArray(act.quitar_estado) ? norm(s.nombre).includes(k) : norm(s.nombre) === k))));
       if (gone.length) out.push(w.name + " ya no tiene " + [...new Set(gone.map((s) => s.nombre))].join(", "));
+      // Purificar un Error de Anomalía (Chōzoku): 10 % de que la corrupción pase a quien purifica. Lo que le hace, lo decide el DM.
+      if (gone.some((s) => s.nombre === "Error de Anomalía") && chance(10)) out.push(giveSt(src, { nombre: "Corrupción anómala", turnos: 999, malo: true }, 0, who) + ": lo que le hace lo decide el DM");
     } else if (act.revive) {
-      w.dead = false; w.st = [];
+      w.dead = false; w.st = (w.st || []).filter(duradero);
       w.cur.pv = Math.max(1, Math.floor(D(w).PV * act.revive / 100));
       if (!S.order.includes(who.fid)) S.order.push(who.fid);
       fx("rescue", { to: who.fid, from: src.fid });
@@ -437,9 +451,24 @@ export function engine(f, lore, field = null) {
       if (n) out.push(src.e.name + " roba " + n + " de " + label + " a " + w.name);
     } else if (act.amor) { giveSt(who, { nombre: "Recuerdo feliz", turnos: act.amor, malo: true, no_ataca_a: src.fid }, 0, src); out.push(w.name + " pierde las ganas de atacar a " + src.e.name + turnsText(act.amor)); }
     else if (act.pierde_max) {
-      rescale(who, () => (w.bonos ||= []).push({ src: "Reforzamiento Pecaminoso", stat: "PV", val: -act.pierde_max }));
-      (w.permanentes ||= []).push({ src: "Reforzamiento Pecaminoso", stat: "PV", val: -act.pierde_max });
-      out.push(w.name + " pierde " + act.pierde_max + " PV máximos para siempre");
+      const n = Math.max(1, int(act.pierde_max, { A: B, B })), why = act.motivo || "Reforzamiento Pecaminoso";
+      rescale(who, () => (w.bonos ||= []).push({ src: why, stat: "PV", val: -n }));
+      (w.permanentes ||= []).push({ src: why, stat: "PV", val: -n });
+      out.push(w.name + " pierde " + n + " PV máximos para siempre");
+    } else if (act.sacrifica_colas) {
+      // Kitsune: las colas sacrificadas multiplican su próxima habilidad racial de ataque; sin colas, Fuga de Maná durante un mes.
+      const have = w.reservas?.colas || 0, n = Math.min(have, act.sacrifica_colas === "todas" ? have : 1), prev = flag(w, "colas")?.colas || 0;
+      if (!n) return out.push(w.name + " no tiene colas que sacrificar");
+      w.reservas.colas -= n;
+      out.push(giveSt(who, { nombre: "Colas sacrificadas", turnos: 999, malo: false, colas: prev + n }) + " (" + (prev + n) + ": ×" + 2 * (prev + n) + " a su próxima habilidad racial)");
+      if (!w.reservas.colas) out.push(giveSt(who, { nombre: "Fuga de Maná", turnos: 999, meses: 1, malo: true }) + ", durante un mes: lo que le hace lo decide el DM");
+    } else if (act.fabrica && ctx.a?.fabrica) {
+      // Shironezumi: gasta los ingredientes y tiene la poción a mano; lo que no beba se guarda al cerrar la pelea.
+      const fb = ctx.a.fabrica, item = "fab-" + uid();
+      for (const u of fb.usa) w.used[u.uid] = (w.used[u.uid] || 0) + u.n;
+      w.abilities.push({ ...COMUN, id: "consumo-" + item, name: "Usar " + fb.nombre, tipo: "consumo", lado: "yo", pa: w.consumoPA ?? 1, base: "0", desc: "Recién fabricada", restore: fb.restore, item, cant: fb.cant || 1 });
+      (w.creados ||= []).push({ uid: item, item: fb.item, cant: fb.cant || 1 });
+      out.push(w.name + " fabrica " + fb.nombre);
     } else if (act.guarda) { bank(src, act.guarda, 1); out.push(src.e.name + " guarda una referencia (tiene " + src.e.reservas[act.guarda] + ")"); }
     else if (act.reparte) {
       const team = S.fighters.filter((y) => y.side === src.side && alive(y) && !y.summon && near(src, y, act.radio));
@@ -465,6 +494,18 @@ export function engine(f, lore, field = null) {
       if (y && act.al_portador) out.push(giveSt(y, { ...act.al_portador, vinculo: true }, 0, src));
       else if (y) infuse(src, y, act.infusion, out);
     }
+  }
+  // Prisión de Raíces (Elfo): cada atrapado queda unido a unas raíces con vida propia; si las rompen, queda libre.
+  function roots(act, src, who) {
+    const pv = Math.max(1, int(act.prision, { A: D(src.e), B: D(who.e) }));
+    if (S.fighters.length >= MAX_FIGHTERS) return giveSt(who, act.estado, 0, src);
+    const e = { name: "Raíces sobre " + who.e.name, img: "", nivel: src.e.nivel, stats: Object.fromEntries(STATS.map((k) => [k, 0])), bonos: [], st: [], abilities: [], pasivas: [{ nombre: "Raíces", mods: {}, mult: {}, efectos: [], inmovil: true }], res: "", deb: "", inm: "", dadosEsq: 0, mult: 1, dead: false, auto: true, objeto: true, prision: true, sin_cura: true, tipoInv: "Prisión de Raíces", fijo: { PV: pv } };
+    e.cur = { pv, pma: 0, pe: 0, pa: 0, pm: 0 };
+    const cage = { fid: uid(), side: src.side, dueno: src.fid, summon: true, e };
+    S.fighters.push(cage);
+    field?.enter(cage, [field.tokenOf(who)], { summon: true });
+    fx("summon", { to: cage.fid, from: src.fid });
+    return giveSt(who, { ...act.estado, atado: cage.fid }, 0, src) + " (las raíces tienen " + pv + " PV)";
   }
   function runEfectos(list, cuando, src, tgt, { dmg = 0, skip, a } = {}) {
     const out = [];
@@ -540,14 +581,18 @@ export function engine(f, lore, field = null) {
       pasivas: [pas], res: "", deb: "", inm: "", dadosEsq: 1, mult: 1, dead: false, auto: true, tipoInv: c.nombre, sin_cura: !!c.sin_cura, torreta: !!c.fija, fijo: {}
     };
     e.objeto = !e.abilities.length;
+    if (c.guardable || c.guardado) e.guardable = true; // monstruo gastronómico del Hobbit: se guarda en su almacén al cerrar la pelea
+    const g = c.guardado;
+    if (g) Object.assign(e, { name: g.nombre, guardado: g.id, stats: { ...g.stats } });
     const t = c.estructura; // la construida por un Rakun: su vida y su resistencia se suman a lo que le da la habilidad
     if (t) Object.assign(e, { name: t.nombre + " de " + x.e.name, estructura: t.id, bonos: t.defensa ? ["DEFF", "DEFM"].map((stat) => ({ stat, val: t.defensa })) : [] });
-    if (t) e.fijo.PV = Math.floor(derive(e, formulas).PV) + t.max;
+    if (g) e.fijo.PV = g.max;
+    else if (t) e.fijo.PV = Math.floor(derive(e, formulas).PV) + t.max;
     else if (c.pv) e.fijo.PV = Math.max(1, Math.floor(ev0(c.pv, { A }) * k));
     else if (k !== 1) e.fijo.PV = Math.max(1, Math.floor(derive(e, formulas).PV * k / half));
     if (c.pm) e.fijo.PM = A.PM;
     const d = derive(e, formulas);
-    e.cur = { pv: t?.viva ? Math.max(1, Math.min(d.PV, t.vida)) : d.PV, pma: d.PMA, pe: d.PE, pa: 0, pm: 0 };
+    e.cur = { pv: t?.viva ? Math.max(1, Math.min(d.PV, t.vida)) : g ? Math.max(1, Math.min(d.PV, g.vida)) : d.PV, pma: d.PMA, pe: d.PE, pa: 0, pm: 0 };
     return { fid: uid(), side: x.side, dueno: x.fid, summon: true, e };
   }
   const summons = (a) => !!a.crea || a.tipo === "invocacion";
@@ -603,6 +648,7 @@ export function engine(f, lore, field = null) {
     if (!out.length) return;
     rescale(x, () => { x.e.st = x.e.st.filter((s) => s.turnos > 0); });
     parts.push(x.e.name + " ya no tiene " + out.map((s) => s.nombre).join(", "));
+    for (const s of out) { const c = s.atado && byId(s.atado); if (c && !S.fighters.some((y) => (y.e.st || []).some((k) => k.atado === c.fid))) c.fled = true; }
     for (const s of out) if (s.luego && !x.e.dead) perform(s.luego, x, x, { dmg: 0 }, parts);
   }
   // Al acabar el turno: el gato espiritual de los Tora y los estados que le pusieron otros.
@@ -692,7 +738,7 @@ export function engine(f, lore, field = null) {
     rolls = [];
     S.zones = S.zones.filter((z) => z.hasta >= S.round);
     const live = S.fighters.filter(alive);
-    const ini = new Map(live.map((x) => [x.fid, Number(ev(rules.iniciativa, { A: D(x.e) })) * (S.round === 1 && S.emboscada === x.side ? 2 : 1)]));
+    const ini = new Map(live.map((x) => [x.fid, Number(ev(rules.iniciativa, { A: D(x.e) })) * (S.round === 1 && S.emboscada && (S.emboscada === x.side || traits(x.e, "sin_emboscada").length) ? 2 : 1)]));
     const tie = new Map(live.map((x) => [x.fid, live.some((y) => y !== x && ini.get(y.fid) === ini.get(x.fid)) ? 1 + crypto.randomInt(20) : 0])), luck = new Map(live.map((x) => [x.fid, crypto.randomInt(1e6)]));
     live.sort((a, b) => ini.get(b.fid) - ini.get(a.fid) || tie.get(b.fid) - tie.get(a.fid) || luck.get(b.fid) - luck.get(a.fid));
     S.order = live.map((x) => x.fid);
@@ -734,7 +780,7 @@ export function engine(f, lore, field = null) {
     if (f.status !== "combat") return;
     const sideAlive = (s) => S.fighters.some((x) => x.side === s && alive(x) && !x.e.objeto);
     if (sideAlive("A") && sideAlive("B")) return;
-    for (const x of S.fighters) { if (x.e.st?.length) rescale(x, () => { x.e.st = []; }); x.e.cur.pv = Math.min(x.e.cur.pv, D(x.e).PV); }
+    for (const x of S.fighters) { if (x.e.st?.length) rescale(x, () => { x.e.st = x.e.st.filter(duradero); }); x.e.cur.pv = Math.min(x.e.cur.pv, D(x.e).PV); }
     S.pending = []; S.zones = []; S.tarde = [];
     S.plan = null;
     if (!sideAlive("B")) {
@@ -855,7 +901,7 @@ export function engine(f, lore, field = null) {
     let RES = 0;
     if (a.reserva) { RES = Math.floor((e.reservas?.[a.reserva] || 0) * (a.parte ?? 100) / 100); e.reservas[a.reserva] -= RES; }
     const boost = melee(a) ? (e.st || []).filter((s) => s.dano_cac) : [], els = [...elems(a.elem), ...boost.map((s) => norm(s.elem_cac))];
-    let power = 1, pierce = 0, pure = a.tipo === "verdadero" ? 100 : a.verdadero || 0, extra = 0, opener = 1, miss = 0;
+    let power = 1, pierce = 0, pure = a.tipo === "verdadero" ? 100 : a.verdadero || 0, extra = 0, opener = 1, honest = 1, miss = 0;
     if (attack) {
       const next = (e.st || []).filter((s) => s.siguiente != null || s.verdadero), by = new Map();
       for (const s of next) { by.set(s.nombre, (by.get(s.nombre) || 0) + (s.siguiente || 0)); pure = Math.max(pure, s.verdadero || 0); extra += s.extra || 0; }
@@ -872,10 +918,13 @@ export function engine(f, lore, field = null) {
         power *= 1 + (traits(e, "estreno")[0] || 0) / 100;
         const first = traits(e, "primer")[0], sneak = traits(e, "sorpresa")[0], lead = first && S.primero === x.fid && S.round === 1, trap = sneak && S.emboscada === x.side && S.round === 1;
         opener = lead && trap ? first + sneak : lead ? first : trap ? sneak : 1;
+        honest = lead ? first : 1; // contra quien es inmune a emboscadas (Neko) no cuenta la sorpresa
       }
+      const tails = a.racial && flag(e, "colas");
+      if (tails) { power *= 2 * tails.colas; drop(x, (s) => s === tails); }
       if (a.reparte_dano) RES = Math.floor(RES / hits.length);
     }
-    const uso = uid(), mini = { id: a.id, clave: a.clave, codigo: a.codigo, name: a.name, tipo: a.tipo, rango: a.rango, elem: els.join(","), alcance: rangeOfAbility(a), cac: !!a.cac, portada: a.portada, lado: "enemigo" };
+    const uso = uid(), mini = { id: a.id, clave: a.clave, codigo: a.codigo, name: a.name, tipo: a.tipo, rango: a.rango, elem: els.join(","), alcance: rangeOfAbility(a), cac: !!a.cac, portada: a.portada, lado: "enemigo", area: !!(a.estalla || a.oleadas || ["todos", "fila", "linea", "cono", "cruz"].includes(a.objetivo)) };
     const results = hits.map(({ t, base }, i) => {
       const B = D(t.e);
       if (a.tipo === "cura") return { t, heal: Math.max(0, int(a.base, { A, B, N })) * (crit ? 2 : 1) };
@@ -892,7 +941,7 @@ export function engine(f, lore, field = null) {
       if (has(t.e.inm)) { bruto = final = 0; nota = " (inmune)"; }
       else if (has(t.e.res)) { bruto = Math.floor(bruto / 2); final = Math.floor(final / 2); nota = " (resiste)"; }
       else if (has(t.e.deb)) { bruto *= 2; final *= 2; nota = " (¡débil!)"; }
-      const p = power * (i ? 1 : opener), plus = i ? 0 : extra;
+      const p = power * (i ? 1 : traits(t.e, "sin_emboscada").length ? honest : opener), plus = i ? 0 : extra;
       return { t, bruto, final: Math.floor(final * p) + plus, lleno: Math.floor(bruto * p) + plus, nota };
     });
     const tipo = els.join("/") || { F: "físico", M: "mágico" }[F], parts = [], seen = new Set();
@@ -1070,7 +1119,7 @@ export function engine(f, lore, field = null) {
     const back = (n, text) => { n = Math.floor(n); log(te.name + " " + text + (af && alive(af) && n > 0 ? ": " + af.e.name + " recibe " + n + " de daño" + hurt(af, n, { from: t.fid }) : "") + tag()); return null; };
     let s;
     if ((s = st("senuelos")) && crypto.randomInt(s.senuelos + 1) < s.senuelos) { s.senuelos--; fx("dodge", { to: t.fid, from: p.atk }); log("El golpe destruye una copia de " + te.name + " (quedan " + s.senuelos + ")"); return null; }
-    if ((s = st("desvia")) && p.a.alcance > 1 && !p.a.cac) return back(0, "desvía el proyectil con " + s.nombre);
+    if ((s = st("desvia")) && p.a.alcance > 1 && !p.a.cac && (!p.a.area || s.desvia === "mayores" || !s.desvia_menores)) return back(0, "desvía el proyectil con " + s.nombre);
     if ((s = st("devora")) && s.ultimo !== S.round) { s.ultimo = S.round; return back(dmg, "devora el ataque y lo devuelve"); }
     if ((s = st("refleja"))) { if (--s.refleja <= 0) drop(t, (y) => y === s); return back(dmg, "refleja el ataque"); }
     if (traits(te, "glitch").some(chance)) { S.tarde.push({ fid: p.atk, de: t.fid, dmg, ronda: S.round + 1 }); log("El ataque desaparece: volverá contra " + (af?.e.name || "su autor") + " en su próximo turno"); return null; }
@@ -1140,7 +1189,7 @@ export function engine(f, lore, field = null) {
     if (ev(rules.huida, { A: D(x.e) })) {
       unbind(x);
       x.fled = true;
-      x.e.st = [];
+      x.e.st = (x.e.st || []).filter(duradero);
       S.order = S.order.filter((y) => y !== x.fid);
       S.turn--;
       fx("flee", { to: x.fid });

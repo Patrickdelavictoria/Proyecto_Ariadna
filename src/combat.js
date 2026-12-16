@@ -11,7 +11,7 @@
 // (o activa «sin revisión» para que actúen solos).
 import crypto from "node:crypto";
 import { evaluate } from "./formula.js";
-import { abilitiesOf, applyOp, bonosOf, pasivasOf, present, addItem, dropItem, ganarXp, uid, equippedItems } from "./rules.js";
+import { abilitiesOf, applyOp, bonosOf, pasivasOf, present, addItem, dropItem, ganarXp, uid, equippedItems, hoy, vigentes } from "./rules.js";
 import { engine, fail, FightError, isBasic, MAX_FIGHTERS } from "./motor.js";
 import { codeOf } from "./raciales.js";
 import { lookOf, spriteForClient } from "./chibi.js";
@@ -56,9 +56,11 @@ export function playerFighter(seat, sheet, lore) {
   present(sheet, lore, { dm: true });
   const e = {
     name: sheet.name || "Explorador " + String(seat).padStart(2, "0"), img: sheet.img || "", look: lookOf(sheet, lore, equippedItems(sheet, lore)), nivel: sheet.nivel, stats: sheet.stats,
-    raza: sheet.raza || "", raiz: sheet.raiz || "", bonos: bonosOf(sheet, lore), pasivas: pasivasOf(sheet, lore).map((p) => humor(p, seat)), st: [], abilities: abilitiesOf(sheet, lore).filter((a) => !a.pasiva).map((a) => (a.tipo === "consumo" ? { ...a, pa: consumoPA(sheet, lore) } : a)),
+    raza: sheet.raza || "", raiz: sheet.raiz || "", bonos: bonosOf(sheet, lore), pasivas: pasivasOf(sheet, lore).map((p) => humor(p, seat)), st: vigentes(sheet.st), abilities: abilitiesOf(sheet, lore).filter((a) => !a.pasiva).map((a) => (a.tipo === "consumo" ? { ...a, pa: consumoPA(sheet, lore) } : a)),
     res: sheet.res || "", deb: sheet.deb || "", inm: sheet.inm || "", dadosEsq: sheet.dadosEsq || 1, mult: 1,
-    cur: { ...sheet.cur, pa: 0, pm: 0 }, dead: sheet.cur.pv <= 0, used: {},
+    cur: { ...sheet.cur, pa: 0, pm: 0 }, dead: sheet.cur.pv <= 0, used: {}, consumoPA: consumoPA(sheet, lore),
+    // Resistencia del Gorirā ganada hoy: dura hasta el final del día.
+    adapta: sheet.adapta?.dia === hoy() ? { ...sheet.adapta.tipos } : undefined,
     // Lo que pasa de una pelea a otra: energía acumulada, usos por día y lo que una Ex-Machina lleva observado.
     reservas: { ...sheet.reservas }, diario: structuredClone(sheet.diario || {}), visto: structuredClone(sheet.visto || {}), sabe: sheet.abilities.map((a) => codeOf(a) || "n:" + String(a.name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim())
   };
@@ -444,7 +446,19 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
       }
       sheet.cur = { pv: x.e.dead ? 0 : Math.max(1, x.e.cur.pv), pma: x.e.cur.pma, pe: x.e.cur.pe };
       sheet.dead = x.e.dead;
-      sheet.st = [];
+      sheet.st = vigentes(x.e.st);
+      if (x.e.adapta) sheet.adapta = { dia: hoy(), tipos: x.e.adapta };
+      // Monstruos gastronómicos del Hobbit: los que sobreviven vuelven a su almacén con la vida que les quede (80 espacios).
+      for (const y of S.fighters) if (y.dueno === x.fid && y.e.guardable) {
+        sheet.monstruos ||= [];
+        const m = sheet.monstruos.find((k) => k.id === y.e.guardado);
+        if (y.e.dead) { if (m) sheet.monstruos.splice(sheet.monstruos.indexOf(m), 1); continue; }
+        const vivo = { nombre: y.e.guardado ? y.e.name : y.e.tipoInv + " " + (sheet.monstruos.length + 1), stats: y.e.stats, max: y.e.fijo?.PV || eng.D(y.e).PV, vida: y.e.cur.pv };
+        if (m) Object.assign(m, vivo);
+        else if (sheet.monstruos.length < 80) sheet.monstruos.push({ id: uid(), ...vivo });
+      }
+      // Pociones de Medicina de Emergencia que no se bebieron.
+      for (const c of x.e.creados || []) { const left = c.cant - (x.e.used?.[c.uid] || 0), it = lore.items.get(c.item); if (left > 0 && it) addItem(sheet, it, left); }
       for (const [u, n] of Object.entries(x.e.used || {})) { const r = sheet.inv.find((i) => i.uid === u); if (r) dropItem(sheet, r, Math.min(n, r.cant)); }
       const g = gains.get(x.seat), got = [];
       for (const l of g.items) {

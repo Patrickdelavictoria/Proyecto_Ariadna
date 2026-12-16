@@ -23,7 +23,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
   - El Coloso cuenta como 30 (no 300) y en las habilidades de sangre 1 PV pagado = 1 de daño.
   - Las invocaciones del grupo actúan solas.
   - Duelo Justo: no cuentan los golpes básicos ni los ataques de arma; se recupera al eliminar a los enemigos extra. **Aclarado por la DM:** suma +200 % (300 % en total) y con la raíz espiritual afín llega a 400 %. Los demás bonos siguen multiplicándose (el +50 % del Aullido, por ejemplo): falta confirmar si también se suman.
-  - Lo que el motor no hace se lee como nota en la habilidad y lo aplica el DM (terreno, almacenes, pociones, pesadillas, colas…).
+  - Lo que el motor no hace se lee como nota en la habilidad y lo aplica el DM (terreno, comida de los almacenes, pesadillas…).
 - [x] **Reglamento de combate:** esquiva entre 10, iniciativa más alta primero (empate, 1d20), el d20 solo decide fallo o crítico, daño básico por nivel, daño físico-mágico, cambio de equipo por 1 PA y emboscadas. La precisión solo se usa en habilidades con dificultad.
 - [ ] **Daño básico:** la tabla de la DM llega a nivel 100; por encima se queda ese valor.
 - [ ] **Inventario:** ya son las 36 casillas del documento. Los objetos no guardan en qué contenedor están: el coste de usarlos se decide por el anillo equipado.
@@ -88,6 +88,19 @@ Lista del 16 de diciembre de 2026, sacada de comparar las cartas de las 50 razas
 - [ ] Ex-Machina: 10 minutos para reorganizarse desde el primer cambio; equipar en un hueco libre no cuenta.
 - [ ] Una habilidad sin rango escrito cuenta como de rango 4 para la inmunidad. La Bola de Luz ilumina en pantalla, pero no descubre niebla.
 
+**Resueltas el 16 de diciembre de 2026 (las trece razas que la DM dio por listas, y casi todo Elfo y Chōzoku)**
+- [x] Estados que duran días: el debilitamiento del Fénix (3 días), la inconsciencia del Arashigarasu (7 días) y la Fuga de Maná de la Kitsune (un mes) pasan de una pelea a otra; el DM los quita desde la ficha. La resistencia del Gorirā dura hasta el final del día.
+- [x] Kitsune: colas cada 7 días hasta 9 y acciones para sacrificarlas. Hobbit: el tributo se gasta y su rango da la fuerza; los monstruos que sobreviven se guardan y se sacan. Shironezumi: Medicina fabrica las pociones que conoce con sus ingredientes y Lluvia las reparte en 5 × 5.
+- [x] Gekkō (sacrificio de PV máximos), Elfo (raíces con PV que se rompen), Hebi (solo morder mientras aprieta), Neko (inmune a emboscadas), Chōzoku (10 % de corrupción al purificar), Hada (polvo diario), Kōmori (mordida del DM fuera de combate), Inu y Usagi (botones de tirada del DM).
+
+**Supuestos de esas razas, por confirmar con la DM**
+- [ ] El día acaba a medianoche de Ciudad de México (Gorirā, Hada). Las tiradas de rastreo y detección son 1d100 y las tira el DM.
+- [ ] Kitsune: «×2 por cola» se lee como ×2 por cada una (3 colas, ×6), solo para la siguiente habilidad racial de ataque; si no la usa en esa pelea, se pierde. Las colas se cuentan desde la primera vez que se abre la ficha. Qué hace la Fuga de Maná: sin números.
+- [ ] Gekkō: «proyectil mayor» es un ataque a distancia de área; sin sacrificio el Bastión ya no los desvía. El 10 % se pierde en cada uso con sacrificio.
+- [ ] Hebi: «mordida» es cualquier habilidad con morder, mordida o colmillo en el nombre, además de la propia Constricción. Elfo: una raíz por atrapado; desaparecen al acabar el estado.
+- [ ] Hobbit: un tributo sin rango escrito es de rango 4; los 80 espacios cuentan solo monstruos (la comida la lleva el DM). Shironezumi: no se comprueba el rango de la poción, y la lluvia es de un tipo por uso, solo sobre aliados.
+- [ ] Chōzoku: el 10 % afecta a quien quita el Error de Anomalía; la «Corrupción anómala» no tiene efecto hasta que la DM lo decida.
+
 ### Razas que aún necesitan atención
 
 Aquí sigue el trabajo de razas. «Código»: la carta ya dice qué hacer y se puede programar. «DM»: falta un dato o una decisión suya; no se inventa. Al terminar una, quita su fila y su nota (`nota`) en `src/razas/`, y añade su prueba en `test/razas.test.js`. Las razas que no salen aquí no tienen nada pendiente conocido.
@@ -109,26 +122,18 @@ Aquí sigue el trabajo de razas. «Código»: la carta ya dice qué hacer y se p
 | Raza | Qué falta | Depende de |
 | --- | --- | --- |
 | [ ] Ryūzoku | No tiene ninguna habilidad. Nota de la DM: «Es una raza que al depender de la raíz espiritual del usuario, se personaliza en base a su elemento de la raíz espiritual». Faltan las habilidades de cada elemento, con costes y números. | DM |
-| [ ] Shironezumi | Medicina de Emergencia y Lluvia de Elixires solo gastan el coste. Fabricar pociones al doble y el almacén de 80 huecos van a mano. | Código |
-| [ ] Hobbit | Tributo Viviente no gasta el Tributo Dorado y su monstruo no sigue tras la pelea (puede reutilizar lo hecho para las estructuras del Rakun). Cocina, recetas automáticas y almacén van a mano. | Código |
-| [ ] Kitsune | Ganar una cola cada 7 días, sacrificarlas y la Fuga de Maná de un mes. | Código |
-| [ ] Fénix | Los 3 días de debilitamiento se borran al cerrar la pelea. | Código: estados que duren días |
-| [ ] Arashigarasu | Los 7 días inconsciente se borran al cerrar la pelea. | Código: estados que duren días |
-| [ ] Gorirā | La resistencia ganada a golpes debería durar hasta el final del día. | Código: estados que duren días |
-| [ ] Gekkō Penguin | Sacrificar un 10 % permanente de PV máximos para desviar proyectiles mayores. | Código |
-| [ ] Elfo | La Prisión de Raíces no tiene PV ni se puede romper. Pactos con espíritus. | Código; DM los pactos |
-| [ ] Hebi | Mientras aprieta solo debería poder morder. | Código |
-| [ ] Neko's | La inmunidad a emboscadas no se aplica. Terreno difícil y caídas van a mano. | Código |
-| [ ] Chōzoku | 10 % de corrupción al purificar su anomalía. Confirmar mareo 25 % y ceguera 50 %. | Código y DM |
+| [ ] Shironezumi | «Las pociones valen el doble»: ¿el doble de efecto o de precio? El almacén de 80 huecos va a mano. | DM |
+| [ ] Hobbit | Cocina (rinde el doble, 10 % de Tributo Dorado) y recetas automáticas: no hay recetas de comida en el catálogo. | DM: recetas de comida |
+| [ ] Elfo | Pactos con espíritus. | DM |
+| [ ] Neko's | Terreno difícil y caídas: solo se narran. | DM: si necesitan mecánica |
+| [ ] Chōzoku | Qué hace la corrupción al purificar. Confirmar mareo 25 % y ceguera 50 %. | DM |
+| [ ] Kitsune | Qué hace la Fuga de Maná durante el mes. | DM: el número |
 | [ ] Siren | Que un enemigo muy superior con más Carisma resista el sueño. | DM: qué cuenta como muy superior |
 | [ ] Washi | Bono de esquiva en vuelo. Frío y calor. | DM: el número |
 | [ ] Tiranozoku | Daño del Giro del Descontrol. | DM: el número |
 | [ ] Yamori | Confirmar la Tijera (hoy 3 turnos, 6 casillas). | DM |
 | [ ] Datenshi | Confirmar el alcance de la estocada (hoy 6 casillas). | DM |
 | [ ] Oni | Confirmar la duración del recuerdo feliz (hoy 3 turnos). Pactos con demonios. | DM |
-| [ ] Hada | Entregar 100 g de Polvo de Hada al día. | Código |
-| [ ] Kōmori | Morder fuera de combate: 2 PV por cada 5 extraídos. | Código |
-| [ ] Inu, Usagi | Rastreo ×3 y detección ×2 a 13 casillas: no hay esas tiradas en la página. | Código |
 | [ ] Enano, Kuma | Herrería y resistencia al frío: solo se narran. | DM: si necesitan mecánica |
 
 **Objetos con efecto escrito que no se aplica**

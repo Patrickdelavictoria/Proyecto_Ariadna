@@ -7,7 +7,7 @@ import path from "node:path";
 import { evaluate } from "./formula.js";
 import { cleanAvatar, lookOf } from "./chibi.js";
 import { crear, pasivaRaiz, sobrevivir } from "./creacion.js";
-import { acciones, codeOf, darRaciales, estructuras, racial } from "./raciales.js";
+import { acciones, codeOf, darRaciales, esPocion, racial, variantes } from "./raciales.js";
 
 export const STATS = ["FUE", "CON", "AGI", "DES", "INT", "SAB", "CAR"];
 export const STAT_NAMES = { FUE: "Fuerza", CON: "Constitución", AGI: "Agilidad", DES: "Destreza", INT: "Inteligencia", SAB: "Sabiduría", CAR: "Carisma" };
@@ -212,9 +212,31 @@ const weaponAttack = (it) => (it.dano_base ? [{
   efectos: it.efectos || [], golpes: 1, pasiva: false, pasivas: []
 }] : []);
 
+// Pociones que sabe fabricar (Shironezumi) y, si tiene los ingredientes, de qué montones los saca: [{ it, cant, usa: [{ uid, n, cant }] | null }].
+function pocionesDe(s, lore) {
+  return s.recetas.map((id) => lore.recipes.get(id)).filter(Boolean).flatMap((rec) => {
+    const it = findItemByName(lore, rec.resultado.objeto);
+    if (!esPocion(it)) return [];
+    const usa = [];
+    for (const g of rec.ingredientes) {
+      let left = g.cant;
+      for (const r of s.inv) {
+        const k = itemOf(lore, r);
+        if (!left || !k || nkey(k.nombre) !== nkey(g.objeto)) continue;
+        const n = Math.min(left, r.cant);
+        usa.push({ uid: r.uid, n, cant: r.cant });
+        left -= n;
+      }
+      if (left) return [{ it, cant: rec.resultado.cant, usa: null }];
+    }
+    return [{ it, cant: rec.resultado.cant, usa }];
+  });
+}
+
 // Habilidades usables: las equipadas, los ataques de las armas equipadas, las de consumibles y el golpe básico.
 export function abilitiesOf(s, lore) {
-  const own = s.abilities.filter((a) => s.abEquip.includes(a.id)).map(racial).flatMap(acciones).flatMap((a) => estructuras(a, s.estructuras));
+  const guarda = { estructuras: s.estructuras, monstruos: s.monstruos, inv: s.inv.map((r) => ({ uid: r.uid, cant: r.cant, it: itemOf(lore, r) })), pociones: pocionesDe(s, lore) };
+  const own = s.abilities.filter((a) => s.abEquip.includes(a.id)).map(racial).flatMap(acciones).flatMap((a) => variantes(a, guarda));
   const gear = equippedItems(s, lore).flatMap((it) => [...weaponAttack(it), ...(it.habilidades || [])]);
   const consumables = s.inv.map((r) => [r, itemOf(lore, r)]).filter(([, it]) => it?.consumible && it.habilidades?.length)
     .flatMap(([r, it]) => it.habilidades.map((h) => ({ ...h, name: h.name + " (" + it.nombre + ")", item: r.uid, cant: r.cant })));
@@ -260,8 +282,37 @@ export function derive(e, formulas) {
 export const sheetEntity = (s, lore) => ({ stats: s.stats, nivel: s.nivel, bonos: bonosOf(s, lore), pasivas: pasivasOf(s, lore), st: s.st });
 export const derived = (s, lore) => derive(sheetEntity(s, lore), lore.formulas);
 
+export const DIA = 864e5;
+// El día de la mesa (en la hora de Ciudad de México): lo que dura «hasta el final del día» o se produce «al día».
+export const hoy = (t = Date.now()) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+// Estados que siguen vigentes fuera del combate (los que duran días: ver «caduca» en src/motor.js).
+export const vigentes = (l) => (l || []).filter((x) => x.caduca > Date.now()).map(({ de, nuevo, ...x }) => x);
+
+// Lo que la raza da con el paso del tiempo: las colas de la Kitsune (una cada 7 días) y el Polvo de Hada (100 g al día).
+function conElTiempo(s, lore) {
+  if (s.st?.length) s.st = vigentes(s.st);
+  const pas = pasivasOf(s, lore), now = Date.now(), c = pas.find((p) => p.colas)?.colas, g = pas.find((p) => p.polvo)?.polvo;
+  if (c) {
+    s.reservas ||= {};
+    if (s.colasDesde == null) { s.colasDesde = now; s.reservas.colas ??= 1; }
+    const n = Math.floor((now - s.colasDesde) / (c.cada * DIA));
+    if (n > 0) { s.reservas.colas = Math.min(c.max, (s.reservas.colas || 0) + n); s.colasDesde += n * c.cada * DIA; }
+    if (s.reservas.colas >= c.max) s.colasDesde = now; // con nueve, la siguiente cuenta desde que pierda alguna
+  }
+  if (g) {
+    const today = hoy(), days = s.polvoDia ? Math.round((Date.parse(today) - Date.parse(s.polvoDia)) / DIA) : 1;
+    if (days > 0) {
+      let r = s.inv.find((k) => k.item === "custom" && k.custom?.polvo);
+      if (!r) s.inv.push(r = { uid: uid(), item: "custom", cant: 0, custom: { id: "custom", polvo: true, nombre: "Polvo de Hada (gramos)", descripcion: "Un Hada produce 100 g al día.", tipo: "Material", slot: "", bonos: [], habilidades: [], pasivas: [] } });
+      r.cant += g * days;
+    }
+    s.polvoDia = today;
+  }
+}
+
 // Valores actuales; una ficha nueva o migrada empieza con todo al máximo.
 export function current(s, lore) {
+  conElTiempo(s, lore);
   const d = derived(s, lore);
   if (!s.cur) {
     s.cur = { pv: Math.max(0, d.PV - Math.max(0, s.pendingDamage || 0)), pma: d.PMA, pe: d.PE };
@@ -501,6 +552,35 @@ export function applyOp(s, b, { dm, lore, inFight }) {
 
   if (!dm) throw Object.assign(Error("Operación no disponible para esta ficha."), { status: 403 });
 
+  // Rastreo y detección: el servidor tira 1d100 y aplica lo que multiplique la raza (Inu ×3 al rastrear, Usagi ×2 al detectar a 13 casillas).
+  if (op === "tirada") {
+    const tipo = { rastreo: "rastreo", deteccion: "detección" }[b.tipo] || fail("Tirada desconocida.");
+    const p = pasivasOf(s, lore).map((x) => x.tirada).find((t) => t?.[b.tipo]), k = p?.[b.tipo] || 1, n = 1 + crypto.randomInt(100);
+    return "Tirada de " + tipo + ": " + n + (k > 1 ? " ×" + k + " = " + n * k : "") + (p?.alcance ? " · hasta " + p.alcance + " casillas" : "");
+  }
+  // Vampirismo (Kōmori): fuera de combate, por cada 5 PV que extrae recupera 2. Lo que pierde la víctima lo aplica el DM en su ficha.
+  if (op === "morder") {
+    busy();
+    if (!pasivasOf(s, lore).some((p) => p.vampiro)) fail("Solo un Kōmori recupera vida mordiendo.");
+    if (!clampInt(b.extrae, 1, 1e5)) fail("Indica cuántos PV extrae.");
+    const n = Math.max(0, Math.min(d.PV - s.cur.pv, Math.floor(b.extrae / 5) * 2));
+    s.cur.pv += n;
+    return "Muerde y extrae " + b.extrae + " PV · recupera " + n + " PV";
+  }
+  // Estados que duran días (debilitamiento del Fénix, inconsciencia, Fuga de Maná…): el DM puede quitarlos antes.
+  if (op === "quitarEstado") {
+    const i = (s.st || []).findIndex((x) => x.nombre === b.nombre);
+    if (i < 0) fail("Ya no tiene ese estado.");
+    return "Ya no tiene " + s.st.splice(i, 1)[0].nombre;
+  }
+  // Monstruos gastronómicos del Hobbit guardados en su almacén.
+  if (op === "monstruo") {
+    busy();
+    const i = (s.monstruos || []).findIndex((m) => m.id === b.quitar);
+    if (i < 0) fail("Ese monstruo ya no está.");
+    return "Saca del almacén a " + s.monstruos.splice(i, 1)[0].nombre;
+  }
+
   // ----- dirección -----
   if (op === "nuevaFicha") {
     if (!s.muerto) fail("Solo tras una muerte definitiva.");
@@ -647,7 +727,7 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     busy();
     s.cur = { pv: d.PV, pma: d.PMA, pe: d.PE };
     s.dead = false;
-    s.st = [];
+    s.st = vigentes(s.st);
     return "Descanso completo · PV, maná y energía al máximo";
   }
   throw Object.assign(Error("Operación no disponible para esta ficha."), { status: 403 });

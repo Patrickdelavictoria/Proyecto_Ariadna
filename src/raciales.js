@@ -36,6 +36,41 @@ export function estructuras(a, lista = []) {
   return lista.map((t) => ({ ...a, id: a.id + "#" + t.id, clave: a.id, ...(t.viva ? { pa: 0, mana: 0, vida: "", name: "Sacar " + t.nombre } : { name: a.name + ": " + t.nombre, vida: String(Math.ceil(t.max * 0.05)) }), crea: { ...a.crea, estructura: { ...t } } }));
 }
 
+// Una poción del catálogo: consumible cuyo nombre o tipo lo dice.
+export const esPocion = (it) => !!it?.consumible && /poci[oó]n|elixir/i.test([it.nombre, it.subtipo, it.clasificacion].join(" "));
+// Rango de un Tributo Dorado: el número de su rango o de su nombre («Tributo Dorado (rango 2)»). Sin número, rango 4.
+export const rangoTributo = (it) => Math.max(1, Number(/^\d+$/.test(String(it?.rango || "")) ? it.rango : /rango\s*(\d+)/i.exec(it?.nombre || "")?.[1] || 4));
+const variante = (a, k, extra) => ({ ...a, id: a.id + "#" + k, clave: a.id, ...extra });
+
+// Habilidades que dependen de lo que guarda la ficha. f: { estructuras, monstruos, inv: [{ uid, cant, it }], pociones: [{ it, cant, usa }] }.
+// - Ladrillo Dorado (Rakun): una por estructura.
+// - Tributo Viviente (Hobbit): una por cada Tributo Dorado del inventario, que se gasta al usarla; sin tributo no se puede.
+// - Almacén gastronómico (Hobbit): además de lo que hace el DM, sacar cada monstruo guardado.
+// - Medicina de Emergencia y Lluvia de Elixires (Shironezumi): una por poción conocida. Sin ninguna, las resuelve el DM.
+export function variantes(a, f = {}) {
+  if (a.anima) return estructuras(a, f.estructuras);
+  if (a.tributo) {
+    const l = (f.inv || []).filter((r) => /tributo dorado/i.test(r.it?.nombre || ""));
+    if (!l.length) return [{ ...a, falta: "Necesitas un Tributo Dorado" }];
+    return l.map((r) => variante(a, r.uid, { name: a.name + " (" + r.it.nombre + ")", item: r.uid, cant: r.cant, crea: { ...a.crea, pct: 10 * rangoTributo(r.it) } }));
+  }
+  if (a.saca) return [a, ...(f.monstruos || []).map((m) => variante(a, m.id, { name: "Sacar " + m.nombre, manual: false, crea: { ...a.saca, guardado: { ...m } } }))];
+  const pociones = (f.pociones || []).filter((p) => p.it.consumible.pv > 0 || p.it.consumible.mana > 0 || p.it.consumible.energia > 0);
+  const restaura = (it) => ({ pv: it.consumible.pv || 0, pma: it.consumible.mana || 0, pe: it.consumible.energia || 0 });
+  if (a.fabrica) {
+    const l = pociones.filter((p) => p.usa);
+    return l.length ? l.map((p) => variante(a, p.it.id, { name: a.name + ": " + p.it.nombre, manual: false, fabrica: { item: p.it.id, nombre: p.it.nombre, cant: p.cant, restore: restaura(p.it), usa: p.usa }, efectos: [{ cuando: "al_usar", a: "yo", hacer: [{ fabrica: true }] }] })) : [a];
+  }
+  if (a.lluvia) {
+    if (!pociones.length) return [a];
+    return pociones.map((p) => {
+      const r = restaura(p.it), hacer = [r.pv && { curar: String(r.pv) }, r.pma && { curar_mana: String(r.pma) }, r.pe && { curar_energia: String(r.pe) }].filter(Boolean);
+      return variante(a, p.it.id, { name: a.name + ": " + p.it.nombre, manual: false, ...a.lluvia, efectos: [{ cuando: "al_usar", a: "objetivo", hacer }] });
+    });
+  }
+  return [a];
+}
+
 // «Gekkō Penguin» → GEKKO, «Ōkami Ártico» → OKAMI-ARTICO…
 const claveRaza = (race) => String(race || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim().replace(/['’]S$| PENGUIN$|-ZOKU$/, "").replace("EX-MACHINA", "EXMACHINA").replace(/\s+/g, "-");
 // Todas las habilidades de una raza, listas para la ficha.
