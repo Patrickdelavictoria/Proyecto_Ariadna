@@ -10,6 +10,7 @@ Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` va
 
 - **Hecho:** exploración por casillas, fichas, gachas, dados (el jugador solo tira lo que pide su acción o su DM), contenedores, relaciones y diálogos con NPC, pelea por turnos en el mapa, habilidades de razas, creación de personaje (solo fichas nuevas), supervivencia, puertas entre niveles, invocaciones, luz, suelos y cinemáticas.
 - **Phaser** es opcional (Esc → Probar Phaser); Canvas sigue siendo el predeterminado. Cómo está montado: `docs/PHASER.md`.
+- **Mapa:** por ahora solo las Virutas andan solas por él; los Pudercerdos quedan para pruebas de combate. Pendiente: quest tutorial con el lore para jugadores nuevos.
 - **Sigue por:** la tabla «Razas que aún necesitan atención» y luego los objetos con efecto sin aplicar (`docs/PENDIENTES.md`, sección 2 bis).
 - **Decisión urgente de la DM:** la regla de esquiva alarga mucho las peleas de nivel bajo. No es un error.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real e imagen de Docker.

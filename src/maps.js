@@ -140,6 +140,62 @@ export function freeCell(m, near = { x: 1, y: 1 }) {
   fail("El mapa está lleno.");
 }
 
+// Criaturas que andan sueltas por el mapa de exploración. Por ahora solo las Virutas (Patrick, 16 de diciembre
+// de 2026): las demás entran al mapa solo con una pelea (pestaña Peleas), que queda para pruebas de combate.
+export const MAP_CREATURES = ["Viruta"];
+export const roams = (cr) => !!cr && MAP_CREATURES.includes(cr.nombre);
+export const WANDER_MS = 4000;   // cada cuánto dan un paso
+const WANDER_GROUP = 3;          // separación máxima con otra de su grupo: andan juntas
+const WANDER_SIGHT = 8;          // más lejos ya no cuentan como su grupo: una Viruta sola deambula libre
+
+// Un paso de las criaturas sueltas: cada una, con la mitad de probabilidad, pasa a una casilla vecina libre sin cortar
+// esquinas ni pisar puertas o agujeros, y sin alejarse más de WANDER_GROUP casillas de su grupo (las que tiene a
+// WANDER_SIGHT o menos). Si se separó, vuelve hacia la más cercana. No pelean ni hacen daño: solo deambulan.
+// Devuelve si alguna se movió.
+export function wander(m, isRoamer, rnd = Math.random) {
+  const herd = m.tokens.filter((t) => t.kind === "enemy" && isRoamer(t));
+  let moved = false;
+  for (const t of herd) {
+    if (rnd() < 0.5) continue;
+    const mates = herd.filter((o) => o !== t && dist(t, o) <= WANDER_SIGHT);
+    const near = (p) => !mates.length || mates.some((o) => dist(p, o) <= WANDER_GROUP);
+    const free = (x, y) => inside(m, x, y) && walkable(m, x, y);
+    const options = [];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const x = t.x + dx, y = t.y + dy;
+      if (!free(x, y) || occupied(m, x, y) || isDoor(m, x, y) || propAt(m, x, y).hole) continue;
+      if (dx && dy && (!free(t.x + dx, t.y) || !free(t.x, t.y + dy))) continue;
+      options.push({ x, y });
+    }
+    let pick = options.filter(near);
+    if (!pick.length && !near(t)) {
+      const goal = mates.reduce((a, b) => (dist(t, a) <= dist(t, b) ? a : b));
+      pick = options.filter((p) => dist(p, goal) < dist(t, goal));
+    }
+    if (!pick.length) continue;
+    Object.assign(t, pick[Math.floor(rnd() * pick.length)]);
+    moved = true;
+  }
+  return moved;
+}
+
+// Da un paso en cada nivel donde hay jugadores, el mapa no está bloqueado y no hay pelea. Devuelve los niveles que cambiaron.
+export async function wanderAll(sql, isRoamer, rnd) {
+  const rows = (await sql("SELECT place FROM maps m WHERE locked=0 AND EXISTS(SELECT 1 FROM json_each(m.tokens) t WHERE json_extract(t.value,'$.kind')='enemy') AND EXISTS(SELECT 1 FROM json_each(m.tokens) t WHERE json_extract(t.value,'$.kind')='player') AND NOT EXISTS(SELECT 1 FROM fights f WHERE f.place=m.place AND f.status IN ('combat','loot'))").all()).results;
+  const changed = [];
+  for (const { place } of rows) {
+    const m = await readMap(sql, place);
+    if (!m || m.locked || !m.tokens.some((t) => t.kind === "player") || !wander(m, isRoamer, rnd)) continue;
+    try {
+      await save(sql, m);
+      changed.push(place);
+    } catch (error) {
+      if (error.status !== 409) throw error; // alguien movió algo a la vez: lo intentan en el siguiente paso
+    }
+  }
+  return changed;
+}
+
 // Las fichas de jugador siguen a las fichas de personaje: quien está en este nivel aparece; quien se fue, desaparece.
 async function syncPlayers(sql, m) {
   const rows = (await sql("SELECT player, sheet FROM character_events e WHERE rev=(SELECT max(rev) FROM character_events WHERE player=e.player) AND json_extract(sheet,'$.place')=?", m.place).all()).results;
@@ -287,6 +343,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       if (!walkable(m, b.x, b.y)) fail("Ahí hay una pared u objeto que no deja pasar.");
       if (b.tokenKind === "enemy") {
         const cr = lore.creatures.get(b.creature) || fail("Esa criatura no está en el bestiario.");
+        if (!roams(cr)) fail("Por ahora solo las Virutas andan por el mapa. " + cr.nombre + " queda para pruebas de combate: créala desde Peleas.");
         const n = m.tokens.filter((t) => t.creature === cr.id).length;
         m.tokens.push({ id: id(), kind: "enemy", creature: cr.id, name: cr.nombre + (n ? " " + (n + 1) : ""), img: cr.img || "", x: b.x, y: b.y, hidden: !!b.hidden });
       } else if (b.tokenKind === "container") {

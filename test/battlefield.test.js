@@ -83,13 +83,19 @@ async function setup(mode) {
     await ok(dm, { kind: "sheet", player: seat, rev: await rev(), op: "move", place });
   }
   const map = async () => (await ok(dm, { kind: "state", mapPlace: place })).map;
-  return { DB, api, ok, dm, p1, p2, who: { 1: p1, 2: p2 }, place, map, done: () => fs.rmSync(uploadsDir, { recursive: true, force: true }) };
+  // El DM ya no pone Pudercerdos en el mapa (por ahora solo andan las Virutas): estas pruebas de combate lo colocan directo.
+  const foeAt = async (x, y, hidden = false) => {
+    const tokens = JSON.parse((await DB.prepare("SELECT tokens FROM maps WHERE place=?").bind(place).first()).tokens);
+    tokens.push({ id: crypto.randomBytes(5).toString("hex"), kind: "enemy", creature: pud.id, name: pud.nombre, img: pud.img || "", x, y, hidden });
+    await DB.prepare("UPDATE maps SET tokens=?, rev=rev+1 WHERE place=?").bind(JSON.stringify(tokens), place).run();
+  };
+  return { DB, api, ok, dm, p1, p2, who: { 1: p1, 2: p2 }, place, map, foeAt, done: () => fs.rmSync(uploadsDir, { recursive: true, force: true }) };
 }
 
 test("pelea en el mapa: se mueven por turnos, los enemigos se acercan y el botín se reparte igual", async () => {
-  const { api, ok, dm, p1, p2, who, place, map, done } = await setup();
+  const { api, ok, dm, p1, p2, who, place, map, foeAt, done } = await setup();
   const m0 = await map(), a = m0.tokens.find((t) => t.seat === 1);
-  await ok(dm, { kind: "map", place, op: "add", tokenKind: "enemy", creature: pud.id, x: a.x + 8, y: a.y, hidden: true });
+  await foeAt(a.x + 8, a.y, true);
   const foe = (await map()).tokens.find((t) => t.kind === "enemy");
   let d = await ok(dm, { kind: "map", place, op: "fight", tokens: [foe.id], auto: false });
   let fight = d.fights[0];
@@ -204,9 +210,9 @@ test("pelea declarada en el mapa: se declara una casilla y los ataques incluyen 
 });
 
 test("varios golpes seguidos: quien los recibe puede decidirlos juntos y el DM cambia el ambiente", async () => {
-  const { DB, api, ok, dm, p1, place, map, done } = await setup();
+  const { DB, api, ok, dm, p1, place, map, foeAt, done } = await setup();
   const a = (await map()).tokens.find((t) => t.seat === 1);
-  await ok(dm, { kind: "map", place, op: "add", tokenKind: "enemy", creature: pud.id, x: a.x + 1, y: a.y });
+  await foeAt(a.x + 1, a.y);
   const foe = (await map()).tokens.find((t) => t.kind === "enemy");
   const fight = (await ok(dm, { kind: "map", place, op: "fight", tokens: [foe.id], auto: false })).fights[0];
   const row = await DB.prepare("SELECT state FROM fights WHERE id=?").bind(fight.id).first(), S = JSON.parse(row.state);
