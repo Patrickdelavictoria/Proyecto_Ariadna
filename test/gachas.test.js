@@ -1,4 +1,4 @@
-// Gachas con vales y bandeja de dados.
+// Gachas con vales. La bandeja de dados está en dados.test.js.
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -13,7 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const origin = "https://mesa.test";
 const sha = (t) => crypto.createHash("sha256").update(t).digest("base64url");
 
-test("gachas: probabilidades, vales, premios con efecto, segunda jugada y bandeja de dados", async () => {
+test("gachas: probabilidades, vales, premios con efecto, segunda jugada y recursos públicos", async () => {
   const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-gacha-"));
   const DB = openDatabase(":memory:", fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
   const app = createApp({ DB, env: { ADMIN_EMAIL: "admin@example.com" }, assetsDir: path.join(root, "public"), uploadsDir });
@@ -147,20 +147,6 @@ test("gachas: probabilidades, vales, premios con efecto, segunda jugada y bandej
   assert.equal(r.status, 400, "premio que no existe");
   r = await api(dm, { kind: "gacha", op: "toggle", id: feria.id, active: true });
   assert.equal((await api(p1, { kind: "state" })).data.gachas.some((g) => g.id === feria.id), true);
-
-  // Bandeja de dados: el DM ve las del grupo; un jugador de otro grupo no.
-  r = await api(p1, { kind: "dice", count: 2, sides: 6, mod: 3, label: "Percepción" });
-  assert.equal(r.status, 200, r.data.error);
-  const roll = r.data.dice[0];
-  assert.equal(roll.expr, "2d6+3");
-  assert.equal(roll.total, roll.detail[0] + roll.detail[1] + 3);
-  assert.equal((await api(dm, { kind: "state" })).data.dice[0].id, roll.id);
-  assert.equal((await api(other, { kind: "state" })).data.dice.length, 0);
-  r = await api(dm, { kind: "dice", count: 1, sides: 20, private: true, label: "Secreta" });
-  assert.equal((await api(p1, { kind: "state" })).data.dice.some((d) => d.label === "Secreta"), false);
-  r = await api(dm, { kind: "dice", count: 1, sides: 20, label: "Pública" });
-  assert.equal((await api(p1, { kind: "state" })).data.dice.some((d) => d.label === "Pública"), true);
-  assert.equal((await api(p1, { kind: "dice", count: 1, sides: 7 })).status, 400);
 
   // Logo y recursos públicos sin sesión.
   const logo = await app.fetch(new Request(origin + "/media/marca.webp"));

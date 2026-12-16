@@ -147,6 +147,7 @@ Aquí sigue el trabajo de razas. «Código»: la carta ya dice qué hacer y se p
 - [ ] Facciones (Alianza de Criaturas y otras) y su efecto en el juego.
 - [ ] Catálogo con más objetos por rareza: hoy no hay consumibles comunes ni excepcionales, ni armas excepcionales, así que esos premios salen «por definir».
 - [ ] Tienda o comercio entre jugadores.
+- [ ] Arte de gachas sin uso en `media/gachas/`: `caramelo`, `r-carta-aprendizaje`, `r-carta-creativa`, `r-jojojo`, `r-nivel`, `r-punto-libre` (los premios usan otras imágenes). Decidir si se usan o se borran.
 
 ## 4. Narración y mesa
 
@@ -155,6 +156,7 @@ Aquí sigue el trabajo de razas. «Código»: la carta ya dice qué hacer y se p
 - [x] Avisos en vivo por WebSocket, con consulta periódica si se pierde el canal.
 - [x] Vista de exploración con controles táctiles, ventanas de personaje y consola de dirección. Las puertas, objetos y NPC pueden iniciar una acción para el DM.
 - [ ] Chat de la mesa.
+- [x] Dados: el jugador ya no tiene bandeja libre. Tira el D20 de su acción en la mesa, y en la bandeja solo lo que su DM le pide (botón de dados → «Pedir tirada»); gachas, contenedores y peleas tiran solos. **Supuesto:** el D20 de la mesa sigue con dificultad 10 fija.
 - [ ] Validar latencia y reconexión con 21 participantes en dispositivos distintos detrás del proxy HTTPS de producción.
 - [x] Historial de tiradas de gacha: cada jugador ve las suyas en la página de Gachas; el DM ve las de su grupo en cada gacha, con totales por jugador, por rareza y los premios más repetidos (cuenta desde esta versión: las tiradas anteriores no quedaron registradas).
 

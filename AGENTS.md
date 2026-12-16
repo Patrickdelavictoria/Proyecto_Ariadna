@@ -8,12 +8,12 @@ Mesa de rol web en los Backrooms para 18 jugadores y 3 DM. Servidor Node + SQLit
 
 Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` va detrás a propósito.
 
-- **Hecho:** exploración por casillas, fichas, gachas, contenedores, relaciones y diálogos con NPC, pelea por turnos en el mapa, habilidades de razas, creación de personaje (solo fichas nuevas), supervivencia, puertas entre niveles, invocaciones, luz, suelos y cinemáticas.
+- **Hecho:** exploración por casillas, fichas, gachas, dados (el jugador solo tira lo que pide su acción o su DM), contenedores, relaciones y diálogos con NPC, pelea por turnos en el mapa, habilidades de razas, creación de personaje (solo fichas nuevas), supervivencia, puertas entre niveles, invocaciones, luz, suelos y cinemáticas.
 - **Phaser** es opcional (Esc → Probar Phaser); Canvas sigue siendo el predeterminado. Cómo está montado: `docs/PHASER.md`.
 - **Sigue por:** la tabla «Razas que aún necesitan atención» y luego los objetos con efecto sin aplicar (`docs/PENDIENTES.md`, sección 2 bis).
 - **Decisión urgente de la DM:** la regla de esquiva alarga mucho las peleas de nivel bajo. No es un error.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real e imagen de Docker.
-- **Pruebas:** 94 correctas con `npm test`.
+- **Pruebas:** 96 correctas con `npm test`.
 
 Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo último que cambió: `git log -5 --stat`.
 
@@ -41,7 +41,7 @@ Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo últim
 | Mapas, niveles, puertas, cinemáticas | `src/maps.js`, `src/tiles.js`, `src/places.js` | `public/world.js`, `public/stage.js`, `public/map.js`, `public/editor.js`, `public/cine.js` |
 | Luz, suelo, partículas, Phaser | — | `public/light.js`, `public/ground.js`, `public/phaser-*.js` |
 | Diálogos con NPC | `src/dialogos.js`, `lore/dialogos.json` (solo primera carga) | `public/talk.js` |
-| Gachas, loot, NPC | `src/gachas.js`, `src/loot.js`, `src/npcs.js` | `public/gacha.js`, `public/npcs.js` |
+| Gachas, dados, loot, NPC | `src/gachas.js`, `src/loot.js`, `src/npcs.js` | `public/gacha.js`, `public/dice.js`, `public/npcs.js` |
 | Fórmulas, criaturas, objetos | `lore/maple.json`, `src/content.js` (cambios de los DM) | — |
 
 Guías: `docs/EFECTOS.md` (escribir una habilidad), `docs/CHIBI.md` (pixel art), `docs/PHASER.md`, `README.md` (instalación y funcionamiento, para personas).
