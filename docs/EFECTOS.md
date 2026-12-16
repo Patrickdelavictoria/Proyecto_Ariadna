@@ -50,12 +50,14 @@ Formas especiales
 - `"crea": { "nombre", "pct" o "pv", "max", "cantidad", "ataques", "fija" }`: invocaciones. `pct` es la parte de las estadísticas del dueño.
 - `"centro": "30"`: daño del objetivo elegido cuando `estalla` alcanza a más gente · `"reparte_golpes": true`: el jugador marca a varios enemigos y los golpes se reparten por turnos.
 - `"anima": true` con `"crea"`: una acción por cada estructura guardada en la ficha (Rakun) · `"cede": "pv" | "pma" | "pe"`: pasa ese recurso al portador (Buki).
+- Acciones según lo que guarda la ficha (`variantes` en `src/raciales.js`): `"tributo": true` una por cada Tributo Dorado, que se gasta (Hobbit) · `"saca": { … }` saca los monstruos guardados (`"guardable": true` en `crea` los guarda al cerrar) · `"fabrica": true` y `"lluvia": { … }` una por poción conocida (Shironezumi) · `"colas": 1` necesita colas (Kitsune) · `"falta"`: por qué no se puede.
 - `"nota"`: lo que el DM aplica a mano. Se enseña en la ficha.
 
 ## Más acciones de los efectos
 
 - `"grupo"` en lugar de `"a"`: `aliados`, `otros`, `enemigos`, `junto`, `herido`, `cercano`, `enemigo_azar`, `caido`; con `"radio"` y `"max"`.
 - `{ "escudo": "B.PV*0.2", "turnos": 2 }` · `{ "curar_golpe": 100 }` y `{ "dano_golpe": 5 }` (% del daño hecho) · `{ "revive": 30 }` · `{ "roba": 10 }` · `{ "quitar_estado": "malos" }` (o una lista).
+- `{ "pierde_max": "A.PV*0.1", "motivo": "…" }`: PV máximos menos para siempre · `{ "prision": "A.PV", "estado": { … } }`: raíces con esos PV que sueltan al atrapado si las rompen · `{ "sacrifica_colas": 1 | "todas" }` · `{ "fabrica": true }`.
 - `{ "golpe": { … } }`: otro ataque completo, que se puede esquivar · `{ "azar": 30, "hacer": [ … ] }` · `{ "uno_de": [ … ] }` · `"veces"`.
 - Condiciones nuevas de `"si"`: `{ "ataque": { "solo": "mano" } }`, `{ "vence": "A.FUE >= B.FUE" }`, `{ "cerca": 1 }`, `{ "cada": 2 }`. `"cuando"` admite también `al_esquivar`.
 
@@ -70,13 +72,15 @@ Formas especiales
 - `"descanso": 3` (recupera el triple al dormir) · `"inmune_hasta": 4` (la inmunidad solo vale hasta ese rango).
 - `"inmune": ["veneno"]` · `"esq"`, `"esq_primera"` (multiplican la esquiva) · `"parry"` · `"repite"` · `"reserva"` · `"revive"` · `"zancada"` (casillas por PM) · `"firme"` (no lo empujan) · `"construye"` (mejora sus invocaciones) · `"aprende"` (Ex-Machina).
 - `"otorga": [ … ]`: acciones que se usan como activas.
+- `"sin_emboscada": true` (Neko) · `"colas": { "max": 9, "cada": 7 }` y `"polvo": 100` (lo que da la ficha con los días) · `"tirada": { "rastreo": 3 }` (botones de tirada del DM) · `"vampiro": true` (mordida fuera de combate).
 
 ## Campos de un estado
 
 - Los de las pasivas (`dano`, `recibe`, `mods`, `mult`, `suma`, `penetra`, `efectos`) y además:
 - `"malo": true` lo pueden limpiar · `"acumula": true` se suma en vez de renovarse · `"luego": [ … ]` lo que pasa al terminar · `"fragil": "ataque" | "control"` cuándo se interrumpe.
 - `"pierde_turno"`, `"inmovil"`, `"no_ataca"`, `"no_magia"`, `"sin_mana"`, `"sin_energia"`, `"solo_basico"` · `"falla": 25` % de fallar · `"desvario": "azar"` ataca a cualquiera.
-- `"siguiente": 50`: solo potencia el próximo ataque · `"escudo"`, `"refleja"`, `"desvia"`, `"senuelos"`.
+- `"siguiente": 50`: solo potencia el próximo ataque · `"escudo"`, `"refleja"`, `"desvia"` (`"desvia_menores": true` deja pasar los de área; `"mayores"` desvía todos), `"senuelos"`.
+- `"dias": 3` o `"meses": 1`: dura eso en tiempo real, sigue tras la pelea y se guarda en la ficha (el DM lo puede quitar) · `"solo_puede": "mordi|…"` con `"mientras": "Constricción"`: limita las acciones mientras alguien tenga ese estado suyo.
 - `"luz": 6`: ilumina esas casillas alrededor de quien lo tiene (solo visual).
 - `"mantiene": { "mana": 15, "sube": 5 }`: cobra maná cada turno · `"crece": 5` su daño aumenta · `"libera": 30` % de soltarse por turno.
 - `"dano_cac": 50`: % de daño extra en cuerpo a cuerpo · `"elem_cac": "electricidad"`: cambia el elemento de esos ataques.

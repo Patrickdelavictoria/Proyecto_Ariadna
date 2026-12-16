@@ -8,13 +8,13 @@ Mesa de rol web en los Backrooms para 18 jugadores y 3 DM. Servidor Node + SQLit
 
 Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` va detrás a propósito.
 
-- **Hecho:** exploración por casillas, fichas, gachas, dados (el jugador solo tira lo que pide su acción o su DM), contenedores, relaciones y diálogos con NPC, pelea por turnos en el mapa, habilidades de razas, creación de personaje (solo fichas nuevas), supervivencia, puertas entre niveles, invocaciones, luz, suelos y cinemáticas.
+- **Hecho:** exploración por casillas, fichas, gachas, dados (el jugador solo tira lo que pide su acción o su DM), contenedores, relaciones y diálogos con NPC, pelea por turnos en el mapa, habilidades de razas (también las 13 que la DM dio por listas, con estados que duran días), creación de personaje (solo fichas nuevas), supervivencia, puertas entre niveles, invocaciones, luz, suelos y cinemáticas.
 - **Phaser** es opcional (Esc → Probar Phaser); Canvas sigue siendo el predeterminado. Cómo está montado: `docs/PHASER.md`.
 - **Mapa:** por ahora solo las Virutas andan solas por él; los Pudercerdos quedan para pruebas de combate. Pendiente: quest tutorial con el lore para jugadores nuevos.
-- **Sigue por:** la tabla «Razas que aún necesitan atención» y luego los objetos con efecto sin aplicar (`docs/PENDIENTES.md`, sección 2 bis).
+- **Sigue por:** la tabla «Razas que aún necesitan atención» (casi todo espera a la DM, igual que los supuestos de las razas nuevas) y luego los objetos con efecto sin aplicar (`docs/PENDIENTES.md`, sección 2 bis).
 - **Decisión urgente de la DM:** la regla de esquiva alarga mucho las peleas de nivel bajo. No es un error.
-- **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real e imagen de Docker.
-- **Pruebas:** 96 correctas con `npm test`.
+- **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real e imagen de Docker. El panel «Raza» de la ficha no se ha visto en un navegador.
+- **Pruebas:** 109 correctas con `npm test`.
 
 Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo último que cambió: `git log -5 --stat`.
 

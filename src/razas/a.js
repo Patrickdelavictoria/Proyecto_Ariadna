@@ -8,7 +8,7 @@ const naturaleza = "naturaleza";
 export default {
   NEKO: [
     P("Equilibrio perfecto", {}, "Sin penalización por terreno difícil convencional. Anula el daño por caída hasta 6 veces tu altura y lo reduce un 50 % hasta 10.", "Terreno y caídas los aplica el DM."),
-    P("Instinto del primer encuentro", { esq_primera: 3 }, "La primera vez que cada enemigo te ataca, el resultado natural de tu d100 de esquiva se multiplica por 3. Inmune a emboscadas convencionales."),
+    P("Instinto del primer encuentro", { esq_primera: 3, sin_emboscada: true }, "La primera vez que cada enemigo te ataca, el resultado natural de tu d100 de esquiva se multiplica por 3. Inmune a emboscadas convencionales."),
     A("Zarpazo felino", { pa: 1, en: 8 }, { tipo: "fisico", base: "15", alcance: 2, cac: true, efectos: [prob(5, sangra(3, 3))] }, "15 de daño físico hasta 2 casillas. 5 % de Sangrado: 3 por turno durante 3 turnos."),
     A("Postura de la Bestia", { pa: 3, en: 25 }, { ...yo, recarga: 5, efectos: [sobreMi(est("Postura de la Bestia", 1, { pierde_turno: true, fragil: "control", luego: [est("Potenciación felina", 3, { dano: { pct: 100, solo: "mano" }, efectos: [golpea(sangra(3, 3), { prob: 10, ataque: { solo: "mano" } })] })] }))] }, "Te preparas un turno completo sin actuar (se cancela si te derriban, desplazan o incapacitan). Después, 3 turnos con el doble de daño físico sin armas y 10 % de Sangrado. Recarga: 5 turnos.")
   ],
@@ -16,7 +16,7 @@ export default {
     P("Réquiem de los Colmillos", { efectos: [{ cuando: "al_esquivar", a: "objetivo", si: { cerca: 1 }, coste_en: 6, hacer: [{ dano: "5 + floor(A.ATKF/10)", tipo: "fisico" }, { azar: 30, hacer: [sangra(3, 3, "Envenenamiento", { acumula: true })] }] }] }, "Al esquivar un ataque muerdes al atacante si está a tu lado: 5 de daño físico y 30 % de Envenenamiento (3 por turno, 3 turnos, acumulable). Gasta 6 de energía, no PA."),
     P("Instinto de Supervivencia", { umbral: { bajo: 50, estado: { nombre: "Instinto de Supervivencia", turnos: 1, recibe: { pct: -50 } } } }, "La primera vez que bajas del 50 % de PV en un combate, recibes la mitad de daño directo hasta que acabe el turno."),
     A("Escupitajo Venenoso", { pa: 2, en: 15 }, { tipo: "fisico", base: "3", alcance: 8, elem: "veneno", efectos: [prob(50, sangra(3, 3, "Envenenamiento", { acumula: true }))] }, "3 de daño físico hasta 8 casillas. 50 % de Envenenamiento: 3 por turno durante 3 turnos, acumulable."),
-    A("Constricción Serpentina", { pa: 2, en: 15 }, { tipo: "fisico", base: "7", alcance: 1, efectos: [golpea(mal("Constricción", 1, { inmovil: true }), { vence: "A.FUE >= B.FUE" })] }, "7 de daño por aplastamiento a un enemigo a tu lado. Si tu Fuerza alcanza la suya, lo inmovilizas 1 turno; puedes repetirla para mantenerlo.", "Mientras aprietas solo puedes usar habilidades de mordida: lo vigila el DM.")
+    A("Constricción Serpentina", { pa: 2, en: 15 }, { tipo: "fisico", base: "7", alcance: 1, efectos: [golpea(mal("Constricción", 1, { inmovil: true }), { vence: "A.FUE >= B.FUE" }), { cuando: "al_golpear", a: "yo", si: { vence: "A.FUE >= B.FUE" }, hacer: [est("Apretando", 99, { solo_puede: "constriccion|mordi|muerd|colmill", mientras: "Constricción" })] }] }, "7 de daño por aplastamiento a un enemigo a tu lado. Si tu Fuerza alcanza la suya, lo inmovilizas 1 turno; puedes repetirla para mantenerlo. Mientras aprietas solo puedes usar habilidades de mordida.")
   ],
   MAMUTIDA: [
     P("Fortaleza ancestral", { recibe: { pct: -20, solo: "fisico" } }, "Recibes un 20 % menos de daño físico."),
@@ -28,7 +28,9 @@ export default {
     P("Bendición de la Luna Plateada", { dano: LUNA.map(([ambiente, pct]) => ({ pct, solo: "magico", ambiente })) }, "Bajo la luz directa de la Luna tus habilidades mágicas rinden 200 %, 300 %, 400 % o 500 % según la fase (con luna nueva, normal)."),
     P("Encarnación del Pingüino Lunar", { dano: { pct: 10, elem: ["lunar"] } }, "Tu magia toma forma de pingüino. +10 % a tus habilidades lunares."),
     A("Pingüinos Imperiales II", { pa: 3, mana: 50 }, { tipo: "magico", base: "10", golpes: 5, alcance: 20, elem: "hielo" }, "Cinco pingüinos persiguen a un enemigo hasta 20 casillas: 10 de daño mágico de hielo cada uno."),
-    A("Bastión de los Pingüinos Lunares", { pa: 1, mana: 25, vida: "10" }, { ...yo, recarga: 4, elem: "lunar", efectos: [sobreMi(est("Bastión lunar", 2, { mult: { DEFF: 1.5, DEFM: 1.5 }, desvia: true }))] }, "Durante 2 turnos desvías proyectiles y tu defensa sube un 50 %. Cuesta 10 PV. Recarga: 4 turnos.", "Sacrificar un 10 % permanente de PV máximos para desviar proyectiles mayores lo aplica el DM.")
+    A("Bastión de los Pingüinos Lunares", { pa: 1, mana: 25, vida: "10" }, { ...yo, recarga: 4, elem: "lunar", elige: [
+      { efectos: [sobreMi(est("Bastión lunar", 2, { mult: { DEFF: 1.5, DEFM: 1.5 }, desvia: true, desvia_menores: true }))] },
+      { name: "Bastión de los Pingüinos Lunares (sacrificando PV máximos)", efectos: [sobreMi([est("Bastión lunar", 2, { mult: { DEFF: 1.5, DEFM: 1.5 }, desvia: "mayores" }), { pierde_max: "A.PV*0.1", motivo: "Bastión de los Pingüinos Lunares" }])] }] }, "Durante 2 turnos desvías proyectiles y tu defensa sube un 50 %. Cuesta 10 PV. Si sacrificas para siempre un 10 % de tus PV máximos, desvías también los proyectiles mayores. Recarga: 4 turnos.")
   ],
   UMA: [
     P("Rueda del Corazón Equino", { humor: true }, "Cada día un d7 decide tu emoción: depresión (10 % de eficacia, costes ×3), tristeza (50 %, ×1.5), desánimo (75 %), neutralidad, motivación (125 %), alegría (150 %, ×0.5) o euforia (300 %, ×0.25)."),
@@ -37,32 +39,34 @@ export default {
     A("Patada del Trueno", { pa: 1, en: 20 }, { tipo: "fisico", base: "15", alcance: 1 }, "Patada de 15 de daño físico a un enemigo a tu lado.")
   ],
   KOMORI: [
-    P("Vampirismo", {}, "Fuera de combate puedes morder a alguien: por cada 5 PV que extraes recuperas 2.", "Solo fuera de combate: lo aplica el DM."),
+    P("Vampirismo", { vampiro: true }, "Fuera de combate puedes morder a alguien: por cada 5 PV que extraes recuperas 2."),
     P("Resonancia Quiróptera", { dano: { pct: 20, elem: ["sonido", "eco"] } }, "+20 % de eficacia en habilidades de Sonido y Eco."),
     A("Aullido de la Ruptura Sónica", { pa: 1, en: 15 }, { tipo: "fisico", base: "10", elem: "sonido", objetivo: "cono", alcance: 5, efectos: [prob(10, mal("Desorientación", 1, { desvario: "azar" }))] }, "10 de daño físico de Sonido a los enemigos en una media luna frontal de 5 casillas. 10 % de Desorientación: su próximo ataque va a alguien al azar."),
     A("Batida del Vendaval", { pa: 1, en: 20 }, { tipo: "fisico", base: "3", elem: "viento", objetivo: "linea", ancho: 3, alcance: 5, empuja: { n: 2, si: "A.FUE > B.CON" } }, "3 de daño físico de Viento en una franja de 3 × 5. Empuja 2 casillas a quien tenga menos Constitución que tu Fuerza.")
   ],
   INU: [
     P("Instinto de Manada", { cuenta: { lado: "aliado", radio: 15, max: 5, doble: ["inu", "okami artico"] }, dano: { pct: "10*N" } }, "+10 % de eficacia por cada aliado a 15 casillas (+20 % si es de raza canina), hasta 5 aliados."),
-    P("Olfato del Rastreador", {}, "Tus tiradas de rastreo se multiplican por 3.", "Fuera de combate: lo aplica el DM."),
+    P("Olfato del Rastreador", { tirada: { rastreo: 3 } }, "Tus tiradas de rastreo se multiplican por 3."),
     A("Ladrido Intimidante", { pa: 2, en: 30 }, { objetivo: "fila", alcance: 6, recarga: 5, efectos: [usa(mal("Intimidado", 3, { dano: { pct: -10 } }))] }, "Los enemigos a 6 casillas hacen un 10 % menos de daño durante 3 turnos. Recarga: 5 turnos."),
     A("Mordida Atroz", { pa: 1, en: 10 }, { tipo: "fisico", base: "10", alcance: 1, efectos: [prob(20, sangra(3, 3, "Sangrado", { acumula: true }))] }, "10 de daño físico. 20 % de Sangrado acumulable: 3 por turno durante 3 turnos.")
   ],
   USAGI: [
     P("Instinto del Conejo", { esq: 2, dano: { pct: 50, con: "patada" } }, "Tu tirada de esquiva vale el doble. +50 % en habilidades de patada."),
-    P("Alerta de la Presa", {}, "Tus tiradas para detectar peligros valen el doble, a 13 casillas.", "Fuera de combate: lo aplica el DM."),
+    P("Alerta de la Presa", { tirada: { deteccion: 2, alcance: 13 } }, "Tus tiradas para detectar peligros valen el doble, a 13 casillas."),
     A("Instinto de Supervivencia", {}, { ...yo, dias: 1, efectos: [sobreMi(est("Instinto desatado", 5, { mult: { PA: 3, PM: 3 }, luego: [mal("Presa", 5, { mult: { DEFF: 0, DEFM: 0 }, recibe: { pct: 100 } })] }))] }, "Triplica tus PA y PM durante 5 turnos. Después quedas 5 turnos como Presa: sin defensa y con el doble de daño recibido. Un uso al día."),
     A("Patadas de Conejo", { pa: 1, en: 10 }, { tipo: "fisico", base: "5", golpes: 3, alcance: 1 }, "Tres patadas de 5 de daño físico.")
   ],
   KITSUNE: [
     P("Afinidad Ígnea e Ilusoria", { dano: { pct: 50, solo: "magico", elem: ["ilusion", "fuego"] } }, "+50 % de eficacia en tu magia de Ilusión y de Fuego."),
-    P("Legado de las Nueve Colas", {}, "Empiezas con una cola y ganas otra cada 7 días, hasta nueve. Sacrificarlas suma ×2 de eficacia por cola a una habilidad racial; sin colas sufres Fuga de Maná un mes.", "El número de colas y su sacrificio los lleva el DM."),
+    P("Legado de las Nueve Colas", { colas: { max: 9, cada: 7 }, otorga: [
+      A("Sacrificar una cola", { pa: 0 }, { ...yo, colas: 1, efectos: [sobreMi({ sacrifica_colas: 1 })] }, "Sacrificas una cola: tu próxima habilidad racial de ataque rinde ×2 por cada cola sacrificada. Si te quedas sin colas, sufres Fuga de Maná durante un mes."),
+      A("Sacrificar todas las colas", { pa: 0 }, { ...yo, colas: 1, efectos: [sobreMi({ sacrifica_colas: "todas" })] }, "Sacrificas todas tus colas: tu próxima habilidad racial de ataque rinde ×2 por cada una. Después sufres Fuga de Maná durante un mes.")] }, "Empiezas con una cola y ganas otra cada 7 días, hasta nueve. Sacrificarlas suma ×2 de eficacia por cola a una habilidad racial; sin colas sufres Fuga de Maná un mes.", "Lo que hace la Fuga de Maná lo decide el DM."),
     A("Jardín Ilusorio de las Mil Sakuras", { pa: 4, mana: 40 }, { ...yo, usos: 1, elem: "ilusion", zona: { radio: "6 + floor(A.INT/20)", turnos: 3, enemigos: { falla: 50, vence: "A.SAB > B.SAB || A.INT > B.INT" } } }, "Campo de 6 casillas (+1 por cada 20 de INT) durante 3 turnos: los enemigos con menos Sabiduría o Inteligencia que tú fallan la mitad de sus ataques. Una vez por combate."),
     A("Fuegos Fatuos de las Nueve Colas", { pa: 2, mana: 30 }, { tipo: "magico", base: "7", golpes: 7, elem: "fuego,ilusion", alcance: 15, efectos: [prob(10, { uno_de: [sangra(3, 3, "Quemadura"), mal("Confusión", 1, { desvario: "azar" }), mal("Miedo", 1, { no_ataca: true }), paraliza()] })] }, "Siete llamas de 7 de daño mágico de Fuego hasta 15 casillas. Cada una tiene un 10 % de causar Quemadura, Confusión, Miedo o Parálisis.")
   ],
   FENIX: [
     P("Hijo del Fuego", { dano: { pct: 100, elem: ["fuego", "luz"] } }, "+100 % de eficacia en habilidades de Fuego y de Luz."),
-    P("Renacimiento de las Cenizas", { revive: { pv: 50, dias: 7, estado: { nombre: "Renacer debilitado", turnos: 999, malo: true, dano: { pct: -50 }, mult: { FUE: 0.5, CON: 0.5, AGI: 0.5, DES: 0.5, INT: 0.5, SAB: 0.5, CAR: 0.5 } } } }, "Una vez por semana renaces al caer, con la mitad de tus estadísticas y de tu eficacia durante 3 días.", "El debilitamiento dura el resto del combate; los 3 días siguientes los lleva el DM."),
+    P("Renacimiento de las Cenizas", { revive: { pv: 50, dias: 7, estado: { nombre: "Renacer debilitado", turnos: 999, dias: 3, malo: true, dano: { pct: -50 }, mult: { FUE: 0.5, CON: 0.5, AGI: 0.5, DES: 0.5, INT: 0.5, SAB: 0.5, CAR: 0.5 } } } }, "Una vez por semana renaces al caer, con la mitad de tus estadísticas y de tu eficacia durante 3 días."),
     A("Lluvia de Llamas Celestiales", { pa: 4, mana: 50 }, { ...yo, recarga: 10, elem: "fuego", zona: { radio: "15", turnos: 3, lluvia: { lado: "enemigo", veces: 3, prob: 40, base: "15", tipo: "magico", elem: "fuego", hacer: [sangra(5, 5, "Quemadura Severa")] } } }, "Durante 3 turnos, 3 llamaradas por turno caen sobre cada enemigo a 15 casillas: las evita si saca más de 40 en 1d100; si no, 15 de daño mágico de Fuego y Quemadura Severa (5 por turno, 5 turnos). Recarga: 10 turnos."),
     A("Pluma Ígnea", { pa: 1, mana: 8 }, { tipo: "magico", base: "6", elem: "fuego", alcance: 10 }, "Pluma de 6 de daño mágico de Fuego hasta 10 casillas.")
   ],
@@ -100,7 +104,7 @@ export default {
     P("Resonancia del Pacto Espiritual", {}, "Facilidad para pactar con espíritus de mayor rango; los que pactan contigo rinden un 50 % más.", "Los pactos los lleva el DM."),
     P("Bendición del Santuario Natural", { dano: { pct: 300, elem: ["madera", "viento"], ambiente: naturaleza } }, "En un entorno con naturaleza abundante, +300 % de eficacia en Madera y Viento."),
     A("Flechas de Viento", { pa: 1, mana: 20 }, { tipo: "magico", base: "25", elem: "viento", alcance: 25 }, "Flecha de 25 de daño mágico de Viento hasta 25 casillas. Cada flecha se paga por separado."),
-    A("Prisión de Raíces", { pa: 2, mana: 30 }, { alcance: 10, estalla: 1, cuadro: true, recarga: 4, elem: "madera", efectos: [usa(mal("Prisión de Raíces", 2, { inmovil: true }))] }, "Raíces en un área de 2 × 2 hasta 10 casillas inmovilizan 2 turnos. Recarga: 4 turnos.", "La prisión tiene tantos PV como tus PV máximos; si la rompen antes, el DM quita el estado.")
+    A("Prisión de Raíces", { pa: 2, mana: 30 }, { alcance: 10, estalla: 1, cuadro: true, recarga: 4, elem: "madera", efectos: [usa({ prision: "A.PV", ...mal("Prisión de Raíces", 2, { inmovil: true }) })] }, "Raíces en un área de 2 × 2 hasta 10 casillas inmovilizan 2 turnos. Las raíces tienen tantos PV como tus PV máximos: si las rompen, quien estaba atrapado queda libre. Recarga: 4 turnos.")
   ],
   SIREN: [
     P("Metamorfosis de la Sirena", { ambiente: ["agua"], zancada: 3 }, "Cambias entre piernas y cola a voluntad. En el agua avanzas 3 casillas por cada PM."),
@@ -132,8 +136,8 @@ export default {
   HOBBIT: [
     P("Gastronomía Prodigiosa", {}, "La comida que preparas rinde el doble. 10 % de que cada una sea un Tributo Dorado.", "Cocina y tributos los lleva el DM."),
     P("Preparación Automática", {}, "Preparas solo las recetas de rango inferior; lo perecedero dura 10 veces más.", "Lo aplica el DM."),
-    A("Tributo Viviente", { pa: 1, mana: 5 }, { ...yo, crea: { nombre: "Monstruo gastronómico", pct: 40, sin_cura: true } }, "Gastas un Tributo Dorado para invocar un monstruo gastronómico con el 10 % de tus estadísticas por rango (40 % con un tributo de rango 4). No puede curarse.", "El tributo gastado, y que la criatura siga contigo después de la pelea, lo lleva el DM."),
-    A("Almacén gastronómico", { pa: 1, mana: 5 }, { ...yo, manual: true }, "Guardas o sacas monstruos gastronómicos y comida (80 espacios). Nada se estropea.", "El contenido lo lleva el DM.")
+    A("Tributo Viviente", { pa: 1, mana: 5 }, { ...yo, tributo: true, crea: { nombre: "Monstruo gastronómico", pct: 40, sin_cura: true, guardable: true } }, "Gastas un Tributo Dorado para invocar un monstruo gastronómico con el 10 % de tus estadísticas por rango (40 % con un tributo de rango 4). No puede curarse. Si sobrevive, se queda en tu almacén gastronómico."),
+    A("Almacén gastronómico", { pa: 1, mana: 5 }, { ...yo, manual: true, saca: { nombre: "Monstruo gastronómico", pct: 40, sin_cura: true } }, "Guardas o sacas monstruos gastronómicos y comida (80 espacios). Nada se estropea.", "La comida la lleva el DM; los monstruos guardados se sacan con su propia acción.")
   ],
   HAMUSUTA: [
     P("Tentación Irresistible", {}, "Ante un botón o mecanismo tiras 1d10: solo con un 10 evitas pulsarlo.", "Lo aplica la mesa."),
@@ -155,7 +159,7 @@ export default {
     A("Avalancha del Océano", { pa: 2, mana: 33 }, { tipo: "magico", base: "22", elem: "tierra,agua", objetivo: "linea", ancho: 3, alcance: 7, empuja: { n: 2 }, efectos: [prob(5, paraliza("Contusión"))] }, "Corriente de 3 × 7 casillas: 22 de daño mágico, empuja 2 casillas y 5 % de Contusión: pierde 1 turno.")
   ],
   HADA: [
-    P("Bendición Feérica", { efectos: [turno({ curar_mana: "A.PMA*0.01" })] }, "Recuperas un 1 % de tu maná por turno y produces 100 g de Polvo de Hada al día.", "El polvo lo entrega el DM."),
+    P("Bendición Feérica", { polvo: 100, efectos: [turno({ curar_mana: "A.PMA*0.01" })] }, "Recuperas un 1 % de tu maná por turno y produces 100 g de Polvo de Hada al día."),
     P("Bendición de la Naturaleza", { dano: { pct: 100, ambiente: ["sol", naturaleza], juntos: true }, alivia: { estado: "maldicion", pct: 50 } }, "Con luz solar y naturaleza abundante, +100 % de eficacia. Las maldiciones te afectan la mitad."),
     A("Danza de las Mil Luciérnagas", { pa: 1 }, { tipo: "magico", base: "6", elem: "luz", objetivo: "aleatorio", alcance: 10, gasta_pm: 1, golpes: "dd(N, 6)", mana_golpe: 1 }, "Vuelas gastando los PM que te queden: cada casilla deja 1d6 luciérnagas (1 de maná cada una) que hacen 6 de daño mágico de Luz a enemigos a 10 casillas."),
     A("Espejismo Feérico", { pa: 1, mana: 15 }, { ...yo, recarga: 6, elem: "luz", efectos: [sobreMi(est("Espejismo", 3, { senuelos: "1 + floor(A.INT/30)" }))] }, "Creas una copia de luz (+1 por cada 30 de INT) durante 3 turnos: quien te ataque puede golpear a una copia. Recarga: 6 turnos.")

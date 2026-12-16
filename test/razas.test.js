@@ -8,7 +8,7 @@ import { engine, playerFighter } from "../src/combat.js";
 import { battlefield } from "../src/battlefield.js";
 import { compile } from "../src/formula.js";
 import { RACIALES, racialesDe } from "../src/raciales.js";
-import { loadLore, newSheet, current, applyOp, basico, upgradeSheet, sheetFromTemplate } from "../src/rules.js";
+import { loadLore, newSheet, current, applyOp, basico, upgradeSheet, sheetFromTemplate, hoy, DIA } from "../src/rules.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "src/catalog.json"), "utf8"));
@@ -20,9 +20,11 @@ function ficha(raza, stats = {}) {
   const s = newSheet();
   s.name = raza; Object.assign(s.stats, stats);
   if (raza === "Rakun") s.estructuras = [{ id: "torre", nombre: "Torre", max: 300, defensa: 30, viva: false }];
+  if (raza === "Hobbit") s.inv.push({ uid: "tributo", item: "custom", cant: 1, custom: { id: "custom", nombre: "Tributo Dorado", rango: "4", tipo: "Comida", slot: "", bonos: [], habilidades: [], pasivas: [] } });
   current(s, lore);
   s.offer = [raceId(raza)];
   applyOp(s, { op: "choose", race: raceId(raza) }, { dm: false, lore });
+  current(s, lore);
   return s;
 }
 // Un jugador de cada raza pedida en la columna 4 y los enemigos donde se diga; nadie falla ni esquiva salvo que se pida.
@@ -74,7 +76,7 @@ test("todas las activas de todas las razas se pueden usar sin errores, incluidos
     for (let i = 0; i < n; i++) for (let turn = 0; turn < 3; turn++) {
       const g = mesa([r.name, "Kuma"], [[6, 4], [5, 4], [4, 2]]), a = g.x.e.abilities[i];
       if (a.tipo === "consumo") continue;
-      g.x.e.reservas = { cinetica: 100, tormenta: 100, pesadillas: 1 };
+      g.x.e.reservas = { cinetica: 100, tormenta: 100, pesadillas: 1, colas: 9 };
       if (a.requiere) g.x.e.st.push({ nombre: a.requiere === "Armadura de" ? "Armadura de Luz" : a.requiere, turnos: 9, cupo: { pv: 5, pma: 5, pe: 5 }, con: g.S.fighters[1].fid, forma_arma: a.requiere === "Forma de arma" || undefined });
       if (a.objetivo_con) g.foes.forEach((y) => y.e.st.push({ nombre: "Miedo", turnos: 9 }));
       if (a.solo_con) g.S.fighters[1].e.name = "Planta";
@@ -354,4 +356,178 @@ test("Ex-Machina: retira habilidades una vez cada 24 horas, con 10 minutos para 
   op(a, true); op(a); // el DM sí puede, y equipar en un hueco libre no cuenta
   s.reorganizada -= 864e5; op(a);
   const t = importado("Dranx"); t.reorganizada = Date.now() - 11 * 60e3; applyOp(t, { op: "ability", id: t.abEquip[0] }, { dm: false, lore });
+});
+
+// ---------- razas programadas en diciembre de 2026 ----------
+const golpeFijo = (y, base = "999") => { y.e.abilities.push({ id: "prueba-" + base, name: "Golpe de prueba", tipo: "verdadero", base, lado: "enemigo", objetivo: "uno", alcance: 30, pa: 0, efectos: [] }); return y.e.abilities.length - 1; };
+const bola = (y) => { y.e.abilities.push({ id: "bola", name: "Bola de prueba", tipo: "magico", base: "10", lado: "enemigo", objetivo: "uno", alcance: 8, estalla: 1, pa: 0, efectos: [] }); return y.e.abilities.length - 1; };
+
+test("Neko's: inmune a emboscadas, también al doble de iniciativa", () => {
+  const k = mesa(["Neko’s"], [[8, 4]]);
+  k.x.e.stats.AGI = 60; k.foes[0].e.stats = { ...k.foes[0].e.stats, AGI: 40, SAB: 0 }; k.S.round = 0; k.S.emboscada = "B";
+  k.eng.newRound();
+  assert.equal(k.S.order[0], k.x.fid);
+});
+
+test("Hebi: mientras aprieta solo puede morder", () => {
+  const g = mesa(["Hebi"], [[5, 4]], { stats: { FUE: 200 } }), [t] = g.foes;
+  g.go(/Constricción/, t); g.hit();
+  assert.ok(t.e.st.some((s) => s.nombre === "Constricción"));
+  assert.match(g.eng.blocked(g.x.e, g.x.e.abilities[g.ab(/Escupitajo/)]), /solo puedes morder/);
+  assert.equal(g.eng.blocked(g.x.e, g.x.e.abilities[g.ab(/Constricción/)]), "");
+  t.e.st = [];
+  assert.equal(g.eng.blocked(g.x.e, g.x.e.abilities[g.ab(/Escupitajo/)]), "", "suelta y vuelve a todo");
+});
+
+test("Gekkō Penguin: el Bastión desvía proyectiles pequeños; sacrificando PV máximos, también los de área", () => {
+  for (const sacrifica of [false, true]) {
+    const g = mesa(["Gekkō Penguin"], [[7, 4]]), [t] = g.foes, pv = g.eng.D(g.x.e).PV;
+    g.go(sacrifica ? /sacrificando/ : /^Bastión de los Pingüinos Lunares$/, g.x);
+    assert.equal((g.x.e.permanentes || []).reduce((n, p) => n + p.val, 0), sacrifica ? -Math.floor(pv * 0.1) : 0);
+    g.S.order = [t.fid, g.x.fid]; g.S.turn = 0; g.full(t);
+    const vida = g.x.e.cur.pv;
+    g.eng.use(t, bola(t), g.x.fid); g.hit();
+    assert.equal(g.x.e.cur.pv < vida, !sacrifica, sacrifica ? "desvía la bola de área" : "la bola de área entra");
+    assert.equal(g.eng.D(g.x.e).PV, sacrifica ? pv - Math.floor(pv * 0.1) : pv);
+  }
+});
+
+test("Kitsune: una cola cada 7 días hasta nueve; sacrificarlas multiplica su siguiente racial y sin colas llega la Fuga de Maná", () => {
+  const s = ficha("Kitsune");
+  assert.equal(s.reservas.colas, 1);
+  s.colasDesde -= 15 * DIA; current(s, lore);
+  assert.equal(s.reservas.colas, 3);
+  s.colasDesde -= 100 * DIA; current(s, lore);
+  assert.equal(s.reservas.colas, 9);
+  const g = mesa(["Kitsune"], [[6, 4]]), [t] = g.foes;
+  g.x.e.reservas.colas = 3;
+  g.go(/Sacrificar todas/, g.x);
+  assert.equal(g.x.e.reservas.colas, 0);
+  assert.equal(g.x.e.st.find((k) => k.nombre === "Colas sacrificadas").colas, 3);
+  const fuga = g.x.e.st.find((k) => k.nombre === "Fuga de Maná");
+  assert.ok(fuga.caduca > Date.now() + 27 * DIA, "dura un mes");
+  assert.match(g.eng.blocked(g.x.e, g.x.e.abilities[g.ab(/Sacrificar una/)]), /No te quedan colas/);
+  g.go(/Fuegos Fatuos/, t);
+  assert.match(g.text(), /daño ×9/, "×2 por cola (×6) y su +50 % de Fuego");
+  assert.ok(!g.x.e.st.some((k) => k.nombre === "Colas sacrificadas"));
+});
+
+test("Fénix y Arashigarasu: el debilitamiento y la inconsciencia duran días y pasan de una pelea a otra", () => {
+  const g = mesa(["Fénix"], [[6, 4]]), [t] = g.foes;
+  g.S.order = [t.fid, g.x.fid]; g.S.turn = 0; g.full(t);
+  g.eng.use(t, golpeFijo(t), g.x.fid); g.hit();
+  const debil = g.x.e.st.find((k) => k.nombre === "Renacer debilitado");
+  assert.ok(debil && debil.caduca > Date.now() + 2.9 * DIA && debil.caduca < Date.now() + 3.1 * DIA);
+  t.e.cur.pv = 0; t.e.dead = true; g.eng.checkEnd();
+  assert.deepEqual(g.x.e.st.map((k) => k.nombre), ["Renacer debilitado"], "sigue después de la pelea");
+
+  const a = mesa(["Arashigarasu"], [[6, 4]]);
+  a.x.e.reservas.tormenta = 100;
+  a.go(/Juicio/, a.foes[0]); a.hit();
+  const ko = a.x.e.st.find((k) => k.nombre === "Inconsciente");
+  assert.ok(ko.pierde_turno && ko.caduca > Date.now() + 6.9 * DIA);
+  assert.ok(!a.x.e.st.find((k) => k.nombre === "Debilidad Extrema").caduca, "el triple de daño es solo de la pelea");
+
+  const s = ficha("Fénix");
+  s.st = [{ nombre: "Sigue", turnos: 999, caduca: Date.now() + DIA, de: "x" }, { nombre: "Pasó", turnos: 999, caduca: Date.now() - 1 }, { nombre: "De la pelea", turnos: 2 }];
+  assert.deepEqual(playerFighter(1, s, lore).e.st.map((k) => k.nombre), ["Sigue"]);
+  assert.equal(applyOp(s, { op: "quitarEstado", nombre: "Sigue" }, { dm: true, lore }), "Ya no tiene Sigue");
+  assert.deepEqual(s.st, []);
+});
+
+test("Gorirā: la resistencia ganada se conserva hasta el final del día", () => {
+  const s = ficha("Gorirā");
+  s.adapta = { dia: hoy(), tipos: { fisico: 12 } };
+  assert.deepEqual(playerFighter(1, s, lore).e.adapta, { fisico: 12 });
+  s.adapta.dia = "2000-01-01";
+  assert.equal(playerFighter(1, s, lore).e.adapta, undefined);
+});
+
+test("Elfo: las raíces tienen sus PV máximos y, si las rompen, liberan al atrapado", () => {
+  const g = mesa(["Elfo"], [[6, 4]]), [t] = g.foes;
+  g.go(/Prisión/, t);
+  const roots = g.S.fighters.find((y) => y.e.prision);
+  assert.equal(roots.e.cur.pv, g.eng.D(g.x.e).PV);
+  assert.ok(t.e.st.some((k) => k.nombre === "Prisión de Raíces" && k.atado === roots.fid));
+  g.S.order = [t.fid, ...g.S.order]; g.S.turn = 0; g.full(t);
+  g.eng.use(t, golpeFijo(t, "99999"), roots.fid); g.hit();
+  assert.ok(roots.e.dead);
+  assert.ok(!t.e.st.some((k) => k.nombre === "Prisión de Raíces"), "queda libre");
+  assert.match(g.text(), /Las raíces se rompen/);
+});
+
+test("Chōzoku: purificar un Error de Anomalía tiene un 10 % de corromper a quien lo intenta", () => {
+  const g = mesa(["Kuma"], [[6, 4]]), [t] = g.foes;
+  g.x.e.abilities.push({ id: "purga", name: "Purga", tipo: "efecto", lado: "cualquiera", objetivo: "uno", alcance: 10, pa: 0, efectos: [{ cuando: "al_usar", a: "objetivo", hacer: [{ quitar_estado: "malos" }] }] });
+  let n = 0;
+  for (let i = 0; i < 300; i++) {
+    t.e.st = [{ nombre: "Error de Anomalía", turnos: 5, malo: true }]; g.x.e.st = []; g.full(g.x);
+    g.eng.use(g.x, g.x.e.abilities.length - 1, t.fid);
+    if (g.x.e.st.some((k) => k.nombre === "Corrupción anómala")) n++;
+    assert.ok(!t.e.st.length);
+  }
+  assert.ok(n > 5 && n < 80, "salió " + n + " de 300");
+});
+
+test("Hobbit: el Tributo Viviente gasta el tributo y su rango da la fuerza; el almacén saca a los que guardó", () => {
+  const sin = mesa(["Hobbit"], [[6, 4]]);
+  sin.x.e.abilities.filter((a) => /Tributo/.test(a.name)).forEach((a) => assert.equal(sin.eng.blocked(sin.x.e, a), ""));
+  const s = ficha("Hobbit");
+  s.inv = s.inv.filter((r) => r.uid !== "tributo");
+  s.inv.push({ uid: "t2", item: "custom", cant: 2, custom: { id: "custom", nombre: "Tributo Dorado (rango 2)", tipo: "Comida", slot: "", bonos: [], habilidades: [], pasivas: [] } });
+  s.monstruos = [{ id: "m1", nombre: "Monstruo gastronómico 1", stats: { FUE: 9, CON: 9, AGI: 9, DES: 9, INT: 9, SAB: 9, CAR: 9 }, max: 50, vida: 20 }];
+  const x = playerFighter(1, s, lore), tributo = x.e.abilities.find((a) => /Tributo Viviente/.test(a.name));
+  assert.equal(tributo.crea.pct, 20); assert.equal(tributo.item, "t2");
+  const g = mesa(["Hobbit"], [[6, 4]]);
+  g.x.e.abilities = x.e.abilities;
+  g.go(/Tributo Viviente/, g.x);
+  assert.equal(g.x.e.used.t2, 1, "gasta un tributo");
+  assert.ok(g.S.fighters.some((y) => y.e.guardable && !y.e.guardado));
+  g.go(/Sacar Monstruo gastronómico 1/, g.x);
+  const m = g.S.fighters.find((y) => y.e.guardado === "m1");
+  assert.deepEqual([m.e.cur.pv, g.eng.D(m.e).PV], [20, 50]);
+  assert.match(g.eng.blocked(g.x.e, g.x.e.abilities[g.ab(/Sacar Monstruo/)]), /Ya está en la pelea/);
+  const nada = ficha("Hobbit"); nada.inv = nada.inv.filter((r) => r.uid !== "tributo");
+  assert.equal(playerFighter(1, nada, lore).e.abilities.find((a) => /Tributo/.test(a.name)).falta, "Necesitas un Tributo Dorado");
+});
+
+test("Shironezumi: fabrica en pelea las pociones que conoce y las hace llover sobre su grupo", () => {
+  const pocion = [...lore.items.values()].find((i) => i.nombre === "Poción de Maná (A.C.)");
+  lore.recipes.set(990001, { id: 990001, nombre: "Poción de prueba", ingredientes: [{ objeto: "Hierba de prueba", cant: 2 }], resultado: { objeto: pocion.nombre, cant: 1 } });
+  const s = ficha("Shironezumi");
+  s.recetas.push(990001);
+  s.inv.push({ uid: "hierba", item: "custom", cant: 3, custom: { id: "custom", nombre: "Hierba de prueba", tipo: "Material", slot: "", bonos: [], habilidades: [], pasivas: [] } });
+  const x = playerFighter(1, s, lore);
+  const g = mesa(["Shironezumi", "Kuma"], [[8, 4]]);
+  g.x.e.abilities = x.e.abilities;
+  g.go(/Medicina de Emergencia: Poción/, g.x);
+  assert.equal(g.x.e.used.hierba, 2);
+  assert.ok(g.x.e.abilities.some((a) => a.tipo === "consumo" && a.name === "Usar " + pocion.nombre));
+  assert.deepEqual(g.x.e.creados.map((c) => c.item), [pocion.id]);
+  assert.match(g.eng.blocked(g.x.e, g.x.e.abilities[g.ab(/Medicina de Emergencia: Poción/)]), /faltan ingredientes/);
+  const kuma = g.S.fighters[1];
+  kuma.e.cur.pma = 0;
+  g.go(/Lluvia de Elixires: Poción/, kuma);
+  assert.equal(kuma.e.cur.pma, 15);
+  lore.recipes.delete(990001);
+});
+
+test("Hada, Kōmori, Inu y Usagi: polvo diario, mordida fuera de combate y tiradas de rastreo y detección", () => {
+  const h = ficha("Hada"), polvo = () => h.inv.find((r) => r.custom?.polvo).cant;
+  assert.equal(polvo(), 100);
+  current(h, lore);
+  assert.equal(polvo(), 100, "una vez al día");
+  h.polvoDia = hoy(Date.now() - 3 * DIA); current(h, lore);
+  assert.equal(polvo(), 400);
+
+  const k = ficha("Kōmori");
+  k.cur.pv = 1;
+  assert.match(applyOp(k, { op: "morder", extrae: 12 }, { dm: true, lore }), /recupera 4 PV/);
+  assert.equal(k.cur.pv, 5);
+  assert.throws(() => applyOp(ficha("Kuma"), { op: "morder", extrae: 12 }, { dm: true, lore }), /Kōmori/);
+  assert.throws(() => applyOp(k, { op: "tirada", tipo: "rastreo" }, { dm: false, lore }), /no disponible/);
+
+  assert.match(applyOp(ficha("Inu"), { op: "tirada", tipo: "rastreo" }, { dm: true, lore }), /^Tirada de rastreo: (\d+) ×3 = \d+$/);
+  assert.match(applyOp(ficha("Usagi"), { op: "tirada", tipo: "deteccion" }, { dm: true, lore }), /^Tirada de detección: \d+ ×2 = \d+ · hasta 13 casillas$/);
+  assert.match(applyOp(ficha("Kuma"), { op: "tirada", tipo: "rastreo" }, { dm: true, lore }), /^Tirada de rastreo: \d+$/);
 });
