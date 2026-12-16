@@ -1,6 +1,8 @@
 // Relaciones: personajes que los DM crean y editan («npc» en el código); cada jugador solo ve a quienes conoce y qué los une.
 import fs from "node:fs";
 import path from "node:path";
+import { ofertas, readFicha, separar } from "./companeros.js";
+import { hoy } from "./rules.js";
 import { cleanDialog, readDialog, CARAS } from "./dialogos.js";
 export const RELATIONS = ["Aliado", "Amistoso", "Neutral", "Desconfiado", "Hostil", "Desconocida"];
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
@@ -36,13 +38,15 @@ const dropImage = (images, img) => { if (img && !img.startsWith("seed:")) images
 export const imageUrl = (n, cara) => { const own = cara && facesOf(n)[cara]; return own || n.img ? "/npc/" + n.id + "?v=" + n.updated + (own ? "&cara=" + cara : "") : ""; };
 
 export async function listNpcs(sql, { dm, seat, group }) {
+  const along = new Map((await sql("SELECT * FROM npc_companions WHERE hasta IS NULL OR hasta>?", Date.now()).all()).results.map((c) => [c.npc, c]));
   if (dm) {
     const npcs = (await sql("SELECT * FROM npcs ORDER BY name COLLATE NOCASE").all()).results;
     const links = (await sql("SELECT * FROM npc_links WHERE player IN (" + (group.join(",") || "0") + ")").all()).results;
-    return npcs.map(({ dialog, faces, ...n }) => ({ ...n, img: imageUrl(n), hasImg: !!n.img, parts: readDialog({ dialog })?.nodos.length || 0, links: links.filter((l) => l.npc === n.id).map(({ player, relation, note, updated }) => ({ player, relation, note, updated })) }));
+    return npcs.map(({ dialog, faces, ...n }) => ({ ...n, ficha: readFicha(n), sigue: along.has(n.id) ? { player: along.get(n.id).player, modo: along.get(n.id).modo, hasta: along.get(n.id).hasta } : null, img: imageUrl(n), hasImg: !!n.img, parts: readDialog({ dialog })?.nodos.length || 0, links: links.filter((l) => l.npc === n.id).map(({ player, relation, note, updated }) => ({ player, relation, note, updated })) }));
   }
   // El jugador recibe solo lo público de los NPCs que conoce; nunca las notas secretas.
-  return (await sql("SELECT n.id,n.name,n.title,n.raza,n.img,n.description,n.place,n.updated,l.relation,l.note FROM npc_links l JOIN npcs n ON n.id=l.npc WHERE l.player=? ORDER BY n.name COLLATE NOCASE", seat).all()).results.map((n) => ({ ...n, img: imageUrl(n) }));
+  const tried = new Set((await sql("SELECT npc FROM npc_tries WHERE player=? AND dia=?", seat, hoy()).all()).results.map((r) => r.npc));
+  return (await sql("SELECT n.id,n.name,n.title,n.raza,n.img,n.description,n.place,n.updated,n.ficha,l.relation,l.note FROM npc_links l JOIN npcs n ON n.id=l.npc WHERE l.player=? ORDER BY n.name COLLATE NOCASE", seat).all()).results.map(({ ficha, ...n }) => ({ ...n, img: imageUrl(n), ...ofertas({ ficha }, n.relation, along.get(n.id), seat, tried.has(n.id)) }));
 }
 
 export async function npcImage(sql, { id, cara, seat, dm, images, mediaDir }) {
@@ -95,7 +99,9 @@ export async function npcAction(sql, { dm, group, b, images }) {
   }
   if (b.op === "delete") {
     const old = await sql("SELECT img,faces FROM npcs WHERE id=?", b.id).first() || fail("Ese personaje ya no existe.", 404);
+    await separar(sql, b.id);
     await sql("DELETE FROM npc_links WHERE npc=?", b.id).run();
+    await sql("DELETE FROM npc_tries WHERE npc=?", b.id).run();
     await sql("DELETE FROM npcs WHERE id=?", b.id).run();
     for (const img of [old.img, ...Object.values(facesOf(old))]) dropImage(images, img);
     return;

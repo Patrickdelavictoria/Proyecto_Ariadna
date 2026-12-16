@@ -18,10 +18,14 @@ import { lookOf, spriteForClient } from "./chibi.js";
 import { battlefield, rangeOfAbility } from "./battlefield.js";
 import { loadMap, readMap, saveMap } from "./maps.js";
 import { slugDe } from "./invocaciones.js";
+import { companionsOf, npcSheet, readFicha } from "./companeros.js";
 
 const ACTIVE = ["combat", "loot"];
 const httpFail = (error, status = 400) => Response.json({ error }, { status, headers: { "Cache-Control": "private, no-store" } });
 export { engine };
+// Quien no lleva ningún jugador: enemigos, invocaciones y personajes que acompañan. Un jugador decide siempre por sí mismo,
+// también en el bando contrario (pelea entre jugadores).
+const suyo = (x) => !x.seat && (x.side === "B" || !!x.e.auto);
 
 // ---------- base de datos ----------
 export async function activeFightOf(sql, seat) {
@@ -84,7 +88,7 @@ function view(f, lore, { seat, dm, field }) {
   };
   const fighters = S.fighters.map((x) => {
     const d = eng.D(x.e);
-    const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: spriteForClient(x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), luz: Math.max(0, ...(x.e.st || []).map((s) => s.luz || 0)) || undefined, objeto: !!x.e.objeto, auto: !!x.e.auto, torreta: !!x.e.torreta, tiro: (x.summon && lore.invocaciones?.get(slugDe(x.e.tipoInv))?.tiro) || undefined };
+    const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: spriteForClient(x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), luz: Math.max(0, ...(x.e.st || []).map((s) => s.luz || 0)) || undefined, objeto: !!x.e.objeto, npc: !!x.npc, auto: !!x.e.auto, torreta: !!x.e.torreta, tiro: (x.summon && lore.invocaciones?.get(slugDe(x.e.tipoInv))?.tiro) || undefined };
     if (!mine(x)) return base;
     return {
       ...base, cells: acting(x) ? field.cells(x, eng.budget(x)).map((c) => c.y * field.m.cols + c.x) : undefined, reservas: Object.entries(x.e.reservas || {}).filter(([, v]) => v).map(([k, v]) => k + ": " + v), pma: x.e.cur.pma, maxPma: d.PMA, pe: x.e.cur.pe, maxPe: d.PE, pa: x.e.cur.pa, pm: x.e.cur.pm,
@@ -94,7 +98,7 @@ function view(f, lore, { seat, dm, field }) {
   const pending = S.pending[0] ? { ...eng.preview(S.pending[0]), mine: mine(eng.byId(S.pending[0].tgt)) } : null;
   return {
     id: f.id, rev: f.rev, name: f.name, mode: f.mode, status: f.status, director: f.director, place: f.place, grid: !!S.grid, round: S.round, auto: !!S.auto, ambiente: S.ambiente || [], ambientes: dm ? AMBIENTES : undefined, zonas: (S.zones || []).map((z) => ({ nombre: z.nombre, x: z.x, y: z.y, radio: z.radio, quedan: Math.max(0, z.hasta - S.round), side: eng.byId(z.de)?.side })),
-    turn: cur?.fid || null, order: S.order, fighters, pending, fx: (S.fx || []).slice(-30), fxSeq: S.fxSeq || 0, log: S.log.slice(-60), loot: S.loot || [], defeat: !!S.defeat, fled: !!S.fled,
+    turn: cur?.fid || null, order: S.order, fighters, pending, fx: (S.fx || []).slice(-30), fxSeq: S.fxSeq || 0, log: S.log.slice(-60), loot: S.loot || [], defeat: !!S.defeat, fled: !!S.fled, pvp: !!S.pvp, amistoso: !!S.amistoso, tregua: !!S.tregua, ganan: S.ganan,
     decl: dm ? S.decl : Object.fromEntries(Object.entries(S.decl || {}).filter(([fid]) => eng.byId(fid)?.seat === seat)),
     declared: Object.keys(S.decl || {}), plan: dm ? S.plan : undefined
   };
@@ -154,7 +158,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       if (f.mode !== "tactica" || f.status !== "combat") fail("Ahora no se puede actuar.");
       if (S.pending.length) fail("Falta que alguien decida si esquiva.");
       const x = eng.current();
-      if (!controls(x) || x.side !== "A") fail("No es tu turno.");
+      if (!controls(x) || suyo(x)) fail("No es tu turno.");
       if (b.op === "use") {
         // Tocar a un enemigo lejano: si los PM alcanzan, se acerca y ataca en la misma jugada.
         const plan = b.approach && field ? eng.reachPlan(x, b.ab, b.target) || fail("No llegas a ese objetivo en este turno.") : { ab: b.ab, target: b.target };
@@ -178,12 +182,12 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       if (!controls(x)) fail("No es tu turno.");
       if (!Number.isInteger(b.x) || !Number.isInteger(b.y)) fail("Casilla inválida.");
       eng.walk(x, { x: b.x, y: b.y });
-      if (x.side === "B") S.plan = eng.aiPlan(x);
+      if (x.side === "B" && !x.seat) S.plan = eng.aiPlan(x);
     } else if (b.op === "enemy") {
       if (!dm || f.mode !== "tactica" || f.status !== "combat") fail("Ahora no se puede.");
       if (S.pending.length) fail("Falta que alguien decida si esquiva.");
       const x = eng.current();
-      if (!x || x.side !== "B") fail("No es turno de un enemigo.");
+      if (!x || x.side !== "B" || x.seat) fail("No es turno de un enemigo.");
       const plan = b.skip ? null : b.ab != null ? eng.reachPlan(x, b.ab, b.target) || fail("No llega a ese objetivo en este turno.") : eng.aiPlan(x);
       if (plan && (plan.ab == null || eng.canPay(x.e, x.e.abilities[plan.ab] || {}))) eng.act(x, { ...plan, at: cellOf(b), otros: restOf(b), cant: cantOf(b) });
       else eng.log(x.e.name + " no actúa");
@@ -227,13 +231,14 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
     } else if (b.op === "finish") {
       if (!dm || f.status !== "combat") fail("No hay pelea en curso.");
       eng.log("El DM da por terminada la pelea.");
-      for (const x of S.fighters) if (x.side === "B") x.e.dead = true;
-      eng.checkEnd();
+      // Con jugadores o personajes enfrente es una tregua: nadie muere porque el DM pare la pelea.
+      if (S.fighters.some((x) => x.side === "B" && (x.seat || x.npc) && eng.alive(x))) eng.truce();
+      else { for (const x of S.fighters) if (x.side === "B") x.e.dead = true; eng.checkEnd(); }
     } else if (b.op === "close") {
       if (!dm || f.status !== "loot") fail("Primero termina la pelea.");
       if (!Number.isInteger(b.xp) || b.xp < 0 || b.xp > 1e6) fail("Experiencia inválida.");
       await close(sql, f, { b, lore, seat, email, readSheet, writeSheet });
-      if (S.grid) await clearField(sql, f.place, S, (x) => x.summon || (x.side === "B" && x.e.dead));
+      if (S.grid) await clearField(sql, f.place, S, (x) => x.summon || (x.side === "B" && x.e.dead && !x.npc));
       return null;
     } else if (b.op === "cancel") {
       if (!dm || f.status === "end") fail("Esa pelea ya terminó.");
@@ -282,19 +287,39 @@ async function create(sql, { seat, dm, group, b, lore, readSheet }) {
   if (!players.length || !players.every((p) => group.includes(p))) fail("Elige jugadores de tu grupo.");
   const enemies = Array.isArray(b.enemies) ? b.enemies : [];
   const onMap = Array.isArray(b.tokens) ? [...new Set(b.tokens)] : [];
-  if (!enemies.length && !onMap.length || enemies.length > 12) fail("Elige entre 1 y 12 tipos de enemigo.");
+  // Pelea entre jugadores: «rivals» va en el otro bando. «npcs» son personajes a los que se enfrentan.
+  const rivals = [...new Set(Array.isArray(b.rivals) ? b.rivals : [])], npcs = [...new Set(Array.isArray(b.npcs) ? b.npcs : [])];
+  if (!rivals.every((p) => group.includes(p))) fail("Elige jugadores de tu grupo.");
+  if (rivals.some((p) => players.includes(p))) fail("Un jugador no puede estar en los dos bandos.");
+  if (!enemies.length && !onMap.length && !rivals.length && !npcs.length || enemies.length > 12) fail("Elige entre 1 y 12 tipos de enemigo.");
   const place = Number.isSafeInteger(b.place) ? b.place : null;
   const m = place === null ? null : await readMap(sql, place) || fail("Ese nivel no existe.");
   if (!m && onMap.length) fail("Falta el nivel de esos enemigos.");
-  for (const p of players) if (await activeFightOf(sql, p)) fail("Explorador " + String(p).padStart(2, "0") + " ya está en otra pelea.");
-  const f = { id: 0, rev: 1, director: seat, status: "combat", mode: b.mode === "declarada" ? "declarada" : "tactica", name: String(b.name || "").trim().slice(0, 60) || "Pelea", state: { fighters: [], seats: players, round: 0, order: [], turn: -1, pending: [], log: [], loot: [], decl: {}, seq: 0, auto: !!b.auto, grid: !!m, ambiente: (Array.isArray(b.ambiente) ? b.ambiente : []).filter((k) => AMBIENTES.includes(k)), emboscada: ["A", "B"].includes(b.emboscada) ? b.emboscada : "" } };
+  for (const p of [...players, ...rivals]) if (await activeFightOf(sql, p)) fail("Explorador " + String(p).padStart(2, "0") + " ya está en otra pelea.");
+  const f = { id: 0, rev: 1, director: seat, status: "combat", mode: b.mode === "declarada" ? "declarada" : "tactica", name: String(b.name || "").trim().slice(0, 60) || "Pelea", state: { fighters: [], seats: [...players, ...rivals], pvp: !!rivals.length, amistoso: !!b.amistoso, round: 0, order: [], turn: -1, pending: [], log: [], loot: [], decl: {}, seq: 0, auto: !!b.auto, grid: !!m, ambiente: (Array.isArray(b.ambiente) ? b.ambiente : []).filter((k) => AMBIENTES.includes(k)), emboscada: ["A", "B"].includes(b.emboscada) ? b.emboscada : "" } };
   const field = m && battlefield(m, f.state), eng = engine(f, lore, field);
-  for (const p of players) {
+  for (const p of [...players, ...rivals]) {
     const { sheet } = await readSheet(sql, p);
     const x = playerFighter(p, sheet, lore);
+    if (rivals.includes(p)) x.side = "B";
     if (x.e.dead) fail(x.e.name + " está a 0 PV: cúralo antes de pelear.");
     if (field && !field.tokenOf(x)) fail(x.e.name + " no está en ese nivel: la pelea ocurre en el mapa, trasládalo antes.");
     f.state.fighters.push(x);
+  }
+  // Personajes: los que acompañan a alguien pelean a su lado; los de «npcs», enfrente. Actúan solos.
+  const foes = new Set(npcs), joined = await companionsOf(sql, [...players, ...rivals]);
+  for (const [id, side, leader] of [...npcs.map((n) => [n, "B"]), ...joined.filter((c) => !foes.has(c.npc)).map((c) => [c.npc, rivals.includes(c.player) ? "B" : "A", c.player])]) {
+    const n = await sql("SELECT * FROM npcs WHERE id=?", Number.isSafeInteger(id) ? id : 0).first() || fail("Ese personaje ya no existe.");
+    const t = m?.tokens.find((k) => k.kind === "npc" && k.npc === n.id);
+    if (readFicha(n).caido || m && !t) { if (leader) continue; fail(n.name + (m && !t ? " no está en ese nivel." : " está fuera de combate.")); }
+    if (!leader && await sql("SELECT 1 FROM fights f, json_each(f.state,'$.fighters') s WHERE f.status IN ('combat','loot') AND json_extract(s.value,'$.npc')=? LIMIT 1", n.id).first()) fail(n.name + " ya está en otra pelea.");
+    const x = Object.assign(playerFighter(0, npcSheet(n, lore), lore), { seat: undefined, side, npc: n.id, token: t?.id });
+    x.e.auto = true;
+    // Si alguno de los presentes no lo conoce, el registro y las fichas no descubren quién es.
+    const know = (await sql("SELECT count(*) c FROM npc_links WHERE npc=? AND player IN (" + f.state.seats.map(() => "?").join(",") + ")", n.id, ...f.state.seats).first()).c;
+    if (know < f.state.seats.length) Object.assign(x.e, { name: "Desconocido", img: "" });
+    f.state.fighters.push(x);
+    if (t) field.put(x, t);
   }
   for (const tid of onMap) {
     const t = m.tokens.find((k) => k.id === tid && k.kind === "enemy") || fail("Ese enemigo ya no está en el mapa.");
@@ -317,6 +342,7 @@ async function create(sql, { seat, dm, group, b, lore, readSheet }) {
   if (f.state.fighters.length > MAX_FIGHTERS) fail("Demasiados luchadores.");
   f.place = place;
   eng.log("¡Empieza la pelea! " + (f.mode === "declarada" ? "Modo declarado: cada quien declara su acción y el DM resuelve la ronda." : "Modo táctico: cada quien actúa en su turno."));
+  if (f.state.amistoso) eng.log("Es un duelo amistoso: quien caiga queda a 1 PV.");
   if (f.state.emboscada) eng.log(f.state.emboscada === "A" ? "¡El grupo embosca a sus enemigos! Su iniciativa vale el doble el primer turno." : "¡Emboscada! Los enemigos tienen el doble de iniciativa el primer turno.");
   for (const x of f.state.fighters) for (const p of x.e.pasivas) if (p.humor) eng.log(x.e.name + " siente hoy " + p.humor + ": " + (100 + p.dano.pct) + " % de eficacia, costes ×" + p.coste.mana);
   eng.newRound();
@@ -335,11 +361,11 @@ async function create(sql, { seat, dm, group, b, lore, readSheet }) {
 function tacticalFlow(eng, f) {
   const S = eng.S;
   for (let guard = 0; guard < 300 && f.status === "combat"; guard++) {
-    if (!eng.settle((p, t) => (t.side === "B" || t.e.auto ? eng.aiDodge(p) : null))) return;
+    if (!eng.settle((p, t) => (suyo(t) ? eng.aiDodge(p) : null))) return;
     const x = eng.current();
     if (!x) return;
     if (!eng.alive(x)) { eng.advance(); continue; }
-    if (x.side === "A" && !x.e.auto) { S.plan = null; S.endAfter = null; return; }
+    if (!suyo(x)) { S.plan = null; S.endAfter = null; return; }
     if (S.endAfter === x.fid || eng.blockedTurn(x)) { S.endAfter = null; eng.advance(); continue; }
     const plan = eng.aiPlan(x);
     if (!S.auto && !x.e.auto) { S.plan = plan; return; } // las invocaciones del grupo actúan solas
@@ -350,7 +376,7 @@ function tacticalFlow(eng, f) {
 
 // Modo declarado: los enemigos proponen su acción para la ronda (el DM puede cambiarla).
 function proposeEnemies(eng) {
-  for (const x of eng.S.fighters.filter((y) => (y.side === "B" || y.e.auto) && eng.alive(y))) {
+  for (const x of eng.S.fighters.filter((y) => suyo(y) && eng.alive(y))) {
     if (eng.S.decl[x.fid]) continue;
     const plan = eng.aiPlan(x);
     eng.S.decl[x.fid] = plan?.ab != null ? { accion: "atacar", ab: plan.ab, target: plan.target, esquivar: "auto", auto: true } : { accion: "nada", esquivar: "auto", auto: true };
@@ -372,7 +398,7 @@ function resolveRound(eng, f) {
     if (f.status !== "combat") break;
     if (!eng.alive(x) || eng.blockedTurn(x)) continue;
     try {
-      const foe = x.side === "B" || x.e.auto;
+      const foe = suyo(x);
       if ((!d || d.accion === "nada") && foe && (!d || d.auto) && eng.closer(x)) eng.act(x, { ab: null, to: eng.closer(x) });
       else if (!d || d.accion === "nada") eng.log(x.e.name + " no actúa");
       else if (d.accion === "huir") eng.flee(x);
@@ -449,8 +475,9 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
         if (t && y.e.dead) sheet.estructuras.splice(sheet.estructuras.indexOf(t), 1);
         else if (t) Object.assign(t, { viva: true, vida: Math.ceil(y.e.cur.pv / (y.e.doble ? 2 : 1)) }); // el crítico solo dura esa pelea
       }
-      sheet.cur = { pv: x.e.dead ? 0 : Math.max(1, x.e.cur.pv), pma: x.e.cur.pma, pe: x.e.cur.pe };
-      sheet.dead = x.e.dead;
+      const down = x.e.dead && !S.amistoso;
+      sheet.cur = { pv: down ? 0 : Math.max(1, x.e.cur.pv), pma: x.e.cur.pma, pe: x.e.cur.pe };
+      sheet.dead = down;
       sheet.st = vigentes(x.e.st);
       if (x.e.adapta) sheet.adapta = { dia: hoy(), tipos: x.e.adapta };
       // Monstruos gastronómicos del Hobbit: los que sobreviven vuelven a su almacén con la vida que les quede (80 espacios).
@@ -480,6 +507,11 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
       if (await writeSheet(sql, { p: x.seat, rev, sheet, message, seat, email, dm: true })) break;
       if (attempt >= 3) fail("No se pudo guardar la ficha de " + x.e.name + ". Vuelve a intentarlo.");
     }
+  }
+  // Un personaje que cae queda fuera de combate hasta que el DM lo recupere; nunca se borra.
+  if (!S.amistoso) for (const x of S.fighters) if (x.npc && x.e.dead) {
+    const n = await sql("SELECT * FROM npcs WHERE id=?", x.npc).first();
+    if (n) await sql("UPDATE npcs SET ficha=? WHERE id=?", JSON.stringify({ ...readFicha(n), caido: true }), n.id).run();
   }
   f.status = "end";
   eng.log("Pelea cerrada. Las fichas quedaron actualizadas.");

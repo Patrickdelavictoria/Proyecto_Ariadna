@@ -25,6 +25,9 @@ const arena = (() => {
     const hits = list.filter(a => a.usable && a.lado === "enemigo" && a.tipo !== "invocacion");
     return hits.find(a => a.reach?.length) || hits[0] || null;
   }
+  const ajeno = x => x.side === "B" && !x.seat; // enemigo que lleva el DM; un jugador rival decide por sí mismo
+  // Desde dónde se mira la pelea: para un jugador, los suyos son los de su bando.
+  const contrario = x => x.side !== (me()?.side || "A");
   const unmark = () => { marked = []; };
   // Habilidades en las que se elige cuánto gastar (armas de sangre, maná a convertir…): lo elegido por luchador y habilidad.
   const amounts = {};
@@ -102,7 +105,7 @@ const arena = (() => {
     unmark();
     if (a.spots) delete picked[x.fid]; // tras colocar, el siguiente toque vuelve a ser moverse o atacar
     if (fight.mode === "declarada") return declare(x, { accion:"atacar", ab:a.i, target, ...at });
-    if (x.side === "B") send({ op:"enemy", ab:a.i, target, ...at });
+    if (ajeno(x)) send({ op:"enemy", ab:a.i, target, ...at });
     else send({ op:"use", ab:a.i, target, approach:true, ...at });
   }
   function declare(x, action) {
@@ -177,7 +180,7 @@ const arena = (() => {
   }
   function turnOrder() {
     const left = fight.order.map(fighter).filter(x => x && !x.dead && !x.fled);
-    return `<div class="afOrder" aria-label="Orden de turnos"><small>Ronda ${fight.round}</small>${left.map(x => `<button data-look="${x.fid}" class="${x.side==="B"?"foe":""}${x.fid===fight.turn?" now":""}" title="${esc(x.name.replaceAll('"',"'"))} · ${x.pv}/${x.maxPv} PV">
+    return `<div class="afOrder" aria-label="Orden de turnos"><small>Ronda ${fight.round}</small>${left.map(x => `<button data-look="${x.fid}" class="${contrario(x)?"foe":""}${x.fid===fight.turn?" now":""}" title="${esc(x.name.replaceAll('"',"'"))} · ${x.pv}/${x.maxPv} PV">
       ${x.img?`<img alt="" src="${pic(x.img)}">`:thumb(x)}<em style="width:${Math.max(0,Math.min(100,x.pv*100/x.maxPv))}%"></em></button>`).join("")}</div>`;
   }
   // Botón para confirmar un ataque que se reparte entre los enemigos marcados.
@@ -191,12 +194,12 @@ const arena = (() => {
       ${p.mine?`<div class="afRow"><button data-act="take">Recibir · −${p.final}</button>${p.puede?'<button class="go" data-act="dodge">Esquivar</button>':""}${p.contra?`<button class="go" data-act="contra">${esc(p.contra.nombre)}</button>`:""}${p.quedan>1?`<button data-act="takeAll">Recibir los ${p.quedan}</button>${p.puede?`<button data-act="dodgeAll">Esquivar los ${p.quedan}</button>`:""}`:""}</div>`:""}`;
   }
   function body() {
-    if (fight.status === "loot") return `<p><b>${fight.defeat?"Derrota":fight.fled?"El grupo escapó":"¡Victoria!"}</b> ${fight.loot.length?"Hay botín por repartir.":"No hay botín."}</p>
+    if (fight.status === "loot") return `<p><b>${esc(endText(fight))}</b> ${fight.loot.length?"Hay botín por repartir.":"No hay botín."}</p>
       <div class="afRow"><button class="go" data-act="loot">${fight.loot.length?"Ver el botín":director?"Cerrar la pelea":"Ver el resultado"}</button></div>`;
     if (fight.pending) return decision();
     const x = actor(), cur = fighter(fight.turn);
     if (fight.mode === "declarada") {
-      const waiting = fight.fighters.filter(y => y.side==="A" && !y.auto && !y.dead && !y.fled && !fight.declared.includes(y.fid)).map(y => y.name);
+      const waiting = fight.fighters.filter(y => (y.side==="A" || y.seat) && !y.auto && !y.dead && !y.fled && !fight.declared.includes(y.fid)).map(y => y.name);
       const lack = waiting.length ? "Faltan: "+esc(waiting.join(", "))+"." : "Todos declararon.";
       if (director) return `<p>${lack}</p><div class="afRow"><button data-act="log">Acciones de los enemigos</button><button class="go" data-act="resolve">Resolver ronda</button></div>`;
       if (!x) return `<p>${lack}</p>`;
@@ -209,9 +212,9 @@ const arena = (() => {
         ${a&&direct(a)?`<button class="go" data-act="cast">Declarar ${esc(a.name)}${a.spots?.length?" al azar":""}</button>`:""}${volley(a)}<button data-act="nothing">No actuar</button><button data-act="flee">Huir</button></div>`;
     }
     if (!cur) return "";
-    if (!x) return `<p>Turno de <b>${esc(cur.name)}</b>.${cur.side==="B"?" El DM está resolviendo su acción.":""}</p>${director?`<div class="afRow"><button data-act="assist">Actuar por ${esc(cur.name)}</button></div>`:""}`;
+    if (!x) return `<p>Turno de <b>${esc(cur.name)}</b>.${ajeno(cur)?" El DM está resolviendo su acción.":""}</p>${director?`<div class="afRow"><button data-act="assist">Actuar por ${esc(cur.name)}</button></div>`:""}`;
     const a = ability(x), points = `<span class="afPoints">${x.pa} PA · ${x.pm} PM</span>`;
-    if (x.side === "B") {
+    if (ajeno(x)) {
       const plan = fight.plan, ab = plan && x.abilities.find(k=>k.i===plan.ab), to = plan && fighter(plan.target);
       const text = !plan ? "No tiene nada que pueda hacer." : ab ? (plan.to?"Se acerca y usa ":"Usa ")+"«"+ab.name+"» contra "+(to?.name||"el grupo")+"." : "Avanza hacia el grupo.";
       return `<p><b>${esc(x.name)}</b> ${points} Propuesta: ${esc(text)}</p>${tray(x)}${pickers(x,a)}<div class="afRow"><button class="go" data-act="plan">Ejecutar propuesta</button>${a&&direct(a)?`<button data-act="cast">Usar ${esc(a.name)}</button>`:""}${volley(a)}<button data-act="skip">Saltar turno</button></div>`;
@@ -334,7 +337,7 @@ const arena = (() => {
       if (h && cellIn(x,h)) { c.strokeStyle = "#e3f2ff"; c.lineWidth = 2; c.strokeRect(h.x*cell+2,h.y*cell+2,cell-4,cell-4); }
     }
     for (const z of fight.zonas||[]) if (z.x != null) {
-      c.fillStyle = z.side==="A" ? "rgba(120,200,255,.07)" : "rgba(255,120,90,.08)"; c.strokeStyle = z.side==="A" ? "rgba(150,215,255,.55)" : "rgba(255,150,120,.55)"; c.lineWidth = 2;
+      c.fillStyle = z.side===(me()?.side||"A") ? "rgba(120,200,255,.07)" : "rgba(255,120,90,.08)"; c.strokeStyle = z.side===(me()?.side||"A") ? "rgba(150,215,255,.55)" : "rgba(255,150,120,.55)"; c.lineWidth = 2;
       const q = [(z.x-z.radio)*cell,(z.y-z.radio)*cell,(2*z.radio+1)*cell,(2*z.radio+1)*cell];
       c.fillRect(...q); c.strokeRect(...q);
       if (s.text) s.text(z.nombre+" · "+z.quedan,(z.x+.5)*cell,(z.y+.5)*cell-cell*.9,{size:11,color:"#e8f4ff"});

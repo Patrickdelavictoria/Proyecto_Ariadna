@@ -196,13 +196,13 @@ const cine=(()=>{
  }
  function battle(fight,map){
   if(busyScreen())return
-  const spot=x=>map.tokens.find(t=>t.id===x.token),foes=fight.fighters.filter(x=>x.side==='B'),boss=foes.find(x=>x.sprite&&spot(x)),mine=map.tokens.find(t=>t.mine)
+  const spot=x=>map.tokens.find(t=>t.id===x.token),own=fight.fighters.find(x=>x.seat===seat)?.side||'A',foes=fight.fighters.filter(x=>x.side!==own),boss=foes.find(x=>x.sprite&&spot(x)),mine=map.tokens.find(t=>t.mine)
   const seen=(boss?[boss]:foes).map(spot).filter(Boolean);if(!mine)return
   const to=seen.length?{x:seen.reduce((n,t)=>n+t.x,0)/seen.length,y:seen.reduce((n,t)=>n+t.y,0)/seen.length}:mine
   if(boss)play('jefe',{kicker:'Se acerca',title:boss.name,camera:[{...mine,x:mine.x,y:mine.y,zoom:1,at:0},{x:to.x,y:to.y,zoom:1.5,at:.3},{x:to.x,y:to.y,zoom:1.6,at:.74},{x:mine.x,y:mine.y,zoom:1,at:1}]})
-  else play('pelea',{title:'¡Combate!',vs:[fight.fighters.filter(x=>x.side==='A'),foes],camera:[{x:mine.x,y:mine.y,zoom:1,at:0},{x:(mine.x+to.x)/2,y:(mine.y+to.y)/2,zoom:1.12,at:.4},{x:mine.x,y:mine.y,zoom:1,at:1}]})
+  else play('pelea',{title:'¡Combate!',vs:[fight.fighters.filter(x=>x.side===own),foes],camera:[{x:mine.x,y:mine.y,zoom:1,at:0},{x:(mine.x+to.x)/2,y:(mine.y+to.y)/2,zoom:1.12,at:.4},{x:mine.x,y:mine.y,zoom:1,at:1}]})
  }
- function outcome(fight){if(!busyScreen())play(fight.defeat?'derrota':'victoria',{title:fight.defeat?'Derrota':fight.fled?'El grupo escapó':'¡Victoria!'})}
+ function outcome(fight){if(!busyScreen()){const title=endText(fight);play(title==='Derrota'?'derrota':'victoria',{title})}}
  // Enviada por la dirección (worldMap.cine). Cada una se muestra una vez.
  function receive(x,dm){
   if(!x||x.id===lastSent)return

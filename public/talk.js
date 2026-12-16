@@ -15,7 +15,7 @@ const talk=(()=>{
   document.body.append(el)
   el.addEventListener('click',e=>{
    const b=e.target.closest('button');if(!b){if(e.target.closest('.tkText'))full();return}
-   if(b.dataset.i!==undefined)choose(+b.dataset.i);else if(b.dataset.tk==='free')free();else close()
+   if(b.dataset.i!==undefined)choose(+b.dataset.i);else if(b.dataset.tk==='free')free();else if(b.dataset.tk==='attack'){const t=now.token;close();askAttack(t)}else if(b.dataset.ask)crew(b.dataset.ask);else close()
   })
   document.addEventListener('keydown',e=>{
    if(!now||e.ctrlKey||e.altKey||e.metaKey)return
@@ -45,8 +45,23 @@ const talk=(()=>{
   const art=el.querySelector('.tkArt'),src=v.img||'';if(art.dataset.src!==src||!art.innerHTML){art.dataset.src=src;art.innerHTML=src?'<img alt="" src="'+src+'">':'<svg viewBox="0 0 100 130" aria-hidden="true"><path d="M50 8a25 27 0 0 1 14 49q27 8 31 73H5q4-65 31-73A25 27 0 0 1 50 8Z"/><text x="50" y="102" text-anchor="middle">?</text></svg>'}
   art.dataset.cara=v.face
   el.querySelector('.tkOpts').innerHTML=v.options.map((o,n)=>'<button data-i="'+o.i+'"><b>'+(n+1)+'</b><span>'+esc(o.text)+'</span></button>').join('')
-  el.querySelector('footer').innerHTML=(now.preview?'':'<button data-tk="free">Decir o hacer otra cosa</button>')+'<button data-tk="end">'+(now.preview?'Cerrar la prueba':'Terminar conversación')+'</button>'
+  foot()
   write(v.text||(now.preview?'':'*Espera a que digas algo.*'))
+ }
+ // Lo que se le puede pedir además de hablar: que te acompañe, que trabaje para ti, despedirse o atacarlo.
+ function foot(){
+  const n=now.preview?null:npcs.find(x=>x.id===now.token.npc),p=n?.puede,box=el.querySelector('footer')
+  const html=(now.preview?'':(p?.convencer?'<button data-ask="ask" '+(p.intentado?'disabled':'')+'>'+(p.intentado?'Hoy ya se lo pediste':'Pedirle que me acompañe')+'</button>':'')+(p&&p.contratar!=null?'<button data-ask="hire">Contratar · '+coinText(p.contratar)+' por '+(p.dias===1?'un día':p.dias+' días')+'</button>':'')+(n?.sigue?.mio?'<button data-ask="leave">Despedirme</button>':'')+'<button data-tk="free">Decir o hacer otra cosa</button><button data-tk="attack">Atacar</button>')+'<button data-tk="end">'+(now.preview?'Cerrar la prueba':'Terminar conversación')+'</button>'
+  if(box.dataset.html!==html){box.dataset.html=html;box.innerHTML=html}
+ }
+ async function crew(op){
+  if(wait)return
+  const n=npcs.find(x=>x.id===now.token.npc);if(!n)return
+  if(op==='hire'&&!confirm('¿Contratar a '+n.name+' por '+coinText(n.puede.contratar)+'?'))return
+  wait=true;const mine=now
+  try{const d=await mesa({kind:'companion',op,npc:n.id});live.refresh();if(now!==mine)return;sfx(d.ok===false?'click':'aviso');write((d.dado?'*Sacas '+d.dado+(d.bono?(d.bono>0?' + ':' − ')+Math.abs(d.bono):'')+'.* ':'')+d.texto)}
+  catch(e){if(now===mine)write('*'+(e.name==='TimeoutError'?'Sin respuesta. Vuelve a intentarlo.':e.message)+'*')}
+  finally{wait=false}
  }
  async function send(body){
   if(wait)return
@@ -70,6 +85,7 @@ const talk=(()=>{
   if(!now||now.preview)return
   const me=worldMap?.tokens.find(t=>t.mine),t=worldMap?.tokens.find(x=>x.id===now.token.id)
   if(!me||!t||Math.max(Math.abs(me.x-t.x),Math.abs(me.y-t.y))>1||fighting(seat))close()
+  else if(el&&!el.hidden)foot()
  }
  // Prueba del editor: recorre el borrador sin guardar nada.
  function preview(npc,d,start,relation){

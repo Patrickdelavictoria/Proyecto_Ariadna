@@ -44,7 +44,7 @@ function rangeOf(a) {
     desde: pick(a.desde === "ambas" ? "cualquiera" : a.desde, ["vanguardia", "retaguardia", "cualquiera"], far ? "cualquiera" : "vanguardia"),
     alcanza: pick(a.alcanza === "cualquiera" ? "ambas" : a.alcanza, ["vanguardia", "retaguardia", "ambas"], far ? "ambas" : "vanguardia"),
     lado: pick(a.lado, ["enemigo", "aliado", "yo"], /cur|sana/i.test(tipo) ? "aliado" : /invoc/i.test(tipo) ? "yo" : "enemigo"),
-    objetivo: pick(a.objetivo, ["uno", "fila", "todos", "aleatorio"], "uno")
+    objetivo: pick(a.objetivo, ["uno", "fila", "todos", "aleatorio", "linea", "cono", "cruz"], "uno")
   };
 }
 const fml = (v, what) => { const x = str(v, 120) || "0"; try { compile(x); } catch (e) { fail(what + ": " + e.message); } return x; };
@@ -128,6 +128,13 @@ export function cleanItem(i, old, id, images) {
 }
 
 // ---------- criaturas ----------
+// Lo que el motor entiende y el formulario no enseña: se conserva al editar la criatura (la habilidad se reconoce por su id).
+const SOLO_MOTOR = ["zona", "recarga", "estalla", "abre", "ia"];
+function conMotor(ab, old) {
+  const was = old?.habilidades?.find((h) => h.id === ab.id);
+  for (const k of SOLO_MOTOR) if (was?.[k] != null) ab[k] = structuredClone(was[k]);
+  return ab;
+}
 export function cleanCreature(i, old, id, images) {
   return {
     id, img: cleanImg(i.img, old, images),
@@ -139,7 +146,7 @@ export function cleanCreature(i, old, id, images) {
     fisico: T(i.fisico, ["tamano", "altura", "longitud", "anchura", "peso", "apariencia"]),
     stats: Object.fromEntries(STATS.map((s) => [s, num(i.stats?.[s], 0, 99999)])),
     crecimiento: Object.fromEntries(STATS.map((s) => [s, num(i.crecimiento?.[s], 0, 9999)])),
-    habilidades: arrObj(i.habilidades).slice(0, 30).map(cleanAbility),
+    habilidades: arrObj(i.habilidades).slice(0, 30).map((h) => conMotor(cleanAbility(h), old)),
     resistencias: arr(i.resistencias), debilidades: arr(i.debilidades), inmunidades: arr(i.inmunidades), efectos_especiales: arr(i.efectos_especiales),
     comportamiento: T(i.comportamiento, ["temperamento", "hacia_humanos", "hacia_criaturas", "inteligencia", "en_combate", "fuera_combate"]),
     domesticacion: { domesticabilidad: int(i.domesticacion?.domesticabilidad, 0, 10), montura: int(i.domesticacion?.montura, 0, 10), observaciones: str(i.domesticacion?.observaciones, 1000) },

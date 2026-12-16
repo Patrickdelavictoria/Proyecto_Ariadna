@@ -4,11 +4,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems, CAIDO, itemOf, current } from "./rules.js";
+import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems, CAIDO, itemOf, current, hoy } from "./rules.js";
 import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
-import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, recentDice, pendingDice, logPull, gachaLog } from "./gachas.js";
+import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, rollAction, recentDice, pendingDice, logPull, gachaLog } from "./gachas.js";
 import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, requireMachine, listModules, crossDoor, roams, wanderAll } from "./maps.js";
+import { PRUEBA } from "./dev.js";
 import { talk, CARAS } from "./dialogos.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
@@ -17,6 +18,7 @@ import { loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./
 import { effective, contentAction, editState, tableText, SLOT_TYPES, RAREZAS, RANGOS, RULE_HELP } from "./content.js";
 import { ITEM_PROMPT, CREATURE_PROMPT, RECIPE_PROMPT, LOOT_PROMPT } from "./prompts.js";
 import { listNpcs, npcAction, ensureNpcs, npcImage, RELATIONS } from "./npcs.js";
+import { companionAction, attackAction, attacksFor } from "./companeros.js";
 import { MAX_IMAGE_BYTES, imageStore, allPlaces, findPlace, publicPlace, placeAdmin } from "./places.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -78,6 +80,7 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
       for (const place of places) notify({ place });
       return places;
     },
+    get lore() { return lore; },
     async fetch(req) {
       const ctx = { waitUntil: (task) => void Promise.resolve(task).catch(() => {}).finally(() => notify({})) };
       const result = await handle(req, config, ctx);
@@ -757,6 +760,21 @@ async function handle(req, env, ctx) {
       if (!error.status) throw error;
       return fail(error.message, error.status);
     }
+  } else if (b.kind === "companion" || b.kind === "attack") {
+    try {
+      const here = async () => visibleMap(sql, seat, (await readSheet(sql, seat)).sheet.place);
+      if (b.kind === "attack") {
+        const error = await attackAction(sql, { seat, dm, group: dm ? group : Object.keys(routes).map(Number).filter((p) => routes[p] === routes[seat]), b, map: dm ? null : await here(), busy: (p) => activeFightOf(sql, p), startFight: (order) => fightAdmin(sql, { seat, dm, group, email, b: order, lore, readSheet, writeSheet }) });
+        if (error) return error;
+      } else {
+        if (!dm && await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
+        const got = await companionAction(sql, { seat, dm, group, email, b, lore, today: hoy(), map: dm ? null : await here(), readSheet, writeSheet, rollD20: (mod, label) => rollAction(sql, { seat, director: routes[seat], mod, label }) });
+        if (got) return json(got);
+      }
+    } catch (error) {
+      if (!error.status) throw error;
+      return fail(error.message, error.status);
+    }
   } else if (b.kind === "talk") {
     if (dm) return fail("Las conversaciones son de los jugadores.", 403);
     if (await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
@@ -861,7 +879,8 @@ async function handle(req, env, ctx) {
   const mapPlace = dm ? (Number.isSafeInteger(b.mapPlace) ? b.mapPlace : group.map((p) => sheets[p]?.place).find(Boolean)) : sheets[seat]?.place;
   const map = await visibleMap(sql, seat, mapPlace, b.mapShape);
   const npcs = await listNpcs(sql, { dm, seat, group });
+  const attacks = await attacksFor(sql, { seat, dm, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
   const diceRequests = await pendingDice(sql, { seat, dm, group });
-  return json({ demo: env.DEMO_MODE === "1" && admin ? true : void 0, saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets: sent, same, places, place, templates, fights, gachas, dice, diceRequests, map, npcs, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  return json({ demo: env.DEMO_MODE === "1" && (admin || email === PRUEBA) ? true : void 0, saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets: sent, same, places, place, templates, fights, gachas, dice, diceRequests, map, npcs, attacks, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }

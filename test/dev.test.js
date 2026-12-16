@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { openDatabase } from "../src/d1.js";
 import { createApp } from "../src/app.js";
@@ -39,4 +40,8 @@ test("la demostración se precarga sin errores y Patrick cambia de papel", async
   assert.equal(s.seat, 19);
   assert.ok(s.sheets[1] && s.sheets[2] && s.sheets[3], "como DM ve las fichas de su grupo");
   assert.equal(s.sheets[1].name, "Vincere", "la ficha de Vincere sigue intacta");
+});
+
+test("los archivos del navegador no tienen errores de sintaxis", () => {
+  for (const f of fs.readdirSync(path.join(root, "public")).filter((n) => n.endsWith(".js") && !/^(import|export)\b/m.test(fs.readFileSync(path.join(root, "public", n), "utf8")))) assert.doesNotThrow(() => new vm.Script(fs.readFileSync(path.join(root, "public", f), "utf8"), { filename: f }));
 });

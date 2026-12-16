@@ -238,7 +238,7 @@ const world = (() => {
     const me = worldMap.tokens.find(t=>t.mine);
     if (!me || sheets[seat]?.dead) return [];
     if (arena.combat) return [];
-    const near = worldMap.tokens.filter(t => ["object","npc"].includes(t.kind) && Math.max(Math.abs(t.x-me.x), Math.abs(t.y-me.y)) <= 1);
+    const near = worldMap.tokens.filter(t => (t.kind==="object" || t.kind==="npc" && t.sigue!==seat) && Math.max(Math.abs(t.x-me.x), Math.abs(t.y-me.y)) <= 1);
     for (let y=me.y-1; y<=me.y+1; y++) for (let x=me.x-1; x<=me.x+1; x++) {
       if (!scene.inside(x,y) || !scene.open(x,y)) continue;
       // Las puertas interiores se abren solas al acercarse; aquí solo cuentan las que llevan a otro nivel.
@@ -247,6 +247,12 @@ const world = (() => {
         name:worldMap.labels?.filter(l=>/puerta|salida/i.test(l.text)&&Math.abs(l.x-x)<=5&&Math.abs(l.y-y)<=1)[0]?.text || (scene.chr("tiles",x,y)==="e"?"Salida":"Puerta a otro nivel") });
     }
     return near;
+  }
+  // Otros jugadores y quien ya te acompaña: casi siempre están al lado, así que no salen en el aviso, solo al tocarlos o en «Interactuar».
+  function beside() {
+    const me = worldMap?.tokens.find(t=>t.mine);
+    if (director || !me || sheets[seat]?.dead || arena.combat) return [];
+    return worldMap.tokens.filter(t => !t.mine && (t.kind==="player" || t.kind==="npc" && t.sigue===seat) && Math.max(Math.abs(t.x-me.x), Math.abs(t.y-me.y)) <= 1);
   }
   function custom(sh) {
     if (panel === "bag" && sh) {
@@ -266,7 +272,9 @@ const world = (() => {
           return `<article><h3>${esc(t.name)}</h3>${npc?'<p>'+esc(npc.description||"")+'</p>':""}
             <button data-choice="${i}" ${locked||t.container?.opened?"disabled":""}>${esc(verb)}</button>
             ${t.gacha?'<p class="muted">Tienes '+(sheets[seat]?.vales?.[t.gacha]||0)+' vales para esta máquina.</p>':t.container?'<details><summary>Probabilidades</summary>'+lootTable(lootType(t.container.key))+'</details>':t.open?'<p class="muted">Te lleva a otro nivel. Tu grupo no va contigo si no cruza también.</p>':t.kind==="npc"?"":'<p class="muted">'+(t.kind==="door"?"No cede. ":"")+'Envía una acción para que tu DM la resuelva.</p>'}</article>`;
-        }).join("") : "<p>Acércate a un personaje, objeto o puerta para interactuar.</p>")+
+        }).join("") : beside().length ? "" : "<p>Acércate a un personaje, objeto o puerta para interactuar.</p>")+
+        (locked ? "" : beside().map(t => `<article><h3>${esc(t.name)}</h3>${t.kind==="npc"?'<p class="muted">Te acompaña.</p>':""}<button onclick="world.beside('${t.id}')">${t.kind==="npc"?"Hablar":"Atacar"}</button></article>`).join("")+
+          (attacks.length?`<article><p>Tu DM está decidiendo tu ataque.</p><button onclick="sync({kind:'attack',op:'cancel'})">Retirar la petición</button></article>`:""))+
         '<button data-do="mesa">Escribir otra acción</button>');
     } else if (panel === "cine") {
       html("wCustom", `<p class="muted">La ven los jugadores que estén en este nivel. Cada quien puede saltarla.</p>
@@ -286,7 +294,7 @@ const world = (() => {
         [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["npcs","Relaciones"],["cineauto","Cinemáticas: "+(cine.auto()?"sí":"no")],["motor",pilot ? "Volver al motor original" : "Probar Phaser (partículas)"]];
       list.push(["audio","Sonido"],["fullscreen","Pantalla completa"]);
       if (director) list.push(["classic","Volver a la mesa clásica"]);
-      if ($("demoRole")) list.push(["role","Cambiar papel de prueba"]);
+      if ($("demoRole")) list.push(["role",$("demoRole").textContent]);
       list.push(["logout","Salir de la sesión"]);
       html("wCustom", `<div class="wList">${list.map(([k,v])=>'<button data-do="'+k+'">'+v+'</button>').join("")}</div><p class="muted">${esc($("role").textContent)} · ${esc($("presence").textContent)}</p>`);
     }
@@ -303,6 +311,7 @@ const world = (() => {
       ${worldMap?`<button data-do="lock">${worldMap.locked?"Permitir movimiento":"Bloquear movimiento"}</button>`:""}
       ${arena.fight?"":foes?`<button class="wPrimary" data-do="startfight">Pelear aquí · ${foes} ${foes===1?"enemigo":"enemigos"}</button>`:`<button data-do="newfight">Preparar pelea</button>`}
       ${battle?`<button data-level="${battle.place}">Ir a «${esc(battle.name)}»</button>`:""}
+      ${attackList()}
       <small>Mi grupo · ${assigned.length}</small>
       ${assigned.map(n=>{
         const sh=sheets[n], on=roster.some(x=>x.seat===n&&x.online);
@@ -445,8 +454,16 @@ const world = (() => {
     if (arena.tap(cell,tok)) return true;
     const i = choices.findIndex(t=>t.x===cell.x && t.y===cell.y);
     if (i >= 0) { choices[i].gacha||choices[i].kind==="npc" ? interact(i) : open("nearby"); return true; }
+    if (tok && beside().some(t=>t.id===tok.id)) { tok.kind === "npc" ? talk.open(tok) : open("nearby"); return true; }
     if (tok && !tok.mine) { $("notice").textContent="Acércate a "+tok.name+" para interactuar."; return true; }
     return false;
+  }
+  // Desde «Interactuar»: hablar con quien te acompaña o atacar a otro jugador.
+  function touchBeside(id) {
+    const t = beside().find(k=>k.id===id);
+    if (!t) return;
+    close();
+    if (t.kind === "npc") talk.open(t); else askAttack(t);
   }
   function drop() { scene.sel = null; focusSeat = null; scene.manualCam = Infinity; update(); }
   function interact(i) {
@@ -674,7 +691,7 @@ const world = (() => {
     }
     c.restore();
   }
-  return { askDM, ready, enter, update, reset, navigate, open, close, touch, blocked, scale, clamp, light, air, connection,
+  return { beside:touchBeside, askDM, ready, enter, update, reset, navigate, open, close, touch, blocked, scale, clamp, light, air, connection,
     offset, container, machine, pans, zoomAt, lookAt, lift, closeUp, get mode(){return mode;}, get panel(){return panel;},
     get active(){return active;}, get scene(){return scene;} };
 })();

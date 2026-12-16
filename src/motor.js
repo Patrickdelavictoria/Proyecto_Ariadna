@@ -21,6 +21,15 @@ export const fail = (m) => { throw new FightError(m); };
 export const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const arr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const elems = (v) => norm(v).split(/[,/]/).map((x) => x.trim()).filter(Boolean);
+// Resistencias, debilidades e inmunidades tal como las escriben las cartas: «Fuego», «Daño de Agua», «20% de reducción al daño físico».
+const RELLENO = new Set("de del la el los las al a y e dano danos ataque ataques elemento elementos elemental resistencia resistente reduccion debilidad debil recibe aumentado inmune inmunidad contra frente no estado".split(" "));
+function defensas(list) {
+  return norm(list).split(/[,/]/).map((s) => {
+    const keys = s.replace(/[^a-z\s]/g, " ").split(/\s+/).filter((w) => w && !RELLENO.has(w)).map((w) => (/^electric/.test(w) ? "electricidad" : w));
+    return { pct: Number(/(\d+(?:\.\d+)?)\s*%/.exec(s)?.[1]) || null, fisico: keys.some((k) => /^fisic/.test(k)), magico: keys.some((k) => /^magi/.test(k)), elems: keys.filter((k) => !/^(fisic|magi)/.test(k)) };
+  }).filter((d) => d.fisico || d.magico || d.elems.length);
+}
+const afecta = (d, tipo, els) => (d.elems.length ? d.elems.some((k) => els.includes(k)) : (d.fisico && tipo === "fisico") || (d.magico && tipo === "magico"));
 const pick = (l) => l[crypto.randomInt(l.length)];
 const chance = (p) => crypto.randomInt(10000) < p * 100;
 const isWeapon = (a) => String(a.id || "").startsWith("arma-");
@@ -238,8 +247,9 @@ export function engine(f, lore, field = null) {
     });
   }
   // Desde qué casilla alcanza a cada objetivo. Una carga en línea recta solo vale por esa línea.
+  const guarda = (a) => Math.max(a.pm ?? 0, a.gasta_pm ? a.minimo_pm || 1 : 0); // PM que hay que conservar al acercarse
   function postsFor(x, a, list) {
-    const b = budget(x, a.pm ?? 0);
+    const b = budget(x, guarda(a));
     if (a.carga?.recta) return new Map(list.map((t) => [t.fid, field.charge(x, t, b)]).filter(([, c]) => c));
     return field.posts(x, list, rangeOfAbility(a), b, !!a.sin_linea);
   }
@@ -371,6 +381,7 @@ export function engine(f, lore, field = null) {
   const rankOf = (a) => Number.parseInt(a?.rango, 10) || 4; // lo que no dice su rango cuenta como de rango 4
   function immune(x, name, rank) {
     const n = norm(name);
+    if (defensas(x.e.inm).some((d) => d.elems.some((k) => k.length > 3 && n.includes(k.replace(/s$/, ""))))) return true; // «Inmunidades: Sangrado»
     return active(x).some(({ m }) => rank <= (m.inmune_hasta ?? Infinity) && arr(m.inmune).some((k) => n.includes(k)));
   }
   function giveSt(x, est, dmg = 0, src = x, own = src === x, rank = 4) {
@@ -482,7 +493,12 @@ export function engine(f, lore, field = null) {
       if (n) out.push(src.e.name + " roba " + n + " de " + label + " a " + w.name);
     } else if (act.amor) { giveSt(who, { nombre: "Recuerdo feliz", turnos: act.amor, malo: true, no_ataca_a: src.fid }, 0, src); out.push(w.name + " pierde las ganas de atacar a " + src.e.name + turnsText(act.amor)); }
     else if (act.pierde_max) {
-      const n = Math.max(1, int(act.pierde_max, { A: B, B })), why = act.motivo || "Reforzamiento Pecaminoso";
+      // Nadie se queda sin vida máxima: contando solo lo que es suyo siempre, conserva al menos 1 PV.
+      const own = (n) => derive({ ...w, st: [], activos: null, bonos: [...(w.bonos || []), { stat: "PV", val: -n }] }, formulas).PV;
+      let n = Math.max(1, int(act.pierde_max, { A: B, B }));
+      while (n > 0 && own(n) <= 1 && own(n - 1) <= 1) n--;
+      const why = act.motivo || "Reforzamiento Pecaminoso";
+      if (!n) return out.push(w.name + " ya no tiene PV máximos que perder");
       rescale(who, () => (w.bonos ||= []).push({ src: why, stat: "PV", val: -n }));
       (w.permanentes ||= []).push({ src: why, stat: "PV", val: -n });
       out.push(w.name + " pierde " + n + " PV máximos para siempre");
@@ -814,7 +830,7 @@ export function engine(f, lore, field = null) {
       checkEnd();
       if (f.status !== "combat") break;
       if (lost || x.e.objeto) { if (S.pending.length) return "turn"; continue; }
-      S.plan = x.side === "B" ? aiPlan(x) : null;
+      S.plan = x.side === "B" && !x.seat ? aiPlan(x) : null;
       return "turn";
     }
     return "end";
@@ -827,7 +843,14 @@ export function engine(f, lore, field = null) {
     for (const x of S.fighters) { if (x.e.st?.length) rescale(x, () => { x.e.st = x.e.st.filter(duradero); }); x.e.cur.pv = Math.min(x.e.cur.pv, D(x.e).PV); }
     S.pending = []; S.zones = []; S.tarde = [];
     S.plan = null;
-    if (!sideAlive("B")) {
+    // Entre jugadores no hay «victoria del grupo»: gana el bando que queda en pie.
+    if (S.pvp) {
+      const won = sideAlive("A") ? "A" : sideAlive("B") ? "B" : null;
+      f.status = "loot";
+      S.ganan = won;
+      rollLoot();
+      log(won ? "Termina el enfrentamiento: ganan " + S.fighters.filter((x) => x.side === won && !x.summon && !x.e.objeto).map((x) => x.e.name).join(", ") + "." : "Termina el enfrentamiento: no queda nadie en pie.");
+    } else if (!sideAlive("B")) {
       f.status = "loot";
       rollLoot();
       log("¡Victoria! " + (S.loot.length ? "Botín: " + S.loot.map((l) => l.nombre + " ×" + l.cant).join(", ") + ". Marquen lo que quieren." : "No soltaron nada."));
@@ -837,6 +860,13 @@ export function engine(f, lore, field = null) {
       S.defeat = true;
       log("Derrota: no queda nadie del grupo en pie.");
     }
+  }
+
+  // El DM detiene la pelea: nadie muere por eso y no hay botín de quien sigue en pie.
+  function truce() {
+    for (const x of S.fighters) if (x.e.st?.length) rescale(x, () => { x.e.st = x.e.st.filter(duradero); });
+    Object.assign(S, { pending: [], zones: [], tarde: [], plan: null, loot: [], tregua: true });
+    f.status = "loot";
   }
 
   function rollLoot() {
@@ -876,11 +906,17 @@ export function engine(f, lore, field = null) {
     const e = x.e, hp = (y) => y.e.cur.pv / Math.max(1, D(y.e).PV), known = new Map();
     let best = null;
     e.abilities.forEach((raw, i) => {
-      if (raw.pasiva || raw.manual || blocked(e, raw) || !canPay(e, raw)) return;
+      if (raw.pasiva || raw.manual || raw.ia === false || blocked(e, raw) || !canPay(e, raw)) return; // «ia: false»: solo la usa el DM a mano
+      // «abre»: lo que la criatura usa en cuanto tiene un rival a esas casillas (invocar, potenciarse, abrir una zona).
+      if (raw.tipo === "invocacion" && S.fighters.length + (raw.cantidad || 1) > MAX_FIGHTERS) return;
+      if (raw.abre && raw.lado === "yo") {
+        if (S.fighters.some((y) => y.side !== x.side && alive(y) && near(x, y, raw.abre)) && !(best?.score >= 900)) best = { ab: i, target: x.fid, score: 900, to: null, self: true, quieto: true };
+        return;
+      }
       const a = shape(x, raw);
       let valid = targetsFor(x, a, { anywhere: true }), posts = null;
       if (field && a.lado !== "yo" && valid.length) {
-        const key = [a.lado, rangeOfAbility(a), a.pm ?? 0, !!a.sin_linea, !!a.carga?.recta].join();
+        const key = [a.lado, rangeOfAbility(a), guarda(a), !!a.sin_linea, !!a.carga?.recta].join();
         if (!known.has(key)) known.set(key, postsFor(x, a, valid));
         posts = known.get(key);
         valid = valid.filter((y) => posts.has(y.fid));
@@ -894,7 +930,7 @@ export function engine(f, lore, field = null) {
       }
       if (t && (!best || score > best.score)) best = { ab: i, target: t.fid, score, to: posts ? spot(posts.get(t.fid)) : null, self: a.lado === "yo" };
     });
-    if (best) return { ab: best.ab, target: best.target, to: best.self ? closer(x) : best.to };
+    if (best) return { ab: best.ab, target: best.target, to: best.quieto ? null : best.self ? closer(x) : best.to };
     const to = closer(x);
     return to && { ab: null, target: null, to };
   }
@@ -993,11 +1029,14 @@ export function engine(f, lore, field = null) {
       let bruto = Math.max(0, int(a.tipo === "verdadero" ? "BASE" : rules["bruto" + F], { A, B, BASE }));
       let final = Math.max(0, int(rules["reduc" + F], { A, B, DMG: bruto })), nota = "";
       if (pure) final = Math.floor(bruto * pure / 100 + final * (1 - pure / 100));
-      const has = (list) => elems(list).some((y) => els.includes(y));
-      if (has(t.e.inm)) { bruto = final = 0; nota = " (inmune)"; }
-      else if (has(t.e.res)) { bruto = Math.floor(bruto / 2); final = Math.floor(final / 2); nota = " (resiste)"; }
-      else if (has(t.e.deb)) { bruto *= 2; final *= 2; nota = " (¡débil!)"; }
-      const p = power * (i ? 1 : traits(t.e, "sin_emboscada").length ? honest : opener), plus = i ? 0 : extra;
+      // Sin porcentaje escrito, resistir es la mitad y ser débil el doble.
+      const suyas = (list) => defensas(list).filter((d) => afecta(d, a.tipo, els)), res = suyas(t.e.res);
+      if (suyas(t.e.inm).length) { bruto = final = 0; nota = " (inmune)"; }
+      else {
+        const k = res.reduce((m, d) => m * (1 - Math.min(100, d.pct ?? 50) / 100), 1) * (suyas(t.e.deb).length ? 2 : 1);
+        if (k !== 1) { bruto = Math.floor(bruto * k + 1e-9); final = Math.floor(final * k + 1e-9); nota = k < 1 ? " (resiste)" : " (¡débil!)"; }
+      }
+      const p = power * (crit && defensas(t.e.inm).some((d) => d.elems.includes("critico")) ? 0.5 : 1) * (i ? 1 : traits(t.e, "sin_emboscada").length ? honest : opener), plus = i ? 0 : extra;
       return { t, bruto, final: Math.floor(final * p) + plus, lleno: Math.floor(bruto * p) + plus, nota };
     });
     const tipo = els.join("/") || { F: "físico", M: "mágico" }[F], parts = [], seen = new Set();
@@ -1288,7 +1327,7 @@ export function engine(f, lore, field = null) {
       S.turn--;
       fx("flee", { to: x.fid });
       log(x.e.name + " logra huir" + tag());
-      if (!S.fighters.some((y) => y.side === "A" && alive(y) && !y.e.objeto)) {
+      if (!S.pvp && !S.fighters.some((y) => y.side === "A" && alive(y) && !y.e.objeto)) {
         f.status = "loot"; S.loot = []; S.pending = []; S.fled = true;
         log("El grupo escapó de la pelea.");
       } else checkEnd();
@@ -1314,5 +1353,5 @@ export function engine(f, lore, field = null) {
   // Perdió el turno al empezar y solo quedaban por resolver los golpes que salieron solos.
   const blockedTurn = (x) => !!x.e.objeto || S.perdido === x.fid + "/" + S.round;
 
-  return { S, field, byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, canDodge, counter, spawn, checkEnd, canPay, blocked, opciones, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn, summons };
+  return { S, field, byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, canDodge, counter, spawn, checkEnd, truce, canPay, blocked, opciones, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn, summons };
 }

@@ -57,6 +57,11 @@ Formas especiales
 - `"cara": "adorable" | "mal"`: solo con esa personalidad activa (Hamusuta).
 - `"nota"`: lo que el DM aplica a mano. Se enseña en la ficha.
 
+## Solo para criaturas
+
+- `"abre": 8`: la usa en cuanto tiene un rival a esas casillas (invocar, potenciarse, abrir una zona); pide `"lado": "yo"` · `"ia": false`: solo la usa el DM a mano.
+- `resistencias`, `debilidades` e `inmunidades` se escriben como en las cartas: «20% de reducción al daño de Fuego», «Daño de Agua», «Sangrado», «Daño Crítico». Sin porcentaje, resistir es la mitad; ser débil, el doble.
+
 ## Más acciones de los efectos
 
 - `"grupo"` en lugar de `"a"`: `aliados`, `otros`, `enemigos`, `junto`, `herido`, `cercano`, `enemigo_azar`, `caido`; con `"radio"` y `"max"`.

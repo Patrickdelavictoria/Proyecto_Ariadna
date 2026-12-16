@@ -30,8 +30,9 @@
   "huida": "d(100) + floor(A.AGI/10) >= 60",
   "rescate": "d(100) <= 5",
   "evento": "d(100) <= 15",
-  "consumoPA": "1", "tirada": "d(20)",
-    "supervivencia": "10"
+  "consumoPA": "1",
+  "tirada": "d(20)",
+  "supervivencia": "10"
  },
  "items": [
   {
@@ -3660,6 +3661,2489 @@
     "Siempre grita \"Six Seven\" al iniciar un ataque.",
     "Sus cuernos con forma de \"6\" y \"7\" son un rasgo distintivo de la especie.",
     "Peligrosidad general de la especie: 6.7 / 10."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1001,
+   "img": "3721f0d7d8f48a20.webp",
+   "nombre": "Teléfaxoro",
+   "apodo": "El Transmisor de Lamento",
+   "tipo": "Entidad",
+   "nivel": 1,
+   "raza": "Telecomunicacional Anómala",
+   "descripcion": "Entidad híbrida entre un teléfono antiguo y un fax, de naturaleza orgánico-mecánica. Posee un gran ojo único en su parte superior y una boca en el abdomen, rodeada de cables que actúan como extremidades. Emite potentes ondas sónicas a través de llamadas, tonos y transmisiones, además de tejer telarañas con cables electrificados para formar nidos y atrapar presas.",
+   "peligrosidad": 3,
+   "recursos_mult": 1,
+   "clasificacion": "Riesgo moderado",
+   "clasificacion_desc": "Representa una amenaza real por sus ataques sónicos y trampas electrificadas.",
+   "amenaza": {
+    "hostilidad": 3,
+    "fisica": 1,
+    "magica": 3,
+    "mental": 0,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Pequeño",
+    "altura": "≈ 40 cm",
+    "longitud": "≈ 40 – 60 cm",
+    "anchura": "≈ 35 – 55 cm",
+    "peso": "≈ 8 – 15 kg",
+    "apariencia": "Teléfono-fax antiguo con un gran ojo, boca abdominal, cables como extremidades y emisiones eléctricas."
+   },
+   "stats": {
+    "FUE": 27,
+    "CON": 39,
+    "AGI": 18,
+    "DES": 3,
+    "INT": 46,
+    "SAB": 24,
+    "CAR": 3
+   },
+   "crecimiento": {
+    "FUE": 6,
+    "CON": 8,
+    "AGI": 4,
+    "DES": 1,
+    "INT": 10,
+    "SAB": 5,
+    "CAR": 1
+   },
+   "habilidades": [],
+   "resistencias": [
+    "20% de reducción al daño Eléctrico."
+   ],
+   "debilidades": [
+    "Daño de Agua."
+   ],
+   "inmunidades": [],
+   "efectos_especiales": [
+    "Puede causar Desorientación o Aturdimiento mediante sus ataques sónicos (según habilidad)."
+   ],
+   "comportamiento": {
+    "temperamento": "Salvaje.",
+    "hacia_humanos": "Hostil.",
+    "hacia_criaturas": "Territorial.",
+    "inteligencia": "Media – Alta.",
+    "en_combate": "Emite ondas sónicas, interfiere con la audición, usa descargas eléctricas y cables para restringir.",
+    "fuera_combate": "Construye nidos con cables electrificados en zonas con muchos aparatos de oficina."
+   },
+   "domesticacion": {
+    "domesticabilidad": 0,
+    "montura": 0,
+    "observaciones": "Su naturaleza agresiva, territorial y anómala impide cualquier forma de domesticación."
+   },
+   "habitat": {
+    "habitat": "Niveles con temática de oficina (Nivel 4 y similares).",
+    "distribucion": "Común.",
+    "frecuencia": "Frecuente.",
+    "organizacion": "Grupos de 3 – 4 individuos.",
+    "actividad": "Constante."
+   },
+   "loot": [
+    {
+     "objeto": "Chatarra",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Cable de Teléfaxoro",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Núcleo eléctrico de Teléfaxoro",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 0.5
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 30.",
+    "Ganancia de estadísticas por nivel: +10 a +60 puntos (totales).",
+    "Habita principalmente en zonas con equipos de oficina, cableado y aparatos en desuso.",
+    "Su ataque principal son ondas sónicas, que pueden provocar desorientación temporal.",
+    "Construye nidos con cables electrificados, que actúan como trampas y zonas de control."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1002,
+   "img": "1cdeca2ecf217373.webp",
+   "nombre": "Chizanida",
+   "apodo": "La Rebanada Errante",
+   "tipo": "Entidad",
+   "nivel": 1,
+   "raza": "Alimentaria Anómala",
+   "descripcion": "Entidad con apariencia de una rebanada de pizza retro animada. Su masa y queso se mantienen constantemente calientes y elásticos, con ingredientes que parecen orgánicos. Posee un gran ojo central y una boca dentada formada por queso derretido. Habita en la Cafetería Infinita, donde deambula en grupos, reaccionando con agresividad si se le molesta o se intenta consumir.",
+   "peligrosidad": 1,
+   "recursos_mult": 1,
+   "clasificacion": "Riesgo bajo",
+   "clasificacion_desc": "Representa una amenaza mínima, principalmente de carácter físico.",
+   "amenaza": {
+    "hostilidad": 1,
+    "fisica": 1,
+    "magica": 1,
+    "mental": 0,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Pequeño / Mediano",
+    "altura": "≈ 30 – 60 cm",
+    "longitud": "≈ 40 – 80 cm",
+    "anchura": "≈ 20 – 40 cm",
+    "peso": "≈ 2 – 8 kg",
+    "apariencia": "Rebanada de pizza con masa dorada, queso derretido, rodajas de jamón y un gran ojo central. Posee extremidades usualmente delgadas y flexibles hechas de masa y queso."
+   },
+   "stats": {
+    "FUE": 16,
+    "CON": 12,
+    "AGI": 18,
+    "DES": 17,
+    "INT": 15,
+    "SAB": 24,
+    "CAR": 23
+   },
+   "crecimiento": {
+    "FUE": 1,
+    "CON": 1,
+    "AGI": 2,
+    "DES": 1,
+    "INT": 1,
+    "SAB": 2,
+    "CAR": 2
+   },
+   "habilidades": [],
+   "resistencias": [],
+   "debilidades": [],
+   "inmunidades": [],
+   "efectos_especiales": [
+    "Puede dejar charcos de queso caliente que ralentizan el movimiento (según habilidad)."
+   ],
+   "comportamiento": {
+    "temperamento": "Pasivo-agresivo.",
+    "hacia_humanos": "Generalmente indiferente. Se vuelve agresiva si es atacada, molestada o se intenta consumir.",
+    "hacia_criaturas": "Neutral.",
+    "inteligencia": "Media.",
+    "en_combate": "Ataca con embestidas, mordidas y salpicaduras de queso caliente.",
+    "fuera_combate": "Deambula, consume ingredientes de su entorno y se mantiene en grupos."
+   },
+   "domesticacion": {
+    "domesticabilidad": 2,
+    "montura": 0,
+    "observaciones": "Es posible acostumbrarla con comida, aunque el proceso es inestable y poco confiable."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Zonas de comedor, cocinas y áreas de servicio.",
+    "frecuencia": "Frecuente.",
+    "organizacion": "Grupos de 3 a 5 individuos.",
+    "actividad": "Constante."
+   },
+   "loot": [
+    {
+     "objeto": "Rebanada de Chizanida",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100,
+     "max": 6
+    },
+    {
+     "objeto": "Queso de Chizanida",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 30
+    },
+    {
+     "objeto": "Jamón de Chizanida",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 30
+    },
+    {
+     "objeto": "Salsa de Chizanida",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 20
+    },
+    {
+     "objeto": "Masa de Chizanida",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 20
+    },
+    {
+     "objeto": "Lanza de Chizanida",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 30.",
+    "Ganancia de estadísticas por nivel: +4 a +16 puntos (totales).",
+    "Suele encontrarse en la Cafetería Infinita, junto con otras entidades de temática alimentaria retro.",
+    "Tiende a moverse y atacar en grupos de 3 a 5 individuos.",
+    "Su comportamiento está ligado a la conservación de su «alimento», reaccionando de forma violenta ante intrusos.",
+    "La «Lanza de Chizanida» es un objeto poco común fabricado a partir de sus propios ingredientes fusionados."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1003,
+   "img": "9754c5906940c2c2.webp",
+   "nombre": "Chizanida Pesado",
+   "apodo": "El Guardián de la Tarta",
+   "tipo": "Entidad",
+   "nivel": 1,
+   "raza": "Alimentaria Anómala",
+   "descripcion": "Variante robusta y territorial de la Chizanida. Posee un cuerpo de masa inflada y horneada con la apariencia de una tarta de pizza, un único ojo frontal y una boca en su espalda. Sus pinzas son grandes rebanadas de pizza que puede usar como armas o escudos. En su parte posterior se extiende una cola similar a la de un escorpión, cuya punta es una rebanada de pizza cargada de salsa y queso fundido.",
+   "peligrosidad": 2,
+   "recursos_mult": 1,
+   "clasificacion": "Riesgo bajo-moderado",
+   "clasificacion_desc": "Puede ser peligroso en su territorio, especialmente en grupo.",
+   "amenaza": {
+    "hostilidad": 2,
+    "fisica": 2,
+    "magica": 3,
+    "mental": 0,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Mediano / Grande",
+    "altura": "≈ 60 – 120 cm",
+    "longitud": "≈ 120 – 200 cm",
+    "anchura": "≈ 100 – 180 cm",
+    "peso": "≈ 60 – 240 kg",
+    "apariencia": "Criatura con forma de tarta de pizza, un gran ojo frontal, pinzas de rebanada de pizza, patas de fideos y una cola de escorpión terminada en una rebanada."
+   },
+   "stats": {
+    "FUE": 36,
+    "CON": 27,
+    "AGI": 22,
+    "DES": 27,
+    "INT": 35,
+    "SAB": 46,
+    "CAR": 62
+   },
+   "crecimiento": {
+    "FUE": 3,
+    "CON": 2,
+    "AGI": 2,
+    "DES": 2,
+    "INT": 3,
+    "SAB": 3,
+    "CAR": 5
+   },
+   "habilidades": [],
+   "resistencias": [
+    "20% de reducción al daño de Fuego."
+   ],
+   "debilidades": [
+    "Daño de Agua."
+   ],
+   "inmunidades": [],
+   "efectos_especiales": [
+    "Puede adoptar una postura defensiva, usando sus pinzas como escudo (según habilidad)."
+   ],
+   "comportamiento": {
+    "temperamento": "Pasivo – territorial – agresivo.",
+    "hacia_humanos": "Generalmente pasiva, pero se vuelve agresiva si se invade su territorio o se le arrebata comida.",
+    "hacia_criaturas": "Territorial.",
+    "inteligencia": "Media – alta.",
+    "en_combate": "Usa sus pinzas de pizza como escudos, embestidas y ataques de corte. Puede atacar con su cola.",
+    "fuera_combate": "Patrulla su zona, protege a otras Chizanidas y acepta monturas ocasionales."
+   },
+   "domesticacion": {
+    "domesticabilidad": 1,
+    "montura": 1,
+    "observaciones": "Es extremadamente territorial y difícil de domesticar. Algunos exploradores han logrado montarla de forma temporal, aunque con alto riesgo."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Zonas de comedor, cocinas, terrazas y áreas de servicio.",
+    "frecuencia": "Frecuente.",
+    "organizacion": "Grupos de 1 a 3 individuos.",
+    "actividad": "Constante."
+   },
+   "loot": [
+    {
+     "objeto": "Rebanada de Chizanida",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100,
+     "max": 6
+    },
+    {
+     "objeto": "Queso de Chizanida",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Jamón de Chizanida",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Salsa de Chizanida",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 25
+    },
+    {
+     "objeto": "Masa de Chizanida",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 25
+    },
+    {
+     "objeto": "Casco de Chizanida Pesado",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Libro de habilidad: Invocación de Chizanida",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 30.",
+    "Ganancia de estadísticas por nivel: +8 a +32 puntos (totales).",
+    "Variante robusta de la Chizanida, con función de guardián y protector dentro de la Cafetería Infinita.",
+    "Suele encontrarse en grupos pequeños (1 – 3).",
+    "En ocasiones, otras Chizanidas más pequeñas pueden montarla, actuando como jinetes.",
+    "Su cuerpo, pinzas y cola están compuestos de masa, queso y otros ingredientes, manteniéndose sorprendentemente funcional y resistente."
+   ],
+   "dadosEsq": 1,
+   "pasivas": [
+    {
+     "nombre": "Recursos de la especie",
+     "desc": "Vida +50 % (ya aplicada).",
+     "mods": {},
+     "mult": {
+      "PV": 1.5
+     },
+     "efectos": []
+    }
+   ]
+  },
+  {
+   "id": 1004,
+   "img": "c7fede898d30feea.webp",
+   "nombre": "Hidra Chizanida",
+   "apodo": "La Pizzerhidra del Menú Eterno",
+   "tipo": "Entidad",
+   "nivel": 1,
+   "raza": "Alimentaria Anómala",
+   "descripcion": "Variante mayor y extremadamente peligrosa de la Chizanida. Se trata de una hidra de cinco cabezas con forma de rebanadas de pizza, emergiendo de una caja de pizza de gran tamaño que actúa como su torso. Sus patas terminan en garras de papas a la francesa crujientes y su cola está compuesta por largos espaguetis recubiertos de salsa. Es una entidad territorial y voraz, que protege su territorio con una agresividad extrema.",
+   "peligrosidad": 6,
+   "recursos_mult": 3.5,
+   "clasificacion": "Amenaza Alta",
+   "clasificacion_desc": "Entidad de gran poder ofensivo y territorial. Altamente peligrosa en combate.",
+   "amenaza": {
+    "hostilidad": 6,
+    "fisica": 4,
+    "magica": 6,
+    "mental": 0,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Grande",
+    "altura": "≈ 1.5 – 3.0 m",
+    "longitud": "≈ 2.5 – 5.0 m (con cola)",
+    "anchura": "≈ 1.5 – 2.8 m",
+    "peso": "≈ 300 – 800 kg",
+    "apariencia": "Hidra de cinco cabezas de pizza, con cuerpo de caja de pizza, exoestructura de masa horneada, patas robustas y garras de papas a la francesa. Cola de espagueti."
+   },
+   "stats": {
+    "FUE": 75,
+    "CON": 96,
+    "AGI": 44,
+    "DES": 38,
+    "INT": 72,
+    "SAB": 67,
+    "CAR": 96
+   },
+   "crecimiento": {
+    "FUE": 9,
+    "CON": 12,
+    "AGI": 5,
+    "DES": 5,
+    "INT": 9,
+    "SAB": 8,
+    "CAR": 12
+   },
+   "habilidades": [],
+   "resistencias": [
+    "40% de reducción al daño de Fuego.",
+    "10% de reducción al daño Físico."
+   ],
+   "debilidades": [
+    "Agua."
+   ],
+   "inmunidades": [
+    "Sangrado."
+   ],
+   "efectos_especiales": [
+    "Puede realizar ataques múltiples con sus cabezas.",
+    "Alta resistencia y capacidad de presión territorial."
+   ],
+   "comportamiento": {
+    "temperamento": "Territorial.",
+    "hacia_humanos": "Hostil si se invade su territorio.",
+    "hacia_criaturas": "Territorial, puede atacar para proteger su área.",
+    "inteligencia": "Alta.",
+    "en_combate": "Utiliza ataques coordinados con sus cinco cabezas (mordida, aliento de queso caliente).",
+    "fuera_combate": "Vigila su territorio, se alimenta de ingredientes y descansa en zonas de la cafetería."
+   },
+   "domesticacion": {
+    "domesticabilidad": 1,
+    "montura": 5,
+    "observaciones": "Extremadamente difícil de domesticar. En casos muy excepcionales puede ser utilizada como montura, debido a su tamaño y fuerza."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Zonas de comedor amplias, cocinas y áreas traseras.",
+    "frecuencia": "Poco frecuente.",
+    "organizacion": "Grupos de 1 a 2 individuos.",
+    "actividad": "Constante."
+   },
+   "loot": [
+    {
+     "objeto": "Rebanada de Chizanida",
+     "rareza": "Común",
+     "cantidad": 5,
+     "probabilidad": 100,
+     "max": 20
+    },
+    {
+     "objeto": "Queso de Chizanida",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Jamón de Chizanida",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Salsa de Chizanida",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Masa de Chizanida",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Bota especial de Hidra Chizanida",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Capa de Hidra Chizanida",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 30.",
+    "Ganancia de estadísticas por nivel: +40 a +80 puntos (totales).",
+    "Variante élite de la Chizanida, diseñada como guardián de zonas importantes de la Cafetería Infinita.",
+    "Suele encontrarse en grupos de 1 a 2 individuos.",
+    "Sus cinco cabezas pueden atacar de forma independiente o coordinada.",
+    "Su caja de pizza funciona como un núcleo protector y reserva de ingredientes.",
+    "La Capa de Hidra Chizanida es un objeto muy raro, valorado por su resistencia y propiedades regenerativas."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1005,
+   "img": "2d788cb6ad1d4f50.webp",
+   "nombre": "Sirebux",
+   "apodo": "El Vaso Energético",
+   "tipo": "Entidad",
+   "nivel": 1,
+   "raza": "Alimentaria Anómala",
+   "descripcion": "Entidad con apariencia de un vaso de café de cadena comercial, adornado con crema y una pajita similar a un frapé. Posee dos ojos expresivos y una boca con dientes pequeños. Se desplaza con patitas delgadas que terminan en granos de café, y utiliza sus brazos para sujetar, golpear o lanzar líquidos (café).",
+   "peligrosidad": 1,
+   "recursos_mult": 1,
+   "clasificacion": "Riesgo bajo",
+   "clasificacion_desc": "Entidad de amenaza mínima. Generalmente inofensiva.",
+   "amenaza": {
+    "hostilidad": 1,
+    "fisica": 1,
+    "magica": 1,
+    "mental": 0,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Pequeño",
+    "altura": "≈ 25 – 45 cm",
+    "longitud": "≈ 20 – 35 cm",
+    "anchura": "≈ 15 – 30 cm",
+    "peso": "≈ 0.8 – 3.0 kg",
+    "apariencia": "Vaso de café con tapa y crema, logo de sirena, ojos, boca, brazos delgados y pies en forma de granos de café."
+   },
+   "stats": {
+    "FUE": 11,
+    "CON": 16,
+    "AGI": 20,
+    "DES": 16,
+    "INT": 20,
+    "SAB": 19,
+    "CAR": 26
+   },
+   "crecimiento": {
+    "FUE": 1,
+    "CON": 2,
+    "AGI": 2,
+    "DES": 1,
+    "INT": 2,
+    "SAB": 2,
+    "CAR": 3
+   },
+   "habilidades": [],
+   "resistencias": [],
+   "debilidades": [],
+   "inmunidades": [],
+   "efectos_especiales": [
+    "Puede lanzar café a corta distancia (según habilidad)."
+   ],
+   "comportamiento": {
+    "temperamento": "Pasivo.",
+    "hacia_humanos": "Indiferente hasta ser molestado.",
+    "hacia_criaturas": "Neutral.",
+    "inteligencia": "Media.",
+    "en_combate": "Ataca con zarpazos, golpes de vaso y chorros de café caliente.",
+    "fuera_combate": "Deambula, se agrupa y suele congregarse en mesas o barras."
+   },
+   "domesticacion": {
+    "domesticabilidad": 2,
+    "montura": 0,
+    "observaciones": "Puede ser atraído temporalmente con productos de café o azúcar, aunque es poco confiable."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Zona de comedor, barras de bebidas y pasillos.",
+    "frecuencia": "Frecuente.",
+    "organizacion": "Grupos de 1 a 7 individuos.",
+    "actividad": "Constante."
+   },
+   "loot": [
+    {
+     "objeto": "Bote de café soluble de Sirebux (120 g)",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Paquete de Granos Pesados de Sirebux (50 granos)",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 20
+    },
+    {
+     "objeto": "Saco de granos de café de Sirebux (100 g)",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Espresso Shooter de Sirebux",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 40.",
+    "Ganancia de estadísticas por nivel: +5 a +20 puntos (totales).",
+    "Suele encontrarse en grupos, especialmente en horarios de «mayor actividad» dentro de la cafetería.",
+    "Su comportamiento es mayormente pacífico, pero puede volverse agresivo si se le molesta, daña o intenta robar su contenido.",
+    "Es una de las entidades más comunes del Nivel 6, utilizada como enemigo base en encuentros de baja amenaza."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1006,
+   "img": "db05a61f1f1f2ded.webp",
+   "nombre": "Sirebux Matcha",
+   "apodo": "El Brote del Café Verde",
+   "tipo": "Entidad",
+   "nivel": 1,
+   "raza": "Alimentaria Anómala",
+   "descripcion": "Una variante robusta y vegetal de los Sirebux. Su cabeza es un vaso de café con temática de matcha, del cual brota una planta de matcha en constante crecimiento. Su cuerpo es un gólem formado por enredaderas de café, con granos que recubren sus brazos, torso y extremidades. Es territorial, protege zonas con abundancia de café y plantas, y utiliza venenos naturales y quemaduras por infusiones de alta temperatura.",
+   "peligrosidad": 3,
+   "recursos_mult": 1,
+   "clasificacion": "Riesgo moderado",
+   "clasificacion_desc": "Entidad territorial con ataques biológicos, de veneno y quemadura.",
+   "amenaza": {
+    "hostilidad": 3,
+    "fisica": 2,
+    "magica": 2,
+    "mental": 0,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Mediano",
+    "altura": "≈ 80 – 130 cm",
+    "longitud": "≈ 60 – 110 cm",
+    "anchura": "≈ 50 – 90 cm",
+    "peso": "≈ 35 – 85 kg",
+    "apariencia": "Gólem de enredaderas de café con cabeza de vaso de matcha, granos de café como dedos y pies, y una planta de matcha creciendo desde su tapa."
+   },
+   "stats": {
+    "FUE": 26,
+    "CON": 32,
+    "AGI": 19,
+    "DES": 32,
+    "INT": 24,
+    "SAB": 32,
+    "CAR": 15
+   },
+   "crecimiento": {
+    "FUE": 3,
+    "CON": 4,
+    "AGI": 3,
+    "DES": 4,
+    "INT": 3,
+    "SAB": 4,
+    "CAR": 2
+   },
+   "habilidades": [],
+   "resistencias": [
+    "50% de reducción al daño del elemento Madera."
+   ],
+   "debilidades": [],
+   "inmunidades": [],
+   "efectos_especiales": [
+    "Puede aplicar Veneno y Quemadura con sus ataques."
+   ],
+   "comportamiento": {
+    "temperamento": "Territorial.",
+    "hacia_humanos": "Hostil si invaden su territorio, recolectan sus plantas o dañan otros Sirebux.",
+    "hacia_criaturas": "Defensivo y territorial.",
+    "inteligencia": "Media.",
+    "en_combate": "Utiliza ataques de veneno, quemadura e invocación de enredaderas de café para restringir.",
+    "fuera_combate": "Patrulla zonas con plantas, mostradores y áreas de preparación de bebidas."
+   },
+   "domesticacion": {
+    "domesticabilidad": 0,
+    "montura": 0,
+    "observaciones": "No puede ser domesticado debido a su naturaleza territorial y su fuerte vínculo con las plantas de matcha y café."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Zonas de cultivo, terrazas, mostradores y áreas verdes.",
+    "frecuencia": "Poco común.",
+    "organizacion": "Grupos de 2 a 4 individuos.",
+    "actividad": "Constante."
+   },
+   "loot": [
+    {
+     "objeto": "Bote de café soluble de Sirebux (120 g)",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Saco de granos de café de Sirebux (100 g)",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Guantes de Sirebux Matcha",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Grano dorado de café de Sirebux",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 40.",
+    "Ganancia de estadísticas por nivel: +9 a +36 puntos (totales).",
+    "Variante vegetal de los Sirebux, más resistente y con ataques de estado (veneno y quemadura).",
+    "Suele encontrarse en grupos de 2 a 4 individuos.",
+    "Relacionado con el cultivo y control de plantas de matcha y café dentro del Nivel 6.",
+    "Su diseño lo hace ideal para encuentros de nivel medio y como guardián de zonas específicas."
+   ],
+   "dadosEsq": 1,
+   "pasivas": [
+    {
+     "nombre": "Recursos de la especie",
+     "desc": "Vida +50 % (ya aplicada).",
+     "mods": {},
+     "mult": {
+      "PV": 1.5
+     },
+     "efectos": []
+    }
+   ]
+  },
+  {
+   "id": 1007,
+   "img": "38dce0debb4a9f91.webp",
+   "nombre": "Sirebux Espresso",
+   "apodo": "El Origen del Café Viviente",
+   "tipo": "Entidad",
+   "nivel": 1,
+   "raza": "Anomalía Alimentaria",
+   "descripcion": "Una jarra de café viviente que contiene en su interior una conciencia líquida de café con ojos brillantes. Su cuerpo es la propia cafetera, con brazos de café condensado y manos compuestas por granos de café. Posee dos cuernos con forma de croissant. Es una entidad agresiva que comanda a los Sirebux comunes, invocándolos durante el combate.",
+   "peligrosidad": 5,
+   "recursos_mult": 1,
+   "clasificacion": "Amenaza Moderada-Alta",
+   "clasificacion_desc": "Entidad agresiva con capacidades de invocación y alta resistencia elemental.",
+   "amenaza": {
+    "hostilidad": 5,
+    "fisica": 4,
+    "magica": 4,
+    "mental": 1,
+    "biologica": 2,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 2,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Mediano",
+    "altura": "≈ 70 – 120 cm",
+    "longitud": "≈ 80 – 130 cm",
+    "anchura": "≈ 50 – 90 cm",
+    "peso": "≈ 40 – 120 kg",
+    "apariencia": "Cafetera de vidrio con café vivo, cuernos de croissant, brazos de café y manos de granos. Emite vapor constante."
+   },
+   "stats": {
+    "FUE": 79,
+    "CON": 102,
+    "AGI": 83,
+    "DES": 55,
+    "INT": 150,
+    "SAB": 100,
+    "CAR": 47
+   },
+   "crecimiento": {
+    "FUE": 6,
+    "CON": 8,
+    "AGI": 7,
+    "DES": 5,
+    "INT": 12,
+    "SAB": 8,
+    "CAR": 4
+   },
+   "habilidades": [
+    {
+     "id": "espresso-invoca",
+     "name": "Invocar Sirebux",
+     "tipo": "invocacion",
+     "invoca": "Sirebux",
+     "cantidad": 2,
+     "pa": 2,
+     "pm": 0,
+     "mana": 60,
+     "en": 0,
+     "desde": "vanguardia",
+     "alcanza": "vanguardia",
+     "lado": "yo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "0",
+     "dif": 0,
+     "elem": "",
+     "desc": "Llama a 2 × Sirebux para que pelee a su lado.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": "",
+     "recarga": 4,
+     "abre": 8
+    }
+   ],
+   "resistencias": [
+    "50% de reducción al daño del elemento Madera.",
+    "50% de reducción al daño del elemento Fuego."
+   ],
+   "debilidades": [
+    "Daño Eléctrico (recibe daño aumentado)."
+   ],
+   "inmunidades": [
+    "Quemaduras: no recibe el estado.",
+    "Sangrado: no recibe el estado."
+   ],
+   "efectos_especiales": [
+    "Puede invocar Sirebux para apoyarlo en combate."
+   ],
+   "comportamiento": {
+    "temperamento": "Hostil.",
+    "hacia_humanos": "Hostil, ataca al detectar intrusos.",
+    "hacia_criaturas": "Dominante, puede comandar y proteger a Sirebux.",
+    "inteligencia": "Alta.",
+    "en_combate": "Invoca Sirebux en oleadas, utiliza ataques de café caliente, vapor y salpicaduras ardientes.",
+    "fuera_combate": "Patrulla el nivel, protegiendo zonas de producción de café."
+   },
+   "domesticacion": {
+    "domesticabilidad": 1,
+    "montura": 0,
+    "observaciones": "Extremadamente difícil de someter. Su naturaleza jerárquica y su control sobre otros Sirebux lo vuelve inestable."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Zonas de preparación de bebidas, barras y áreas principales.",
+    "frecuencia": "Poco común.",
+    "organizacion": "Grupos de 1 a 3 individuos.",
+    "actividad": "Constante (patrullaje territorial)."
+   },
+   "loot": [
+    {
+     "objeto": "Bote de café soluble de Sirebux (120 g)",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100,
+     "max": 4
+    },
+    {
+     "objeto": "Saco de granos de café de Sirebux (100 g)",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Cafetera deluxe Marca Sirebux",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Hombreras Croissant de Sirebux",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Libro de habilidad: Campo Cafetalero",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 1
+    },
+    {
+     "objeto": "Libro de habilidad: Invocación de Sirebux",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 40.",
+    "Ganancia de estadísticas por nivel: +20 a +80 puntos (totales).",
+    "Variante de élite dentro de la línea Sirebux.",
+    "Puede invocar Sirebux comunes para apoyarlo en combate (mecánica de invocación recurrente).",
+    "Su diseño está inspirado en cafeteras corporativas de cadenas de café, con temática de espresso y croissant.",
+    "Es una entidad territorial que protege recursos, ingredientes y áreas de producción de café."
+   ],
+   "dadosEsq": 1,
+   "pasivas": [
+    {
+     "nombre": "Recursos de la especie",
+     "desc": "Vida y Energía +100 % (ya aplicadas).",
+     "mods": {},
+     "mult": {
+      "PV": 2,
+      "PE": 2
+     },
+     "efectos": []
+    }
+   ]
+  },
+  {
+   "id": 1008,
+   "img": "9c9441c73bef15e7.webp",
+   "nombre": "Confitero CupCakeus",
+   "apodo": "El Pastel Trampero",
+   "tipo": "Entidad",
+   "nivel": 1,
+   "raza": "Animalia Alimentaria",
+   "descripcion": "Pequeñas criaturas anómalas con apariencia de cupcake viviente. Poseen brazos delgados de apariencia oscura y patas pequeñas, siendo ágiles y escurridizas. Son territoriales y agresivas, especializadas en preparar trampas y atacar por la espalda a sus víctimas, especialmente cuando se encuentran en grupos.",
+   "peligrosidad": 1,
+   "recursos_mult": 1,
+   "clasificacion": "Riesgo bajo",
+   "clasificacion_desc": "Entidad de amenaza mínima. Peligrosa solo en grandes grupos.",
+   "amenaza": {
+    "hostilidad": 1,
+    "fisica": 1,
+    "magica": 1,
+    "mental": 0,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Diminuto",
+    "altura": "≈ 25 cm",
+    "longitud": "≈ 20 – 30 cm",
+    "anchura": "≈ 15 – 25 cm",
+    "peso": "≈ 0.5 – 1.2 kg",
+    "apariencia": "Cupcake viviente con cobertura de crema, ojos ocultos entre la crema, brazos delgados oscuros y dos pequeñas patas."
+   },
+   "stats": {
+    "FUE": 16,
+    "CON": 20,
+    "AGI": 12,
+    "DES": 9,
+    "INT": 24,
+    "SAB": 17,
+    "CAR": 29
+   },
+   "crecimiento": {
+    "FUE": 1,
+    "CON": 2,
+    "AGI": 1,
+    "DES": 1,
+    "INT": 2,
+    "SAB": 1,
+    "CAR": 2
+   },
+   "habilidades": [],
+   "resistencias": [],
+   "debilidades": [],
+   "inmunidades": [],
+   "efectos_especiales": [
+    "Puede preparar pequeñas trampas dulces (ralentización o inmovilización según habilidad)."
+   ],
+   "comportamiento": {
+    "temperamento": "Agresivo y territorial.",
+    "hacia_humanos": "Hostil. Ataca intrusos en su territorio.",
+    "hacia_criaturas": "Gregario. Coopera con otros CupCakeus.",
+    "inteligencia": "Moderadamente alta.",
+    "en_combate": "Utiliza emboscadas, trampas dulces (crema, masa, jarabes) y ataques por la espalda.",
+    "fuera_combate": "Prepara trampas, patrulla su zona y protege recursos de repostería."
+   },
+   "domesticacion": {
+    "domesticabilidad": 2,
+    "montura": 0,
+    "observaciones": "Puede acostumbrarse a exploradores que le proporcionen ingredientes dulces, aunque su temperamento territorial dificulta un vínculo estable."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Mesas, mostradores, vitrinas de repostería y almacenes.",
+    "frecuencia": "Común.",
+    "organizacion": "Grupos de 6 a 7 individuos.",
+    "actividad": "Constante."
+   },
+   "loot": [
+    {
+     "objeto": "Masa madre de Confitero (500 g)",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Crema batida tipo Chantilly",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Báculo de Confitero",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Pechera de Confitero",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 30.",
+    "Ganancia de estadísticas por nivel: +4 a +16 puntos (totales).",
+    "Primera entidad registrada de la rama de repostería.",
+    "Suele atacar por la espalda y aprovechar el terreno.",
+    "Es relativamente débil de forma individual, pero peligroso en grupo.",
+    "Sus materiales de repostería tienen valor comercial y de fabricación."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1009,
+   "img": "7203fb71ac987973.webp",
+   "nombre": "Confitero Applepie",
+   "apodo": "La Tarta Gruñona",
+   "tipo": "Entidad",
+   "nivel": 1,
+   "raza": "Anomalía Alimentaria",
+   "descripcion": "Una enorme tarta de manzana viviente, regordeta y sumamente territorial. Su cuerpo está hecho de masa horneada con un entramado crujiente y relleno de manzana caramelizada. Posee una gran resistencia y fuerza, utilizando su peso para embestir y aplastar a sus víctimas. Suele proteger zonas de repostería y reservas de ingredientes dulces.",
+   "peligrosidad": 4,
+   "recursos_mult": 2,
+   "clasificacion": "Riesgo moderado",
+   "clasificacion_desc": "Entidad territorial con alta resistencia física y capacidad ofensiva. Peligrosa en grupos o espacios cerrados.",
+   "amenaza": {
+    "hostilidad": 4,
+    "fisica": 4,
+    "magica": 4,
+    "mental": 0,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Grande",
+    "altura": "≈ 100 – 160 cm",
+    "longitud": "≈ 120 – 180 cm",
+    "anchura": "≈ 100 – 150 cm",
+    "peso": "≈ 100 – 250 kg",
+    "apariencia": "Tarta de manzana gigante y regordeta, con entramado de masa, ojos furiosos y relleno caramelizado visible. Extremidades de masa reforzada."
+   },
+   "stats": {
+    "FUE": 81,
+    "CON": 120,
+    "AGI": 92,
+    "DES": 43,
+    "INT": 78,
+    "SAB": 91,
+    "CAR": 65
+   },
+   "crecimiento": {
+    "FUE": 7,
+    "CON": 10,
+    "AGI": 8,
+    "DES": 4,
+    "INT": 7,
+    "SAB": 8,
+    "CAR": 6
+   },
+   "habilidades": [],
+   "resistencias": [
+    "20% de reducción al daño de Fuego."
+   ],
+   "debilidades": [],
+   "inmunidades": [],
+   "efectos_especiales": [],
+   "comportamiento": {
+    "temperamento": "Hostil y territorial.",
+    "hacia_humanos": "Agresiva. Ataca a intrusos en su territorio.",
+    "hacia_criaturas": "Territorial. Defiende sus reservas de ingredientes.",
+    "inteligencia": "Media.",
+    "en_combate": "Embiste, aplasta y expulsa relleno de manzana caliente. Puede usar su masa para bloquear pasos y controlar el terreno.",
+    "fuera_combate": "Protege zonas de repostería y recursos dulces."
+   },
+   "domesticacion": {
+    "domesticabilidad": 1,
+    "montura": 0,
+    "observaciones": "Su naturaleza territorial y temperamento agresivo hacen extremadamente difícil su domesticación."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Cocinas, reposterías, almacenes e islas de postres.",
+    "frecuencia": "Poco común.",
+    "organizacion": "Grupos de 1 a 3 individuos.",
+    "actividad": "Territorial y constante."
+   },
+   "loot": [
+    {
+     "objeto": "Masa madre de Confitero (500 g)",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100,
+     "max": 4
+    },
+    {
+     "objeto": "Paquete de rellenos (fresa, arándano, durazno)",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Rebanada de tarta de Confitero Applepie",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 10,
+     "max": 8
+    },
+    {
+     "objeto": "Escudo Pie de Confitero Applepie",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 5
+    },
+    {
+     "objeto": "Núcleo de Confitero Applepie",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 30.",
+    "Ganancia de estadísticas por nivel: +20 a +80 puntos (totales).",
+    "Pertenece a la rama de Confiteros (repostería).",
+    "Su relleno de manzana puede utilizarse como ingrediente de alto valor en repostería y alquimia culinaria.",
+    "Su gran resistencia lo convierte en una amenaza relevante en espacios cerrados.",
+    "Puede liderar pequeños grupos de CupCakeus o Donus dentro de su territorio."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1010,
+   "img": "64ee03377f6b86e3.webp",
+   "nombre": "Confitero Donus",
+   "apodo": "El Excavador Azucarado",
+   "tipo": "Entidad",
+   "nivel": 1,
+   "raza": "Anomalía Alimentaria",
+   "descripcion": "Una dona gigante con glaseado caramelizado y fuentes de relleno azucarado en su interior. En realidad, es un gusano formado por múltiples donas enlazadas, que puede alcanzar entre 3 y 4 metros de longitud. Es territorial y hostil, capaz de excavar en superficies blandas para emboscar a sus presas.",
+   "peligrosidad": 4,
+   "recursos_mult": 1.5,
+   "clasificacion": "Riesgo moderado",
+   "clasificacion_desc": "Entidad territorial con ataques físicos y mágicos de nivel bajo-medio.",
+   "amenaza": {
+    "hostilidad": 4,
+    "fisica": 2,
+    "magica": 3,
+    "mental": 0,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Grande",
+    "altura": "≈ 50 cm (segmento)",
+    "longitud": "≈ 3 – 4 m (total)",
+    "anchura": "≈ 50 – 70 cm",
+    "peso": "≈ 25 – 90 kg",
+    "apariencia": "Gusano de donas enlazadas con glaseado endurecido y fuentes de relleno azucarado."
+   },
+   "stats": {
+    "FUE": 46,
+    "CON": 60,
+    "AGI": 56,
+    "DES": 19,
+    "INT": 38,
+    "SAB": 42,
+    "CAR": 30
+   },
+   "crecimiento": {
+    "FUE": 3,
+    "CON": 4,
+    "AGI": 4,
+    "DES": 1,
+    "INT": 3,
+    "SAB": 3,
+    "CAR": 2
+   },
+   "habilidades": [],
+   "resistencias": [],
+   "debilidades": [],
+   "inmunidades": [],
+   "efectos_especiales": [],
+   "comportamiento": {
+    "temperamento": "Hostil y territorial.",
+    "hacia_humanos": "Agresiva. Ataca intrusos en su territorio.",
+    "hacia_criaturas": "Territorial. Compite por alimento y espacio.",
+    "inteligencia": "Media.",
+    "en_combate": "Embiste, se enrolla alrededor del objetivo y puede excavar para ataques sorpresa.",
+    "fuera_combate": "Excava túneles, patrulla su zona y se alimenta de ingredientes dulces."
+   },
+   "domesticacion": {
+    "domesticabilidad": 1,
+    "montura": 1,
+    "observaciones": "Extremadamente difícil de domesticar. Su cuerpo alargado podría servir como montura menor, pero no es estable ni seguro."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Zonas de repostería, almacenes y pasillos con superficies blandas (masa, azúcar, etc.).",
+    "frecuencia": "Poco común.",
+    "organizacion": "Grupos de 3 a 5 individuos.",
+    "actividad": "Constante (excavación y patrullaje territorial)."
+   },
+   "loot": [
+    {
+     "objeto": "Masa madre de Confitero (500 g)",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Caja de donas del Tío Sam",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Anillo de Confitero Donus",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 5
+    },
+    {
+     "objeto": "Libro de habilidad aleatoria",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 30.",
+    "Ganancia de estadísticas por nivel: +8 a +32 puntos (totales).",
+    "Pertenece a la rama de Confiteros (repostería).",
+    "Su estructura de múltiples donas le otorga gran alcance y capacidad de emboscada.",
+    "Puede excavar en superficies blandas (masa, crema, azúcar) para sorprender a sus presas.",
+    "Se recomienda precaución en espacios cerrados o con terreno deformable."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1011,
+   "img": "68580a4665b6ba6f.webp",
+   "nombre": "Don Cambio",
+   "apodo": "El Recaudador de la Cafetería",
+   "tipo": "Entidad / Semi-Boss",
+   "nivel": 1,
+   "raza": "Maquinaria anómala",
+   "descripcion": "Caja registradora anómala con extremidades de metal; sus manos terminan en dedos de tenedor y sus piernas están formadas por cubiertos. Suele aparecer sola y protege el dinero y las transacciones de la cafetería.",
+   "peligrosidad": 4,
+   "recursos_mult": 5,
+   "clasificacion": "Amenaza moderada",
+   "clasificacion_desc": "Entidad territorial que protege transacciones y recursos de la cafetería. Representa un riesgo considerable.",
+   "amenaza": {
+    "hostilidad": 4,
+    "fisica": 4,
+    "magica": 3,
+    "mental": 0,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Grande",
+    "altura": "≈ 1.6 – 2.2 m",
+    "longitud": "",
+    "anchura": "",
+    "peso": "",
+    "apariencia": "Caja registradora robusta con pantalla ocular, mandíbula mecánica y extremidades de cubiertos."
+   },
+   "stats": {
+    "FUE": 145,
+    "CON": 140,
+    "AGI": 80,
+    "DES": 60,
+    "INT": 106,
+    "SAB": 125,
+    "CAR": 130
+   },
+   "crecimiento": {
+    "FUE": 13,
+    "CON": 13,
+    "AGI": 7,
+    "DES": 5,
+    "INT": 9,
+    "SAB": 11,
+    "CAR": 12
+   },
+   "habilidades": [],
+   "resistencias": [
+    "20% de reducción al daño físico.",
+    "10% de reducción al daño mágico."
+   ],
+   "debilidades": [],
+   "inmunidades": [],
+   "efectos_especiales": [],
+   "comportamiento": {
+    "temperamento": "Hostil y territorial.",
+    "hacia_humanos": "",
+    "hacia_criaturas": "",
+    "inteligencia": "",
+    "en_combate": "Ataca a intrusos con brazos de tenedor y piernas de cubiertos.",
+    "fuera_combate": "Protege monedas, cajas, mostradores y zonas de cobro."
+   },
+   "domesticacion": {
+    "domesticabilidad": 0,
+    "montura": 0,
+    "observaciones": "No domesticable."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Mostradores, cajas y zonas de cobro.",
+    "frecuencia": "Poco común.",
+    "organizacion": "Solitario.",
+    "actividad": "Territorial y constante."
+   },
+   "loot": [
+    {
+     "objeto": "Monedas de cobre",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100,
+     "max": 200
+    },
+    {
+     "objeto": "Monedas de plata",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 10,
+     "max": 100
+    },
+    {
+     "objeto": "Monedas de oro",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 1,
+     "max": 50
+    },
+    {
+     "objeto": "Núcleo de Don Cambio",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 100.",
+    "Ganancia de estadísticas por nivel: +70 puntos (totales).",
+    "Frecuencia: poco común.",
+    "Aparición: generalmente solitario."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1012,
+   "img": "9ae5c49a0125b537.webp",
+   "nombre": "Don Decibel",
+   "apodo": "El Rey del Último Baile",
+   "tipo": "Entidad / Semi-Boss",
+   "nivel": 1,
+   "raza": "Maquinaria anómala",
+   "descripcion": "Una antigua rocola con conciencia propia. Su estructura metálica está reforzada y decorada con luces de neón, discos y altavoces de gran potencia. Sus brazos son cables industriales con altavoces, y sus piernas terminan en platos giratorios. Conserva una colección aparentemente infinita de discos, capaces de convertir melodías en ataques sónicos devastadores.",
+   "peligrosidad": 4,
+   "recursos_mult": 6,
+   "clasificacion": "Amenaza moderada",
+   "clasificacion_desc": "Semi-Boss especializado en ataques mágicos sónicos y control territorial.",
+   "amenaza": {
+    "hostilidad": 4,
+    "fisica": 3,
+    "magica": 6,
+    "mental": 2,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 2,
+    "ambiental": 3,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 2,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Grande",
+    "altura": "≈ 1.8 – 2.4 m",
+    "longitud": "",
+    "anchura": "≈ 1.2 – 1.6 m",
+    "peso": "≈ 180 – 320 kg",
+    "apariencia": "Rocola retro con brazos de altavoces y piernas de platos giratorios. Estructura metálica reforzada; su núcleo es un amplificador anómalo."
+   },
+   "stats": {
+    "FUE": 130,
+    "CON": 165,
+    "AGI": 140,
+    "DES": 145,
+    "INT": 165,
+    "SAB": 160,
+    "CAR": 320
+   },
+   "crecimiento": {
+    "FUE": 9,
+    "CON": 11,
+    "AGI": 9,
+    "DES": 9,
+    "INT": 11,
+    "SAB": 10,
+    "CAR": 21
+   },
+   "habilidades": [
+    {
+     "id": "decibel-frecuencia",
+     "name": "Frecuencia destructiva",
+     "tipo": "magico",
+     "invoca": "",
+     "cantidad": 1,
+     "pa": 2,
+     "pm": 0,
+     "mana": 40,
+     "en": 0,
+     "alcance": 4,
+     "desde": "cualquiera",
+     "alcanza": "ambas",
+     "lado": "enemigo",
+     "objetivo": "cono",
+     "golpes": 1,
+     "base": "2d6",
+     "dif": 0,
+     "elem": "sonido",
+     "desc": "Emite una onda sonora frontal que provoca daño mágico de sonido.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": ""
+    },
+    {
+     "id": "decibel-disco",
+     "name": "Disco giratorio",
+     "tipo": "fisico",
+     "invoca": "",
+     "cantidad": 1,
+     "pa": 1,
+     "pm": 0,
+     "mana": 0,
+     "en": 20,
+     "alcance": 6,
+     "desde": "cualquiera",
+     "alcanza": "ambas",
+     "lado": "enemigo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "1d6",
+     "dif": 0,
+     "elem": "",
+     "desc": "Lanza discos de vinilo a gran velocidad como proyectiles.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": ""
+    },
+    {
+     "id": "decibel-bajo",
+     "name": "Bajo aplastante",
+     "tipo": "magico",
+     "invoca": "",
+     "cantidad": 1,
+     "pa": 2,
+     "pm": 0,
+     "mana": 50,
+     "en": 0,
+     "alcance": 2,
+     "desde": "cualquiera",
+     "alcanza": "ambas",
+     "lado": "enemigo",
+     "objetivo": "todos",
+     "golpes": 1,
+     "base": "2d8",
+     "dif": 0,
+     "elem": "sonido",
+     "desc": "Libera una vibración de baja frecuencia que afecta a los enemigos cercanos.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": "",
+     "recarga": 2
+    },
+    {
+     "id": "decibel-cancion",
+     "name": "Última canción",
+     "tipo": "efecto",
+     "invoca": "",
+     "cantidad": 1,
+     "pa": 1,
+     "pm": 0,
+     "mana": 80,
+     "en": 0,
+     "desde": "vanguardia",
+     "alcanza": "vanguardia",
+     "lado": "yo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "0",
+     "dif": 0,
+     "elem": "",
+     "desc": "Aumenta considerablemente la potencia de sus ataques sónicos durante un breve periodo.",
+     "efectos": [
+      {
+       "cuando": "al_usar",
+       "a": "yo",
+       "si": {},
+       "hacer": [
+        {
+         "estado": {
+          "nombre": "Última canción",
+          "turnos": 3,
+          "por_turno": {
+           "dano": "0",
+           "curar": "0",
+           "mana": 0,
+           "energia": 0
+          },
+          "mods": {
+           "ATKM": 100
+          },
+          "pierde_turno": false,
+          "no_ataca": false,
+          "no_magia": false,
+          "sin_energia": false,
+          "acumula": false
+         }
+        }
+       ]
+      }
+     ],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": "",
+     "recarga": 6,
+     "abre": 6
+    },
+    {
+     "id": "decibel-pista",
+     "name": "Pista de baile",
+     "tipo": "efecto",
+     "invoca": "",
+     "cantidad": 1,
+     "pa": 1,
+     "pm": 0,
+     "mana": 60,
+     "en": 0,
+     "desde": "vanguardia",
+     "alcanza": "vanguardia",
+     "lado": "yo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "0",
+     "dif": 0,
+     "elem": "",
+     "desc": "Genera un campo musical que dificulta el movimiento de sus adversarios.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": "",
+     "zona": {
+      "radio": "4",
+      "turnos": 3,
+      "enemigos": {
+       "mods": {
+        "PM": -3
+       }
+      }
+     },
+     "recarga": 6,
+     "abre": 4
+    }
+   ],
+   "resistencias": [],
+   "debilidades": [],
+   "inmunidades": [],
+   "efectos_especiales": [
+    "Especialidad: daño mágico de sonido."
+   ],
+   "comportamiento": {
+    "temperamento": "Territorial y agresivo.",
+    "hacia_humanos": "Hostil cuando invaden su zona musical.",
+    "hacia_criaturas": "Dominante.",
+    "inteligencia": "Alta.",
+    "en_combate": "Al detectar amenazas, cambia repentinamente la melodía e inicia el combate.",
+    "fuera_combate": "Reproduce canciones retro para atraer visitantes."
+   },
+   "domesticacion": {
+    "domesticabilidad": 1,
+    "montura": 1,
+    "observaciones": "Extremadamente difícil de domesticar debido a su naturaleza anómala y territorial."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Salones de baile, escenarios y zonas recreativas.",
+    "frecuencia": "Poco común.",
+    "organizacion": "Solitario.",
+    "actividad": "Musical y territorial (intermitente)."
+   },
+   "loot": [
+    {
+     "objeto": "Discos de vinilo de Don Decibel",
+     "rareza": "Común",
+     "cantidad": 1,
+     "probabilidad": 100,
+     "max": 10
+    },
+    {
+     "objeto": "Hombrera izquierda Amplificador de Don Decibel",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Hombrera derecha Amplificador de Don Decibel",
+     "rareza": "Raro",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Núcleo sónico de Don Decibel",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 25
+    },
+    {
+     "objeto": "Tocadiscos retro",
+     "rareza": "Excepcional",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Libro de habilidad: Onda Sónica",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 5
+    },
+    {
+     "objeto": "Libro de habilidad: Invocación de Rocola Espiritual",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 100.",
+    "Ganancia de estadísticas por nivel: +80 puntos (totales).",
+    "Semi-Boss de la rama musical de la Cafetería Infinita.",
+    "Su música puede escucharse antes de encontrarlo.",
+    "Especialista en ataques de área y control de movimiento.",
+    "Su repertorio musical parece no tener límite.",
+    "Puede alternar entre diferentes frecuencias para modificar su estilo de combate.",
+    "Guarda componentes de alto valor tecnológico (amplificadores, núcleos y discos anómalos)."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1013,
+   "img": "93d5c8be5b67fc05.webp",
+   "nombre": "Papa Jhons",
+   "apodo": "El Gran Maestro de la Chizanida",
+   "tipo": "Entidad / Boss",
+   "nivel": 1,
+   "raza": "Alimentaria Anómala",
+   "descripcion": "La mente maestra detrás de todas las Chizanidas. Una pizza viviente de gran tamaño con tres ojos, un prominente mostacho y atuendo de chef. Conocido como Papa Jhons, es el «chef supremo» de la Cafetería Infinita, capaz de invocar y controlar cualquier variante de Chizanida. Aparece extremadamente rara vez, pero su presencia convierte la cafetería en un verdadero campo de batalla.",
+   "peligrosidad": 8.3,
+   "recursos_mult": 7,
+   "clasificacion": "Amenaza Alta",
+   "clasificacion_desc": "Entidad de nivel jefe con gran poder ofensivo, capacidad de invocación y control masivo.",
+   "amenaza": {
+    "hostilidad": 7,
+    "fisica": 7,
+    "magica": 8,
+    "mental": 3,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 2,
+    "ambiental": 4,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 4,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Gigante",
+    "altura": "≈ 2.5 – 4.5 m",
+    "longitud": "≈ 2.5 – 4.5 m",
+    "anchura": "≈ 2.5 – 4.5 m",
+    "peso": "≈ 800 – 2,500 kg",
+    "apariencia": "Pizza completa con tres ojos, un gran mostacho, gorro de chef y delantal. Sus brazos son de espagueti, con dedos en forma de pequeñas rebanadas de pizza. Sus pies son robustos, también con diseño de rebanadas."
+   },
+   "stats": {
+    "FUE": 186,
+    "CON": 256,
+    "AGI": 126,
+    "DES": 67,
+    "INT": 198,
+    "SAB": 144,
+    "CAR": 400
+   },
+   "crecimiento": {
+    "FUE": 16,
+    "CON": 22,
+    "AGI": 11,
+    "DES": 6,
+    "INT": 17,
+    "SAB": 13,
+    "CAR": 35
+   },
+   "habilidades": [
+    {
+     "id": "jhons-chizanida",
+     "name": "Invocar Chizanida",
+     "tipo": "invocacion",
+     "invoca": "Chizanida",
+     "cantidad": 3,
+     "pa": 2,
+     "pm": 0,
+     "mana": 120,
+     "en": 0,
+     "desde": "vanguardia",
+     "alcanza": "vanguardia",
+     "lado": "yo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "0",
+     "dif": 0,
+     "elem": "",
+     "desc": "Llama a 3 × Chizanida para que pelee a su lado.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": "",
+     "recarga": 4,
+     "abre": 10
+    },
+    {
+     "id": "jhons-pesado",
+     "name": "Invocar Chizanida Pesado",
+     "tipo": "invocacion",
+     "invoca": "Chizanida Pesado",
+     "cantidad": 1,
+     "pa": 2,
+     "pm": 0,
+     "mana": 150,
+     "en": 0,
+     "desde": "vanguardia",
+     "alcanza": "vanguardia",
+     "lado": "yo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "0",
+     "dif": 0,
+     "elem": "",
+     "desc": "Llama a 1 × Chizanida Pesado para que pelee a su lado.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": "",
+     "recarga": 5,
+     "ia": false
+    },
+    {
+     "id": "jhons-hidra",
+     "name": "Invocar Hidra Chizanida",
+     "tipo": "invocacion",
+     "invoca": "Hidra Chizanida",
+     "cantidad": 1,
+     "pa": 4,
+     "pm": 0,
+     "mana": 400,
+     "en": 0,
+     "desde": "vanguardia",
+     "alcanza": "vanguardia",
+     "lado": "yo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "0",
+     "dif": 0,
+     "elem": "",
+     "desc": "Llama a 1 × Hidra Chizanida para que pelee a su lado.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": "",
+     "recarga": 10,
+     "ia": false
+    }
+   ],
+   "resistencias": [],
+   "debilidades": [],
+   "inmunidades": [
+    "Quemaduras.",
+    "Sangrado."
+   ],
+   "efectos_especiales": [
+    "Puede invocar cualquier variante de Chizanida."
+   ],
+   "comportamiento": {
+    "temperamento": "Territorial, dominante y orgulloso.",
+    "hacia_humanos": "Hostil. Considera a los intrusos como «invitados no autorizados».",
+    "hacia_criaturas": "Líder. Puede ordenar y coordinar a todas las variantes de Chizanida.",
+    "inteligencia": "Muy alta.",
+    "en_combate": "Invoca continuamente Chizanidas, usa habilidades de cocina anómala y ataques en área.",
+    "fuera_combate": "Supervisa la cafetería, «cocina» nuevas variantes y mantiene el orden en su territorio."
+   },
+   "domesticacion": {
+    "domesticabilidad": 1,
+    "montura": 0,
+    "observaciones": "Extremadamente difícil de someter debido a su naturaleza dominante. Su estilo de vida y control total sobre otras entidades lo hace prácticamente indomable."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Única (aparición rara).",
+    "frecuencia": "Muy rara.",
+    "organizacion": "Solitario (puede estar acompañado de invocaciones).",
+    "actividad": "Constante (cuando aparece)."
+   },
+   "loot": [
+    {
+     "objeto": "Paquete de ingredientes premium especial de Papa Jhons",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Mostacho de Papa Jhons",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Libro de habilidad: Comida Viva",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 30
+    },
+    {
+     "objeto": "Libro de habilidad: Disparo Express",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 30
+    },
+    {
+     "objeto": "Libro de clase: Pizzero Desenfrenado",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Libro de habilidad: Invocación de Hidra Chizanida",
+     "rareza": "Heroico",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 200.",
+    "Ganancia de estadísticas por nivel: +120 puntos (totales).",
+    "Aparece muy rara vez como jefe del Nivel 6.",
+    "Puede invocar cualquier variante de Chizanida (comunes, pesadas, élite e incluso Hidras Chizanida).",
+    "Es el máximo representante de la temática alimentaria del nivel.",
+    "Su carisma extraordinario le permite controlar y coordinar a otras entidades de su tipo."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1014,
+   "img": "99c426c1a2d3acab.webp",
+   "nombre": "Don Codo",
+   "apodo": "El Copista Ejecutivo",
+   "tipo": "Entidad / Boss",
+   "nivel": 1,
+   "raza": "Maquinaria Anómala",
+   "descripcion": "Una fotocopiadora corporativa de gran tamaño, con un aspecto sumamente refinado que imita la figura de un ejecutivo. Viste sombrero de copa, monóculo y un espeso bigote, pero bajo su fachada elegante se esconde una entidad depredadora y astuta. Utiliza teléfonos como manos, manipula documentos y controla el entorno de oficina con gran precisión.",
+   "peligrosidad": 6,
+   "recursos_mult": 3,
+   "clasificacion": "Amenaza Alta",
+   "clasificacion_desc": "Entidad con gran poder ofensivo, control del entorno y capacidades multifuncionales de oficina.",
+   "amenaza": {
+    "hostilidad": 4,
+    "fisica": 6,
+    "magica": 6,
+    "mental": 2,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 1,
+    "ambiental": 6,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 1,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Mediano / Grande",
+    "altura": "≈ 1.5 m",
+    "longitud": "≈ 1.2 – 1.8 m",
+    "anchura": "≈ 1.0 – 1.6 m",
+    "peso": "≈ 350 – 700 kg",
+    "apariencia": "Fotocopiadora empresarial con sombrero de copa, monóculo, bigote y una boca dentada. Brazos de cables con teléfonos, cuatro piernas de cable con impresoras como zapatos."
+   },
+   "stats": {
+    "FUE": 116,
+    "CON": 168,
+    "AGI": 67,
+    "DES": 49,
+    "INT": 202,
+    "SAB": 196,
+    "CAR": 200
+   },
+   "crecimiento": {
+    "FUE": 9,
+    "CON": 14,
+    "AGI": 5,
+    "DES": 4,
+    "INT": 16,
+    "SAB": 16,
+    "CAR": 16
+   },
+   "habilidades": [],
+   "resistencias": [
+    "10% de reducción al daño físico.",
+    "10% de reducción al daño mágico."
+   ],
+   "debilidades": [],
+   "inmunidades": [],
+   "efectos_especiales": [
+    "Manipulación de documentos, copias anómalas y control del entorno de oficina."
+   ],
+   "comportamiento": {
+    "temperamento": "Territorial y calculador.",
+    "hacia_humanos": "Hostil si se interfiere en su «trabajo» o se intentan extraer documentos.",
+    "hacia_criaturas": "Indiferente, salvo que afecten su territorio.",
+    "inteligencia": "Muy alta.",
+    "en_combate": "Utiliza copias, proyecciones, control de documentos, cables y teléfonos como armas. Puede invocar copias facsímiles de sí mismo o asistentes de oficina.",
+    "fuera_combate": "Patrulla áreas de oficina, organiza documentos y «gestiona» su territorio."
+   },
+   "domesticacion": {
+    "domesticabilidad": 1,
+    "montura": 0,
+    "observaciones": "Extremadamente difícil de domesticar. Su comportamiento y nivel de control sobre el entorno lo vuelven un jefe altamente autónomo."
+   },
+   "habitat": {
+    "habitat": "Nivel 4 – Oficinas Abandonadas.",
+    "distribucion": "Zonas administrativas, salas de impresión y archivos.",
+    "frecuencia": "Muy rara (Jefe de área).",
+    "organizacion": "Solitario.",
+    "actividad": "Constante (patrulla y gestiona su zona)."
+   },
+   "loot": [
+    {
+     "objeto": "Chatarra premium",
+     "rareza": "Extraordinario",
+     "cantidad": 10,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Tinta anómala de Don Codo",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Libro de habilidad: Látigos eléctricos",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 30
+    },
+    {
+     "objeto": "Libro de clase aleatoria",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 30
+    },
+    {
+     "objeto": "Sombrero de copa de Don Codo",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Núcleo energético de Don Codo",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 100.",
+    "Ganancia de estadísticas por nivel: +80 puntos (totales).",
+    "Boss temático del Nivel 4, asociado a áreas de impresión y gestión de documentos.",
+    "Puede utilizar copias o duplicados temporales durante el combate.",
+    "Su presencia suele ir acompañada de alteraciones en dispositivos de oficina (impresoras, teléfonos, faxes, etc.).",
+    "Es un enemigo inteligente que planifica y reacciona a las acciones del grupo."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1015,
+   "img": "7875aa5b0f04be6b.webp",
+   "nombre": "Coffe-Kraken",
+   "apodo": "El Abismo del Café",
+   "tipo": "Entidad / Boss",
+   "nivel": 1,
+   "raza": "Anomalía Alimentaria",
+   "descripcion": "Una aberración colosal del café, nacida de la fusión de espresso, leche vaporizada, chocolate, hielo, malvaviscos y múltiples ingredientes cafeteros. Su cuerpo es una masa de raíces de planta de café entrelazadas con una coraza de granos de café reforzados con chocolate, azúcar y crema endurecida. Sus tentáculos, cada uno compuesto por una bebida diferente (capuchino, espresso hirviendo, café con hielo, café con leche, mocha, matcha, caramelo, vainilla, entre otros), le otorgan una versatilidad elemental sin igual.",
+   "peligrosidad": 8,
+   "recursos_mult": 7,
+   "clasificacion": "Amenaza Extrema",
+   "clasificacion_desc": "Jefe de zona. Entidad de poder abrumador con control del entorno elemental.",
+   "amenaza": {
+    "hostilidad": 7,
+    "fisica": 8,
+    "magica": 8,
+    "mental": 2,
+    "biologica": 2,
+    "radiologica": 0,
+    "anomala": 2,
+    "ambiental": 4,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 4,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Gigantesco",
+    "altura": "2 – 4 m",
+    "longitud": "4 – 8 m de envergadura (tentáculos)",
+    "anchura": "",
+    "peso": "2,000 – 6,000 kg",
+    "apariencia": "Pulpo colosal de café con coraza de granos, chocolate y azúcar. Tentáculos de distintas bebidas (capuchino, espresso hirviendo, hielo, leche, chocolate, etc.). Emite vapor caliente y neblina helada. Decorado con malvaviscos, crema y hojas de café."
+   },
+   "stats": {
+    "FUE": 200,
+    "CON": 200,
+    "AGI": 200,
+    "DES": 200,
+    "INT": 200,
+    "SAB": 200,
+    "CAR": 400
+   },
+   "crecimiento": {
+    "FUE": 19,
+    "CON": 19,
+    "AGI": 19,
+    "DES": 19,
+    "INT": 19,
+    "SAB": 18,
+    "CAR": 37
+   },
+   "habilidades": [
+    {
+     "id": "kraken-sirebux",
+     "name": "Invocar Sirebux",
+     "tipo": "invocacion",
+     "invoca": "Sirebux",
+     "cantidad": 3,
+     "pa": 2,
+     "pm": 0,
+     "mana": 120,
+     "en": 0,
+     "desde": "vanguardia",
+     "alcanza": "vanguardia",
+     "lado": "yo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "0",
+     "dif": 0,
+     "elem": "",
+     "desc": "Llama a 3 × Sirebux para que pelee a su lado.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": "",
+     "recarga": 4,
+     "abre": 10
+    },
+    {
+     "id": "kraken-matcha",
+     "name": "Invocar Sirebux Matcha",
+     "tipo": "invocacion",
+     "invoca": "Sirebux Matcha",
+     "cantidad": 1,
+     "pa": 2,
+     "pm": 0,
+     "mana": 150,
+     "en": 0,
+     "desde": "vanguardia",
+     "alcanza": "vanguardia",
+     "lado": "yo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "0",
+     "dif": 0,
+     "elem": "",
+     "desc": "Llama a 1 × Sirebux Matcha para que pelee a su lado.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": "",
+     "recarga": 5,
+     "ia": false
+    },
+    {
+     "id": "kraken-espresso",
+     "name": "Invocar Sirebux Espresso",
+     "tipo": "invocacion",
+     "invoca": "Sirebux Espresso",
+     "cantidad": 1,
+     "pa": 4,
+     "pm": 0,
+     "mana": 400,
+     "en": 0,
+     "desde": "vanguardia",
+     "alcanza": "vanguardia",
+     "lado": "yo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "0",
+     "dif": 0,
+     "elem": "",
+     "desc": "Llama a 1 × Sirebux Espresso para que pelee a su lado.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": "",
+     "recarga": 10,
+     "ia": false
+    }
+   ],
+   "resistencias": [
+    "20% de reducción al daño físico.",
+    "20% de reducción al daño mágico.",
+    "50% de reducción al daño de Fuego.",
+    "50% de reducción al daño de Hielo.",
+    "50% de reducción al daño de Madera."
+   ],
+   "debilidades": [],
+   "inmunidades": [
+    "Daño Crítico (no recibe daño crítico).",
+    "Daño de Agua."
+   ],
+   "efectos_especiales": [
+    "Invoca todas las variantes de Sirebux."
+   ],
+   "comportamiento": {
+    "temperamento": "Hostil y territorial.",
+    "hacia_humanos": "Agresiva. Ataca al ser detectado en su territorio.",
+    "hacia_criaturas": "Dominante. Invoca y comanda todas las variantes de Sirebux.",
+    "inteligencia": "Muy alta.",
+    "en_combate": "Utiliza sus tentáculos con distintas propiedades (quemaduras, congelación, veneno, control de masas, etc.) e invoca Sirebux de todo tipo.",
+    "fuera_combate": "Permanece en su zona central, protegiendo su «dominio cafetero»."
+   },
+   "domesticacion": {
+    "domesticabilidad": 1,
+    "montura": 1,
+    "observaciones": "Extremadamente difícil de someter. Solo se han registrado casos hipotéticos de control temporal, con alto riesgo para el usuario. Montura no recomendada."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Zona central y áreas de preparación principal.",
+    "frecuencia": "Único (Jefe de zona).",
+    "organizacion": "Solitario.",
+    "actividad": "Constante (territorial y de control)."
+   },
+   "loot": [
+    {
+     "objeto": "Paquete Coffe Deluxe",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Anillo del Coffe-Kraken",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Libro de habilidad: Caos Cafetalero",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Libro de habilidad: Espresso Polar",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Libro de clase: Cafeinomano",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 1
+    },
+    {
+     "objeto": "Libro de habilidad: Invocación de Coffe-Kraken",
+     "rareza": "Heroico",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 200.",
+    "Ganancia de estadísticas por nivel: +150 puntos (totales).",
+    "Jefe principal de la línea Sirebux.",
+    "Invoca todas las variantes de Sirebux (comunes, Matcha, Espresso y variantes futuras).",
+    "Su diseño combina múltiples ingredientes cafeteros y elementos (calor, frío, vapor y plantas de café).",
+    "Es inmune al daño de Agua y a los golpes críticos, por lo que se recomienda un equipo especializado en daño eléctrico.",
+    "Representa la máxima expresión de la cafetería del Nivel 6."
+   ],
+   "dadosEsq": 1,
+   "pasivas": []
+  },
+  {
+   "id": 1016,
+   "img": "c31e2e8728664256.webp",
+   "nombre": "Don Cannoli",
+   "apodo": "El Padrino de la Repostería",
+   "tipo": "Entidad / Boss",
+   "nivel": 1,
+   "raza": "Anomalía Alimentaria",
+   "descripcion": "El temido padrino de la familia Confiteros. Una monstruosa amalgama de postres: cabeza de tiramisú, cuerpo de tarta, extremidades de rebanadas de pastel y enlaces de donas. Viste una elegante gabardina y sombrero de mafioso, y porta dos pistolas de pan que disparan cannolis a alta velocidad. Territorial, astuto y extremadamente agresivo con los intrusos.",
+   "peligrosidad": 5,
+   "recursos_mult": 7,
+   "clasificacion": "Amenaza considerable",
+   "clasificacion_desc": "Boss de la familia Confiteros. Alta capacidad ofensiva, resistencia y recursos, con inteligencia táctica.",
+   "amenaza": {
+    "hostilidad": 5,
+    "fisica": 5,
+    "magica": 5,
+    "mental": 2,
+    "biologica": 0,
+    "radiologica": 0,
+    "anomala": 0,
+    "ambiental": 0,
+    "espacial": 0,
+    "temporal": 0,
+    "social": 0,
+    "parasitaria": 0
+   },
+   "fisico": {
+    "tamano": "Grande",
+    "altura": "≈ 180 – 230 cm",
+    "longitud": "≈ 100 – 140 cm",
+    "anchura": "≈ 90 – 120 cm",
+    "peso": "≈ 180 – 260 kg",
+    "apariencia": "Ser compuesto por múltiples postres (tartas, donas, pasteles y tiramisú), con vestimenta de mafioso y armas de pan que disparan cannolis."
+   },
+   "stats": {
+    "FUE": 190,
+    "CON": 260,
+    "AGI": 178,
+    "DES": 120,
+    "INT": 215,
+    "SAB": 250,
+    "CAR": 260
+   },
+   "crecimiento": {
+    "FUE": 15,
+    "CON": 21,
+    "AGI": 15,
+    "DES": 10,
+    "INT": 18,
+    "SAB": 20,
+    "CAR": 21
+   },
+   "habilidades": [
+    {
+     "id": "cannoli-disparo",
+     "name": "Cannoli-nator",
+     "tipo": "fisico",
+     "invoca": "",
+     "cantidad": 1,
+     "pa": 1,
+     "pm": 0,
+     "mana": 0,
+     "en": 20,
+     "alcance": 6,
+     "desde": "cualquiera",
+     "alcanza": "ambas",
+     "lado": "enemigo",
+     "objetivo": "uno",
+     "golpes": 1,
+     "base": "1d6",
+     "dif": 0,
+     "elem": "",
+     "desc": "Dispara un cannoli a alta velocidad con sus pistolas de pan.",
+     "efectos": [],
+     "pasiva": false,
+     "pasivas": [],
+     "notas": "La ficha no da números: daño, coste, alcance y duración provisionales.",
+     "rareza": "",
+     "rango": ""
+    }
+   ],
+   "resistencias": [
+    "20% de reducción al daño de Fuego."
+   ],
+   "debilidades": [],
+   "inmunidades": [],
+   "efectos_especiales": [],
+   "comportamiento": {
+    "temperamento": "Hostil y territorial.",
+    "hacia_humanos": "Extremadamente agresiva. Considera a los intrusos una amenaza para su «negocio».",
+    "hacia_criaturas": "Dominante y territorial.",
+    "inteligencia": "Alta.",
+    "en_combate": "Alterna disparos de cannolis, embestidas y golpes con sus extremidades de pastel. Puede usar el entorno y coordinar ataques tácticos.",
+    "fuera_combate": "Protege su territorio, reservas de ingredientes y subordinados Confiteros."
+   },
+   "domesticacion": {
+    "domesticabilidad": 1,
+    "montura": 0,
+    "observaciones": "Extremadamente difícil de domesticar debido a su personalidad dominante y naturaleza territorial."
+   },
+   "habitat": {
+    "habitat": "La Cafetería Infinita (Nivel 6).",
+    "distribucion": "Zonas de repostería, cocinas y almacenes principales.",
+    "frecuencia": "Extremadamente raro (Boss de zona).",
+    "organizacion": "Solitario.",
+    "actividad": "Territorial y constante."
+   },
+   "loot": [
+    {
+     "objeto": "Kit premium de repostería de Don Cannoli",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 100
+    },
+    {
+     "objeto": "Cannoli-nator de Don Cannoli",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 50
+    },
+    {
+     "objeto": "Libro de habilidad: Lluvia de Cannolis",
+     "rareza": "Extraordinario",
+     "cantidad": 1,
+     "probabilidad": 10
+    },
+    {
+     "objeto": "Libro de habilidad: La llamada del Cannoli",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 5
+    },
+    {
+     "objeto": "Sombrero de Don Cannoli",
+     "rareza": "Superior",
+     "cantidad": 1,
+     "probabilidad": 1
+    },
+    {
+     "objeto": "Gabardina de Don Cannoli",
+     "rareza": "Heroico",
+     "cantidad": 1,
+     "probabilidad": 1
+    }
+   ],
+   "notas_dm": [
+    "Promedio de nivel de la especie: 1 – 200.",
+    "Ganancia de estadísticas por nivel: +120 puntos (totales).",
+    "Jefe principal de la rama Confiteros (repostería).",
+    "Sus pistolas, llamadas «Cannoli-nator», disparan cannolis como proyectiles.",
+    "Su cuerpo combina múltiples postres (tarta, tiramisú, donas y pasteles), otorgándole gran resistencia.",
+    "Puede utilizar tácticas de control del área y ataques en ráfaga.",
+    "La derrota de Don Cannoli suele desestabilizar la actividad de los Confiteros en el Nivel 6."
    ],
    "dadosEsq": 1,
    "pasivas": []

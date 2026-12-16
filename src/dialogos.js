@@ -1,6 +1,7 @@
 // Diálogos con los NPC. Cada conversación es un árbol de partes que los DM escriben desde la página.
 // El servidor lleva la conversación: el jugador recibe solo la parte en la que está y las respuestas que puede elegir.
 import { RELATIONS, imageUrl } from "./npcs.js";
+import { readFicha } from "./companeros.js";
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 
 // Expresiones del retrato. Las que no tengan arte usan el retrato normal.
@@ -57,6 +58,7 @@ export async function talk(sql, { seat, b, map, name }) {
   if (!me || !t) fail("Ese personaje ya no está ahí.", 409);
   if (Math.max(Math.abs(me.x - t.x), Math.abs(me.y - t.y)) > 1) fail("Acércate a " + t.name + " para hablar.", 409);
   const npc = (await sql("SELECT * FROM npcs WHERE id=?", t.npc).first()) || fail("Ese personaje ya no existe.", 404);
+  if (readFicha(npc).caido) fail((t.name) + " está fuera de combate.", 409);
   let relation = (await sql("SELECT relation FROM npc_links WHERE npc=? AND player=?", npc.id, seat).first())?.relation ?? null, changed = false;
   const dialog = readDialog(npc), find = (id) => dialog?.nodos.find((n) => n.id === id);
   const view = (n) => ({

@@ -272,6 +272,7 @@ CREATE TABLE IF NOT EXISTS npcs (
  secret TEXT NOT NULL DEFAULT '',
  dialog TEXT NOT NULL DEFAULT '',
  faces TEXT NOT NULL DEFAULT '',
+ ficha TEXT NOT NULL DEFAULT '',
  place INTEGER,
  updated INTEGER NOT NULL
 );
@@ -282,6 +283,30 @@ CREATE TABLE IF NOT EXISTS npc_links (
  note TEXT NOT NULL DEFAULT '',
  updated INTEGER NOT NULL,
  PRIMARY KEY(npc, player)
+);
+-- Personajes que acompañan a un jugador (src/companeros.js): modo dm, carisma o contrato; hasta NULL = sin plazo.
+CREATE TABLE IF NOT EXISTS npc_companions (
+ npc INTEGER PRIMARY KEY,
+ player INTEGER NOT NULL,
+ modo TEXT NOT NULL,
+ hasta INTEGER,
+ creado INTEGER NOT NULL
+);
+-- Un intento de convencer por personaje, jugador y día.
+CREATE TABLE IF NOT EXISTS npc_tries (
+ npc INTEGER NOT NULL,
+ player INTEGER NOT NULL,
+ dia TEXT NOT NULL,
+ PRIMARY KEY(npc, player, dia)
+);
+-- Un jugador pide atacar a otro o a un personaje; su DM acepta o rechaza.
+CREATE TABLE IF NOT EXISTS attack_requests (
+ id TEXT NOT NULL,
+ player INTEGER PRIMARY KEY,
+ target INTEGER,
+ npc INTEGER,
+ place INTEGER NOT NULL,
+ created INTEGER NOT NULL
 );
 
 -- Contenido editado por los DM (src/content.js): objetos, criaturas, recetas, ruletas y reglas.

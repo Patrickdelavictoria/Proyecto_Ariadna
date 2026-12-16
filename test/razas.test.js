@@ -8,7 +8,7 @@ import { engine, playerFighter } from "../src/combat.js";
 import { battlefield } from "../src/battlefield.js";
 import { compile } from "../src/formula.js";
 import { RACIALES, racialesDe } from "../src/raciales.js";
-import { loadLore, newSheet, addItem, gastarItem, abilitiesOf, current, applyOp, basico, upgradeSheet, sheetFromTemplate, hoy, DIA } from "../src/rules.js";
+import { loadLore, newSheet, addItem, gastarItem, abilitiesOf, current, applyOp, basico, upgradeSheet, sheetFromTemplate, hoy, DIA, derive } from "../src/rules.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "src/catalog.json"), "utf8"));
@@ -775,4 +775,21 @@ test("Rakun: guarda hasta 50 tipos de materiales aparte, y siguen sirviendo para
   assert.throws(() => applyOp(s, { op: "almacen", uid: chatarra.uid }, ctx), /ya guarda 50/);
   const otro = newSheet(); addItem(otro, lore.items.get(56), 1);
   assert.throws(() => applyOp(otro, { op: "almacen", uid: otro.inv.at(-1).uid }, ctx), /Solo un Rakun/);
+});
+
+test("perder PV máximos para siempre nunca deja a nadie sin vida máxima", () => {
+  const { eng, S, go, full } = mesa(["Tenshi", "Kuma"], [[10, 4]]);
+  const y = S.fighters[1];
+  for (let i = 0; i < 12; i++) { S.fighters.forEach(full); go(/50 PV/, y); }
+  assert.ok(eng.D(y.e).PV >= 1);
+  const perdido = y.e.permanentes.reduce((n, b) => n - b.val, 0), limpia = { ...y.e, st: [], bonos: y.e.bonos.filter((b) => b.src !== "Reforzamiento Pecaminoso") };
+  assert.ok(perdido <= derive(limpia, lore.formulas).PV, "no acumula más pérdida de la que tenía");
+});
+
+test("una habilidad que gasta los PM reserva los que necesita al acercarse", () => {
+  const { eng, x, ab, foes } = mesa(["Washi"], [[10, 4]]);
+  x.e.cur.pm = 6; // a 5 pasos: llegaría con 1 PM, pero la picada pide 2
+  assert.equal(eng.reachPlan(x, ab(/Picada/), foes[0].fid), null);
+  x.e.cur.pm = 7;
+  assert.ok(eng.reachPlan(x, ab(/Picada/), foes[0].fid));
 });

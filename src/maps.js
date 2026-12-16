@@ -222,6 +222,47 @@ async function syncPlayers(sql, m) {
   return changed;
 }
 
+// Casilla libre pegada a «t», a la que se llega a pie; la más cercana a donde estaba quien va a ocuparla.
+function beside(m, t, from) {
+  const near = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => ({ x: t.x + x, y: t.y + y }))
+    .filter((c) => inside(m, c.x, c.y) && steps(m, t, c, { limit: 1 }) === 1 && !propAt(m, c.x, c.y).hole).sort((a, b) => dist(a, from) - dist(b, from));
+  return near[0] || freeCell(m, t);
+}
+// Los personajes que acompañan están donde esté su jugador, y en ningún otro nivel (src/companeros.js los une y los separa).
+async function syncCompanions(sql, m) {
+  const all = (await sql("SELECT c.npc,c.player,c.hasta,n.name,n.img,n.updated FROM npc_companions c JOIN npcs n ON n.id=c.npc").all()).results;
+  if (!all.length && !m.tokens.some((t) => t.sigue)) return false;
+  const now = Date.now(), leader = (c) => m.tokens.find((t) => t.kind === "player" && t.seat === c.player);
+  let changed = false;
+  for (const c of all) if (c.hasta && c.hasta <= now && leader(c)) {
+    // Se acabó el plazo: se queda donde está, pero nunca a media pelea.
+    if (await sql("SELECT 1 FROM fights WHERE place=? AND status IN ('combat','loot') LIMIT 1", m.place).first()) continue;
+    const t = m.tokens.find((k) => k.npc === c.npc);
+    if (t?.sigue) { delete t.sigue; changed = true; }
+    await sql("DELETE FROM npc_companions WHERE npc=? AND hasta=?", c.npc, c.hasta).run();
+    c.fin = true;
+  }
+  const by = new Map(all.filter((c) => !c.fin).map((c) => [c.npc, c])), seen = new Set(), before = m.tokens.length;
+  m.tokens = m.tokens.filter((t) => {
+    if (t.kind !== "npc") return true;
+    const c = by.get(t.npc);
+    if (c ? !leader(c) || seen.has(t.npc) : t.sigue) return false;
+    seen.add(t.npc);
+    return true;
+  });
+  if (m.tokens.length !== before) changed = true;
+  for (const c of by.values()) {
+    const lead = leader(c);
+    if (!lead) continue;
+    const t = m.tokens.find((k) => k.npc === c.npc);
+    if (!t) m.tokens.push({ id: id(), kind: "npc", npc: c.npc, sigue: c.player, name: c.name, img: c.img ? "/npc/" + c.npc + "?v=" + c.updated : "", ...beside(m, lead, lead) });
+    else if (t.sigue !== c.player) { t.sigue = c.player; delete t.hidden; }
+    else continue;
+    changed = true;
+  }
+  return changed;
+}
+
 // Las máquinas de gacha están en la Alianza, en el nivel 0: una por cada gacha abierto, alrededor del pabellón.
 // El DM puede moverlas; se retiran solas cuando el gacha se cierra.
 const MACHINE_LEVEL = "0";
@@ -252,8 +293,8 @@ export async function readMap(sql, place) {
   if (!Number.isSafeInteger(place) || !(await sql("SELECT 1 FROM places WHERE id=?", place).first())) return null;
   for (let attempt = 0; attempt < 3; attempt++) {
     const m = await load(sql, place);
-    const players = await syncPlayers(sql, m), machines = await syncMachines(sql, m);
-    if (!players && !machines && !m.fresh) return m;
+    const players = await syncPlayers(sql, m), friends = await syncCompanions(sql, m), machines = await syncMachines(sql, m);
+    if (!players && !friends && !machines && !m.fresh) return m;
     try {
       await save(sql, m);
       return await load(sql, place);
@@ -268,7 +309,7 @@ export async function readMap(sql, place) {
 export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
   // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
@@ -306,6 +347,9 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
     case "move": {
       const t = token(b.token);
       if (!inside(m, b.x, b.y)) fail("Esa casilla está fuera del mapa.");
+      // Quienes lo acompañan se apartan para dejarlo pasar y luego se ponen a su lado.
+      const friends = t.kind === "player" ? m.tokens.filter((k) => k.sigue === t.seat).map((k) => ({ k, from: { x: k.x, y: k.y } })) : [];
+      for (const { k } of friends) k.x = k.y = -99;
       if (occupied(m, b.x, b.y, t.id)) fail("Esa casilla está ocupada.");
       if (!dm) {
         if (t.seat !== seat) fail("Solo puedes mover tu propia ficha.", 403);
@@ -325,6 +369,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
         if (spots.length) { t.from = { x: t.x, y: t.y }; Object.assign(t, spots[crypto.randomInt(spots.length)]); t.fell = Date.now(); }
       }
       if (t.kind === "player" && m.vision) reveal(m, t.x, t.y, VISION);
+      for (const { k, from } of friends) Object.assign(k, dist(from, t) === 1 && steps(m, t, from, { limit: 1 }) === 1 ? from : beside(m, t, from));
       break;
     }
     case "fog": {
@@ -496,7 +541,10 @@ export async function crossDoor(sql, { seat, b, email, readSheet, writeSheet }) 
     if (!t || !back) return;
     t.x = t.y = -9;
     const side = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([x, y]) => ({ x: back.x + x, y: back.y + y })).find((c) => inside(d, c.x, c.y) && walkable(d, c.x, c.y) && !occupied(d, c.x, c.y));
+    const friends = d.tokens.filter((k) => k.sigue === seat);
+    for (const k of friends) k.x = k.y = -99;
     Object.assign(t, side || freeCell(d, back));
+    for (const k of friends) Object.assign(k, beside(d, t, t));
     if (d.vision) reveal(d, t.x, t.y, VISION);
     try { return await save(sql, d); } catch (error) { if (error.status !== 409) throw error; }
   }

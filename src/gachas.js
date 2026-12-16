@@ -171,6 +171,12 @@ async function insertRoll(sql, { seat, director, spec, secret }) {
   return (await sql("INSERT INTO dice(seat,director,label,expr,total,detail,private,created) VALUES(?,?,?,?,?,?,?,?)", seat, director, label, expr, total, JSON.stringify(each), secret ? 1 : 0, Date.now()).run()).meta.last_row_id;
 }
 
+// Tirada que exige una acción del propio juego (convencer a un personaje): la ven el jugador y su DM. Devuelve el dado sin el bono.
+export async function rollAction(sql, { seat, director, mod, label }) {
+  const id = await insertRoll(sql, { seat, director, spec: { count: 1, sides: 20, mod, label }, secret: false });
+  return JSON.parse((await sql("SELECT detail FROM dice WHERE id=?", id).first()).detail)[0];
+}
+
 export async function rollDice(sql, { seat, dm, director, group = [], b }) {
   if (b.op === "request") {
     if (!dm) fail("Solo dirección pide tiradas.", 403);

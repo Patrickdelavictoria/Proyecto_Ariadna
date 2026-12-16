@@ -27,11 +27,21 @@ Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nad
 **Combate**
 - [ ] **Su nota sin aclarar:** «Además recuerda también los ítems de alma los dados». ¿El Dado de la Segunda Jugada repite una tirada fallida fuera de las ruletas? ¿Los dados son objetos vinculados al alma, que no se pierden ni se transfieren? No hay nada programado.
 - [ ] **Esquiva:** hoy, una por pelea y solo ante un golpe que dejaría a 0 PV, enemigos incluidos. Usagi y Hebi esquivan siempre, y Neko's ante el primer ataque de cada enemigo. ¿Se quedan esas excepciones? ¿Hay otros casos?
-- [ ] **Enemigos muy débiles:** pegan de 1 a 4 a personajes de unos 80 PV, y 10 de las 11 criaturas solo tienen el golpe básico. ¿Qué habilidades y qué daño deben tener?
-- [ ] **Ninguna criatura ataca a distancia.** Hasta que alguna lo haga, el Escudo de Plástico y las Botas Excalibur no sirven contra enemigos del catálogo.
+- [ ] **Enemigos muy débiles:** las criaturas antiguas pegan de 1 a 4 a personajes de unos 80 PV, y 21 de las 27 del bestiario solo tienen el golpe básico. ¿Qué habilidades y qué daño deben tener?
+- [ ] **A distancia** solo atacan Don Decibel y Don Cannoli. Contra los demás, el Escudo de Plástico y las Botas Excalibur no sirven.
 - [ ] **Experiencia:** cada nivel da 3 puntos libres. ¿Cuánto crece la experiencia necesaria? Hoy siempre son 100.
 - [ ] **A 0 PV fuera de pelea:** hoy solo se puede escribir al DM y tirar supervivencia.
 - [ ] **Invocaciones:** se colocan a 2 casillas como mucho. Con crítico se doblan PV, defensas y daño, pero no las curas ni los escudos que dan.
+
+**Bestiario nuevo** (16 fichas, ids 1001 a 1016)
+- [ ] **Totales que no cuadran con su fórmula.** El juego calcula con la fórmula; la ficha impresa dice otra cosa (PV / maná / energía, juego → ficha): Chizanida Pesado 259 → 270 PV · Sirebux Matcha 252 → 231 PV · Sirebux Espresso 968 → 976 PV y 926 → 762 energía · Hidra Chizanida 1603/1260/1169 → 1449/1151.5/763 · Papa Jhons 8120/6244/6300 → 6412/5950/4774 · Don Codo 2268/3024/1641 → 1756/2754/1413. ¿Cuál vale?
+- [ ] **Precisión mágica:** las fichas usan INT + 0.25×SAB y el juego 0.5×INT + 0.5×SAB. La precisión física del Coffe-Kraken sale 25 y su ficha dice 10. Con Agilidad de 100 o más el juego da 6 PM y las fichas dicen 5.
+- [ ] **Habilidades con número provisional:** las cinco de Don Decibel, el disparo de Don Cannoli (1d6, 6 casillas) y las invocaciones de Sirebux Espresso (2 Sirebux), Papa Jhons (3 Chizanidas) y Coffe-Kraken (3 Sirebux), cada 4 rondas. Las variantes fuertes las saca solo el DM a mano.
+- [ ] **Faltan habilidades:** Teléfaxoro, las tres Chizanidas, Sirebux, Sirebux Matcha, los tres Confiteros, Don Cambio y Don Codo (copias de sí mismo y asistentes) describen ataques sin números. Hoy dan el golpe básico. Faltan también los tentáculos del Coffe-Kraken y la cocina de Papa Jhons.
+- [ ] **Crecimiento por nivel:** se usa la mitad del rango de la ficha (+10 a +60 → 35), repartida en proporción a sus estadísticas. ¿O se tira cada nivel?
+- [ ] **Coffe-Kraken:** inmune al Agua según las notas del DM, aunque el cuadro de inmunidades no lo dice. En Sirebux Matcha y Espresso y en Confitero Applepie algunas barras de amenaza no coinciden con su número; se usó el número.
+- [ ] **Cantidades con varios dados:** las 5d4 rebanadas de la Hidra salen de 5 a 20 con la misma probabilidad cada una.
+- [ ] **Equilibrio:** en peleas automáticas (sin equipo ni estrategia), 4 personajes de nivel 1 ganan siempre a las pequeñas y nunca a las de élite, semijefes y jefes. Con 6 de nivel 20 siguen sin poder tumbar a ningún semijefe ni jefe en 25 rondas. ¿Para qué nivel son?
 
 **Objetos**
 - [ ] **Pistolagrapadoras:** «alcance medio» son 4 casillas. El combo es solo Six y luego Seven, vale aunque las lleven dos personas y los 67 no cambian con críticos. Un 1 también gasta la grapa. Con las dos armas cuesta 2 PA y tumba a casi cualquier criatura de nivel bajo: ¿está bien así?
@@ -50,6 +60,15 @@ Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nad
 - [ ] **Vampir:** las armas mezcladas se reparten por turnos entre los enemigos marcados, hasta 30 de cada tipo (10 Colosos). Un bono de «próximo ataque» solo potencia la primera. ¿1 PV = 1 de daño en el cañón? ¿La explosión del Coloso es de 30 o de 300?
 - [ ] **Rakun:** en el almacén caben los objetos de tipo Material, Recurso o Herramienta que no se equipan.
 - [ ] Los demás valores y supuestos: sección 1 («Razas, por confirmar»), y en la 2 bis las listas de supuestos y la tabla de razas.
+- [ ] **Tenshi, Reforzamiento Pecaminoso:** quita PV máximos para siempre. Hoy nadie baja de 1 PV máximo. ¿Debe haber un límite más alto o hacer falta que el otro acepte?
+
+**Pelea entre jugadores y personajes que acompañan**
+- [ ] **Atacar a otro jugador o a un NPC:** se pide estando al lado y decide el DM; el otro jugador no se entera hasta que empieza. ¿Hace falta también que acepte? Se puede morir, salvo que el DM lo marque como duelo amistoso (quien cae queda a 1 PV). No hay botín ni robo, y los dos deben ser del mismo DM.
+- [ ] **NPC atacado:** pasa a ser Hostil con quien lo atacó. Si cae, queda fuera de combate hasta que el DM lo recupere; no muere solo.
+- [ ] **Convencer:** d20 + (Carisma − 10) / 2 contra 15. Aliado −5, Amistoso −2, Desconfiado +5; a un Hostil no se le puede pedir. Un 1 falla y un 20 lo logra siempre. Un intento por NPC y día. Acompaña los días que diga su ficha (1 por defecto).
+- [ ] **Contratar:** 50 C por un día si el DM no cambia el precio. Ambas cosas están apagadas hasta que el DM las permita en cada NPC.
+- [ ] **Cuántos:** un jugador consigue 1 por su cuenta; el DM puede darle hasta 3. Pelean solos, empiezan cada pelea con la vida completa y no reciben botín ni experiencia.
+- [ ] **Estadísticas de cada NPC:** hoy todos son nivel 1 con 10 en todo; se cambian en Relaciones → «Combate y compañía».
 
 **Mundo y gachas**
 - [ ] Lobby, ruletas de loot, premios de gacha y Dado del Juego Absoluto (secciones 1 y 2).
@@ -102,7 +121,9 @@ Diana es la DM y quien decide las reglas.
 - [ ] **Arte de las invocaciones:** las dos plantas de la Ninfa tienen dibujo provisional; las otras ocho salen con su inicial. Guía en `docs/CHIBI.md`, sección 14.
 - [ ] Filas vanguardia / retaguardia (Maple las tenía en los datos pero las desactivó).
 - [ ] Efectos de los niveles del mundo en la pelea (oscuridad, gravedad rara…).
-- [ ] 10 de las 11 criaturas solo tienen el golpe básico: faltan sus habilidades.
+- [ ] 21 de las 27 criaturas solo tienen el golpe básico: faltan sus habilidades.
+- [ ] Faltan en el catálogo los objetos que sueltan las 16 criaturas nuevas (Patrick pasa las fichas). Mientras, se entregan solo con su nombre y rareza.
+- [x] Resistencias, debilidades e inmunidades escritas con palabras y porcentaje: antes no hacían nada, también en 6 criaturas antiguas.
 - [x] Mapa de exploración por nivel con niebla, y escena de combate animada.
 - [x] Posiciones del mapa dentro de la pelea: movimiento por PM, alcance y paredes que tapan la vista.
 - [ ] Cobertura parcial, y revisar el alcance de cada habilidad (las que no lo indican usan 1 o 6 casillas).

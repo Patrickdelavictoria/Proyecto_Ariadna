@@ -41,7 +41,7 @@ class Stage{
  if(glow){c.shadowColor=ring;c.shadowBlur=glow}
  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle='#16151d';c.fill();c.shadowBlur=0
  const img=loadImg(src)
- if(img){c.save();c.beginPath();c.arc(x,y,r-2,0,Math.PI*2);c.clip();if(gray)c.filter='grayscale(1) brightness(.6)';this.cover(img,x-r,y-r,2*r,2*r);c.restore()}
+ if(img){c.save();c.beginPath();c.arc(x,y,Math.max(0,r-2),0,Math.PI*2);c.clip();if(gray)c.filter='grayscale(1) brightness(.6)';this.cover(img,x-r,y-r,2*r,2*r);c.restore()}
  else{c.fillStyle=ring;c.font='bold '+Math.round(r*.9)+'px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText((label||'?')[0].toUpperCase(),x,y+1)}
  c.lineWidth=Math.max(2,r*.12);c.strokeStyle=ring;if(dashed)c.setLineDash([4,4]);c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke()
  c.restore()
@@ -174,6 +174,8 @@ class MapScene extends Stage{
  }
  at(p,now){const k=p.at?Math.min(1,(now-p.at)/(p.dur||350)):1;return{x:lerp(p.fx,p.tx,p.dur&&p.dur<200?k:ease(k)),y:lerp(p.fy,p.ty,p.dur&&p.dur<200?k:ease(k))}}
  cellAt(e){const p=this.point(e),c=this.cell,x=Math.floor((p.x+this.cam.x)/c),y=Math.floor((p.y+this.cam.y)/c);return this.data&&x>=0&&y>=0&&x<this.data.cols&&y<this.data.rows?{x,y}:null}
+ // Quien estorba el paso de «t»: cualquiera menos quien lo acompaña, que se aparta.
+ inWay(x,y,t){const k=this.tokenAt({x,y});return !!k&&!(t?.seat&&k.sigue===t.seat)}
  tokenAt(cell){return cell&&this.data.tokens.find(t=>t.x===cell.x&&t.y===cell.y)}
  open(x,y){return this.data.fog[y*this.data.cols+x]==='1'}
  chr(layer,x,y){return (this.data[layer]||'')[y*this.data.cols+x]||'.'}
@@ -190,7 +192,7 @@ class MapScene extends Stage{
  }
  flood(t){
   const d=this.data,seen=new Map([[t.y*d.cols+t.x,0]]),q=[{x:t.x,y:t.y}],out=new Set()
-  const free=(x,y)=>this.inside(x,y)&&this.open(x,y)&&this.walkable(x,y)&&!this.tokenAt({x,y})
+  const free=(x,y)=>this.inside(x,y)&&this.open(x,y)&&this.walkable(x,y)&&!this.inWay(x,y,t)
   for(let i=0;i<q.length;i++){const c=q[i],n=seen.get(c.y*d.cols+c.x);if(n>=d.move)continue
    for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=c.x+a,y=c.y+b,k=y*d.cols+x
     if(seen.has(k)||!free(x,y))continue
@@ -217,7 +219,7 @@ class MapScene extends Stage{
   const p=this.pos[t.id];if(p)p.dir=dx<0?'izquierda':dx>0?'derecha':dy<0?'arriba':'abajo'
   if(live.step(this,dx,dy))return
   const x=t.x+dx,y=t.y+dy
-  if(!this.inside(x,y)||!this.walkable(x,y)||this.tokenAt({x,y})||(!this.dm&&(!this.open(x,y)||this.data.locked)))return
+  if(!this.inside(x,y)||!this.walkable(x,y)||this.inWay(x,y,t)||(!this.dm&&(!this.open(x,y)||this.data.locked)))return
   this.lastStep=now;this.manualCam=0
   if(p)this.slide({...t,x,y},p,now)
   this.onAction({op:'move',token:t.id,x,y})

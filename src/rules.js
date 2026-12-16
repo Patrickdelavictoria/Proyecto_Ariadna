@@ -131,7 +131,7 @@ export function loadLore(file, catalog) {
   };
 }
 
-const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+export const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 export const uid = () => crypto.randomBytes(6).toString("hex");
 
 export function raceBonos(race, label) {
@@ -306,6 +306,7 @@ export function derive(e, formulas) {
   for (const p of on) for (const [k, f] of Object.entries(p.suma || {})) ctx[k] = Math.floor((ctx[k] || 0) + evaluate(f, plain));
   if (e.mult && e.mult !== 1) for (const k of ["PV", "PMA", "PE"]) ctx[k] = Math.floor(ctx[k] * e.mult);
   scale(false);
+  if (ctx.PV < 1) ctx.PV = 1; // ni un bono negativo ni un estado dejan a nadie sin vida máxima
   return Object.assign(ctx, e.fijo);
 }
 
