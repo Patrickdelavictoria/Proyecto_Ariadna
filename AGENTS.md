@@ -12,7 +12,7 @@ Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`. `main` es
 - **Phaser:** terreno, fichas y partículas. Es opcional; el motor original (Canvas) sigue siendo el predeterminado. Luz, suelos y cinemáticas funcionan en los dos; las partículas, solo con Phaser y WebGL.
 - **Diálogos, puertas y caídas:** los NPC conversan con un diálogo que editan los DM; las puertas con destino cruzan solas de nivel; agujeros y puertas tienen su transición. Los textos de los NPC son provisionales.
 - **Invocaciones:** quien invoca elige la casilla (hasta 2 de distancia); las torretas disparan sin moverse. Su arte se cambia dejando PNG en `media/invocaciones/` (guía en `docs/CHIBI.md`, sección 14). Las dos plantas de la Ninfa tienen dibujo provisional.
-- **Razas:** las 12 fichas importadas tienen raza (Maple sigue como Humano Alterado). Shiro Lin, Kitzuri, Blue y Vincere tienen sus habilidades completas, con supuestos por confirmar. Ryūzoku espera a la DM. **Sigue por:** los objetos con efecto sin aplicar (`docs/PENDIENTES.md`, sección 2 bis).
+- **Razas:** las 12 fichas importadas tienen raza (Maple sigue como Humano Alterado). Shiro Lin, Kitzuri, Blue y Vincere tienen sus habilidades completas, con supuestos por confirmar. Ryūzoku espera a la DM. **Sigue por:** la tabla «Razas que aún necesitan atención» y luego los objetos con efecto sin aplicar (`docs/PENDIENTES.md`, sección 2 bis).
 - **Pruebas:** 94 correctas con `npm test`.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real y la imagen de Docker.
 - **Lo más urgente de decidir:** la regla de esquiva alarga mucho las peleas de nivel bajo. Es decisión de la DM, no un error.

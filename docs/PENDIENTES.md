@@ -21,7 +21,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] **Razas, por confirmar con la DM** (valores que la carta no da o contradice):
   - Alcances y duraciones: Prensa Hidráulica 6 casillas, Tijera 3 turnos, estocada de Datenshi 6, lanza de Wani 3, efecto del Oni 3 turnos, mareo 25 % y ceguera 50 % de fallo.
   - El Coloso cuenta como 30 (no 300) y en las habilidades de sangre 1 PV pagado = 1 de daño.
-  - La inmunidad de Ex-Machina no distingue el rango del efecto. Las invocaciones del grupo actúan solas.
+  - Las invocaciones del grupo actúan solas.
   - Duelo Justo: no cuentan los golpes básicos ni los ataques de arma; se recupera al eliminar a los enemigos extra. **Aclarado por la DM:** suma +200 % (300 % en total) y con la raíz espiritual afín llega a 400 %. Los demás bonos siguen multiplicándose (el +50 % del Aullido, por ejemplo): falta confirmar si también se suman.
   - Lo que el motor no hace se lee como nota en la habilidad y lo aplica el DM (terreno, almacenes, pociones, pesadillas, colas…).
 - [x] **Reglamento de combate:** esquiva entre 10, iniciativa más alta primero (empate, 1d20), el d20 solo decide fallo o crítico, daño básico por nivel, daño físico-mágico, cambio de equipo por 1 PA y emboscadas. La precisión solo se usa en habilidades con dificultad.
@@ -88,31 +88,48 @@ Lista del 16 de diciembre de 2026, sacada de comparar las cartas de las 50 razas
 - [ ] Ex-Machina: 10 minutos para reorganizarse desde el primer cambio; equipar en un hueco libre no cuenta.
 - [ ] Una habilidad sin rango escrito cuenta como de rango 4 para la inmunidad. La Bola de Luz ilumina en pantalla, pero no descubre niebla.
 
-**A medias: una parte la lleva el DM**
-- [ ] Elfo: la Prisión de Raíces no tiene PV ni se puede romper.
-- [ ] Hebi: al apretar debería poder usar solo mordidas.
-- [ ] Chōzoku: 10 % de corrupción al purificar su anomalía.
-- [ ] Siren: resistencia al sueño de enemigos muy superiores.
-- [ ] Washi: bono de esquiva en vuelo (falta el número).
-- [ ] Tiranozoku: daño del Giro del Descontrol (falta el número).
-- [ ] Phantasma: las etapas del terror salen como estado, sin efecto (faltan los números).
-- [ ] Hamusuta: cambio entre sus dos personalidades cada 12 horas.
-- [ ] Kitsune: ganar y sacrificar colas.
+### Razas que aún necesitan atención
 
-**Efectos que siguen después de la pelea** (al cerrarla se borran los estados)
-- [ ] Fénix (3 días debilitado), Arashigarasu (7 días inconsciente), Gorirā (resistencia hasta el final del día), Gekkō Penguin (perder PV máximos para desviar más).
+Aquí sigue el trabajo de razas. «Código»: la carta ya dice qué hacer y se puede programar. «DM»: falta un dato o una decisión suya; no se inventa. Al terminar una, quita su fila y su nota (`nota`) en `src/razas/`, y añade su prueba en `test/razas.test.js`. Las razas que no salen aquí no tienen nada pendiente conocido.
 
-**Invocaciones que no duran o no existen**
-- [ ] Phantasma: Invocación de Pesadillas no crea la criatura.
-- [ ] Hobbit: el monstruo gastronómico no gasta el Tributo Dorado ni se conserva.
+**Primero: las juega alguien ahora**
 
-**Pociones, cocina y almacenes**
-- [ ] Shironezumi: Medicina de Emergencia y Lluvia de Elixires solo gastan el coste. Alquimia y almacén, a mano.
-- [ ] Hobbit: cocina, recetas automáticas y almacén. Rakun: los 50 tipos de materiales van en el inventario normal. Hada: 100 g de polvo al día. Enano: herrería.
+| Raza | Personaje | Qué falta | Depende de |
+| --- | --- | --- | --- |
+| [ ] Phantasma | Yanj | Invocación de Pesadillas no crea la criatura. Las etapas del terror (incomodidad, miedo, pesadillas, terror absoluto) salen como estado, sin efecto. Percibir miedos a 15 casillas se narra. | DM: números de cada etapa, y forma y poder de la pesadilla |
+| [ ] Hamusuta | Richard | Cambiar entre sus dos personalidades cada 12 horas (hoy elige la ruleta a mano). Tirada de 1d10 ante un botón: solo con un 10 evita pulsarlo. | Código |
+| [ ] Vampir | tapsy | Mezclar armas de sangre distintas en un mismo uso. Confirmar 1 PV = 1 de daño y la explosión del Coloso (30 o 300). | Código y DM |
+| [ ] Wani | Wallers | Confirmar a cuántas casillas lanza Vuelta Mortal (hoy 3). | DM |
+| [ ] Rakun | Blue | Los 50 tipos de materiales no tienen almacén propio: van en el inventario. Confirmar el alcance de la Prensa (hoy 6) y los supuestos de arriba. | Código y DM |
+| [ ] Buki, Fukurō, Ex-Machina | Shiro Lin, Kitzuri, Vincere | Solo confirmar los supuestos de arriba. | DM |
+| [ ] Ninfa | Sakury | Confirmar a qué distancia planta (hoy 2 casillas) y si un 1 natural hace fallar la siembra. | DM |
 
-**Fuera de combate y terreno**
-- [ ] Kōmori (morder), Inu y Usagi (rastrear y detectar), Phantasma (percibir miedos), Elfo y Oni (pactos), Hamusuta (botones).
-- [ ] Neko's (terreno y caídas; la inmunidad a emboscadas tampoco se aplica), Washi y Kuma (frío y calor).
+**Después: el resto**
+
+| Raza | Qué falta | Depende de |
+| --- | --- | --- |
+| [ ] Ryūzoku | No tiene ninguna habilidad. Nota de la DM: «Es una raza que al depender de la raíz espiritual del usuario, se personaliza en base a su elemento de la raíz espiritual». Faltan las habilidades de cada elemento, con costes y números. | DM |
+| [ ] Shironezumi | Medicina de Emergencia y Lluvia de Elixires solo gastan el coste. Fabricar pociones al doble y el almacén de 80 huecos van a mano. | Código |
+| [ ] Hobbit | Tributo Viviente no gasta el Tributo Dorado y su monstruo no sigue tras la pelea (puede reutilizar lo hecho para las estructuras del Rakun). Cocina, recetas automáticas y almacén van a mano. | Código |
+| [ ] Kitsune | Ganar una cola cada 7 días, sacrificarlas y la Fuga de Maná de un mes. | Código |
+| [ ] Fénix | Los 3 días de debilitamiento se borran al cerrar la pelea. | Código: estados que duren días |
+| [ ] Arashigarasu | Los 7 días inconsciente se borran al cerrar la pelea. | Código: estados que duren días |
+| [ ] Gorirā | La resistencia ganada a golpes debería durar hasta el final del día. | Código: estados que duren días |
+| [ ] Gekkō Penguin | Sacrificar un 10 % permanente de PV máximos para desviar proyectiles mayores. | Código |
+| [ ] Elfo | La Prisión de Raíces no tiene PV ni se puede romper. Pactos con espíritus. | Código; DM los pactos |
+| [ ] Hebi | Mientras aprieta solo debería poder morder. | Código |
+| [ ] Neko's | La inmunidad a emboscadas no se aplica. Terreno difícil y caídas van a mano. | Código |
+| [ ] Chōzoku | 10 % de corrupción al purificar su anomalía. Confirmar mareo 25 % y ceguera 50 %. | Código y DM |
+| [ ] Siren | Que un enemigo muy superior con más Carisma resista el sueño. | DM: qué cuenta como muy superior |
+| [ ] Washi | Bono de esquiva en vuelo. Frío y calor. | DM: el número |
+| [ ] Tiranozoku | Daño del Giro del Descontrol. | DM: el número |
+| [ ] Yamori | Confirmar la Tijera (hoy 3 turnos, 6 casillas). | DM |
+| [ ] Datenshi | Confirmar el alcance de la estocada (hoy 6 casillas). | DM |
+| [ ] Oni | Confirmar la duración del recuerdo feliz (hoy 3 turnos). Pactos con demonios. | DM |
+| [ ] Hada | Entregar 100 g de Polvo de Hada al día. | Código |
+| [ ] Kōmori | Morder fuera de combate: 2 PV por cada 5 extraídos. | Código |
+| [ ] Inu, Usagi | Rastreo ×3 y detección ×2 a 13 casillas: no hay esas tiradas en la página. | Código |
+| [ ] Enano, Kuma | Herrería y resistencia al frío: solo se narran. | DM: si necesitan mecánica |
 
 **Objetos con efecto escrito que no se aplica**
 - [ ] Pistolagrapadoras Six y Seven: no marcan ni hacen los 67 de daño verdadero, y no gastan grapas.
@@ -121,7 +138,6 @@ Lista del 16 de diciembre de 2026, sacada de comparar las cartas de las 50 razas
 - [ ] Caja de Galletas: la verde no cura el 40 %; la azul y la roja invocan criaturas que no están en el bestiario.
 
 **Sin nada todavía**
-- [ ] Ryūzoku: nota de la DM: «Es una raza que al depender de la raíz espiritual del usuario, se personaliza en base a su elemento de la raíz espiritual». Falta que la DM escriba las habilidades de cada elemento, con costes y números; sin eso no se programa.
 - [ ] 10 de las 11 criaturas solo pegan el golpe básico.
 
 ## 3. Contenido y catálogo

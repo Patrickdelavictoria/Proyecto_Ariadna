@@ -132,7 +132,7 @@ Punto de parada para seguir en otra sesión desde la rama `desarrollo` del repos
 
 **Pendientes.** Teléfonos reales, 21 personas a la vez, memoria, Discord real e imagen de Docker. Lo nuevo no se probó en la partida real ni en móvil simulado. Las fichas reales reciben su raza al arrancar el servidor con esta versión.
 
-**Dónde seguir.** 1) Objetos con efecto escrito que no se aplica. 2) Efectos que duran después de la pelea. 3) Los supuestos por confirmar con la DM. Todo está en `docs/PENDIENTES.md`, sección 2 bis. Ryūzoku espera a que la DM defina sus habilidades por elemento.
+**Dónde seguir.** 1) La tabla «Razas que aún necesitan atención», empezando por las que juega alguien ahora. 2) Objetos con efecto escrito que no se aplica. 3) Los supuestos por confirmar con la DM. Todo está en `docs/PENDIENTES.md`, sección 2 bis. Ryūzoku espera a que la DM defina sus habilidades por elemento.
 
 ## Plan original de la etapa 2 · Personajes en exploración
 
