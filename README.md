@@ -173,6 +173,7 @@ El sistema de juego viene de [maplehugs/backrooms-rpg](https://github.com/mapleh
   - El DM pone el **ambiente** (luna, sol, agua, tormenta…) durante la pelea: varias razas dependen de él. Al crearla puede marcar una emboscada.
   - Cambiar de equipo en el turno propio cuesta 1 PA. Si una habilidad da varios golpes, se pueden recibir o esquivar juntos.
 - **Creación de personaje** (`src/creacion.js`, `public/creacion.js`): solo para fichas nuevas. Datos, raíz espiritual, cinco razas para preseleccionar una y siete 3d6 para repartir. El servidor tira y guarda cada paso, y el jugador solo ve porcentajes. Empieza humano, de nivel 0 y con una mochila; toma su raza al comer la Manzana de las Esencias Raciales. El DM puede dar por terminada la creación.
+- **Raíz espiritual**: el daño de sus elementos se duplica (con raíz Nula, el daño sin elemento) y las criaturas invocadas de ese elemento son el doble de fuertes. En las fichas anteriores se lee de su texto, por ejemplo «Dual (Fuego, Alquimia)».
 - **Supervivencia**: a 0 PV el jugador tira 1d100 (90, 80, 70, 60 y 50). Cada fallo deja una secuela; el quinto es la muerte definitiva y solo conserva los objetos Error404. Sobrevivir deja 10 PV (regla «supervivencia», editable).
   - Los jugadores solo ven las peleas en las que participan, sin las estadísticas ni los planes de los enemigos.
 - Formato de efectos y estados: [`docs/EFECTOS.md`](docs/EFECTOS.md).

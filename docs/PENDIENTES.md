@@ -33,7 +33,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] **Rangos y evolución:** rango 6 y las tres rutas de evolución siguen sin reglas.
 - [ ] **Clases** (máximo 3 por hoja): no tienen sistema.
 - [x] **Creación de personaje** para jugadores nuevos, con las ruletas corregidas y mostradas solo en porcentajes.
-- [ ] **Ruletas, por confirmar:** dentro de cada grupo los elementos son igual de probables; «Artillería» se cuenta como Alquimia; falta qué gana la raíz Invocación en cantidad de criaturas.
+- [ ] **Ruletas, por confirmar:** dentro de cada grupo los elementos son igual de probables; «Artillería» se cuenta como Alquimia; falta qué gana la raíz Invocación en cantidad de criaturas. Ninguna habilidad del catálogo usa todavía algunos elementos (Joyería, por ejemplo), así que esas raíces no se notan.
 - [ ] **NPCs cargados (20):** sus descripciones son provisionales, escritas a partir de su arte; faltan su historia, su oficio, sus notas secretas y en qué nivel suelen estar (solo Kaien Arashi quedó en el Nivel 62 por el faro de su arte). Sin raza en su cartel: Astrid, Edwin, Kairo, Ciel, Orion, Sebastián, Ulfar, Hoshika, Thorgar y Akari.
 - [ ] **Brando:** la «Caja de Galletas de Brando» invoca a alguien que no está en el bestiario; si es Brando, hay que darle estadísticas para que la invocación funcione en pelea.
 - [ ] **Muerte:** tiradas de supervivencia hechas (5 intentos: 90, 80, 70, 60 y 50 en 1d100). Quien sobrevive queda con **10 PV, valor puesto a criterio de Patrick**; se cambia en Catálogo → Reglas («supervivencia»). Cada secuela concreta la decide el DM.

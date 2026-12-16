@@ -81,10 +81,14 @@ export function crear(s, b, lore) {
   no("Paso desconocido.");
 }
 
-// Lo que coincide con la raíz espiritual rinde el doble (solo fichas creadas con este sistema).
-const SINONIMOS = { aire: ["aire", "viento"], artilleria: ["artilleria", "alquimia"] };
+// Lo que coincide con la raíz espiritual rinde el doble. Las fichas anteriores solo la tienen escrita: «Dual (Fuego, Alquimia)».
+const SINONIMOS = { aire: ["aire", "viento"], artilleria: ["artilleria", "alquimia"], alquimia: ["artilleria", "alquimia"] };
+function leerRaiz(t) {
+  const m = /^\s*([^(]+?)\s*(?:\(([^)]*)\))?\s*$/.exec(t || ""), elementos = (m?.[2] || "").split(/[,/]/).map((e) => e.trim()).filter(Boolean);
+  return m && (/^nula$/i.test(m[1]) || elementos.length) ? { tipo: /^nula$/i.test(m[1]) ? "Nula" : m[1], elementos } : null;
+}
 export function pasivaRaiz(s) {
-  const r = s.raizEspiritual;
+  const r = s.raizEspiritual || leerRaiz(s.raiz);
   if (!r) return [];
   const el = r.elementos.map((e) => e.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()).flatMap((e) => SINONIMOS[e] || [e]);
   return [{ nombre: "Raíz espiritual", desc: "Lo que coincide con tu raíz rinde el doble.", mods: {}, mult: {}, efectos: [], dano: r.tipo === "Nula" ? { pct: 100, sin_elem: true } : { pct: 100, elem: el }, raiz: el }];

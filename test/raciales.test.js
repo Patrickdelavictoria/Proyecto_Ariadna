@@ -69,7 +69,7 @@ test("Tora: aullido en radio 2 con recarga, potenciación cuerpo a cuerpo y zarp
   assert.throws(() => g.eng.use(g.x, howl, g.foes[0].fid), /Se recarga/);
   g.S.round += 5;
   assert.equal(g.eng.blocked(g.x.e, g.x.e.abilities[howl]), "");
-  // Dos enemigos golpeados: sin duelo. Queda el +50 % del espíritu sobre el golpe final.
+  // Dos enemigos golpeados: sin duelo. Quedan el +50 % del espíritu y el doble por su raíz (Bestia) sobre el golpe final.
   g.x.e.cur.pa = 4;
   g.eng.use(g.x, claws, g.foes[0].fid);
   assert.ok(g.S.pending.every((p) => p.tgt === g.foes[0].fid), "solo el que está en esa dirección");
@@ -77,7 +77,7 @@ test("Tora: aullido en radio 2 con recarga, potenciación cuerpo a cuerpo y zarp
   const plain = duelo([[3, 1], [2, 2]], 10); // mismo zarpazo sin potenciar ni duelo
   plain.x.e.pasivas = [];
   plain.eng.use(plain.x, claws, plain.foes[0].fid);
-  assert.equal(g.S.pending[0].final, Math.floor(plain.S.pending[0].final * 1.5));
+  assert.equal(g.S.pending[0].final, Math.floor(plain.S.pending[0].final * 1.5 * 2));
 });
 
 test("Tora: Duelo Justo triplica, se rompe al golpear a otro y vuelve al eliminarlo", () => {

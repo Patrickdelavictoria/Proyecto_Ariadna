@@ -64,7 +64,7 @@ function renderSheet(n,s){
  <div class="grid sheet2"><section>
  <article class="hero2">${s.img?'<img class="portrait" alt="" src="'+pic(s.img)+'">':'<div class="portrait none">'+esc((s.name||'?')[0])+'</div>'}<div class="who">
  <small>${esc(nameOf(n))}${s.jugador?' · de '+esc(s.jugador):''}</small><h2>${esc(s.name||'Personaje sin nombre')}</h2>
- <div class="chips">${[s.raza||(s.razaElegida?'Humano · será '+(raceOf(s.razaElegida)?.name||'otra raza'):'Sin raza'),'Nivel '+s.nivel,s.altura&&s.altura+' cm',s.peso&&s.peso+' kg',s.raiz,s.clases].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')}</div>
+ <div class="chips">${[s.raza||(s.razaElegida?'Humano · será '+(raceOf(s.razaElegida)?.name||'otra raza'):'Sin raza'),'Nivel '+s.nivel,s.altura&&s.altura+' cm',s.peso&&s.peso+' kg',s.raiz,s.clases].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')}</div>${rootNote(s.raiz)}
  ${bar(s.xp,s.xpMax,'var(--y)','Experiencia')}${bar(s.cur.pv,s.max.pv,'#d9534f','Vida (PV)')}${bar(s.cur.pma,s.max.pma,'#4a90d9','Maná')}${bar(s.cur.pe,s.max.pe,'#e0b23a','Energía')}
  <div class="row muted"><span title="${s.dinero} en cobre">Dinero: ${coinText(s.dinero)}</span><span>${s.dead?'<b class="down">A 0 PV</b>':''}</span></div></div></article>
  ${chibiCard(n,s)}
@@ -114,6 +114,8 @@ function dmPanel(n,s){
 }
 // A 0 PV: hasta cinco intentos de 1d100. El servidor decide; aquí se ve qué hace falta.
 const SURVIVE=[90,80,70,60,50]
+// Qué potencia la raíz espiritual (el cálculo está en pasivaRaiz, src/creacion.js).
+function rootNote(t){const l=/\(([^)]+)\)/.exec(t||'')?.[1];return /^\s*nula/i.test(t||'')?'<p class="muted">Raíz espiritual: tu daño sin elemento se duplica.</p>':l?'<p class="muted">Raíz espiritual: se duplica tu daño de '+esc(l)+'.</p>':''}
 function survival(s,busy){
  if(s.muerto)return `<article class="call"><h2>Muerte definitiva</h2><p>${director?'Puedes empezar una ficha nueva para esta plaza; conserva sus objetos Error404.':'Tu personaje no sobrevivió al quinto intento. Habla con tu DM para crear otro.'}</p>${director?`<button onclick="if(confirm('¿Empezar una ficha nueva? La actual queda en el historial.'))modify('nuevaFicha')">Empezar ficha nueva</button>`:''}</article>`
  if(!s.dead||busy)return ''

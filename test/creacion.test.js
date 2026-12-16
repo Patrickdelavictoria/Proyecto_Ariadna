@@ -24,7 +24,10 @@ test("la creación es solo para fichas nuevas", () => {
   const s = dranx();
   assert.equal(s.creacion, undefined); assert.equal(upgradeSheet({ name: "vieja", items: { apple: 1 } }, lore).creacion, undefined);
   assert.throws(() => applyOp(s, { op: "crear", paso: "datos", name: "X", altura: 170, peso: 60 }, { dm: false, lore }), /ya está hecha/);
-  assert.deepEqual(pasivaRaiz(s), [], "su raíz no cambia su daño");
+  assert.deepEqual(pasivaRaiz(s)[0].raiz, ["bestia"], "la raíz ya escrita en su hoja también cuenta");
+  assert.equal(s.raizEspiritual, undefined, "sin reescribir la ficha");
+  for (const [t, want] of [["Dual (Fuego, Alquimia)", ["fuego", "artilleria", "alquimia"]], ["Arcoiris (Joyeria, Agua)", ["joyeria", "agua"]], ["", null], ["Por definir", null]]) assert.deepEqual(pasivaRaiz({ raiz: t })[0]?.raiz ?? null, want, t);
+  assert.ok(pasivaRaiz({ raiz: "Nula" })[0].dano.sin_elem);
   s.raizEspiritual = { tipo: "Primordial", elementos: ["Aire"] };
   assert.deepEqual(playerFighter(2, s, lore).e.pasivas.find((p) => p.raiz).dano.elem, ["aire", "viento"]);
 });

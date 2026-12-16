@@ -23,7 +23,7 @@ Para ver lo último que cambió: `git log -5 --stat` y `git status -sb`.
 2. Conserva los cambios que encuentres sin guardar. Nada de `pull`, `reset`, `clean` ni cambios de rama para resolver diferencias.
 3. Commit solo cuando Patrick lo pida.
 4. No uses `npm run dev:reset`. No leas ni copies `.env` ni `data/`: contienen credenciales y partidas.
-5. No cambies las fichas existentes. La creación de personaje es solo para jugadores nuevos.
+5. No vuelvas a tirar ni reescribas las fichas existentes: la creación de personaje es solo para jugadores nuevos. Sí usan las mismas reglas que los demás (raciales y raíz espiritual).
 6. Las reglas las decide la DM. Si una carta no da un valor, elige uno prudente y anótalo en `docs/PENDIENTES.md`.
 7. El servidor manda: tira los dados, valida y filtra. Nunca envíes al jugador datos secretos (niebla, planes o estadísticas de enemigos, notas de NPC). En las ruletas solo ve porcentajes.
 
