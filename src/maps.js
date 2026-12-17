@@ -3,6 +3,7 @@
 // Las paredes bloquean el paso y la vista; los jugadores se mueven por rutas que las rodean.
 // Cada jugador mueve su ficha; el DM mueve todo, coloca enemigos y objetos, y revela la niebla.
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
+import { trazarAgujero } from "./agujeros.js";
 import { campamento, esPlaza, MAQUINAS } from "./campamento.js";
 import { poblar, rondar, cupo } from "./virutas.js";
 import { expandirLobby, ORIGEN } from "./sectores.js";
@@ -194,6 +195,7 @@ export function steps(m, from, to, { limit = Infinity, except = null, fogged = f
       if (seen.has(k) || !free(x, y)) continue;
       if (ax && ay && (!(inside(m, c.x + ax, c.y) && walkable(m, c.x + ax, c.y)) || !(inside(m, c.x, c.y + ay) && walkable(m, c.x, c.y + ay)))) continue;
       if (x === to.x && y === to.y) return n + 1;
+      if (fogged && propAt(m,x,y).hole) continue;
       seen.set(k, n + 1);
       queue.push({ x, y });
     }
@@ -602,6 +604,17 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       break;
     }
     // Construcción: casillas sueltas (pincel, rectángulo, módulos) o el nivel completo (generador).
+    case "agujero": {
+      if(!dm)fail("Solo el DM crea agujeros.",403);
+      if(!inside(m,b.x,b.y))fail("Elige una casilla del mapa.");
+      if(await sql("SELECT 1 FROM fights WHERE place=? AND status IN ('combat','loot') LIMIT 1",m.place).first())fail("Termina la pelea y el reparto antes de modificar el terreno.");
+      const props=[...layer(m,"props")];
+      const celdas=trazarAgujero({...m,props,tiles:layer(m,"tiles")},b.y*m.cols+b.x,n=>crypto.randomInt(n));
+      if(!celdas.length)fail("Elige suelo libre o un agujero aislado, lejos de pasos obligados.");
+      for(const i of celdas)props[i]="6";
+      m.props=props.join("");
+      break;
+    }
     case "paint": {
       if (!dm) fail("Solo el DM construye el nivel.", 403);
       const n = m.cols * m.rows;

@@ -214,7 +214,7 @@ class MapScene extends Stage{
    for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=c.x+a,y=c.y+b,k=y*d.cols+x
     if(seen.has(k)||!free(x,y))continue
     if(a&&b&&(!(this.inside(c.x+a,c.y)&&this.walkable(c.x+a,c.y))||!(this.inside(c.x,c.y+b)&&this.walkable(c.x,c.y+b))))continue
-    seen.set(k,n+1);out.add(k);q.push({x,y})}}
+    seen.set(k,n+1);out.add(k);if(!this.walkP?.[this.chr('props',x,y)]?.hole)q.push({x,y})}}
   return out
  }
  // ---------- teclado: WASD o flechas, una casilla por paso; con la tecla pulsada anda sin parar ----------
@@ -278,6 +278,7 @@ class MapScene extends Stage{
   const tok=this.tokenAt(cell),d=this.data
   if(this.immersive&&world.touch(cell,tok))return
   if(this.dm&&(this.mode==='revelar'||this.mode==='ocultar')){this.paint=new Set([cell.y*d.cols+cell.x]);this.canvas.setPointerCapture?.(e.pointerId);return}
+  if(this.dm&&this.mode==='agujero'){this.onAction({op:'agujero',x:cell.x,y:cell.y});return}
   if(this.dm&&this.mode==='pincel'&&e.altKey){
    this.build.k=this.chr(this.build.layer,cell.x,cell.y);this.onBuild?.();return
   }
@@ -485,7 +486,8 @@ class MapScene extends Stage{
    // Espíritus que flotan y drones que patrullan alrededor de su casilla; carpas de varios colores.
    if(k==='e'||k==='d'){if(!still)this.drawLayers(c,s,x,y,x,y,now,{anim:true});continue}
    if(k==='7'){c.drawImage(tentImg(cellHash(x,y)%4),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s));continue}
-   c.drawImage(propImg(k),Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s))}
+   const img=k==='6'?agujeroImg(this,x,y):propImg(k)
+   c.drawImage(img,Math.floor(x*s),Math.floor(y*s),Math.ceil(s),Math.ceil(s))}
   // Luces: lámparas, letreros y salidas iluminan alrededor (las fluorescentes parpadean de vez en cuando).
   // En el mundo del jugador las pone public/light.js, con las paredes tapándolas.
   if(this.immersive&&!this.dm)return
@@ -514,6 +516,7 @@ class MapScene extends Stage{
  drawGhost(c,s){
   const h=this.hover;if(!h||!this.dm)return
   c.save();c.globalAlpha=.55
+  if(this.mode==='agujero')c.drawImage(propImg('6'),h.x*s,h.y*s,s,s)
   if(this.mode==='pincel'){
    const r=this.build.radius||0
    c.strokeStyle='#fff3ac';c.lineWidth=2;c.strokeRect((h.x-r)*s,(h.y-r)*s,(2*r+1)*s,(2*r+1)*s)

@@ -159,6 +159,7 @@ Diana es la DM y quien decide las reglas.
 - [x] A0 B0 octagonal, calle en cada punto cardinal, ocho recintos, almacén, sello y ruletas. Los jugadores compran junto al mostrador con saldo validado por el servidor.
 - [x] Virutas en grupos de cinco en el Lobby remodelado. Ignoran a los jugadores comunes o buscan cobertura. Danzan ante cajas de cartón disponibles y giran junto a personas de raíz Bestia. Un paso cada cuatro segundos en niveles con jugadores, sin bloqueo ni pelea.
 - [ ] Revisar con Diana los valores provisionales. Una Viruta por dos puntos de CAR efectivo, detección a diez casillas para Bestia y seis para cajas, prioridad de Bestia. Una bandada por sector. Revisar las funciones de los NPC salvo Brando y Raegar. Precios en cobre de agua 2, barrita 8, curitas 10, poción de maná 15, linterna 25 y mochila 35.
+- [x] Agujeros conectados de 1 a 7 casillas, herramienta del DM y bordes automáticos. Comprobados los siete tamaños en Canvas y el teletransporte en todas las casillas. Falta comprobar visualmente en móvil.
 - [x] Lobby ampliable a nueve sectores, cuatro accesos al núcleo, bruma, balizas, pinceles y vista previa del generador. Las pruebas recorren los nueve sectores sin usar agujeros.
 - [ ] Validar con Diana el trazado de los seis sectores extrapolados, el radio de visión compartida de 5 casillas (7 sobre luz) y el coste adicional de 2 por casilla con bruma. Revisar fluidez en móvil y legibilidad a distintos niveles de zoom.
 - [ ] **Lobby (Nivel 0), por completar con la DM** (el plano sigue el documento maestro del nivel):

@@ -26,7 +26,8 @@ Actualizado el 17 de diciembre de 2026. Ramas: `desarrollo` y `main` quedaron ig
 - **Notas de Diana ya aplicadas:** la esquiva es solo a vida o muerte, todo puede fallar con un 1 y las invocaciones críticas salen el doble de fuertes.
 - **Objetos con mecánica propia** completos: pistolagrapadoras, Espada de Micelunara, Escudo de Plástico, Botas Excalibur, Collar Heptaclípso, Tarot XVII y Caja de Galletas. Lo que falta para la 1.0: primera sección de `docs/PENDIENTES.md`.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real, imagen de Docker y abrir los mapas en el programa Tiled. El panel «Raza» de la ficha no se ha visto en un navegador.
-- **Pruebas**. Pasan 167 con `npm test` y 50 razas sin fallos con `npm run razas`.
+- **Pruebas**. Pasan 170 con `npm test` y 50 razas sin fallos con `npm run razas`.
+- **Agujeros**. A1 B-1 usa tamaños de 1 a 7 casillas conectadas por lado y reproducibles por semilla. La herramienta Agujero · 1–7 del DM usa azar del servidor. Ver `src/agujeros.js`. La pieza 6 dibuja el contorno compartido en el juego.
 - **Lobby y constructor**. Las demos nuevas incluyen nueve sectores en 300 × 300. En partidas existentes el DM decide si amplía el núcleo de 96 × 64 desde Construir el nivel. El DM puede elegir Remodelar A0 B0 tras ampliar. La demo ya incluye el campamento octagonal con compras, gacha en la plaza y 45 Virutas. Ver `src/sectores.js`, `src/campamento.js`, `src/virutas.js` y `docs/TILED.md`. Se comprobó el dibujo en Canvas fuera del navegador y el intercambio TMJ con el importador del juego. Falta probar la interfaz en un navegador real.
 
 Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo último que cambió: `git log -5 --stat`.

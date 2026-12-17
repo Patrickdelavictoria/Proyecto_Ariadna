@@ -24,6 +24,12 @@ Para comprar, pisa una casilla contigua a la cara del mostrador con icono y abre
 
 El archivo TMJ contiene el terreno y las fichas estáticas. Las bandadas y las máquinas activas son estado de la partida. Para actualizar una mesa existente utiliza la acción de remodelación.
 
+## Agujeros de desplazamiento
+
+En **Construir el nivel → Agujero · 1–7** toca suelo libre o una pieza de agujero aislada. El servidor sortea el número de casillas y las conecta por lados. Si falta espacio puede quedar más pequeño. No se sustituyen objetos ni se cierran pasos obligados. Cada casilla teletransporta dentro del mismo nivel sin daño.
+
+En los mapas ya guardados puedes ajustar agujeros concretos sin volver a generar el nivel. El pincel normal permite colocar o borrar la pieza 6 manualmente. Tiled guarda una pieza por casilla. El juego forma un solo contorno al dibujar las piezas vecinas visibles. Dos piezas unidas solo por una esquina se ven separadas.
+
 ## Herramientas del constructor
 
 Busca una pieza por su nombre. Con el pincel, Alt + clic copia la pieza de la capa activa. El ancho admite 1, 3, 5 o 7 casillas. Los módulos incluyen enfermería, archivo, esquina reforzada y banco de niebla. El generador de cada tema admite una semilla. Previsualizar muestra el resultado sin guardarlo. Generar reemplaza la construcción.

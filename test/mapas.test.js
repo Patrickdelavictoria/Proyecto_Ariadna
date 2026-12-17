@@ -323,3 +323,61 @@ test("Virutas · raíz múltiple, Carisma, órbita de Bestia y danza de cartón"
     assert.deepEqual([t.x,t.y],[8,8]);
   }
 });
+
+import { trazarAgujero } from "../src/agujeros.js";
+import { steps } from "../src/maps.js";
+
+test("Agujeros · siete tamaños conexos, sin mezclar filas, tapar pasos ni borrar objetos",()=>{
+  const m=plano(24,24);
+  m.spawn={x:23,y:23};
+  for(let n=1;n<=7;n++){
+    let primera=true;
+    const celdas=trazarAgujero(m,23,k=>{
+      if(primera){primera=false;assert.equal(k,7);return n-1;}
+      return k-1;
+    });
+    assert.equal(new Set(celdas).size,n);
+    for(const [i,j] of celdas.entries()){
+      if(i)assert.ok(celdas.slice(0,i).some(k=>Math.abs(k%24-j%24)+Math.abs(Math.floor(k/24)-Math.floor(j/24))===1));
+      assert.ok(j%24>=17);
+    }
+  }
+  m.props="6L"+".".repeat(574);
+  for(const i of [1,24,575])assert.deepEqual(trazarAgujero(m,i,()=>0),[]);
+  const pasillo={...plano(10,3),tiles:"w".repeat(10)+"a".repeat(10)+"w".repeat(10)};
+  assert.deepEqual(trazarAgujero(pasillo,14,()=>0),[]);
+  pasillo.props=".".repeat(14)+"66"+".".repeat(14);
+  pasillo.fog="1".repeat(30);
+  assert.equal(steps(pasillo,{x:3,y:1},{x:4,y:1},{fogged:true}),1);
+  assert.equal(steps(pasillo,{x:3,y:1},{x:6,y:1},{fogged:true}),Infinity);
+});
+
+test("Agujeros · el DM estampa y todas las casillas conectadas teletransportan",async()=>{
+  const {api,dm,p1,load}=await table();
+  await load(plano(28,28));
+  const b={kind:"map",place:1,op:"agujero",x:15,y:15};
+  await api(p1,b,403);
+  const {map}=await api(dm,b);
+  const cantidad=[...map.props].filter(k=>k==="6").length;
+  assert.ok(cantidad>=1&&cantidad<=7);
+  const token=map.tokens.find(t=>t.seat===1).id;
+  const props=Array(784).fill(".");
+  for(let x=10;x<17;x++)props[14*28+x]="6";
+  await api(dm,{kind:"map",place:1,op:"layout",tiles:"a".repeat(784),props:props.join("")});
+  for(let x=10;x<17;x++){
+    const r=await api(dm,{kind:"map",place:1,op:"move",token,x,y:14});
+    const t=r.map.tokens.find(t=>t.id===token);
+    assert.deepEqual(t.from,{x,y:14});
+    assert.notEqual(props[t.y*28+t.x],"6");
+  }
+});
+
+test("Agujeros · el borde respeta diagonales, niebla y límites de fila",()=>{
+  const codigo=source("tiles.js").split("function bordeAgujero(mask)")[0];
+  const img=vm.runInNewContext(codigo+'\n;({mirar:agujeroImg})',{document:{},Image:class{},bordeAgujero:m=>m});
+  const celdas=new Map(),s={inside:(x,y)=>x>=0&&x<4&&y>=0&&y<4,chr:(_,x,y)=>celdas.get(x+4*y)||"."};
+  celdas.set(1,"6");celdas.set(6,"6");celdas.set(2,"?");
+  assert.equal(img.mirar(s,1,1),3);
+  celdas.set(2,"6");assert.equal(img.mirar(s,1,1),19);
+  celdas.set(3,"6");assert.equal(img.mirar(s,0,0),2);
+});

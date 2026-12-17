@@ -193,7 +193,7 @@ function paintProp(k){
   case '3':for(let i=0;i<5;i++){box(13+(i%2)*2,32-i*7,22,6,i%2?'#3c4048':'#474c55','#5d636e','#2a2d33','#111')}px(14,38,2,6,'#222');px(32,38,2,6,'#222');break
   case '4':g.drawImage(bigCarImg(),0,8,48,26);break
   case '5':for(let i=0;i<4;i++){g.save();g.translate(10+R()*26,10+R()*26);g.rotate((R()-.5)*1.2);box(-6,-8,12,16,'#f4f4f0','#ffffff','#d8d8d0','#9a9a92');g.restore()}break
-  case '6':ell(24,26,19,14,'#2a1840');ell(24,27,15,11,'#120a1e');ell(24,28,10,7,'#050308');g.globalAlpha=.6;g.strokeStyle='#8a5ad0';g.lineWidth=1;g.beginPath();g.ellipse(24,27,13,9,.3,0,5);g.stroke();g.globalAlpha=1;for(let i=0;i<6;i++)px(8+R()*32,14+R()*24,2,2,'#6b5820');break
+  case '6':return bordeAgujero(0)
   case '7':{const tri=(pts,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(...pts[0]);for(const p of pts.slice(1))g.lineTo(...p);g.closePath();g.fill()}
    tri([[24,1],[47,36],[1,36]],'#3b2a14');tri([[24,3],[45,35],[3,35]],'#efe6cc');tri([[24,3],[45,35],[24,35]],'#d9cfb2');for(const x of[9,17,31,39])tri([[24,3],[x+3,35],[x-3,35]],'#1f7a53');px(2,35,44,9,'#3b2a14');px(3,35,42,8,'#e3d9bb');for(let x=3;x<45;x+=8)px(x,35,4,8,'#1f7a53');tri([[24,20],[31,44],[17,44]],'#2a1a0c');tri([[24,20],[27,44],[24,44]],'#4a3420');px(22,0,4,4,'#d4af37');px(23,-1,2,2,'#f3dd86');break}
   case '8':box(4,22,40,18,'#8a5f38','#a8774a','#6a4528','#2a1a0c');for(let i=0;i<5;i++)ell(10+i*7,24,3,2.5,['#e04646','#f0c93a','#7cf08a','#c9a232','#ff9f43'][i]);px(6,4,2,20,'#4b331d');px(40,4,2,20,'#4b331d');for(let x=4;x<44;x+=8)px(x,4,8,10,(x/8)%2?'#d4af37':'#1f7a53');px(4,14,40,2,'#0c2a1c');break
@@ -294,6 +294,41 @@ function selloAlianza(){
  return tileArt.sello=c
 }
 const BIG_PROPS={s:{w:3,h:3,img:selloAlianza},p:{w:3,h:3,img:()=>pavilionImg()},'4':{w:2,h:1,img:()=>bigCarImg()},u:{w:2,h:1,img:()=>vanImg()}}
+// Una única pieza en Tiled. Los cuatro lados y las cuatro esquinas visibles
+// determinan la silueta. Las diagonales solas nunca abren una conexión.
+const bordesAgujero=new Map()
+function agujeroImg(scene,x,y){
+ const hay=(dx,dy)=>scene.inside(x+dx,y+dy)&&scene.chr('props',x+dx,y+dy)==='6'
+ const n=hay(0,-1),e=hay(1,0),s=hay(0,1),o=hay(-1,0)
+ if(!n&&!e&&!s&&!o)return propImg('6')
+ const mask=+n+2*e+4*s+8*o+16*(n&&e&&hay(1,-1))+32*(s&&e&&hay(1,1))+
+   64*(s&&o&&hay(-1,1))+128*(n&&o&&hay(-1,-1))
+ return bordeAgujero(mask)
+}
+function bordeAgujero(mask){
+ if(bordesAgujero.has(mask))return bordesAgujero.get(mask)
+ const [c,g]=canvas(),img=g.createImageData(48,48)
+ const paleta=['#231322','#573047','#ab7953','#ffdc86','#46234c','#905ba6','#382248','#1c112b','#0a0714','#04030a'].map(hex)
+ for(let y=0;y<48;y++)for(let x=0;x<48;x++){
+  const izq=x<24,arr=y<24,u=izq?x:47-x,v=arr?y:47-y
+  const horizontal=mask&(izq?8:2),vertical=mask&(arr?1:4)
+  const diagonal=mask&(arr?(izq?128:16):(izq?64:32))
+  let d
+  if(horizontal&&vertical)d=diagonal?32:Math.hypot(u+.5,v+.5)
+  else if(horizontal)d=v
+  else if(vertical)d=u
+  else d=16-Math.hypot(Math.max(0,16-u),Math.max(0,16-v))
+  // Ruptura escalonada del borde, periódica para que coincida al cambiar de casilla.
+  const h=cellHash(x>>2,y>>2),muesca=(h%5)-2
+  const z=Math.floor(d+muesca*.65+Math.sin(x*Math.PI/12)*.65+Math.sin(y*Math.PI/12)*.65)
+  if(z<2)continue
+  const k=z<4?0:z<6?(h%4?2:3):z<8?1:z===8?5:z<11?4:z<13?6:z<16?7:z<19?8:9
+  img.data.set([...paleta[k],255],(y*48+x)*4)
+ }
+ g.putImageData(img,0,0)
+ bordesAgujero.set(mask,c)
+ return c
+}
 const propImg=k=>pieceArt['p'+k]||propArt[k]||(propArt[k]=paintProp(k))
 // Carpas de colores distintos (verde, crema, morada, azul), según la casilla.
 const TENT_COLS=[['#1f7a53','#efe6cc'],['#6a3fa0','#efe6cc'],['#2f5fa3','#efe6cc'],['#a8774a','#f6f0dc']]

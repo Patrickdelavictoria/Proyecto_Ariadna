@@ -1,4 +1,5 @@
 // Plano finito del Lobby. La semilla solo determina el exterior del plano de la mesa.
+import { trazarAgujero } from "./agujeros.js";
 import { walkable } from "./tiles.js";
 
 export const ORIGEN = { x: 102, y: 118 };
@@ -133,6 +134,12 @@ export function expandirLobby(m, seed=SEMILLA) {
       }
     }
     if(!Number.isFinite(mejor))error("Hay un sector incomunicado.");
+  }
+  // Se sortean al final para no alterar la distribución de las demás habitaciones.
+  const semillas=[];
+  for(let y=0;y<100;y++)for(let x=0;x<100;x++)if(props[idx(x,y)]==="6")semillas.push(idx(x,y));
+  for(const origen of semillas){
+    for(const i of trazarAgujero(plano,origen,azar))props[i]="6";
   }
   return {...plano,tiles:tiles.join(""),props:props.join(""),fog:fog.join("")};
 }
