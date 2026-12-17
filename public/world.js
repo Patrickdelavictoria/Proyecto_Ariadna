@@ -1,7 +1,7 @@
 // El mundo y la mesa comparten las fichas, turnos, combates y controles de inventario.
 const world = (() => {
   let active = false, panel = "", scene, initialized = false, zoom = 1, owner = 0;
-  let crossing = null, returnFocus, oldParent, previousMap, lastOffer = false, padTimer, noticeTimer, contentsKey;
+  let crossing = null, returnFocus, oldParent, previousMap, lastOffer = false, padDir, noticeTimer, contentsKey;
   let mode = "mirar", focusSeat, choices = [], fade = 0;
   // Última respuesta del DM que esta plaza ya leyó. Con un número, la marca.
   function readTurn(seq) {
@@ -48,8 +48,8 @@ const world = (() => {
       <div id="wTools">${btn("audio","Sonido")}${btn("fullscreen","Pantalla completa")}${btn("menu","Menú")}</div>
       <div id="wZoom"><button data-do="minus" aria-label="Alejar">−</button>${btn("center","Centrar cámara")}<button data-do="plus" aria-label="Acercar">+</button></div>
       <div id="wDock"></div><div id="wEvent"></div><section id="wFight" aria-label="Pelea" hidden></section><div id="wTurn" role="status"></div><aside id="wDesk"></aside>
-      <div id="wPad" aria-label="Movimiento"><button data-dir="w" aria-label="Arriba">▲</button><button data-dir="a" aria-label="Izquierda">◀</button><button data-dir="s" aria-label="Abajo">▼</button><button data-dir="d" aria-label="Derecha">▶</button></div>
-      <div id="wHelp">W A S D &nbsp; · &nbsp; Moverse &nbsp;&nbsp; / &nbsp;&nbsp; E &nbsp; · &nbsp; Interactuar</div>
+      <div id="wPad" aria-label="Movimiento"><button data-dir="nw" aria-label="Noroeste">↖</button><button data-dir="w" aria-label="Arriba">▲</button><button data-dir="ne" aria-label="Noreste">↗</button><button data-dir="a" aria-label="Izquierda">◀</button><button data-dir="d" aria-label="Derecha">▶</button><button data-dir="sw" aria-label="Suroeste">↙</button><button data-dir="s" aria-label="Abajo">▼</button><button data-dir="se" aria-label="Sureste">↘</button></div>
+      <div id="wHelp">W A S D &nbsp; · &nbsp; Moverse en 8 direcciones &nbsp;&nbsp; / &nbsp;&nbsp; E &nbsp; · &nbsp; Interactuar</div>
       </div>
       <div id="wShade" hidden><section id="wPanel" role="dialog" aria-modal="true" aria-labelledby="wHeading">
         <div id="wTitle"><h2 id="wHeading"></h2>${btn("close","Cerrar ventana")}</div>
@@ -71,11 +71,18 @@ const world = (() => {
       e.preventDefault();
       stopPad();
       b.setPointerCapture(e.pointerId);
-      if (!arena.combat) { scene.press(b.dataset.dir); return; }
-      const walk = () => { if (active && !blocked()) scene.step(...MAP_DIRS[b.dataset.dir]); };
-      walk(); padTimer = setInterval(walk, 175);
+      padDir=b.dataset.dir;
+      scene.press(padDir);
     });
-    for (const ev of ["pointerup","pointercancel","lostpointercapture"]) $("wPad").addEventListener(ev, stopPad);
+    $("wPad").addEventListener("pointermove", e => {
+      if (!padDir || !e.target.hasPointerCapture(e.pointerId) || blocked()) return;
+      const dir=document.elementFromPoint(e.clientX,e.clientY)?.closest("#wPad [data-dir]")?.dataset.dir;
+      if (!dir || dir===padDir) return;
+      scene.lift(padDir);
+      scene.press(padDir=dir);
+    });
+    $("wPad").addEventListener("pointerup", () => { if(padDir) scene.lift(padDir); padDir=null; });
+    for (const ev of ["pointercancel","lostpointercapture"]) $("wPad").addEventListener(ev, () => { if(padDir) stopPad(); });
     addEventListener("blur", () => { stopPad(); held.clear(); });
     document.addEventListener("keydown", key);
     document.addEventListener("keyup", e => held.delete(e.key.toLowerCase()));
@@ -84,7 +91,7 @@ const world = (() => {
       if (active && $("notice").textContent) noticeTimer = setTimeout(() => { if (active) $("notice").textContent = ""; }, 4800);
     }).observe($("notice"), { childList:true });
   }
-  function stopPad() { clearInterval(padTimer); scene?.lift(); }
+  function stopPad() { padDir=null; scene?.lift(); }
   function ready() {
     init();
     $("enterWorld").hidden = !worldMap && !director;
@@ -330,7 +337,7 @@ const world = (() => {
   function closeEnemies() {
     const party = worldMap.tokens.filter(t=>t.kind==="player" && assigned.includes(t.seat));
     const foes = party.length ? worldMap.tokens.filter(t=>t.kind==="enemy" && !t.hidden) : [];
-    const near = foes.filter(t=>party.some(p=>Math.max(Math.abs(t.x-p.x),Math.abs(t.y-p.y))<=20));
+    const near = foes.filter(t=>party.some(p=>Math.max(Math.abs(t.x-p.x),Math.abs(t.y-p.y))<=20+(t.radio||0)));
     return near.length ? near : foes;
   }
   function startFight() {

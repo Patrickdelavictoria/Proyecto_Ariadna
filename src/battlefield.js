@@ -2,7 +2,7 @@
 // Cada luchador tiene una sola posición, la de su ficha en el mapa (por plaza si es jugador, por «token» si no).
 import crypto from "node:crypto";
 import { propAt, walkable } from "./tiles.js";
-import { VISION, dist, freeCell, inside, lineOfSight, occupied, reveal, revealed, tokenId } from "./maps.js";
+import { cabe, separacion, VISION, dist, freeCell, inside, lineOfSight, occupied, reveal, revealed, tokenId } from "./maps.js";
 import { slugDe } from "./invocaciones.js";
 
 export const FAR = 6;         // alcance de lo que no es cuerpo a cuerpo
@@ -23,7 +23,22 @@ export function battlefield(m, S) {
   const tokenOf = F.tokenOf = (x) => (x ? m.tokens.find((t) => (x.seat ? t.kind === "player" && t.seat === x.seat : t.id === x.token)) : null) || null;
   const up = (t) => { const x = S.fighters.find((y) => (y.seat ? t.kind === "player" && t.seat === y.seat : y.token === t.id)); return x && { x, standing: !x.e.dead && !x.fled }; };
 
-  F.sees = (a, b, r) => dist(a, b) <= r && lineOfSight(m, a.x, a.y, b.x, b.y);
+  // Puntos más cercanos de los dos cuerpos. Si sus proyecciones se
+  // solapan en un eje, la línea de ataque es recta en el otro.
+  function bordes(a,b) {
+    const p={}, q={};
+    for(const k of ["x","y"]){
+      const ra=a.radio||0, rb=b.radio||0, signo=Math.sign(b[k]-a[k]);
+      if(Math.abs(a[k]-b[k])<=ra+rb) p[k]=q[k]=Math.max(a[k]-ra,b[k]-rb);
+      else { p[k]=a[k]+signo*ra; q[k]=b[k]-signo*rb; }
+    }
+    return [p,q];
+  }
+  F.sees = (a,b,r) => {
+    if (separacion(a,b)>r) return false;
+    const [p,q]=a.radio||b.radio ? bordes(a,b) : [a,b];
+    return lineOfSight(m,p.x,p.y,q.x,q.y);
+  };
   F.reaches = (x, y, r, from = tokenOf(x)) => {
     if (x === y) return true;
     const t = tokenOf(y);
@@ -38,8 +53,8 @@ export function battlefield(m, S) {
     return dir(p) !== null && dir(p) === dir(q);
   };
 
-  F.gapTo = (x, c) => { const t = tokenOf(x); return t ? dist(t, c) : Infinity; };
-  F.gap = (x, y) => { const t = tokenOf(y); return t ? F.gapTo(x, t) : Infinity; };
+  F.gapTo = (x, c) => { const t = tokenOf(x); return t ? Math.max(0,dist(t,c)-(t.radio||0)) : Infinity; };
+  F.gap = (x, y) => { const o=tokenOf(x), t=tokenOf(y); return o && t ? separacion(o,t) : Infinity; };
   // Formas de área, siempre desde «x» y apuntando a «a»: franja de ancho 2·half+1, cono de 90°, cruz y cuadro de 2 × 2.
   const aim = (x, a, b) => {
     const o = tokenOf(x), p = tokenOf(a), q = tokenOf(b);
@@ -59,7 +74,7 @@ export function battlefield(m, S) {
     let k = 0, c = { x: t.x, y: t.y };
     while (k < n && (dx || dy)) {
       const d = { x: c.x + dx, y: c.y + dy };
-      if (!inside(m, d.x, d.y) || !walkable(m, d.x, d.y) || propAt(m, d.x, d.y).hole || occupied(m, d.x, d.y)) break;
+      if (t.radio ? !cabe(m,d.x,d.y,t.radio,t.id) : !inside(m, d.x, d.y) || !walkable(m, d.x, d.y) || propAt(m, d.x, d.y).hole || occupied(m, d.x, d.y)) break;
       c = d; k++;
     }
     if (k) F.put(y, c);
@@ -69,10 +84,10 @@ export function battlefield(m, S) {
   F.charge = (x, y, budget) => {
     const o = tokenOf(x), t = tokenOf(y);
     if (!o || !t) return null;
-    const n = dist(o, t), dx = t.x - o.x, dy = t.y - o.y;
+    const [p,q]=bordes(o,t), n = separacion(o, t), dx = q.x - p.x, dy = q.y - p.y;
     if (dx && dy && Math.abs(dx) !== Math.abs(dy) || n - 1 > budget || !F.sees(o, t, n)) return null;
     if (n === 1) return { x: o.x, y: o.y, n: 0 };
-    const c = F.walk(x, n - 1).get((t.y - Math.sign(dy)) * m.cols + t.x - Math.sign(dx));
+    const c = F.walk(x, n - 1).get((o.y + (n-1)*Math.sign(dy)) * m.cols + o.x + (n-1)*Math.sign(dx));
     return c?.stop && c.n === n - 1 ? c : null;
   };
 
@@ -80,11 +95,20 @@ export function battlefield(m, S) {
   F.walk = (x, budget, { explored = !!x.seat } = {}) => {
     const t = tokenOf(x), out = new Map();
     if (!t) return out;
-    const key = (cx, cy) => cy * m.cols + cx, start = { x: t.x, y: t.y, n: 0, prev: null, stop: true };
-    const pass = new Map(), solid = (cx, cy) => !inside(m, cx, cy) || !walkable(m, cx, cy);
+    const key = (cx, cy) => cy * m.cols + cx, start = { x: t.x, y: t.y, radio:t.radio, n: 0, prev: null, stop: true };
+    const pass = new Map(), paredes=new Map();
+    const solid = (cx,cy) => {
+      if(!inside(m,cx,cy)) return true;
+      if(!t.radio) return !walkable(m,cx,cy);
+      const k=key(cx,cy);
+      if(!paredes.has(k)) paredes.set(k,!cabe(m,cx,cy,t.radio,t.id));
+      return paredes.get(k);
+    };
     for (const o of m.tokens) if (o !== t) {
       const w = up(o);
-      pass.set(key(o.x, o.y), !!w && (!w.standing || w.x.side === x.side));
+      const r = o.radio || 0;
+      for (let j=-r;j<=r;j++) for (let i=-r;i<=r;i++)
+        pass.set(key(o.x+i, o.y+j), !!w && (!w.standing || w.x.side === x.side));
     }
     out.set(key(t.x, t.y), start);
     const queue = [start];
@@ -95,7 +119,7 @@ export function battlefield(m, S) {
         const cx = c.x + ax, cy = c.y + ay, k = key(cx, cy);
         if (solid(cx, cy) || out.has(k) || pass.get(k) === false || (explored && !revealed(m, cx, cy))) continue;
         if (ax && ay && (solid(c.x + ax, c.y) || solid(c.x, c.y + ay))) continue;
-        const cell = { x: cx, y: cy, n: c.n + 1, prev: c, stop: !pass.has(k) && !propAt(m, cx, cy).hole };
+        const cell = { x: cx, y: cy, radio:t.radio, n: c.n + 1, prev: c, stop: !pass.has(k) && !propAt(m, cx, cy).hole };
         out.set(k, cell);
         queue.push(cell);
       }
@@ -116,7 +140,7 @@ export function battlefield(m, S) {
   // Camina gastando PM; devuelve lo que costó, o null si no llega.
   F.step = (x, to, budget) => {
     const c = F.walk(x, budget).get(to.y * m.cols + to.x);
-    if (!c?.stop || !c.n) return null;
+    if (!c?.stop || !c.n || c.x !== to.x || c.y !== to.y) return null;
     F.put(x, c);
     return c.n;
   };
@@ -126,7 +150,7 @@ export function battlefield(m, S) {
     const found = new Map(), cells = [...F.walk(x, Math.min(budget, AI_STEPS)).values()].filter((c) => c.stop);
     for (const y of targets) {
       if (y === x) { found.set(y.fid, cells[0]); continue; }
-      const t = tokenOf(y), c = t && cells.find((p) => (blind ? dist(p, t) <= r : F.sees(p, t, r)));
+      const t = tokenOf(y), c = t && cells.find((p) => (blind ? separacion(p, t) <= r : F.sees(p, t, r)));
       if (c) found.set(y.fid, c);
     }
     return found;
@@ -138,7 +162,7 @@ export function battlefield(m, S) {
     const free = [...all.values()].filter((c) => c.stop);
     let c = free.find((p) => goals.some((t) => F.sees(p, t, 1)));
     if (!c) { // rodeado o sin paso: lo más cerca que se pueda en línea recta
-      const gap = (p) => Math.min(...goals.map((t) => dist(p, t)));
+      const gap = (p) => Math.min(...goals.map((t) => separacion(p, t)));
       c = free.reduce((a, b) => (gap(b) < gap(a) ? b : a));
     }
     while (c && (c.n > budget || !c.stop)) c = c.prev;
@@ -147,6 +171,14 @@ export function battlefield(m, S) {
 
   // Casillas libres alrededor de «anchor», llegando a pie (sin atravesar paredes).
   const ring = (side, anchor, min, max) => {
+    if (anchor[0]?.radio) {
+      const o=anchor[0], r=o.radio+max, free=[];
+      for(let y=o.y-r;y<=o.y+r;y++) for(let x=o.x-r;x<=o.x+r;x++) {
+        const n=separacion(o,{x,y});
+        if(n>=min && n<=max && cabe(m,x,y,0) && F.sees(o,{x,y},max)) free.push({x,y,n});
+      }
+      return free;
+    }
     const probe = { fid: "", side, token: anchor[0]?.id };
     return [...F.walk(probe, max + 2, { explored: false }).values()].filter((c) => c.stop && c.n >= min && c.n <= max && !occupied(m, c.x, c.y) && anchor.every((t) => dist(t, c) >= min));
   };
@@ -155,10 +187,22 @@ export function battlefield(m, S) {
 
   // Fichas nuevas: enemigos que entran por el formulario (a unas casillas del grupo) e invocaciones (junto a quien invoca, o en la casilla «at»).
   F.enter = (x, near, { min = 1, max = SUMMON, summon = false, at = null } = {}) => {
-    const anchor = near.filter(Boolean), free = at ? [] : ring(x.side, anchor, min, max);
-    const c = at || (free.length ? free[crypto.randomInt(free.length)] : freeCell(m, anchor[0]));
+    const anchor = near.filter(Boolean), free = at || x.radio ? [] : ring(x.side, anchor, min, max);
+    const radio = x.radio || 0;
+    let large;
+    if (radio) {
+      // Buscar por distancia al borde. Nunca reducir la huella para forzar una aparición.
+      const o = at || anchor[0] || {x:0,y:0};
+      for (let r=0; !large && r<Math.max(m.cols,m.rows); r++) {
+        for (let y=o.y-r; !large && y<=o.y+r; y++) for(let i=o.x-r;i<=o.x+r;i+= Math.abs(y-o.y)===r ? 1 : 2*r) {
+          if (anchor.every(t=>separacion(t,{x:i,y,radio})>=min) && cabe(m,i,y,radio)) { large={x:i,y}; break; }
+        }
+      }
+      if (!large) throw Object.assign(Error("No hay espacio para " + x.e.name + " (" + (2*radio+1) + " × " + (2*radio+1) + ")."), {status:400});
+    }
+    const c = large || at || (free.length ? free[crypto.randomInt(free.length)] : freeCell(m, anchor[0]));
     x.token = tokenId();
-    m.tokens.push({ id: x.token, kind: x.side === "A" ? "ally" : "enemy", creature: x.creature, name: x.e.name, img: x.e.img || "", x: c.x, y: c.y, ...(summon ? { summon: true, inv: slugDe(x.e.tipoInv) || undefined } : { made: true }) });
+    m.tokens.push({ id: x.token, radio, kind: x.side === "A" ? "ally" : "enemy", creature: x.creature, name: x.e.name, img: x.e.img || "", x: c.x, y: c.y, ...(summon ? { summon: true, inv: slugDe(x.e.tipoInv) || undefined } : { made: true }) });
     reveal(m, c.x, c.y, 1);
     F.dirty = true;
   };

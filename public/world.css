@@ -113,9 +113,9 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
  .inWorld:has(.isDM) #tray{bottom:19px}
 }
 @media(pointer:coarse),(max-width:680px){
- #wPad{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:40px 40px;gap:2px;bottom:122px;left:14px;touch-action:none}
+ #wPad{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);gap:2px;bottom:122px;left:14px;touch-action:none}
  #wPad button{padding:0;font-size:15px;touch-action:none;user-select:none}
- #wPad button:first-child{grid-column:2}#wPad button:nth-child(2){grid-column:1}
+ #wPad button:nth-child(5){grid-column:3}
  #wHelp{display:none}
  #wEvent{bottom:211px;max-width:84vw}
  #wDock button{width:clamp(42px,14vw,66px);font-size:10px;gap:5px;height:54px}

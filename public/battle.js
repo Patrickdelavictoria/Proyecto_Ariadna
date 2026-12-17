@@ -186,7 +186,7 @@ const arena = (() => {
     const x = actor(), t = x && worldMap.tokens.find(k => k.id === x.token);
     if (!t) { if (!me().dead) $("notice").textContent = "Espera tu turno."; return true; }
     const cell = { x:t.x+dx, y:t.y+dy };
-    if (cellIn(x,cell)) walk(x,cell);
+    if (cell.x>=0 && cell.x<worldMap.cols && cell.y>=0 && cell.y<worldMap.rows && cellIn(x,cell)) walk(x,cell);
     else if (!x.pm) $("notice").textContent = "Ya no te queda movimiento en este turno.";
     return true;
   }
@@ -396,7 +396,7 @@ const arena = (() => {
       for (const i of inv.spots) { const px = i%cols*cell, py = Math.floor(i/cols)*cell; c.fillRect(px+2,py+2,cell-4,cell-4); c.strokeRect(px+3,py+3,cell-6,cell-6); }
       if (s.hover && placing(x,inv,s.hover)) { c.fillStyle = "rgba(190,255,200,.4)"; c.fillRect(s.hover.x*cell+3,s.hover.y*cell+3,cell-6,cell-6); }
     }
-    const frame = (t,color,dashed) => { c.save(); c.strokeStyle = color; c.lineWidth = Math.max(2,cell*.045); if (dashed) c.setLineDash([cell*.14,cell*.1]); c.strokeRect(t.x*cell+3,t.y*cell+3,cell-6,cell-6); c.restore(); };
+    const frame = (t,color,dashed) => { c.save(); c.strokeStyle = color; c.lineWidth = Math.max(2,cell*.045); if (dashed) c.setLineDash([cell*.14,cell*.1]); const r=t.radio||0, size=(2*r+1)*cell; c.strokeRect((t.x-r)*cell+3,(t.y-r)*cell+3,size-6,size-6); c.restore(); };
     const turn = fight.mode==="tactica" && s.data.tokens.find(t => t.id === fighter(fight.turn)?.token);
     if (turn) { c.globalAlpha = .55+.45*pulse; frame(turn,TONO[whose()?.kind] || "#f5d27a"); c.globalAlpha = 1; }
     const a = x && ability(x);

@@ -55,10 +55,14 @@ class Stage{
 }
 
 // ---------- mapa de exploración ----------
-// Cada casilla puede tener suelo o pared y un objeto de escenario (public/tiles.js). Los personajes miden una casilla.
+// Cada casilla puede tener suelo o pared y un objeto de escenario (public/tiles.js). La huella de una ficha mide 2 × radio + 1 por lado.
 // Con zoom la cámara sigue a tu ficha; WASD o las flechas la mueven de casilla en casilla.
 const STEP_MS=160 // lo que tarda tu ficha en cruzar una casilla
-const MAP_DIRS={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]}
+const MAP_DIRS={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0],nw:[-1,-1],ne:[1,-1],sw:[-1,1],se:[1,1]}
+function direccion(keys){
+ const dirs=keys.map(k=>MAP_DIRS[k])
+ return [0,1].map(i=>Number(dirs.some(d=>d[i]>0))-Number(dirs.some(d=>d[i]<0)))
+}
 const BIG_RE=new RegExp('['+Object.keys(BIG_PROPS).join('')+']','g')
 class MapScene extends Stage{
  constructor(){
@@ -182,7 +186,7 @@ class MapScene extends Stage{
  cellAt(e){const p=this.point(e),c=this.cell,x=Math.floor((p.x+this.cam.x)/c),y=Math.floor((p.y+this.cam.y)/c);return this.data&&x>=0&&y>=0&&x<this.data.cols&&y<this.data.rows?{x,y}:null}
  // Quien estorba el paso de «t»: cualquiera menos quien lo acompaña, que se aparta.
  inWay(x,y,t){const k=this.tokenAt({x,y});return !!k&&k.id!==t?.id&&!(t?.seat&&k.sigue===t.seat)}
- tokenAt(cell){return cell&&this.data.tokens.find(t=>t.x===cell.x&&t.y===cell.y)}
+ tokenAt(cell){return cell&&this.data.tokens.find(t=>Math.max(Math.abs(t.x-cell.x),Math.abs(t.y-cell.y))<=(t.radio||0))}
  open(x,y){return this.data.fog[y*this.data.cols+x]==='1'}
  chr(layer,x,y){return (this.data[layer]||'')[y*this.data.cols+x]||'.'}
  walkable(x,y){const t=this.chr('tiles',x,y),p=this.chr('props',x,y);if(t==='?')return false;return (this.walkT?.[t]?.walk??true)&&(this.walkP?.[p]?.walk??true)}
@@ -214,19 +218,34 @@ class MapScene extends Stage{
   if(k==='r'&&this.dm&&this.mode==='modulo'){this.build.rot=(this.build.rot+1)%4;this.onBuild?.();e.preventDefault();return}
   const d=MAP_DIRS[k];if(!d)return
   e.preventDefault()
-  if(arena.combat){this.step(d[0],d[1]);return} // en pelea cada paso gasta PM: uno por pulsación
-  if(!e.repeat||!this.walk.length)this.press(k)
+  if(e.repeat)return
+  this.press(k)
  }
- // Direcciones pulsadas (manda la última). «tap» guarda un toque corto hasta que pueda darse el paso.
- press(k){this.walk=this.walk.filter(x=>x!==k);this.walk.push(k);this.tap=k}
- lift(k){this.walk=k?this.walk.filter(x=>x!==k):[]}
+ // Una pausa corta al arrancar reúne las dos teclas de una diagonal en un solo paso.
+ press(k){
+  if(!this.walk.length)this.startAt=performance.now()+45
+  if(!this.walk.includes(k))this.walk.push(k)
+  this.tap=direccion(this.walk)
+  this.combatTap=arena.combat
+ }
+ lift(k){
+  if(!k){this.tap=null;this.walk=[];return}
+  this.walk=this.walk.filter(x=>x!==k)
+ }
  // En cada cuadro: al acabar una casilla empieza la siguiente en el mismo instante, sin pausa.
  stride(now){
-  const k=this.walk.at(-1)||this.tap;if(!k)return
-  if(world.blocked()||arena.combat){this.lift();this.tap=null;return}
+  if(!this.tap&&!this.walk.length)return
+  if(world.blocked()||!!this.combatTap!==!!arena.combat){this.lift();return}
+  if(now<this.startAt)return
+  const d=this.tap||direccion(this.walk)
+  if(arena.combat){
+   if(this.tap&&d.some(Boolean))this.step(...d)
+   this.tap=null
+   return
+  }
   const t=this.walker(),p=t&&this.pos[t.id],end=p?.at?p.at+(p.dur||350):0
   if(now<end)return
-  this.tap=null;this.step(...MAP_DIRS[k],now-end<50?end:now)
+  this.tap=null;if(d.some(Boolean))this.step(...d,now-end<50?end:now)
  }
  walker(){return this.data.tokens.find(t=>t.id===this.sel&&(this.dm||t.mine))||(!this.dm&&this.data.tokens.find(t=>t.mine))}
  step(dx,dy,at=0){
@@ -239,8 +258,9 @@ class MapScene extends Stage{
   const p=this.pos[t.id];if(p)p.dir=dx<0?'izquierda':dx>0?'derecha':dy<0?'arriba':'abajo'
   // El paso sale de la última casilla andada, aunque el servidor todavía no la haya confirmado.
   const from=live.ahead(t.id)||t,x=from.x+dx,y=from.y+dy
+  if(!this.inside(x,y)||dx&&dy&&(!this.walkable(x,from.y)||!this.walkable(from.x,y)))return
   if(live.full||this.walkP?.[this.chr('props',from.x,from.y)]?.hole&&from!==t)return
-  if(!this.inside(x,y)||!this.walkable(x,y)||this.inWay(x,y,t)||(!this.dm&&(!this.open(x,y)||this.data.locked)))return
+  if(!this.walkable(x,y)||this.inWay(x,y,t)||(!this.dm&&(!this.open(x,y)||this.data.locked)))return
   this.lastStep=now;this.manualCam=0
   if(p)this.slide({...t,x,y},p,at||now,STEP_MS)
   this.onAction({op:'move',walk:true,token:t.id,x,y})
@@ -552,12 +572,22 @@ class MapScene extends Stage{
  tokenViews(s,now,dpr=this.dpr||1){
   const d=this.data,pulse=.5+.5*Math.sin(now/300)
   return [...d.tokens].sort((a,b)=>a.y-b.y).map(t=>{
+   const cell=s, radio=t.radio||0, size=cell*(1+2*radio)
+   return this.tokenView(t,cell,size,radio,now,dpr,pulse)
+  })
+ }
+ tokenView(t,cell,s,radio,now,dpr,pulse){
+   const d=this.data
    const P=this.pos[t.id],seed=[...t.id].reduce((n,ch)=>n+ch.charCodeAt(0)*37,0)%5000
    const B=this.immersive?arena.pose(t,now):null // en pelea: gesto, desplazamiento y caída
-   const p=this.at(P||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),left=(p.x+(B?.dx||0))*s,top=(p.y+(B?.dy||0))*s,cx=left+s/2,cy=top+s/2,r=s*.42
+   const p=this.at(P||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),left=(p.x-radio+(B?.dx||0))*cell,top=(p.y-radio+(B?.dy||0))*cell,cx=left+s/2,cy=top+s/2,r=s*.42
    const ring=t.kind==='player'?(t.mine?'#ffe08a':'#d8b560'):t.kind==='enemy'?'#e05656':t.kind==='npc'?'#b48cf0':t.kind==='ally'?'#7fd6a0':'#62a8e6'
    const chosen=B?B.turn:t.id===this.sel,alpha=t.hidden?.45:B?.faded?.4:1,down=B?.anim==='caido',beat=Math.round(pulse*20),pieces=[]
    const add=(key,paint,stamp,box)=>pieces.push({key,paint,stamp,...(box||{x:left-28,y:top-28,w:s+56,h:s+56,density:dpr})})
+   if(radio)add('huella',c=>{
+    c.save();c.globalAlpha=alpha;c.fillStyle='#e0565626';c.fillRect(left,top,s,s)
+    c.strokeStyle=ring;c.lineWidth=2;c.strokeRect(left+1,top+1,s-2,s-2);c.restore()
+   },()=>[s,ring,alpha].join('|'),{x:left,y:top,w:s,h:s,density:dpr})
    const halo=glow=>add('anillo',c=>groundRing(c,cx,top+s*.9,s*.36,ring,glow),()=>ring+'|'+Math.round(glow*2))
    if(t.gacha)add('objeto',c=>world.machine(c,t,left,top,s,pulse),()=>['gacha',t.gacha,alpha,beat].join('|'))
    else if(this.immersive && t.container && s>=30)add('objeto',c=>world.container(c,t,left,top,s,pulse),()=>[t.container.key,!!t.container.opened,t.container.brokenUntil>Date.now(),alpha,beat].join('|'))
@@ -591,9 +621,8 @@ class MapScene extends Stage{
     add('retrato',c=>this.paintOn(c,()=>this.portrait(src,cx,cy,r,ring,{alpha:fade,gray:down,dashed:t.hidden,glow:down?0:glow,label:t.name})),()=>[src,!!loadImg(src),ring,fade,down,Math.round(glow*2),t.name].join('|'))
    }
    const q=this.sunk(P,now);if(q<1){if(q<.04)pieces.length=0;for(const piece of pieces)piece.fit={q,x:cx,y:top+s*.62}}
-   const hovered=this.hover&&this.hover.x===t.x&&this.hover.y===t.y
+   const hovered=this.hover&&this.tokenAt(this.hover)===t
    const named=this.immersive ? hovered || (t.gacha && s>=36) || (s>=36 && t.kind==="player" && !t.mine && !d.tokens.some(o=>o!==t && o.y===t.y && Math.abs(o.x-t.x)<=1 && (o.kind==="player" || o.x===this.hover?.x))) : s>=26||chosen||hovered
    return{id:t.id,pieces,label:named&&[t.name,cx,top+s+8,{size:Math.max(10,Math.min(13,s*.26)),color:t.kind==='enemy'?'#ffb3b3':t.kind==='npc'?'#dcc8ff':t.gacha?'#ffd98a':'#fff3cf'}]}
-  })
  }
 }

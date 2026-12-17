@@ -5,6 +5,21 @@
 // Nunca se activa en producción: exige DEV_LOGIN=1, NODE_ENV distinto de "production" y que
 // tanto el servidor como PUBLIC_URL apunten a localhost.
 import crypto from "node:crypto";
+import { racialesDe } from "./raciales.js";
+import { radioDe } from "./maps.js";
+import resultados from "./efectos-lab.json" with { type: "json" };
+
+const escLab = s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll('"',"&quot;");
+const etiquetas = {verificada:"Verificada", parcial:"Parcial", pendiente:"Pendiente"};
+export function tarjetaRaza(raza) {
+  const lista = racialesDe(raza).map(a => ({a, prueba:resultados[a.codigo] || {estado:"pendiente", efectos:[]}}));
+  const n = lista.filter(v => v.prueba.estado === "verificada").length;
+  const estado = !lista.length || lista.every(v=>!v.prueba.efectos.length) ? "pendiente" : n===lista.length ? "verificada" : "parcial";
+  const nombre = escLab(raza);
+  return `<article class="${estado}"><button name="raza" value="${nombre}">${nombre}<small>${lista.length ? etiquetas[estado]+" · "+n+"/"+lista.length : "Sin habilidades"}</small></button>
+    ${lista.length ? `<details><summary>Habilidades</summary>${lista.map(({a,prueba})=>`<p class="${prueba.estado}"><b>${escLab(a.name)}</b><small>${a.pasiva?"Pasiva":"Activa"} · ${etiquetas[prueba.estado]}</small><small>${escLab(prueba.efectos.join(", ")||"Sin efecto aislado en esta prueba")}</small>${a.nota||prueba.motivo?`<small>${escLab(a.nota||prueba.motivo)}</small>`:""}</p>`).join("")}</details>`:""}
+  </article>`;
+}
 import { addItem, applyOp, current, newSheet, norm, sheetFromTemplate } from "./rules.js";
 
 
@@ -192,16 +207,28 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     if (contra === "nadie") return;
     const base = { kind: "fight", op: "create", name: "Prueba: " + (personaje?.name || raza), mode: "tactica", place, players: [seat], auto: true };
     const pud = [...lore.creatures.values()].find((c) => c.nombre === "Pudercerdo");
-    await call(dm, otra ? { ...base, rivals: [rival.seat], bots: manual ? [] : [rival.seat] } : { ...base, enemies: [{ creature: pud.id, n: 2, nivel }] });
+    const jefe = [...lore.creatures.values()].find(c=>radioDe(c) && contra==="jefe-"+c.id);
+    await call(dm, otra ? { ...base, rivals: [rival.seat], bots: manual ? [] : [rival.seat] } : { ...base, enemies: [{ creature: jefe?.id ?? pud.id, n: jefe ? 1 : 2, nivel }] });
   }
   const razas = () => [...app.lore.races.values()].map((r) => r.name);
+  const jefes = () => [...app.lore.creatures.values()].filter(radioDe).map(c=>`<option value="jefe-${c.id}">${radioDe(c)===4?"Jefe":"Semijefe"} · ${escLab(c.nombre)}</option>`).join("");
   const pageRazas = () => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Probar razas y personajes · Ariadna</title>
-<style>body{margin:0;background:#101110;color:#f4f1e8;font:16px/1.5 system-ui}main{max-width:760px;margin:auto;padding:24px 16px}h1{margin:0 0 6px}label{display:inline-block;margin:10px 14px 10px 0}select{display:block;font:inherit;min-height:44px;background:#24251f;color:inherit;border:1px solid #534b30;border-radius:8px;padding:0 10px}div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}button{min-height:48px;font:600 16px system-ui;background:#f3cf64;color:#161715;border:0;border-radius:8px;cursor:pointer}a{color:#f3cf64}</style>
+<style>body{margin:0;background:#101110;color:#f4f1e8;font:16px/1.5 system-ui}main{max-width:760px;margin:auto;padding:24px 16px}h1{margin:0 0 6px}label{display:inline-block;margin:10px 14px 10px 0}select{display:block;font:inherit;min-height:44px;background:#24251f;color:inherit;border:1px solid #534b30;border-radius:8px;padding:0 10px}div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}button{min-height:48px;font:600 16px system-ui;background:#f3cf64;color:#161715;border:0;border-radius:8px;cursor:pointer}a{color:#f3cf64}
+.verificada{--tono:#80e3b0}.parcial{--tono:#ffcf78}.pendiente{--tono:#ffa599}
+article{background:#202320;border-radius:9px;overflow:hidden;align-self:start}
+article button{width:100%;background:var(--tono);padding:10px 4px}
+small{display:block;font:13px/1.45 system-ui}
+summary{padding:8px;cursor:pointer;text-align:center;font-size:14px}
+details p{margin:8px;border-top:1px solid #454942;padding:8px 0;font-size:14px}
+b,details small:first-of-type{color:var(--tono)}select{max-width:100%}label{max-width:100%}
+</style>
 <main><h1>Probar razas y personajes</h1><p>Toca una raza o un personaje para jugar con él. Cada vez empieza con una ficha nueva que no afecta a nadie.</p>
 <form action="/dev/login"><input type="hidden" name="as" value="prueba"><label>Nivel<select name="nivel">${[1, 5, 10, 20, 50].map((n) => `<option${n === 5 ? " selected" : ""}>${n}</option>`).join("")}</select></label>
-<label>Pelear contra<select name="contra"><option value="criaturas">Dos criaturas</option><option value="nadie">Nadie (solo caminar)</option>${razas().map((r) => `<option>${r}</option>`).join("")}</select></label>
+<label>Pelear contra<select name="contra"><option value="criaturas">Dos criaturas</option><option value="nadie">Nadie (solo caminar)</option>${jefes()}${razas().map((r) => `<option>${r}</option>`).join("")}</select></label>
 <label>Si es otra raza, la juega<select name="rival"><option value="auto">La máquina (automático)</option><option value="manual">Tú (manual: cambias de lado con un botón)</option></select></label>
-<div>${razas().map((r) => `<button name="raza" value="${r}">${r}</button>`).join("")}</div>
+<p><b class="verificada">Verificada</b> · Todas mostraron efecto en combate o en la ficha. <b class="parcial">Parcial</b> · Quedan pruebas o reglas por confirmar. <b class="pendiente">Pendiente</b> · Sin efecto comprobado o sin carta.</p>
+<p>El contador indica habilidades verificadas sobre el total. Abre «Habilidades» para consultar el último ensayo con recursos de prueba. No cubre todas las condiciones de la carta.</p>
+<div>${razas().map(tarjetaRaza).join("")}</div>
 <h2>O juega con un personaje ya hecho</h2><p>Una copia de su ficha, con la vida, el maná y la energía llenos: lo que pase aquí no cambia el original. El rival o las criaturas tendrán su mismo nivel (mínimo 1).</p>
 <div>${[...app.lore.characters.values()].map((c) => `<button name="personaje" value="${c.id}">${c.name}${c.raza || c.razaConfirmada ? " · " + (c.raza || c.razaConfirmada) : ""}</button>`).join("")}</div></form><p>Contra otra raza, en automático el rival se mueve, ataca y esquiva solo. En manual, el botón «Jugar con el rival» de abajo a la izquierda te pasa a su lado, y «Volver a tu personaje» te devuelve. <a href="/dev">Volver a los perfiles</a></p></main></html>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
 

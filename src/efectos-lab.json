@@ -1,0 +1,1339 @@
+{
+  "RAC-NEKO-PAS-001": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-NEKO-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-NEKO-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-NEKO-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-HEBI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados"
+    ]
+  },
+  "RAC-HEBI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-HEBI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-HEBI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-MAMUTIDA-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-MAMUTIDA-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "fichas"
+    ]
+  },
+  "RAC-MAMUTIDA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-MAMUTIDA-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-GEKKO-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-GEKKO-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-GEKKO-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-GEKKO-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "atributos"
+    ]
+  },
+  "RAC-UMA-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-UMA-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "movimiento"
+    ]
+  },
+  "RAC-UMA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-UMA-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KOMORI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "mordida fuera de combate"
+    ]
+  },
+  "RAC-KOMORI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KOMORI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-KOMORI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "fichas"
+    ]
+  },
+  "RAC-INU-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-INU-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "tirada de rastreo"
+    ]
+  },
+  "RAC-INU-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-INU-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-USAGI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "movimiento"
+    ]
+  },
+  "RAC-USAGI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "tirada de deteccion"
+    ]
+  },
+  "RAC-USAGI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "recursos",
+      "estados",
+      "movimiento",
+      "atributos"
+    ]
+  },
+  "RAC-USAGI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KITSUNE-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KITSUNE-PAS-002": {
+    "estado": "parcial",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-KITSUNE-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "zonas"
+    ]
+  },
+  "RAC-KITSUNE-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-FENIX-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-FENIX-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "atributos",
+      "recursos",
+      "movimiento",
+      "fichas"
+    ]
+  },
+  "RAC-FENIX-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "zonas"
+    ]
+  },
+  "RAC-FENIX-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-UMIKAGE-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "movimiento"
+    ]
+  },
+  "RAC-UMIKAGE-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-UMIKAGE-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "zonas"
+    ]
+  },
+  "RAC-UMIKAGE-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KUMA-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "atributos"
+    ]
+  },
+  "RAC-KUMA-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KUMA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-KUMA-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-TAURUZOKU-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-TAURUZOKU-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-TAURUZOKU-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-TAURUZOKU-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KURAGE-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-KURAGE-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KURAGE-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-KURAGE-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-ENANO-PAS-001": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-ENANO-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-ENANO-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-ENANO-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-ELFO-PAS-001": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-ELFO-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-ELFO-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-ELFO-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-SIREN-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "movimiento"
+    ]
+  },
+  "RAC-SIREN-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-SIREN-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-SIREN-ACT-002": {
+    "estado": "parcial",
+    "efectos": [
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-OKAMI-ARTICO-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-OKAMI-ARTICO-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-OKAMI-ARTICO-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-OKAMI-ARTICO-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-SHIKA-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-SHIKA-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "curada"
+    ]
+  },
+  "RAC-SHIKA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-SHIKA-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-EXMACHINA-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "sangrado"
+    ]
+  },
+  "RAC-EXMACHINA-PAS-002": {
+    "estado": "parcial",
+    "efectos": [
+      "aprendizaje"
+    ]
+  },
+  "RAC-HOBBIT-PAS-001": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-HOBBIT-PAS-002": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-HOBBIT-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-HOBBIT-ACT-002": {
+    "estado": "parcial",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-HAMUSUTA-PAS-001": {
+    "estado": "parcial",
+    "efectos": [
+      "tirada del DM"
+    ]
+  },
+  "RAC-HAMUSUTA-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "cambio de personalidad"
+    ]
+  },
+  "RAC-HAMUSUTA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-HAMUSUTA-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-KAME-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KAME-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "movimiento"
+    ]
+  },
+  "RAC-KAME-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "atributos"
+    ]
+  },
+  "RAC-KAME-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "movimiento",
+      "fichas"
+    ]
+  },
+  "RAC-HADA-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "recursos"
+    ]
+  },
+  "RAC-HADA-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-HADA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "movimiento"
+    ]
+  },
+  "RAC-HADA-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-RAKUN-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-RAKUN-PAS-002": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-RAKUN-ACT-001": {
+    "estado": "parcial",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-RAKUN-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-REDDOPANDA-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "atributos"
+    ]
+  },
+  "RAC-REDDOPANDA-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-REDDOPANDA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "recursos",
+      "estados",
+      "movimiento",
+      "atributos"
+    ]
+  },
+  "RAC-REDDOPANDA-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "recursos"
+    ]
+  },
+  "RAC-SHIRONEZUMI-PAS-001": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-SHIRONEZUMI-PAS-002": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-SHIRONEZUMI-ACT-001": {
+    "estado": "parcial",
+    "efectos": [
+      "objetos"
+    ]
+  },
+  "RAC-SHIRONEZUMI-ACT-002": {
+    "estado": "parcial",
+    "efectos": [
+      "recursos"
+    ]
+  },
+  "RAC-TORA-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-TORA-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-TORA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-TORA-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-WASHI-PAS-001": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-WASHI-PAS-002": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-WASHI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-WASHI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-TIRANOZOKU-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "atributos",
+      "estados"
+    ]
+  },
+  "RAC-TIRANOZOKU-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "atributos",
+      "vida"
+    ]
+  },
+  "RAC-TIRANOZOKU-ACT-001": {
+    "estado": "parcial",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-TIRANOZOKU-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "atributos"
+    ]
+  },
+  "RAC-HITSUJI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-HITSUJI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "invocaciones"
+    ]
+  },
+  "RAC-HITSUJI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-HITSUJI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-NINFA-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-NINFA-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "atributos"
+    ]
+  },
+  "RAC-NINFA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-NINFA-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-BUKI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "movimiento",
+      "atributos"
+    ]
+  },
+  "RAC-BUKI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos"
+    ]
+  },
+  "RAC-BUKI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-BUKI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-ANKYLOSAURUSU-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "atributos"
+    ]
+  },
+  "RAC-ANKYLOSAURUSU-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "reservas"
+    ]
+  },
+  "RAC-ANKYLOSAURUSU-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "movimiento",
+      "atributos"
+    ]
+  },
+  "RAC-ANKYLOSAURUSU-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-YAMORI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-YAMORI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "movimiento"
+    ]
+  },
+  "RAC-YAMORI-ACT-001": {
+    "estado": "parcial",
+    "efectos": [
+      "estados",
+      "atributos"
+    ]
+  },
+  "RAC-YAMORI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "atributos"
+    ]
+  },
+  "RAC-CHOZOKU-PAS-001": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-CHOZOKU-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "fichas"
+    ]
+  },
+  "RAC-CHOZOKU-ACT-001": {
+    "estado": "parcial",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-CHOZOKU-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-ARASHIGARASU-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "reservas"
+    ]
+  },
+  "RAC-ARASHIGARASU-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "tormenta"
+    ]
+  },
+  "RAC-ARASHIGARASU-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "reservas",
+      "zonas"
+    ]
+  },
+  "RAC-ARASHIGARASU-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-KOIZOKU-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KOIZOKU-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-KOIZOKU-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-KOIZOKU-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-PHANTASMA-PAS-001": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-PHANTASMA-PAS-002": {
+    "estado": "parcial",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-PHANTASMA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "reservas"
+    ]
+  },
+  "RAC-PHANTASMA-ACT-002": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-DATENSHI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "atributos"
+    ]
+  },
+  "RAC-DATENSHI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "recursos"
+    ]
+  },
+  "RAC-DATENSHI-ACT-001": {
+    "estado": "parcial",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-DATENSHI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "recursos"
+    ]
+  },
+  "RAC-JOOBACHI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "daño"
+    ]
+  },
+  "RAC-JOOBACHI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "daño"
+    ]
+  },
+  "RAC-JOOBACHI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-JOOBACHI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos",
+      "estados",
+      "reservas",
+      "tormenta",
+      "resistencia",
+      "movimiento",
+      "objetos",
+      "atributos",
+      "fichas",
+      "invocaciones"
+    ]
+  },
+  "RAC-WANI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-WANI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-WANI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-WANI-ACT-002": {
+    "estado": "parcial",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-SHACHI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "atributos"
+    ]
+  },
+  "RAC-SHACHI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "detección"
+    ]
+  },
+  "RAC-SHACHI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "movimiento"
+    ]
+  },
+  "RAC-SHACHI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-ONI-PAS-001": {
+    "estado": "pendiente",
+    "efectos": []
+  },
+  "RAC-ONI-PAS-002": {
+    "estado": "parcial",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-ONI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-ONI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-TENSHI-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "atributos",
+      "vida"
+    ]
+  },
+  "RAC-TENSHI-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "recursos"
+    ]
+  },
+  "RAC-TENSHI-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados",
+      "atributos"
+    ]
+  },
+  "RAC-TENSHI-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "estados"
+    ]
+  },
+  "RAC-FUKURO-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-FUKURO-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "descanso fuera de combate"
+    ]
+  },
+  "RAC-FUKURO-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "zonas"
+    ]
+  },
+  "RAC-FUKURO-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-VAMPIR-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "atributos"
+    ]
+  },
+  "RAC-VAMPIR-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-VAMPIR-ACT-001": {
+    "estado": "parcial",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-VAMPIR-ACT-002": {
+    "estado": "parcial",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-RURIZOKU-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-RURIZOKU-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-RURIZOKU-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "estados",
+      "zonas"
+    ]
+  },
+  "RAC-RURIZOKU-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "estados"
+    ]
+  },
+  "RAC-GORIRA-PAS-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  },
+  "RAC-GORIRA-PAS-002": {
+    "estado": "verificada",
+    "efectos": [
+      "resistencia"
+    ]
+  },
+  "RAC-GORIRA-ACT-001": {
+    "estado": "verificada",
+    "efectos": [
+      "vida",
+      "fichas"
+    ]
+  },
+  "RAC-GORIRA-ACT-002": {
+    "estado": "verificada",
+    "efectos": [
+      "vida"
+    ]
+  }
+}

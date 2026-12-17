@@ -184,7 +184,16 @@ export function steps(m, from, to, { limit = Infinity, except = null, fogged = f
   }
   return Infinity;
 }
-export const occupied = (m, x, y, except) => m.tokens.some((t) => t.id !== except && t.x === x && t.y === y);
+export const occupied = (m, x, y, except) => m.tokens.some((t) => t.id !== except && Math.max(Math.abs(t.x-x), Math.abs(t.y-y)) <= (t.radio || 0));
+export const radioDe = cr => /semi[- ]?boss/i.test(cr.tipo) ? 2 : /\bboss\b/i.test(cr.tipo) ? 4 : 0;
+export const separacion = (a,b) => Math.max(0, dist(a,b) - (a.radio || 0) - (b.radio || 0));
+export function cabe(m, x, y, radio, except) {
+  if (!inside(m,x-radio,y-radio) || !inside(m,x+radio,y+radio)) return false;
+  if (m.tokens.some(t => t.id !== except && separacion(t,{x,y,radio}) === 0)) return false;
+  for (let j=y-radio;j<=y+radio;j++) for (let i=x-radio;i<=x+radio;i++)
+    if (!walkable(m,i,j) || propAt(m,i,j).hole) return false;
+  return true;
+}
 export function freeCell(m, near = { x: 1, y: 1 }) {
   for (let r = 0; r < Math.max(m.cols, m.rows); r++)
     for (let y = near.y - r; y <= near.y + r; y++)
@@ -360,7 +369,7 @@ export async function readMap(sql, place) {
 export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
   // El plano (niebla, suelos, objetos, rótulos y módulos) solo viaja cuando cambió, y entonces solo lo que cambió.
@@ -414,18 +423,20 @@ async function usePlan(sql, m, t) {
   if (m.vision) for (const tk of m.tokens) if (tk.kind === "player") reveal(m, tk.x, tk.y, VISION);
 }
 // Lleva una ficha a una casilla con todas sus consecuencias. Devuelve si cayó por un agujero.
-function walkTo(m, t, to, dm) {
+function walkTo(m, t, to, dm, single) {
   if (!inside(m, to.x, to.y)) fail("Esa casilla está fuera del mapa.");
   // Quienes lo acompañan se apartan para dejarlo pasar y luego se ponen a su lado.
   const friends = t.kind === "player" ? m.tokens.filter((k) => k.sigue === t.seat).map((k) => ({ k, from: { x: k.x, y: k.y } })) : [];
   for (const { k } of friends) k.x = k.y = -99;
   try {
+    if (t.radio && !cabe(m,to.x,to.y,t.radio,t.id)) fail("No cabe la criatura.");
     if (occupied(m, to.x, to.y, t.id)) fail("Esa casilla está ocupada.");
     if (!dm) {
       if (!revealed(m, to.x, to.y)) fail("No puedes entrar a una zona sin explorar.");
       if (dist(t, to) > MOVE) fail("Solo puedes avanzar " + MOVE + " casillas por movimiento.");
       if (!walkable(m, to.x, to.y)) fail("Ahí no se puede pasar.");
-      if (steps(m, t, to, { limit: MOVE, except: t.id, fogged: true }) > MOVE) fail("No hay camino hasta ahí (las paredes no se atraviesan).");
+      const limit = single ? 1 : MOVE;
+      if (steps(m, t, to, { limit, except: t.id, fogged: true }) > limit) fail("No hay camino hasta ahí (las paredes no se atraviesan).");
     }
   } catch (error) {
     for (const { k, from } of friends) Object.assign(k, from);
@@ -467,7 +478,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       for (const [i, [x, y]] of path.entries()) {
         try {
           if (b.path && (!inside(m, x, y) || dist(t, { x, y }) !== 1)) fail("El camino tiene que ir de casilla en casilla.");
-          if (walkTo(m, t, { x, y }, dm)) break;
+          if (walkTo(m, t, { x, y }, dm, b.path || b.walk)) break;
         } catch (error) {
           if (!i || !error.status) throw error;
           break;
@@ -494,8 +505,10 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       if (b.tokenKind === "enemy") {
         const cr = lore.creatures.get(b.creature) || fail("Esa criatura no está en el bestiario.");
         if (!roams(cr)) fail("Por ahora solo las Virutas andan por el mapa. " + cr.nombre + " queda para pruebas de combate: créala desde Peleas.");
+        const radio = radioDe(cr);
+        if (radio && !cabe(m,b.x,b.y,radio)) fail("Necesitas un espacio libre de " + (2*radio+1) + " × " + (2*radio+1) + ".");
         const n = m.tokens.filter((t) => t.creature === cr.id).length;
-        m.tokens.push({ id: id(), kind: "enemy", creature: cr.id, name: cr.nombre + (n ? " " + (n + 1) : ""), img: cr.img || "", x: b.x, y: b.y, hidden: !!b.hidden });
+        m.tokens.push({ id: id(), kind: "enemy", radio, creature: cr.id, name: cr.nombre + (n ? " " + (n + 1) : ""), img: cr.img || "", x: b.x, y: b.y, hidden: !!b.hidden });
       } else if (b.tokenKind === "container") {
         const type = types?.get(b.container) || fail("Ese contenedor no existe.");
         m.tokens.push({ id: id(), kind: "object", container: type.key, name: type.name, img: "", x: b.x, y: b.y, hidden: !!b.hidden });
@@ -626,6 +639,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
     default:
       fail("Acción de mapa desconocida.");
   }
+  if (m.tokens.some(t => t.radio && !cabe(m,t.x,t.y,t.radio,t.id))) fail("El cambio invade el espacio de un jefe o semijefe.");
   await save(sql, m);
   return m;
 }
@@ -685,7 +699,7 @@ export async function fightFromMap(sql, { b, group }) {
   const party = m.tokens.filter((t) => t.kind === "player" && group.includes(t.seat));
   if (!party.length) fail("No hay jugadores de tu grupo en este nivel.");
   let enemies = m.tokens.filter((t) => t.kind === "enemy" && t.creature != null && (chosen.size ? chosen.has(t.id) : !t.hidden));
-  if (!chosen.size) { const near = enemies.filter((t) => party.some((p) => dist(p, t) <= NEARBY)); if (near.length) enemies = near; }
+  if (!chosen.size) { const near = enemies.filter((t) => party.some((p) => separacion(p, t) <= NEARBY)); if (near.length) enemies = near; }
   if (!enemies.length) fail("Elige al menos un enemigo del mapa.");
   const players = party.map((t) => t.seat);
   return { op: "create", name: String(b.name || "").trim() || "Pelea en el mapa", mode: b.mode === "declarada" ? "declarada" : "tactica", place: m.place, players, tokens: enemies.map((t) => t.id), auto: !!b.auto };
