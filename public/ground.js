@@ -42,7 +42,7 @@ const suelo=(()=>{
    [[0,-1],[1,0],[0,1],[-1,0]].forEach(([dx,dy],dir)=>{const n=s.inside(x+dx,y+dy)&&s.chr('tiles',x+dx,y+dy);if(n&&(SPREAD[n]||0)>(SPREAD[k]||0))c.drawImage(edge(n,dir,cellHash(x,y)%3),X,Y,W,W)})
    if(CRACKS[k]&&cellHash(x*3,y*5+1)%11===0)c.drawImage(crack(k,cellHash(x,y)%6),X,Y,W,W)
   }
-  if(k!=='x'&&k!=='e'){c.save();c.imageSmoothingEnabled=true;c.drawImage(wear(),x*4,y*4,4,4,X,Y,W,W);c.restore()}
+  if(k!=='x'&&k!=='e'){c.save();c.imageSmoothingEnabled=true;c.drawImage(wear(),x%120*4,y%80*4,4,4,X,Y,W,W);c.restore()}
  }
  // Agua: destellos que se desplazan. Solo en las casillas visibles.
  function water(c,k,x,y,s,now){

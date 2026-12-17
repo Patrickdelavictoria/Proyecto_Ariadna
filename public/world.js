@@ -47,7 +47,7 @@ const world = (() => {
       <section id="wZone"><div id="wLocation"></div><div id="wLink"></div></section>
       <div id="wTools">${btn("audio","Sonido")}${btn("fullscreen","Pantalla completa")}${btn("menu","Menú")}</div>
       <div id="wZoom"><button data-do="minus" aria-label="Alejar">−</button>${btn("center","Centrar cámara")}<button data-do="plus" aria-label="Acercar">+</button></div>
-      <div id="wDock"></div><div id="wEvent"></div><section id="wFight" aria-label="Pelea" hidden></section><aside id="wDesk"></aside>
+      <div id="wDock"></div><div id="wEvent"></div><section id="wFight" aria-label="Pelea" hidden></section><div id="wTurn" role="status"></div><aside id="wDesk"></aside>
       <div id="wPad" aria-label="Movimiento"><button data-dir="w" aria-label="Arriba">▲</button><button data-dir="a" aria-label="Izquierda">◀</button><button data-dir="s" aria-label="Abajo">▼</button><button data-dir="d" aria-label="Derecha">▶</button></div>
       <div id="wHelp">W A S D &nbsp; · &nbsp; Moverse &nbsp;&nbsp; / &nbsp;&nbsp; E &nbsp; · &nbsp; Interactuar</div>
       </div>
@@ -71,6 +71,7 @@ const world = (() => {
       e.preventDefault();
       stopPad();
       b.setPointerCapture(e.pointerId);
+      if (!arena.combat) { scene.press(b.dataset.dir); return; }
       const walk = () => { if (active && !blocked()) scene.step(...MAP_DIRS[b.dataset.dir]); };
       walk(); padTimer = setInterval(walk, 175);
     });
@@ -83,7 +84,7 @@ const world = (() => {
       if (active && $("notice").textContent) noticeTimer = setTimeout(() => { if (active) $("notice").textContent = ""; }, 4800);
     }).observe($("notice"), { childList:true });
   }
-  function stopPad() { clearInterval(padTimer); }
+  function stopPad() { clearInterval(padTimer); scene?.lift(); }
   function ready() {
     init();
     $("enterWorld").hidden = !worldMap && !director;
@@ -182,7 +183,11 @@ const world = (() => {
   }
   // Esta opción vive únicamente en la vista actual del jugador. Cerrar el
   // mundo o cambiar de plaza invalida incluso una importación aún pendiente.
-  let pilot = null;
+  let pilot = null, pilotFailed = false;
+  // Phaser es el motor de los jugadores desde el 16 de diciembre de 2026. Quien elige el original en el menú lo conserva;
+  // si Phaser no arranca, se sigue con el original sin perder la sesión.
+  const ENGINE = "ariadna-motor", engine = () => { try { return localStorage.getItem(ENGINE) || "phaser"; } catch { return "phaser"; } };
+  const pickEngine = v => { try { localStorage.setItem(ENGINE, v); } catch {} };
   function stopPilot() {
     const current = pilot;
     if (!current) return;
@@ -197,6 +202,7 @@ const world = (() => {
     connection(live.online);
     const failed = error => {
       if (current !== pilot) return;
+      pilotFailed = true;
       stopPilot();
       $("notice").textContent = "Phaser no está disponible. Sigues jugando con el motor original.";
       console.warn("Ariadna · Phaser",error);
@@ -225,7 +231,7 @@ const world = (() => {
   function vitals(sh, n) {
     const fighter = fights.find(f => f.status === "combat" && f.fighters.some(x=>x.seat === n))?.fighters.find(x=>x.seat === n);
     const portrait = sh.img ? `<img src="${pic(sh.img)}" alt="">` : glyph("mark");
-    const meters = [["pv","Vida","PV","maxPv"],["pma","Maná","PM","maxPma"],["pe","Energía","PE","maxPe"]].map(([k,label,short,mx]) => {
+    const meters = [["pv","Vida","Vida","maxPv"],["pma","Maná","Maná","maxPma"],["pe","Energía","Energía","maxPe"]].map(([k,label,short,mx]) => {
       const value = fighter?.[k] ?? sh.cur[k], max = fighter?.[mx] ?? sh.max[k];
       const pct = Math.max(0,Math.min(100,value*100/(max||1)));
       return `<div class="wMeter ${k}" aria-label="${label} ${value} de ${max}" title="${label}"><i>${short}</i><b><em style="width:${pct}%"></em></b><span>${num(value)} / ${num(max)}</span></div>`;
@@ -291,7 +297,7 @@ const world = (() => {
         "<p>Este nivel no tiene puertas. Pon la pieza «Puerta a otro nivel» o el suelo «Salida» con el constructor.</p>"));
     } else if (panel === "menu") {
       const list = director ? [["mesa","Revisar acciones"],["sheet","Mis jugadores"],["places","Niveles"],["map","Constructor del mapa"],["audit","Registro y relevos"],["fight","Peleas"],["catalog","Catálogo"],["npcs","Relaciones"],["gacha","Máquinas de gacha"],["cine","Lanzar cinemática"],["doors","Puertas del nivel"]] :
-        [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["npcs","Relaciones"],["cineauto","Cinemáticas: "+(cine.auto()?"sí":"no")],["motor",pilot ? "Volver al motor original" : "Probar Phaser (partículas)"]];
+        [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["npcs","Relaciones"],["cineauto","Cinemáticas: "+(cine.auto()?"sí":"no")],["motor",pilot ? "Gráficos: Phaser · usar los sencillos" : "Gráficos: sencillos · usar Phaser"]];
       list.push(["audio","Sonido"],["fullscreen","Pantalla completa"]);
       if (director) list.push(["classic","Volver a la mesa clásica"]);
       if ($("demoRole")) list.push(["role",$("demoRole").textContent]);
@@ -342,9 +348,11 @@ const world = (() => {
       if (arrived) {
         scene.snap = true; previousMap = worldMap.place;
         mode = "mirar"; scene.mode = "mover"; scene.manualCam = 0;
-        zoom = focusSeat ? 3 : 1;
+        zoom = 1;
       }
       scene.set(worldMap, {dm:director,bg:placeImage(worldMap.place)});
+      if (arrived && focusSeat) zoom = near();
+      if (!director && !pilot && !pilotFailed && engine() === "phaser") startPilot();
       arena.set();
       talk.check();
       if (arrived && crossing) { crossing = null; cine.arrive(myPlace, worldMap.tokens.find(t=>t.mine), true); }
@@ -395,18 +403,21 @@ const world = (() => {
     const sh = sheets[n];
     if (!sh?.place) { open("sheet",n); return; }
     if (sh.place !== worldMap?.place) switchLevel(sh.place);
-    focusSeat = n; zoom = Math.max(zoom,3); scene.snap = true; scene.manualCam = 0; update();
+    focusSeat = n; zoom = Math.max(zoom,near()); scene.snap = true; scene.manualCam = 0; update();
   }
   // ---------- cámara de dirección ----------
   // Con «Ver» y «Mover» el arrastre mueve el mapa; con las herramientas de niebla, pinta.
   const pans = () => mode === "mirar" || mode === "mover";
+  // Píxeles por casilla con el nivel entero en pantalla, y el acercamiento con el que se distinguen las fichas.
+  const fit = () => scene?.data ? scene.cell/zoom : 20, near = () => Math.max(3,38/fit());
   const LIMIT = { dm:[1,9], player:[.55,1.65] };
   function zoomTo(value) {
     const [a,b] = LIMIT[director?"dm":"player"];
-    zoom = Math.min(b,Math.max(a,value));
+    zoom = Math.min(director ? Math.max(b,64/fit()) : b,Math.max(a,value));
   }
   // Acerca o aleja dejando quieto el punto (x, y) de la pantalla.
   function zoomAt(x,y,factor) {
+    if (!scene?.data) return;
     const before = scene.cell, wx = (scene.cam.x+x)/before, wy = (scene.cam.y+y)/before;
     zoomTo(zoom*factor);
     scene.cam.x = wx*scene.cell-x; scene.cam.y = wy*scene.cell-y;
@@ -468,7 +479,7 @@ const world = (() => {
   function drop() { scene.sel = null; focusSeat = null; scene.manualCam = Infinity; update(); }
   function interact(i) {
     const t = choices[i];
-    if (!t || director || inFight(seat)) return;
+    if (!t || director || fightBusy(seat)) return;
     close();
     if (t.gacha) { gachaSel = t.gacha; gachaKey = ""; open("gacha"); return; }
     if (t.container) { openBox(t); return; }
@@ -512,7 +523,7 @@ const world = (() => {
         mapAct({op:"cine",...scene1}).then(() => { if (worldMap?.cine?.titulo === scene1.titulo) $("notice").textContent = "Cinemática lanzada en este nivel."; });
         return;
       }
-      case "motor": close(); return pilot ? stopPilot() : startPilot();
+      case "motor": close(); pilotFailed = false; pickEngine(pilot ? "canvas" : "phaser"); return pilot ? stopPilot() : startPilot();
       case "classic": return director ? classic() : undefined;
       case "map": return director ? classic("map") : undefined;
       case "startfight": return startFight();
@@ -550,7 +561,7 @@ const world = (() => {
     const a = b.dataset;
     if (b.closest("#wFight")) return arena.click(b);
     if (a.do) command(a.do);
-    else if (a.look) { const [x,y] = a.look.split(",").map(Number); close(); zoom = Math.max(zoom,3); lookAt({x,y}); }
+    else if (a.look) { const [x,y] = a.look.split(",").map(Number); close(); zoom = Math.max(zoom,near()); lookAt({x,y}); }
     else if (a.choice !== undefined) interact(+a.choice);
     else if (director && a.level) switchLevel(+a.level);
     else if (director && a.mode) {

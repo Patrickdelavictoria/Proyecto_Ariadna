@@ -9,7 +9,7 @@ import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, rollAction, recentDice, pendingDice, logPull, gachaLog } from "./gachas.js";
 import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, requireMachine, listModules, crossDoor, roams, wanderAll } from "./maps.js";
-import { PRUEBA } from "./dev.js";
+import { PRUEBA, RIVAL } from "./dev.js";
 import { talk, CARAS } from "./dialogos.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
@@ -615,7 +615,7 @@ async function uploadAudio(req, DB, email, origin) {
 }
 
 // Recursos públicos (logo, favicon, íconos y carteles de gachas): se ven también en la pantalla de acceso.
-const mediaFile = /^\/media\/(marca\.webp|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp)|vistas\/[a-z0-9-]+\.(?:png|webp)|invocaciones\/[a-z0-9-]+\/[a-z]+\.png)$/;
+const mediaFile = /^\/media\/(marca\.webp|piezas\.png|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp)|vistas\/[a-z0-9-]+\.(?:png|webp)|invocaciones\/[a-z0-9-]+\/[a-z]+\.png)$/;
 function media(p) {
   try {
     const body = fs.readFileSync(path.join(here, "..", p));
@@ -882,5 +882,5 @@ async function handle(req, env, ctx) {
   const attacks = await attacksFor(sql, { seat, dm, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
   const diceRequests = await pendingDice(sql, { seat, dm, group });
-  return json({ demo: env.DEMO_MODE === "1" && (admin || email === PRUEBA) ? true : void 0, saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets: sent, same, places, place, templates, fights, gachas, dice, diceRequests, map, npcs, attacks, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  return json({ demo: env.DEMO_MODE === "1" && (admin || email === PRUEBA) ? true : void 0, lab: env.DEMO_MODE === "1" && (email === PRUEBA || email === RIVAL) ? { lado: email === PRUEBA ? "prueba" : "rival" } : void 0, saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets: sent, same, places, place, templates, fights, gachas, dice, diceRequests, map, npcs, attacks, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }

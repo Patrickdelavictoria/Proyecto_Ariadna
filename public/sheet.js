@@ -48,6 +48,12 @@ function showBook(){
 }
 document.addEventListener('input',e=>{if(e.target.closest?.('#book')&&e.target.id)dirty.add(e.target.id)})
 const inFight=n=>fights.some(f=>['combat','loot'].includes(f.status)&&f.fighters.some(x=>x.seat===n))
+// Explica por qué no se puede hacer algo mientras dura una pelea (el servidor lo rechazaría igual).
+function fightBusy(n){
+ const f=fights.find(f=>['combat','loot'].includes(f.status)&&f.fighters.some(x=>x.seat===n))
+ if(f)$('notice').textContent=f.status==='loot'?'Primero recoge el botín de «'+f.name+'» en «Pelea».':'Estás en la pelea «'+f.name+'». Pulsa «Ir a la pelea» para terminarla, o pide a tu DM que la cierre.'
+ return!!f
+}
 function bar(cur,max,color,label){
  const pct=max?Math.max(0,Math.min(100,cur/max*100)):0
  return `<div class="stat"><div class="row"><span>${label}</span><b>${cur} / ${max}</b></div><div class="bar"><div style="width:${pct}%;background:${color}"></div></div></div>`

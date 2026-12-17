@@ -33,8 +33,11 @@ export function attachLive(server, app, origin) {
         if (binary || msg.type !== "watch" || !Number.isSafeInteger(msg.place) || msg.place < 0) throw Error();
         const shape = typeof msg.shape === "string" && msg.shape.length <= 128 ? msg.shape : "";
         const rev = Number.isSafeInteger(msg.rev) ? msg.rev : -1;
+        const was = ws.watch;
         ws.watch = msg.place ? { seat, place: msg.place, shape, rev } : null;
-        if (ws.watch) schedule(ws);
+        // Si solo confirma el plano que acaba de recibir, no hay nada nuevo que mandarle.
+        if (ws.watch && !(was?.place === msg.place && was.sent && rev >= was.rev)) schedule(ws);
+        else if (ws.watch) ws.watch.sent = true;
       } catch { ws.close(1008, "Solicitud inválida"); }
     });
     send(ws, { type: "ready" });
@@ -54,12 +57,13 @@ export function attachLive(server, app, origin) {
       if (!watch || ws.readyState !== WebSocket.OPEN) return;
       try {
         const map = await app.liveMap(ws.auth, watch);
-        if (watch !== ws.watch) return;
+        if (watch !== ws.watch) { if (ws.watch) schedule(ws); return; } // cambió lo que mira: se le manda lo último con eso
         if (!map) {
           ws.watch = null;
           send(ws, { type: "refresh" });
         } else if (map.rev > watch.rev) {
           watch.rev = map.rev;
+          watch.sent = true;
           send(ws, { type: "map", seat: ws.seat, map });
         }
       } catch { ws.close(1011); }

@@ -212,4 +212,30 @@ test("demo: el jugador de pruebas cambia de raza y entra ya peleando", async () 
     assert.equal(f ? f.fighters.filter((x) => x.side === "B").length : 0, rivales);
   }
   assert.equal((await dev.handle(new Request(local + "/dev/login?as=prueba&raza=Nada"))).status, 400);
+
+  // Contra otra raza: el rival lo lleva la máquina o quien prueba, cambiando de lado sin rehacer la pelea.
+  const entrar = async (url) => {
+    const r = await dev.handle(new Request(local + url));
+    assert.equal(r.status, 303, url);
+    const cookie = r.headers.get("set-cookie").split(";")[0];
+    return (await app.fetch(new Request(local + "/api", { method: "POST", headers: { "Content-Type": "application/json", "X-Mesa": "1", Origin: local, Cookie: cookie }, body: JSON.stringify({ kind: "state" }) }))).json();
+  };
+  const rivalDe = (s) => s.fights.find((k) => k.status === "combat")?.fighters.find((x) => x.seat === 5);
+  let s = await entrar("/dev/login?as=prueba&nivel=5&raza=Inu&contra=Kitsune");
+  assert.deepEqual([s.lab, rivalDe(s)?.bot], [{ lado: "prueba" }, true], "por defecto el rival juega solo");
+  s = await entrar("/dev/login?as=prueba&nivel=5&raza=Inu&contra=Kitsune&rival=manual");
+  const pelea = s.fights.find((k) => k.status === "combat").id;
+  assert.equal(rivalDe(s)?.bot, undefined, "en manual el rival espera a quien lo juegue");
+  s = await entrar("/dev/lado?a=rival");
+  assert.deepEqual([s.seat, s.lab.lado, s.sheets[5].raza, s.fights.find((k) => k.status === "combat")?.id], [5, "rival", "Kitsune", pelea]);
+  s = await entrar("/dev/lado?a=prueba");
+  assert.deepEqual([s.seat, s.lab.lado, s.sheets[4].raza, s.fights.find((k) => k.status === "combat")?.id], [4, "prueba", "Inu", pelea]);
+  assert.equal(await dev.handle(new Request(local + "/dev/lado?a=patrick")), null, "solo cambia entre los dos lados del laboratorio");
+
+  // Los 12 personajes ya hechos se juegan como copias: el original (Vincere, plaza 1) no cambia.
+  const vincere = [...app.lore.characters.values()].find((c) => c.name === "Vincere");
+  s = await entrar("/dev/login?as=prueba&personaje=" + vincere.id + "&contra=criaturas");
+  assert.deepEqual([s.seat, s.sheets[4].name, s.sheets[4].template, s.fights.some((k) => k.status === "combat" && k.name === "Prueba: Vincere")], [4, "Vincere", vincere.id, true]);
+  assert.ok(s.sheets[4].raza, "con su raza confirmada");
+  assert.ok((await DB.prepare("SELECT 1 FROM seats WHERE seat=1").first()), "la plaza de Vincere sigue en su sitio");
 });

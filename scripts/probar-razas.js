@@ -7,7 +7,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDatabase } from "../src/d1.js";
-import { AMBIENTES, fightAdmin, fightsFor } from "../src/combat.js";
+import { AMBIENTES, engine, fightAdmin, fightsFor } from "../src/combat.js";
+import { battlefield } from "../src/battlefield.js";
+import { loadMap } from "../src/maps.js";
 import { codeOf, racialesDe } from "../src/raciales.js";
 import { fichaDePrueba } from "../src/dev.js";
 import { loadLore, newSheet, norm, upgradeSheet } from "../src/rules.js";
@@ -63,8 +65,11 @@ export function mesa() {
     const revisa = async () => {
       const f = await cruda(), v = await ver(DM);
       for (const k of rotos(v)) anota(fallos, "Número roto a la vista en " + k.replace(/\.\d+/g, ""));
+      const eng = engine({ ...f, state: structuredClone(f.state) }, lore, battlefield(await loadMap(sql, f.place), f.state));
       for (const x of f.state.fighters) {
         for (const k of ["pv", "pma", "pe", "pa", "pm"]) if (typeof x.e.cur[k] !== "number") anota(fallos, x.e.name + ": " + k + " vale " + x.e.cur[k]);
+        const tope = !f.state.zones.length && eng.D(x.e); // una zona cambia el máximo al pisarla, pero cuenta desde la ronda siguiente
+        for (const k of ["pa", "pm"]) if (f.status === "combat" && tope && x.e.cur[k] > Math.floor(tope[k.toUpperCase()])) anota(fallos, x.e.name + ": más " + k + " que su máximo (" + x.e.cur[k] + ")");
         for (const k of ["pma", "pe", "pa", "pm"]) if (x.e.cur[k] < 0) anota(fallos, x.e.name + ": " + k + " negativo (" + x.e.cur[k] + ")");
         const y = v.fighters.find((k) => k.fid === x.fid);
         if (x.e.cur.pv > y.maxPv + 1e-6) anota(fallos, x.e.name + ": más vida que su máximo (" + x.e.cur.pv + " de " + y.maxPv + ")");
@@ -115,7 +120,13 @@ export function mesa() {
           if (paso % 7 && x.pa > 0) for (const o of opciones(x, v).slice(0, 3)) {
             const r = await pide(seat, { op: "use", fight: id, ab: o.a.i, target: o.target, approach: true, ...cantidades(o.a), ...casilla(o.a, v, cols) });
             if (r.grave) return;
-            if (!r.error) { apunta(x, o.a); hecho = true; break; }
+            if (!r.error) {
+              apunta(x, o.a); hecho = true;
+              // Los PA que bajan son los que anunciaba el botón, salvo que la propia jugada cambie su máximo.
+              const g = await cruda(), y = g.state.fighters.find((k) => k.fid === x.fid), w = (await ver(seat)).fighters.find((k) => k.fid === x.fid);
+              if (g.state.round === f.state.round && w.maxPa === x.maxPa && y.e.cur.pa !== x.pa - o.a.pa) anota(fallos, "«" + o.a.name + "» anunciaba " + o.a.pa + " PA y pasó de " + x.pa + " a " + y.e.cur.pa);
+              break;
+            }
             if (!normal(o.a, r.error)) anota(avisos, "«" + o.a.name + "» se ofrecía y se rechazó: " + r.error);
           }
           // Sin nadie al alcance: se acerca al rival más próximo.

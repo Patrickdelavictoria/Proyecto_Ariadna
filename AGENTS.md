@@ -6,22 +6,26 @@ Mesa de rol web en los Backrooms para 18 jugadores y 3 DM. Servidor Node + SQLit
 
 ## Estado actual
 
-Actualizado el 16 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` quedó igualada ese día y solo se actualiza cuando Patrick lo pide.
+Actualizado el 17 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` quedó igualada ese día y solo se actualiza cuando Patrick lo pide.
+
+- **Rumbo (junta del 16/12/2026):** la partida actual sigue en Discord; Ariadna será su sucesor. Todos crearán su personaje desde cero: llegan como humanos, eligen su apariencia al terminar el tutorial, y lo demás sale por dados y por la manzana racial. Los 12 personajes de `lore/maple.json` se quedan como fichas para pruebas: en `/dev/razas` se juega con una copia de cualquiera. Falta obligar a crear personaje al entrar y bloquear la apariencia hasta terminar el tutorial.
 
 - **Hecho:** exploración por casillas, fichas, gachas, dados (el jugador solo tira lo que pide su acción o su DM), contenedores, relaciones y diálogos con NPC, pelea por turnos en el mapa, habilidades de razas (también las 13 que la DM dio por listas, con estados que duran días), creación de personaje (solo fichas nuevas), supervivencia, puertas entre niveles, invocaciones, luz, suelos y cinemáticas.
 - **Pelea entre jugadores y NPC compañeros:** hechos (`src/companeros.js`). El jugador pide atacar y el DM acepta; los NPC acompañan si el DM los asigna, se dejan convencer (Carisma) o se contratan.
 - **Bestiario:** 27 criaturas. Las 16 nuevas (ids 1001 a 1016, casi todas del Nivel 6) tienen estadísticas, resistencias, botín e imagen; faltan sus objetos, que pasará Patrick, y la mayoría de sus habilidades.
 - **Libros:** al leerlos se aprende lo que diga su campo `ensena` (se edita en Catálogo). Solo está definido el de Magia Básica; los demás quedan pendientes para el DM.
-- **Para buscar fallos por raza:** `npm run razas` hace pelear a jugadores automáticos de las 50 razas (unos 4 minutos); en la demo, `/dev/razas` deja jugar con cualquiera. Última pasada: 0 fallos.
-- **Phaser** es opcional (Esc → Probar Phaser); Canvas sigue siendo el predeterminado. Cómo está montado: `docs/PHASER.md`.
+- **Para buscar fallos por raza:** `npm run razas` hace pelear a jugadores automáticos de las 50 razas (unos 4 minutos); en la demo, `/dev/razas` deja jugar con cualquiera (o con uno de los 12 personajes), y contra otra raza el rival juega solo o lo controlas tú cambiando de lado (`/dev/lado`). Última pasada: 0 fallos.
+- **Phaser** es el motor predeterminado del jugador; desde Esc se vuelve a Canvas, y si Phaser falla sigue en Canvas solo. Cómo está montado: `docs/PHASER.md`.
+- **Mapas:** hasta 500 × 500 casillas. El servidor manda solo lo que cambió del plano. Se importan y exportan con Tiled, y el arte definitivo de piezas va en `media/piezas.png`, que todavía no existe (`docs/TILED.md`).
+- **Pelea y charla:** el aviso de turno es claro (tuyo, del rival, decide el DM), y los PA y el movimiento se ven como puntos. La charla con NPC guarda el historial y deja escribir otra cosa al DM. PA y movimiento revisados: nunca bajan de 0.
 - **Mapa:** por ahora solo las Virutas andan solas por él; los Pudercerdos quedan para pruebas de combate. Pendiente: quest tutorial con el lore para jugadores nuevos.
 - **Razas:** está hecho todo lo que no depende de Diana (lo último: personalidades de Hamusuta, armas mezcladas de Vampir y almacén de Rakun).
 - **Sigue por:** los objetos que sueltan las criaturas nuevas, las respuestas de la junta, el tutorial (Patrick está consiguiendo el lore) y las pruebas en el servidor real.
 - **Diana decide en una junta:** todo lo que debe confirmar está en «Para la junta con Diana» (`docs/PENDIENTES.md`). No se lo preguntes a Patrick suelto; añade ahí lo nuevo.
 - **Notas de Diana ya aplicadas:** la esquiva es solo a vida o muerte, todo puede fallar con un 1 y las invocaciones críticas salen el doble de fuertes.
 - **Objetos con mecánica propia** completos: pistolagrapadoras, Espada de Micelunara, Escudo de Plástico, Botas Excalibur, Collar Heptaclípso, Tarot XVII y Caja de Galletas. Lo que falta para la 1.0: primera sección de `docs/PENDIENTES.md`.
-- **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real e imagen de Docker. El panel «Raza» de la ficha no se ha visto en un navegador.
-- **Pruebas:** 141 correctas con `npm test`.
+- **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real, imagen de Docker y abrir los mapas en el programa Tiled. El panel «Raza» de la ficha no se ha visto en un navegador.
+- **Pruebas:** 147 correctas con `npm test`; `npm run razas`, 0 fallos.
 
 Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo último que cambió: `git log -5 --stat`.
 
@@ -47,7 +51,7 @@ Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo últim
 | Casillas, alcance, línea de visión | `src/battlefield.js` | `public/battle.js` |
 | Invocaciones y su arte | `src/invocaciones.js`, `media/invocaciones/` | `public/battle.js`, `public/stage.js` |
 | Razas | `src/raciales.js`, `src/razas/` | `public/sheet.js` |
-| Mapas, niveles, puertas, cinemáticas | `src/maps.js`, `src/tiles.js`, `src/places.js` | `public/world.js`, `public/stage.js`, `public/map.js`, `public/editor.js`, `public/cine.js` |
+| Mapas, niveles, puertas, cinemáticas | `src/maps.js`, `src/tiles.js`, `src/places.js` | `public/world.js`, `public/stage.js`, `public/map.js`, `public/editor.js`, `public/cine.js`, `public/tiled.js` |
 | Luz, suelo, partículas, Phaser | — | `public/light.js`, `public/ground.js`, `public/phaser-*.js` |
 | Diálogos con NPC | `src/dialogos.js`, `lore/dialogos.json` (solo primera carga) | `public/talk.js` |
 | NPC que acompañan o pelean, ataques pedidos | `src/companeros.js` | `public/npcs.js`, `public/talk.js` |
@@ -55,7 +59,7 @@ Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo últim
 | Gachas, dados, loot, NPC | `src/gachas.js`, `src/loot.js`, `src/npcs.js` | `public/gacha.js`, `public/dice.js`, `public/npcs.js` |
 | Fórmulas, criaturas, objetos | `lore/maple.json`, `src/content.js` (cambios de los DM) | — |
 
-Guías: `docs/EFECTOS.md` (escribir una habilidad), `docs/CHIBI.md` (pixel art), `docs/PHASER.md`, `README.md` (instalación y funcionamiento, para personas).
+Guías: `docs/EFECTOS.md` (escribir una habilidad), `docs/CHIBI.md` (pixel art), `docs/PHASER.md`, `docs/TILED.md` (mapas con Tiled y arte de piezas), `README.md` (instalación y funcionamiento, para personas).
 
 ## Arrancar y comprobar
 

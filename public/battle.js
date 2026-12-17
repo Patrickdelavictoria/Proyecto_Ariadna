@@ -3,6 +3,7 @@
 const arena = (() => {
   let assist = null; // el DM pidió actuar por este jugador durante su turno
   let fight = null, lastPlace = null, picked = {}, marked = [], queue = [], anim = null, floats = [], shown = {}, lastK = 0, lastTurn = null, lastStatus = null, lootTimer, closing = false;
+  let called = null, calling = null, points = null; // aviso de turno ya dado, el que espera a que acaben los golpes y el último saldo de puntos
   const still = matchMedia("(prefers-reduced-motion: reduce)");
 
   // ---------- quién puede actuar ----------
@@ -57,7 +58,7 @@ const arena = (() => {
     lastPlace = worldMap?.place ?? null;
     if (next?.id !== fight?.id) {
       closing = false;
-      queue = []; floats = []; anim = null; shown = {}; picked = {}; unmark(); lastTurn = null; lastStatus = null;
+      queue = []; floats = []; anim = null; shown = {}; picked = {}; unmark(); lastTurn = null; lastStatus = null; called = calling = points = null;
       lastK = next?.fxSeq || 0;
       clearTimeout(lootTimer);
     } else if (next) {
@@ -66,14 +67,13 @@ const arena = (() => {
       lastK = Math.max(lastK, next.fxSeq || 0);
     }
     fight = next;
-    if (!fight) return;
+    if (!fight) { hush(); return; }
     if (begins && !director && me()) cine.battle(fight, worldMap);
     if (combat() && fight.turn !== lastTurn) {
       const first = lastTurn === null;
       lastTurn = fight.turn;
       assist = null; unmark();
       spotlight(fight.turn, first);
-      if (!first && actor()?.seat === seat && !director) sfx("aviso");
     }
     if (lastStatus === "combat" && fight.status === "loot") {
       const id = fight.id;
@@ -86,6 +86,40 @@ const arena = (() => {
       lootTimer = setTimeout(show, 2200);
     }
     lastStatus = fight.status;
+    const w = whose();
+    if (w?.key !== called) { called = w?.key ?? null; calling = w; if (!w) hush(); }
+  }
+  // De quién es el momento, dicho sin rodeos. kind: mio, rival, aliado, decide (te atacan) o espera.
+  function whose() {
+    if (!combat()) return null;
+    const p = fight.pending, cur = fighter(fight.turn);
+    if (p) {
+      const t = fighter(p.tgt), a = fighter(p.atk), key = "d"+p.atk+p.tgt+fight.round+(p.mine?"m":"");
+      return p.mine ? { key, kind:"decide", title:director?"Decide por "+t?.name:"¡Te atacan!", sub:(a?.name||"Alguien")+" usa "+p.ab+". Elige qué haces" }
+        : { key, kind:"espera", title:"Esperando a "+(t?.name||"otro"), sub:"Decide cómo recibe el ataque de "+(a?.name||"su rival") };
+    }
+    if (fight.mode === "declarada") {
+      const x = me(), done = !x || x.dead || x.fled || fight.declared.includes(x.fid);
+      if (director) return { key:"r"+fight.round, kind:"espera", title:"Todos eligen a la vez", sub:"Resuelve la ronda cuando estén listos" };
+      return done ? { key:"e"+fight.round, kind:"espera", title:"Ya elegiste", sub:"Espera a que tu DM resuelva la ronda" } : { key:"m"+fight.round, kind:"mio", title:"Elige tu acción", sub:"Todos actúan a la vez" };
+    }
+    if (!cur) return null;
+    const key = fight.round+"/"+cur.fid+(assist===cur.fid?"a":"");
+    if (director) return !cur.seat || assist === cur.fid ? { key, kind:cur.side==="B"?"rival":"mio", title:"Actúas tú: "+cur.name, sub:cur.seat?"En nombre del jugador":cur.side==="B"?"Enemigo":"Aliado del grupo" } : { key, kind:"aliado", title:"Turno de "+cur.name, sub:"Es un jugador: espera a que actúe" };
+    if (cur.seat === seat) return { key, kind:"mio", title:"Es tu turno", sub:"" };
+    const left = fight.order.map(fighter).filter(x => x && !x.dead && !x.fled), n = left.length, d = me()?.dead ? 0 : (left.findIndex(x => x.seat === seat)-left.indexOf(cur)+n)%n;
+    const sub = me()?.dead ? "Estás fuera de combate" : d === 1 ? "Después te toca a ti" : left.some(x => x.seat === seat) ? "Faltan "+d+" turnos para el tuyo" : "";
+    return contrario(cur) ? { key, kind:"rival", title:"Turno enemigo: "+cur.name, sub } : { key, kind:"aliado", title:"Turno aliado: "+cur.name, sub };
+  }
+  const TONO = { mio:"#7fe3a0", rival:"#ff8f82", aliado:"#8fc7ff", decide:"#ffcf5e", espera:"#d9cfbd" };
+  const hush = () => { const el = $("wTurn"); if (el) el.className = el.textContent = ""; };
+  // El aviso grande del centro sale cuando terminan los golpes del turno anterior.
+  function announce(w) {
+    const el = $("wTurn");
+    if (!el || w.key !== called) return;
+    el.className = ""; el.innerHTML = `<b>${esc(w.title)}</b>${w.sub?`<span>${esc(w.sub)}</span>`:""}`;
+    void el.offsetWidth; el.className = "on "+w.kind;
+    if (!director && ["mio","decide"].includes(w.kind)) sfx("aviso");
   }
   // El DM ve a quién le toca sin buscarlo; el jugador conserva su propia cámara.
   function spotlight(fid, force) {
@@ -144,7 +178,7 @@ const arena = (() => {
     if (!tok && placing(x,inv,cell)) { useOn(x,inv,x.fid,cell); return true; }
     if (cellIn(x,cell)) { walk(x,cell); return true; }
     if (director) return false;
-    $("notice").textContent = tok ? tok.name+" no participa en la pelea." : x.pm ? "Esa casilla queda fuera de tus "+x.pm+" PM." : "Ya no te quedan PM.";
+    $("notice").textContent = tok ? tok.name+" no participa en la pelea." : x.pm ? "Esa casilla está demasiado lejos: te quedan "+x.pm+" de movimiento." : "Ya no te queda movimiento en este turno.";
     return true;
   }
   function step(dx,dy) {
@@ -153,7 +187,7 @@ const arena = (() => {
     if (!t) { if (!me().dead) $("notice").textContent = "Espera tu turno."; return true; }
     const cell = { x:t.x+dx, y:t.y+dy };
     if (cellIn(x,cell)) walk(x,cell);
-    else if (!x.pm) $("notice").textContent = "Ya no te quedan PM.";
+    else if (!x.pm) $("notice").textContent = "Ya no te queda movimiento en este turno.";
     return true;
   }
   function key(e) {
@@ -166,7 +200,7 @@ const arena = (() => {
   }
 
   // ---------- panel de turno ----------
-  const cost = a => [a.pa && a.pa+" PA", a.pm && a.pm+" PM", a.mana && a.mana+" maná", a.en && a.en+" energía", a.vida && a.vida+" PV", a.tiros != null && "quedan "+a.tiros].filter(Boolean).join(" · ") || "Gratis";
+  const cost = a => [a.pa && a.pa+" PA", a.pm && a.pm+" de movimiento", a.mana && a.mana+" maná", a.en && a.en+" energía", a.vida && a.vida+" PV", a.tiros != null && "quedan "+a.tiros].filter(Boolean).join(" · ") || "Gratis";
   const reachText = a => a.spots?.length ? "Elige casilla" : a.lado === "yo" ? "Sobre ti" : a.range > 1 ? "Alcance "+a.range : "Cuerpo a cuerpo";
   function tray(x) {
     const now = ability(x);
@@ -187,6 +221,18 @@ const arena = (() => {
   function volley(a) {
     const n = a?.reparte ? aims(a).length : 0, ok = n && (!a.pide || affordable(actor(),a));
     return a?.reparte ? `<button class="go" data-act="cast" ${ok?"":"disabled"}>${n ? `Lanzar «${esc(a.name)}» a ${n}` : "Marca a tus objetivos"}</button>` : "";
+  }
+  // Puntos que quedan: uno por punto, y lo que se acaba de gastar.
+  function balance(x) {
+    if (points?.fid !== x.fid || points.round !== fight.round) points = { fid:x.fid, round:fight.round, pa:x.pa, pm:x.pm, at:0 };
+    else if (points.pa !== x.pa || points.pm !== x.pm) points = { ...points, dpa:x.pa-points.pa, dpm:x.pm-points.pm, pa:x.pa, pm:x.pm, at:performance.now() };
+    const fresh = points.at && performance.now()-points.at < 1600;
+    const one = (k,label,n,max,delta) => `<div class="afGauge ${k}" aria-label="${label}: te quedan ${n} de ${max}"><small>${label}</small>${max<=10?`<span class="dots" aria-hidden="true">${"<i class='on'></i>".repeat(Math.min(n,max))}${"<i></i>".repeat(Math.max(0,max-n))}</span>`:""}<b>${n}<em>/${max}</em></b>${fresh&&delta?`<u class="${delta<0?"less":"more"}">${delta<0?"−":"+"}${Math.abs(delta)}</u>`:""}</div>`;
+    return `<div class="afGauges">${one("pa","Acción (PA)",x.pa,x.maxPa??x.pa,points.dpa)}${one("pm","Movimiento",x.pm,x.maxPm??x.pm,points.dpm)}</div>`;
+  }
+  function banner() {
+    const w = whose(), x = !fight.pending && actor();
+    return w ? `<div class="afTurn ${w.kind}"><div><strong>${esc(w.title)}</strong>${w.sub?`<span>${esc(w.sub)}</span>`:""}</div>${x && fight.mode !== "declarada" ? balance(x) : ""}</div>` : "";
   }
   function decision() {
     const p = fight.pending, t = fighter(p.tgt), a = fighter(p.atk);
@@ -212,14 +258,14 @@ const arena = (() => {
         ${a&&direct(a)?`<button class="go" data-act="cast">Declarar ${esc(a.name)}${a.spots?.length?" al azar":""}</button>`:""}${volley(a)}<button data-act="nothing">No actuar</button><button data-act="flee">Huir</button></div>`;
     }
     if (!cur) return "";
-    if (!x) return `<p>Turno de <b>${esc(cur.name)}</b>.${ajeno(cur)?" El DM está resolviendo su acción.":""}</p>${director?`<div class="afRow"><button data-act="assist">Actuar por ${esc(cur.name)}</button></div>`:""}`;
-    const a = ability(x), points = `<span class="afPoints">${x.pa} PA · ${x.pm} PM</span>`;
+    if (!x) return director ? `<div class="afRow"><button data-act="assist">Actuar por ${esc(cur.name)}</button></div>` : "";
+    const a = ability(x);
     if (ajeno(x)) {
       const plan = fight.plan, ab = plan && x.abilities.find(k=>k.i===plan.ab), to = plan && fighter(plan.target);
       const text = !plan ? "No tiene nada que pueda hacer." : ab ? (plan.to?"Se acerca y usa ":"Usa ")+"«"+ab.name+"» contra "+(to?.name||"el grupo")+"." : "Avanza hacia el grupo.";
-      return `<p><b>${esc(x.name)}</b> ${points} Propuesta: ${esc(text)}</p>${tray(x)}${pickers(x,a)}<div class="afRow"><button class="go" data-act="plan">Ejecutar propuesta</button>${a&&direct(a)?`<button data-act="cast">Usar ${esc(a.name)}</button>`:""}${volley(a)}<button data-act="skip">Saltar turno</button></div>`;
+      return `<p><b>Propuesta:</b> ${esc(text)}</p>${tray(x)}${pickers(x,a)}<div class="afRow"><button class="go" data-act="plan">Ejecutar propuesta</button>${a&&direct(a)?`<button data-act="cast">Usar ${esc(a.name)}</button>`:""}${volley(a)}<button data-act="skip">Saltar turno</button></div>`;
     }
-    return `<p><b>${x.seat===seat?"Tu turno":"Turno de "+esc(x.name)}</b> ${points}${x.reservas?.length?" <span class='afPoints'>"+esc(x.reservas.join(" · "))+"</span>":""} ${a?.spots?.length?"Toca una casilla verde para colocar «"+esc(a.name)+"», o una azul para moverte":"Toca una casilla azul para moverte"}${a&&!direct(a)?" o a "+({aliado:"un aliado",cualquiera:"cualquiera"}[a.lado]||"un enemigo")+" para "+(a.reparte?"marcarlo; puedes elegir a varios":"usar «"+esc(a.name)+"»"):""}.</p>${tray(x)}${pickers(x,a)}
+    return `<p>${x.reservas?.length?" <span class='afPoints'>"+esc(x.reservas.join(" · "))+"</span>":""} ${a?.spots?.length?"Toca una casilla verde para colocar «"+esc(a.name)+"», o una azul para moverte":(x.cells?.length?"Toca una casilla azul para moverte":"Ya no puedes moverte")}${a&&!direct(a)?" o a "+({aliado:"un aliado",cualquiera:"cualquiera"}[a.lado]||"un enemigo")+" para "+(a.reparte?"marcarlo; puedes elegir a varios":"usar «"+esc(a.name)+"»"):""}.</p>${tray(x)}${pickers(x,a)}
       <div class="afRow">${a&&direct(a)?`<button class="go" data-act="cast">${a.spots?.length?"Colocar al azar":"Usar "+esc(a.name)}</button>`:""}${volley(a)}<button ${x.pa?"":"class='go'"} data-act="end">Terminar turno</button><button data-act="flee">Huir</button></div>`;
   }
   function tools() {
@@ -232,7 +278,8 @@ const arena = (() => {
     const on = !!fight;
     $("wRoot").classList.toggle("fighting", on);
     el.hidden = !on;
-    const next = on ? `<div class="afTop">${turnOrder()}${tools()}</div><div class="afBody">${body()}</div>` : "";
+    el.dataset.turn = on && whose()?.kind || "";
+    const next = on ? `${banner()}<div class="afTop">${turnOrder()}${tools()}</div><div class="afBody">${body()}</div>` : "";
     if (el.dataset.key === next) return;
     const focused = el.contains(document.activeElement) && document.activeElement.dataset, scroll = el.querySelector(".afSkills")?.scrollLeft;
     el.dataset.key = next; el.innerHTML = next;
@@ -283,6 +330,7 @@ const arena = (() => {
     if (anim && now-anim.t0 >= anim.dur) anim = null;
     if (cine.active) return; // los golpes esperan a que termine la presentación
     if (closing && !anim && !queue.length) { closing = false; cine.outcome(fight); return; }
+    if (calling && !anim && !queue.length) { announce(calling); calling = null; }
     if (anim || !queue.length) return;
     // Primero termina de llegar quien va caminando.
     for (const x of fight.fighters) { const p = s.pos[x.token]; if (p?.at && now-p.at < (p.dur||350)) return; }
@@ -350,7 +398,7 @@ const arena = (() => {
     }
     const frame = (t,color,dashed) => { c.save(); c.strokeStyle = color; c.lineWidth = Math.max(2,cell*.045); if (dashed) c.setLineDash([cell*.14,cell*.1]); c.strokeRect(t.x*cell+3,t.y*cell+3,cell-6,cell-6); c.restore(); };
     const turn = fight.mode==="tactica" && s.data.tokens.find(t => t.id === fighter(fight.turn)?.token);
-    if (turn) { c.globalAlpha = .55+.45*pulse; frame(turn,"#f5d27a"); c.globalAlpha = 1; }
+    if (turn) { c.globalAlpha = .55+.45*pulse; frame(turn,TONO[whose()?.kind] || "#f5d27a"); c.globalAlpha = 1; }
     const a = x && ability(x);
     if (a && a.lado !== "yo") for (const t of s.data.tokens) {
       const y = ofToken(t);
@@ -379,6 +427,13 @@ const arena = (() => {
       c.fillStyle = "#0a0810d9"; c.fillRect(p.x-w/2-1,y-1,w+2,h+2);
       c.fillStyle = v>.5?"#6cc98a":v>.25?"#e5b643":"#e05a52"; c.fillRect(p.x-w/2,y,w*Math.max(0,Math.min(1,v)),h);
       if (x.st.length && cell>=34) s.text(x.st.slice(0,2).join(" · "),p.x,y-8,{size:10,color:"#d5bcff"});
+    }
+    // Flecha y nombre sobre quien tiene el turno.
+    const w = !cine.active && fight.mode === "tactica" && whose(), up = w && where(fight.pending ? fight.pending.tgt : fight.turn);
+    if (up) {
+      const color = TONO[w.kind], y = up.top-cell*.3-(still.matches?0:Math.abs(Math.sin(now/300))*cell*.09), r = Math.max(6,cell*.13);
+      c.save(); c.fillStyle = color; c.strokeStyle = "#0a0810"; c.lineWidth = 2; c.beginPath(); c.moveTo(up.x-r,y-r); c.lineTo(up.x+r,y-r); c.lineTo(up.x,y); c.closePath(); c.stroke(); c.fill(); c.restore();
+      s.text(w.kind==="mio"&&!director?"TU TURNO":w.kind==="decide"&&!director?"¡DECIDE!":"SU TURNO",up.x,y-r-7,{size:Math.max(11,Math.min(15,cell*.2)),color,weight:"bold"});
     }
     const e = anim?.e;
     if (e) {

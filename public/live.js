@@ -1,7 +1,7 @@
 // La mesa sigue recibiendo acciones HTTP aunque el proxy o la red no permitan WebSocket.
 const live = (() => {
   let socket, watchKey, retry = 900, timer, pulseTimer, refreshing = false, pending = false;
-  let online = false, paused = false, moving = false, queued = null;
+  let online = false, paused = false, moving = false, route = [], inFlight = 0;
   function refresh() {
     if (document.hidden || !seat) return;
     if (busy || refreshing) { pending = true; return; }
@@ -22,7 +22,8 @@ const live = (() => {
   }
   function mergeMap(next, previous) {
     if (next && previous?.place === next.place && next.rev < previous.rev) return previous;
-    if (next?.shapeSame && next.shape !== previous?.shape) {
+    const from = next?.shapeSame ? next.shape : next?.patch?.from;
+    if (from !== undefined && from !== previous?.shape) {
       // Una respuesta HTTP puede cruzarse con el plano nuevo del socket.
       pending = true;
       flush();
@@ -83,41 +84,51 @@ const live = (() => {
     const old = socket;
     socket = null;
     old?.close();
-    queued = null;
+    route = route.slice(0, inFlight);
     showStatus(false);
   }
-  // Un solo paso en vuelo y, como máximo, una dirección en espera. Nunca se repite
-  // una escritura tras un corte de red. Se vuelve a consultar la posición real.
-  function step(scene, dx, dy) {
-    if (moving) { queued = { scene, dx, dy, place: worldMap?.place, seat }; return true; }
-    return false;
+  // Pasos ya andados en pantalla que el servidor aún no confirma. Va una petición a la vez, con todos los que
+  // esperan. Nunca se repite una escritura tras un corte de red: se vuelve a consultar la posición real.
+  const MAX_AHEAD = 4;
+  function ahead(token) {
+    const last = route.at(-1);
+    return last && last.token === token && last.place === worldMap?.place && last.seat === seat ? last : null;
   }
-  async function move(act) {
-    if (moving || !worldMap) return;
-    const player = seat, place = worldMap.place;
+  async function move({ walk, token, x, y }) {
+    if (!worldMap || (walk ? route.length >= MAX_AHEAD : route.length)) return;
+    route.push({ token, x, y, place: worldMap.place, seat });
+    if (!moving) await sendRoute();
+  }
+  async function sendRoute() {
     moving = true;
+    const player = seat, place = worldMap.place;
     try {
-      const res = await fetch("/api", {
-        method: "POST", headers: { "Content-Type": "application/json", "X-Mesa": "1" },
-        body: JSON.stringify({ ...act, kind: "map", op: "move", activeSeat: player, place, mapOnly: true, mapShape: worldMap.shape }),
-        signal: AbortSignal.timeout(5000)
-      });
-      const data = await res.json();
-      if (!res.ok || !data.map) throw Error(data.error || "Se actualizó el nivel.");
-      applyMap(data.map, player);
+      while (route.length) {
+        const { token, x, y, ...last } = route.at(-1);
+        if (last.seat !== seat || last.place !== worldMap?.place || route[0].token !== token) { route = []; break; }
+        inFlight = route.length;
+        const res = await fetch("/api", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-Mesa": "1" },
+          body: JSON.stringify({ kind: "map", op: "move", token, x, y, path: inFlight > 1 ? route.map(s => [s.x, s.y]) : undefined,
+            activeSeat: last.seat, place: last.place, mapOnly: true, mapShape: worldMap.shape }),
+          signal: AbortSignal.timeout(5000)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.map) throw Error(data.error || "Se actualizó el nivel.");
+        route = route.slice(inFlight);
+        // Cayó por un agujero, alguien se cruzó…: lo que faltaba ya no vale y manda la posición real.
+        const me = data.map.tokens?.find(t => t.id === token), lost = me && (me.x !== x || me.y !== y);
+        if (lost) route = [];
+        applyMap(data.map, last.seat);
+        if (lost) refresh();
+      }
     } catch (error) {
-      queued = null;
-      if (player === seat) {
+      route = [];
+      if (player === seat && place === worldMap?.place) {
         $("notice").textContent = error.name === "Error" ? error.message : "Conexión interrumpida. Recuperando posición…";
         refresh();
       }
-    } finally {
-      moving = false;
-      const next = queued;
-      queued = null;
-      if (next && next.place === worldMap?.place && next.seat === seat && next.scene.el.isConnected &&
-          !world.blocked() && !document.hidden) next.scene.step(next.dx, next.dy);
-    }
+    } finally { moving = false; inFlight = 0; }
   }
   function start() {
     showStatus(false);
@@ -129,6 +140,6 @@ const live = (() => {
     window.addEventListener("pagehide", () => { paused = true; disconnect(); });
     window.addEventListener("pageshow", e => { if (e.persisted) { paused = false; connect(); refresh(); } });
   }
-  return { start, move, step, disconnect, mergeMap, flush, refresh, get online() { return online; },
+  return { start, move, ahead, get full() { return route.length >= MAX_AHEAD; }, disconnect, mergeMap, flush, refresh, get online() { return online; },
     updated() { if (!socket && !timer) connect(); subscribe(); } };
 })();

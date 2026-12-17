@@ -26,11 +26,11 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 #wHud .wPortrait img{width:100%;height:100%;object-fit:cover;min-height:0}
 #wHud .wPortrait svg,#wHud .wSeal svg{width:32px;height:32px;color:var(--gold);stroke-width:1}
 #wHud .wSeal{width:44px;height:44px}
-.wStats{width:208px}
+.wStats{width:224px}
 .wName{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 7px}
 .wName b{font:600 19px/1.2 Georgia,serif;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .wName small{white-space:nowrap}
-.wMeter{display:grid;grid-template-columns:17px 1fr auto;align-items:center;gap:6px;font:11px/1.48 Consolas,monospace;color:#f9f2de}
+.wMeter{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:6px;font:12px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#f9f2de}
 .wMeter i{font:inherit;color:var(--bar)}
 .wMeter b{height:8px;overflow:hidden;background:#06070c;border-radius:3px;box-shadow:0 0 0 1px #b5a98625}
 .wMeter em{display:block;height:100%;background:linear-gradient(#fff3,#fff0 65%,#0002),var(--bar);box-shadow:0 0 9px var(--bar);transition:width .22s}
@@ -123,11 +123,15 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
  #wDock kbd{display:none}
 }
 @media(max-width:600px){
- #wIdentity{transform:scale(.62)}
+ /* En el teléfono el estado se reordena, no se encoge: así los números se leen. */
+ #wIdentity{transform:none;top:10px;left:10px;gap:8px;padding:8px 10px 8px 8px;width:min(246px,calc(100vw - 132px));box-sizing:border-box}
+ #wHud #wIdentity .wPortrait{width:40px;height:40px;flex:none;box-shadow:0 0 0 2px #211b21}
+ .wStats{width:auto;flex:1;min-width:0}.wName{margin:0 0 3px}.wName b{font-size:15px}#wHud .wName small{font-size:11px;letter-spacing:.5px}
+ .wMeter{grid-template-columns:42px 1fr auto;gap:5px;font-size:11px;line-height:1.35}.wMeter b{height:6px}
  #wTools button,#wZoom button{width:34px;height:34px;padding:6px}
  #wTools,#wZoom{right:10px;gap:3px}
  #wZoom{top:52px}
- #wZone{top:89px;left:12px;width:75vw}
+ #wZone{top:100px;left:12px;width:75vw}
  #wZone small{font-size:10px}
  #wDock button span{font-size:9px}
  #wHud #wDock{bottom:12px;padding:5px}
@@ -164,12 +168,39 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 #wCustom .noimg{display:grid;place-items:center;color:#d7b67e;background:radial-gradient(#39313c,#1b1720);border:1px solid #7d654b88}
 #wCustom .noimg svg{width:26px;height:26px;stroke-width:1.4}
 #wDesk{scrollbar-color:#725f45 #17141d}
-@media(max-width:370px){#wIdentity{transform:scale(.54)}#wDock button span{font-size:8px}}
+@media(max-width:370px){.wMeter{grid-template-columns:42px 0 auto;justify-content:space-between}#wDock button span{font-size:8px}}
 /* Pelea en el mapa: orden de turnos, habilidades y acciones. */
 #wHud #wFight{bottom:113px;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 28px));display:grid;gap:8px;padding:10px 14px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);box-shadow:0 8px 28px #0009}
 #wHud #wFight[hidden]{display:none}
 #wFight p{margin:0;font-size:14px;line-height:1.45}
 #wFight p span{color:#cfc6b4}
+/* De quién es el turno: color, texto y puntos que quedan. */
+#wHud #wFight{--turn:#d9cfbd;border-color:var(--turn)}
+#wHud #wFight[data-turn=mio]{--turn:#7fe3a0;box-shadow:0 8px 28px #0009,0 0 0 1px var(--turn),0 0 26px #54d88740}
+#wHud #wFight[data-turn=rival]{--turn:#ff8f82}#wHud #wFight[data-turn=aliado]{--turn:#8fc7ff}
+#wHud #wFight[data-turn=decide]{--turn:#ffcf5e;box-shadow:0 8px 28px #0009,0 0 0 1px var(--turn),0 0 26px #ffb83a55}
+.afTurn{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 18px;margin:-10px -14px 0;padding:9px 14px;border-radius:11px 11px 0 0;background:color-mix(in srgb,var(--turn) 17%,#14121b);border-bottom:1px solid color-mix(in srgb,var(--turn) 45%,transparent)}
+.afTurn strong{display:block;letter-spacing:0;text-transform:none;font:600 21px/1.15 Georgia,serif;color:var(--turn);overflow-wrap:anywhere}
+.afTurn span{font-size:13px;color:#eee5d4}
+.afTurn.mio,.afTurn.decide{background:var(--turn)}
+.afTurn:is(.mio,.decide) :is(strong,span,small,b,em){color:#14121b!important}
+.afGauges{display:flex;flex-wrap:wrap;gap:4px 18px}
+.afGauge{position:relative;display:flex;align-items:center;gap:7px}
+#wHud .afGauge small{text-transform:none;font:600 12px/1.2 system-ui,sans-serif;letter-spacing:0;color:#eee5d4}
+.afGauge b{font:700 17px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff}.afGauge em{font:600 12px system-ui;opacity:.8}
+.afGauge .dots{display:flex;gap:3px}.afGauge .dots i{width:11px;height:11px;border-radius:50%;border:2px solid currentColor;color:#fff;box-sizing:border-box}
+.afTurn:is(.mio,.decide) .dots i{color:#14121b}
+.afGauge .dots .on{background:currentColor}.afGauge.pm .dots i{border-radius:2px}
+.afGauge u{position:absolute;right:-4px;top:-20px;padding:1px 7px;border-radius:9px;text-decoration:none;font:700 14px/1.4 system-ui;background:#14121b;color:#ffb3a8;animation:afSpent 1.5s ease-out both}
+.afGauge u.more{color:#a8f0bd}
+@keyframes afSpent{0%{transform:translateY(8px);opacity:0}15%,70%{transform:none;opacity:1}100%{transform:translateY(-8px);opacity:0}}
+#wHud #wTurn{top:34%;left:0;right:0;pointer-events:none;text-align:center;padding:16px 20px;opacity:0;--turn:#d9cfbd;background:linear-gradient(90deg,transparent,#0b0912e6 22% 78%,transparent);border-block:1px solid color-mix(in srgb,var(--turn) 60%,transparent)}
+#wHud #wTurn.mio{--turn:#7fe3a0}#wHud #wTurn.rival{--turn:#ff8f82}#wHud #wTurn.aliado{--turn:#8fc7ff}#wHud #wTurn.decide{--turn:#ffcf5e}
+#wTurn b{display:block;font:600 clamp(26px,4.6vw,46px)/1.1 Georgia,serif;color:var(--turn);text-wrap:balance}
+#wTurn span{font-size:16px;color:#f6efdd}
+#wTurn.on{animation:wTurn 1.5s ease both}#wTurn.on:is(.rival,.aliado,.espera){animation-duration:1.15s}
+@keyframes wTurn{0%{opacity:0;transform:scaleY(.6)}12%,78%{opacity:1;transform:none}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.afGauge u{animation:none}@keyframes wTurn{0%,90%{opacity:1}100%{opacity:0}}}
 #wFight .afPoints{color:#9fd0ff;font-weight:650;margin:0 4px;white-space:nowrap}
 #wFight .afBody{display:grid;gap:8px;min-width:0}
 .afOrder,.afRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -214,6 +245,7 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 }
 @media(pointer:coarse),(max-width:680px){
  #wHud #wFight{bottom:84px;padding:8px 10px}
+ .afTurn{margin:-8px -10px 0;padding:7px 10px}.afTurn strong{font-size:19px}.afGauges{gap:4px 14px}
  #wHud .afSkills button{width:118px;min-height:54px}
  .afSkills kbd{display:none}
 }
@@ -231,6 +263,7 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 @media(max-height:560px){
  #wHud #wFight{bottom:50px;display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;padding:6px 8px;max-height:calc(100dvh - 110px);overflow:auto}
  #wHud #wFight[hidden]{display:none}
+ .afTurn{margin:-6px -8px 0;padding:4px 8px}.afTurn strong{font-size:16px}
  #wFight .afBody{display:contents}
  #wFight p{flex:1 1 240px;font-size:12px;line-height:1.3}
  .afSkills{flex:1 1 55%;min-width:0}
@@ -269,23 +302,39 @@ body.inWorld:has(#wRoot.cinema) :is(#tray,#notice){visibility:hidden}
 #wTalk .tkArt img{width:100%;height:100%;min-height:0;margin:0;border:0;border-radius:0;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 8px 18px #000a)}
 #wTalk .tkArt svg{width:72%;height:auto;stroke:none}#wTalk .tkArt path{fill:#1c1727;stroke:#5b4c78;stroke-width:1.5}#wTalk .tkArt text{font:500 40px Georgia,serif;fill:#b9a3e6}
 #wTalk .tkBox{background:#151020f5;border:1px solid #b89552;border-radius:8px;padding:20px 26px 16px 34px;color:#f6efdf;min-width:0}
-#wTalk header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;border:0}
+#wTalk header{display:flex;align-items:center;gap:12px;border:0;padding:0;margin:0}#wTalk header>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
+#wTalk .tkRel{font:600 13px/1 system-ui,sans-serif;padding:6px 10px;border-radius:99px;background:#2b2340;color:#d9cdec;white-space:nowrap}#wTalk .tkRel:empty{display:none}
+#wTalk .tkRel:is([data-rel=Amistoso],[data-rel=Aliado]){background:#173a2a;color:#9ff0bd}#wTalk .tkRel[data-rel=Desconfiado]{background:#40330f;color:#ffd987}#wTalk .tkRel[data-rel=Hostil]{background:#471a1a;color:#ffb3a8}
+#wTalk header button{background:#241b36;border:1px solid #4d3e6b;border-radius:6px;color:#fff6df;padding:8px 16px}
+#wTalk .tkLog{position:relative;max-height:min(30vh,250px);overflow:auto;margin:10px 0 12px;scrollbar-width:thin;scrollbar-color:#4d3e6b transparent}
+#wTalk .tkPast p{margin:0 0 8px;font:15px/1.5 system-ui,sans-serif;color:#b9aecb;overflow-wrap:anywhere}#wTalk .tkPast b{color:#d8cbe8}
+#wTalk .tkPast .yo{color:#e9d7a8;padding-left:12px;border-left:2px solid #efd08c}#wTalk .tkPast .yo b{color:#efd08c}
+#wTalk .tkPast .nota{color:#9ff0bd;font-weight:600}
+#wTalk .tkAsk{font:600 14px/1.3 system-ui,sans-serif;color:#efd08c;margin:0 0 8px}
 #wTalk h2{margin:0;font:500 27px/1.15 Georgia,serif;color:#efd08c}#wTalk small{font:14px/1.4 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#bfb3cc}
-#wTalk .tkText{font:19px/1.55 Georgia,serif;margin:10px 0 14px;min-height:3.1em;max-height:26vh;overflow:auto;text-wrap:pretty}
+#wTalk .tkText{font:19px/1.55 Georgia,serif;margin:0;min-height:3.1em;text-wrap:pretty}
 #wTalk .tkText .off{opacity:0}#wTalk .tkText em{color:#cdbfe6}
 #wTalk .tkOpts{display:grid;gap:7px;transition:opacity .18s}#wTalk .typing .tkOpts{opacity:.35}
 #wTalk button{min-height:44px;margin:0;font:16px/1.35 system-ui,sans-serif;cursor:pointer}
 #wTalk .tkOpts button{display:flex;gap:12px;align-items:center;justify-content:flex-start;text-align:left;padding:9px 14px;background:#241b36;border:1px solid #4d3e6b;border-radius:6px;color:#fff6df}
+#wTalk .tkOpts span{flex:1;min-width:0}#wTalk .tkOpts i{flex:none;font:13px/1.3 system-ui,sans-serif;color:#c4b8d6}
+#wTalk .tkOpts .old span{color:#b9aecb}#wTalk .tkOpts .sent{background:#4a3870;border-color:#efd08c}
+#wTalk .tkSay{display:flex;gap:8px;margin:10px 0 0}#wTalk .tkSay[hidden]{display:none}
+#wTalk .tkSay input{flex:1;min-width:0;min-height:44px;margin:0;padding:8px 14px;font:16px/1.3 system-ui,sans-serif;color:#fff6df;background:#0e0a17;border:1px solid #6b5b8c;border-radius:6px}#wTalk .tkSay input::placeholder{color:#a99dbd;opacity:1}
+#wTalk .tkSay button{flex:none;padding:8px 14px;background:#dfc182;border:1px solid #dfc182;border-radius:6px;color:#201915;font-weight:600}
 #wTalk .tkOpts b{color:#efd08c;font-variant-numeric:tabular-nums}
 #wTalk .tkOpts button:hover,#wTalk .tkOpts button:focus-visible{background:#36284f;border-color:#efd08c}
-#wTalk footer{display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 0 0;margin:0;border:0}
-#wTalk footer button{background:none;border:0;padding:6px 2px;font-size:14px;color:#cfc3dc;text-decoration:underline;text-underline-offset:3px}
+#wTalk footer:empty{display:none}#wTalk footer{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 0;margin:0;border:0}
+#wTalk footer button{background:none;border:1px solid #4d3e6b;border-radius:6px;padding:6px 14px;font-size:14px;color:#ded4ea}#wTalk footer .bad{border-color:#8a4039;color:#ffb3a8}#wTalk footer button:disabled{opacity:.6;cursor:default}
+#wTalk input:focus-visible{outline:2px solid #efd08c;outline-offset:2px}
 #wTalk button:focus-visible{outline:2px solid #efd08c;outline-offset:2px}
 @media(max-width:680px){
  #wTalk section{grid-template-columns:1fr}
- #wTalk .tkArt{height:min(34vh,260px);margin:0 0 -14px;justify-content:flex-start;padding-left:10px}#wTalk .tkArt img{width:auto;max-width:80%}#wTalk .tkArt svg{width:auto;height:100%}
+ #wTalk .tkArt{height:min(26vh,210px);margin:0 0 -14px;justify-content:flex-start;padding-left:10px}#wTalk .tkArt img{width:auto;max-width:80%}#wTalk .tkArt svg{width:auto;height:100%}
  #wTalk .tkBox{padding:16px 16px 10px;z-index:2}#wTalk .tkText{font-size:17px}
+ #wTalk h2{font-size:23px}#wTalk .tkLog{max-height:27vh}#wTalk .tkSay button{padding:8px 10px;font-size:14px}
 }
+@media(max-height:560px){#wTalk .tkArt{height:80vh}#wTalk .tkBox{max-height:96dvh;overflow:auto;padding-block:10px}#wTalk .tkLog{max-height:34vh}}
 /* editor */
 #dlgForm .dlgBar{position:sticky;top:0;z-index:3;background:#16131c;box-shadow:0 -24px 0 #16131c;padding:8px 0;flex-wrap:wrap;gap:8px;justify-content:flex-start}
 #dlgForm label{display:grid;gap:4px;min-width:0}#dlgForm .dlgBar label,#dlgForm .dlgPart>.row label{display:flex;align-items:center;gap:8px}
@@ -297,3 +346,12 @@ body.inWorld:has(#wRoot.cinema) :is(#tray,#notice){visibility:hidden}
 .dlgFaces>div{display:grid;gap:6px;align-content:start}.dlgFaces img,.dlgFaces .none{width:100%;height:150px;min-height:0;margin:0;object-fit:contain;background:#100d17;border-radius:6px}.dlgFaces img.same{opacity:.28}
 .dlgFaces .none{display:grid;place-items:center;font:500 34px Georgia,serif;color:#8d8499}.dlgFaces input{width:100%;font-size:12px}
 @media(max-width:860px){.dlgOpt{grid-template-columns:1fr 1fr}.dlgOpt label:first-child{grid-column:1/-1}#dlgForm .dlgBar{position:static}}
+/* Laboratorio de razas (solo demo): quién juega al rival y botón para cambiar de lado */
+#labBar{position:fixed;z-index:72;left:14px;top:150px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;max-width:min(92vw,420px);padding:9px 12px;border-radius:12px;background:#1d1a12f2;border:1px solid #8a7339;color:#f4ecd0;font:13px/1.3 system-ui;box-shadow:0 6px 18px #0008}
+#labBar b{color:#f3cf64;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+#labBar a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #6c5b2c;color:#f3cf64;text-decoration:none}
+#labBar a.labGo{background:#f3cf64;color:#1b1608;font-weight:600;border-color:#f3cf64}
+#labBar.toca{border-color:#f3cf64;animation:labPulse 1.2s ease-in-out infinite}
+@keyframes labPulse{50%{box-shadow:0 0 0 4px #f3cf6466,0 6px 18px #0008}}
+@media(prefers-reduced-motion:reduce){#labBar.toca{animation:none;outline:2px solid #f3cf64}}
+@media(max-width:600px){#labBar{top:162px;left:8px;right:8px;max-width:none;padding:7px 10px}}

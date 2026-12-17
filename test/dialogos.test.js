@@ -59,7 +59,7 @@ test("conversación: cercanía, presentarse, condiciones y respuestas que el jug
 
   let { talk } = await say({ op: "open", token: npc.id });
   assert.deepEqual([talk.name, talk.img, talk.known], ["Desconocido", "", false]);
-  assert.ok(talk.options.every((o) => Object.keys(o).join() === "i,text"), "no viajan condiciones, efectos ni destinos");
+  assert.ok(talk.options.every((o) => Object.keys(o).every((k) => ["i", "text", "fin", "presenta"].includes(k))), "no viajan condiciones, efectos ni destinos: solo si termina la charla o se presenta");
   await say({ op: "choose", token: npc.id, node: "entrenar", i: 0 }, 409);
   await say({ op: "choose", token: npc.id, node: "hola", i: 9 }, 409);
   ({ talk } = await say({ op: "choose", token: npc.id, node: "hola", i: 0 }));

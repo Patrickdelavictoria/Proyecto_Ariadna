@@ -57,12 +57,14 @@ class Stage{
 // ---------- mapa de exploración ----------
 // Cada casilla puede tener suelo o pared y un objeto de escenario (public/tiles.js). Los personajes miden una casilla.
 // Con zoom la cámara sigue a tu ficha; WASD o las flechas la mueven de casilla en casilla.
+const STEP_MS=160 // lo que tarda tu ficha en cruzar una casilla
 const MAP_DIRS={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]}
+const BIG_RE=new RegExp('['+Object.keys(BIG_PROPS).join('')+']','g')
 class MapScene extends Stage{
  constructor(){
   super('mapStage');this.minWidth=320;this.data=null;this.pos={};this.mode='mover';this.sel=null;this.paint=null;this.hover=null;this.onAction=()=>{}
   this.zoom=(()=>{try{return +localStorage.getItem('ariadna-zoom')}catch{return NaN}})();this.cam={x:0,y:0};this.manualCam=0
-  this.build={layer:'tiles',k:'a',floor:'a',wall:'w',module:0,rot:0};this.drag=null;this.lastStep=0;this.reachKey='';this.reach=new Set()
+  this.build={layer:'tiles',k:'a',floor:'a',wall:'w',module:0,rot:0};this.edits=[];this.drag=null;this.lastStep=0;this.walk=[];this.tap=null;this.reachKey='';this.reach=new Set()
   this.fingers=new Map();this.hand=null;this.pinch=null;this.glide=null
   const c=this.canvas
   c.addEventListener('pointerdown',e=>{if(!this.grab(e))this.down(e)});c.addEventListener('pointermove',e=>{if(!this.pull(e))this.move(e)});c.addEventListener('pointerup',e=>{if(!this.release(e))this.up(e)})
@@ -71,7 +73,8 @@ class MapScene extends Stage{
   c.addEventListener('contextmenu',e=>{if(this.roams())e.preventDefault()})
   c.addEventListener('wheel',e=>{if(this.data&&this.roams()){e.preventDefault();if(e.shiftKey)this.pan(-(e.deltaX||e.deltaY),0);else{const p=this.point(e);world.zoomAt(p.x,p.y,Math.exp(-Math.max(-120,Math.min(120,e.deltaY*(e.deltaMode?30:1)))*.0016))}return}
    if(!this.data||this.worldW()<=this.w+1&&this.worldH()<=this.h+1)return;e.preventDefault();this.cam.x+=e.shiftKey?e.deltaY:e.deltaX;this.cam.y+=e.shiftKey?0:e.deltaY;this.manualCam=performance.now()+5000;this.clampCam()},{passive:false})
-  document.addEventListener('keydown',e=>this.key(e))
+  document.addEventListener('keydown',e=>this.key(e));document.addEventListener('keyup',e=>this.lift(e.key.toLowerCase()))
+  window.addEventListener('blur',()=>this.lift())
  }
  // ---------- medidas y cámara ----------
  cellSize(w=this.w){if(!this.data)return 1;if(this.immersive)return world.scale(this);const fit=w/this.data.cols;return this.zoom>0?Math.max(fit,this.zoom):fit}
@@ -134,28 +137,31 @@ class MapScene extends Stage{
   const p=this.at(this.pos[t.id]||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),s=this.cell
   const tx=(p.x+.5)*s-this.w/2+(this.immersive?world.offset(this):0),ty=(p.y+.5)*s-this.h/2+(this.immersive?world.lift():0)
   if(this.snap){this.cam.x=tx;this.cam.y=ty;this.snap=false}
-  this.cam.x+=(tx-this.cam.x)*.18;this.cam.y+=(ty-this.cam.y)*.18;this.clampCam()
+  // Igual de suave a 60 que a 144 imágenes por segundo.
+  const q=1-Math.exp(-Math.min(100,Math.max(0,now-(this.camAt??now-16)))/84)
+  this.camAt=now;this.cam.x+=(tx-this.cam.x)*q;this.cam.y+=(ty-this.cam.y)*q;this.clampCam()
  }
  // ---------- datos ----------
  set(data,{dm,bg}){
   const now=performance.now()
   // La predicción es solo visual. Nunca se cambian las coordenadas recibidas.
   if(this.data?.place!==data.place){this.sel=null;this.pos={};this.snap=true;this.reachKey='';this.manualCam=0;this.glide=null}
-  for(const t of data.tokens){
-   const p=this.pos[t.id]
+  for(const k of data.tokens){
+   // Lo que ya anduviste y el servidor aún no confirma no se deshace en pantalla.
+   const p=this.pos[k.id],a=p&&!p.sink&&(!k.fell||k.fell===p.fell)&&live.ahead(k.id),t=a?{...k,x:a.x,y:a.y}:k
    if(!p)this.pos[t.id]={x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0,dir:'abajo',fell:t.fell,seen:true}
    else if(t.fell&&t.fell!==p.fell){p.fell=t.fell;if(t.from)this.sink(t,p,now);else Object.assign(p,{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0})}
    else if(p.sink?p.sink.x!==t.x||p.sink.y!==t.y:p.tx!==t.x||p.ty!==t.y){if(p.sink)this.land(p);this.slide(t,p,now)}
   }
   if(data.defs){this.walkT=Object.fromEntries(data.defs.tiles.map(d=>[d.k,d]));this.walkP=Object.fromEntries(data.defs.props.map(d=>[d.k,d]))}
-  this.data=data;this.dm=dm;this.bg=bg
+  this.data=data;this.dm=dm;this.bg=bg;this.applyEdits(data)
   if(!dm&&!this.sel)this.sel=data.tokens.find(t=>t.mine)?.id||null
   if(this.sel&&!data.tokens.some(t=>t.id===this.sel))this.sel=null
  }
- slide(t,p,now){
+ slide(t,p,now,ms){
   const cur=this.at(p,now),dx=t.x-p.tx,dy=t.y-p.ty,n=Math.max(Math.abs(t.x-cur.x),Math.abs(t.y-cur.y))
   p.dir=Math.abs(dx)>=Math.abs(dy)?(dx<0?'izquierda':'derecha'):(dy<0?'arriba':'abajo')
-  Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now,dur:Math.min(420,Math.max(150,n*120))})
+  Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now,dur:ms||(n<2?190:Math.min(420,n*120))})
   if(t.kind==='player'){sfx('paso');if(n>1.5)setTimeout(()=>sfx('paso'),170)}
  }
  // Caer por un agujero: la ficha anda hasta él, se encoge y aparece en el sitio nuevo.
@@ -175,7 +181,7 @@ class MapScene extends Stage{
  at(p,now){const k=p.at?Math.min(1,(now-p.at)/(p.dur||350)):1;return{x:lerp(p.fx,p.tx,p.dur&&p.dur<200?k:ease(k)),y:lerp(p.fy,p.ty,p.dur&&p.dur<200?k:ease(k))}}
  cellAt(e){const p=this.point(e),c=this.cell,x=Math.floor((p.x+this.cam.x)/c),y=Math.floor((p.y+this.cam.y)/c);return this.data&&x>=0&&y>=0&&x<this.data.cols&&y<this.data.rows?{x,y}:null}
  // Quien estorba el paso de «t»: cualquiera menos quien lo acompaña, que se aparta.
- inWay(x,y,t){const k=this.tokenAt({x,y});return !!k&&!(t?.seat&&k.sigue===t.seat)}
+ inWay(x,y,t){const k=this.tokenAt({x,y});return !!k&&k.id!==t?.id&&!(t?.seat&&k.sigue===t.seat)}
  tokenAt(cell){return cell&&this.data.tokens.find(t=>t.x===cell.x&&t.y===cell.y)}
  open(x,y){return this.data.fog[y*this.data.cols+x]==='1'}
  chr(layer,x,y){return (this.data[layer]||'')[y*this.data.cols+x]||'.'}
@@ -200,29 +206,44 @@ class MapScene extends Stage{
     seen.set(k,n+1);out.add(k);q.push({x,y})}}
   return out
  }
- // ---------- teclado: WASD o flechas, una casilla por paso ----------
+ // ---------- teclado: WASD o flechas, una casilla por paso; con la tecla pulsada anda sin parar ----------
  key(e){
   if(!this.el.isConnected||!this.data||world.blocked()||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.target?.closest?.('input,textarea,select,[contenteditable],dialog'))return
   const k=e.key.toLowerCase()
   if(k==='r'&&this.dm&&this.mode==='modulo'){this.build.rot=(this.build.rot+1)%4;this.onBuild?.();e.preventDefault();return}
   const d=MAP_DIRS[k];if(!d)return
-  e.preventDefault();this.step(d[0],d[1])
+  e.preventDefault()
+  if(arena.combat){this.step(d[0],d[1]);return} // en pelea cada paso gasta PM: uno por pulsación
+  if(!e.repeat||!this.walk.length)this.press(k)
  }
- step(dx,dy){
+ // Direcciones pulsadas (manda la última). «tap» guarda un toque corto hasta que pueda darse el paso.
+ press(k){this.walk=this.walk.filter(x=>x!==k);this.walk.push(k);this.tap=k}
+ lift(k){this.walk=k?this.walk.filter(x=>x!==k):[]}
+ // En cada cuadro: al acabar una casilla empieza la siguiente en el mismo instante, sin pausa.
+ stride(now){
+  const k=this.walk.at(-1)||this.tap;if(!k)return
+  if(world.blocked()||arena.combat){this.lift();this.tap=null;return}
+  const t=this.walker(),p=t&&this.pos[t.id],end=p?.at?p.at+(p.dur||350):0
+  if(now<end)return
+  this.tap=null;this.step(...MAP_DIRS[k],now-end<50?end:now)
+ }
+ walker(){return this.data.tokens.find(t=>t.id===this.sel&&(this.dm||t.mine))||(!this.dm&&this.data.tokens.find(t=>t.mine))}
+ step(dx,dy,at=0){
   if(cine.crossing||Object.values(this.pos).some(p=>p.sink&&this.data.tokens.some(t=>t.mine&&this.pos[t.id]===p)))return
-  const now=performance.now(),t=this.data.tokens.find(t=>t.id===this.sel&&(this.dm||t.mine))||(!this.dm&&this.data.tokens.find(t=>t.mine))
-  if(!t||now-this.lastStep<140)return
+  const now=performance.now(),t=this.walker()
+  if(!t||!at&&now-this.lastStep<140)return
   if(arena.step(dx,dy)){this.lastStep=now;return}
   if(!this.dm&&fighting(seat)){$('notice').textContent='Estás en una pelea: podrás moverte cuando termine.';return}
   if(!this.dm&&sheets[seat]?.dead){$('notice').textContent='Estás a 0 PV: abre tu ficha para la tirada de supervivencia.';return}
   const p=this.pos[t.id];if(p)p.dir=dx<0?'izquierda':dx>0?'derecha':dy<0?'arriba':'abajo'
-  if(live.step(this,dx,dy))return
-  const x=t.x+dx,y=t.y+dy
+  // El paso sale de la última casilla andada, aunque el servidor todavía no la haya confirmado.
+  const from=live.ahead(t.id)||t,x=from.x+dx,y=from.y+dy
+  if(live.full||this.walkP?.[this.chr('props',from.x,from.y)]?.hole&&from!==t)return
   if(!this.inside(x,y)||!this.walkable(x,y)||this.inWay(x,y,t)||(!this.dm&&(!this.open(x,y)||this.data.locked)))return
   this.lastStep=now;this.manualCam=0
-  if(p)this.slide({...t,x,y},p,now)
-  this.onAction({op:'move',token:t.id,x,y})
+  if(p)this.slide({...t,x,y},p,at||now,STEP_MS)
+  this.onAction({op:'move',walk:true,token:t.id,x,y})
  }
  // ---------- ratón ----------
  down(e){
@@ -252,7 +273,7 @@ class MapScene extends Stage{
  up(){
   if(this.paint){const cells=[...this.paint];this.paint=null;this.onAction({op:'fog',cells,reveal:this.mode==='revelar'});return}
   const g=this.drag;if(!g)return;this.drag=null
-  if(g.kind==='pincel'){if(g.cells.size)this.sendEdits({[this.build.layer]:[...g.cells]});return}
+  if(g.kind==='pincel'){if(g.cells.size)this.sendEdits({[this.build.layer]:[...g.cells.values()]});return}
   const x0=Math.min(g.a.x,g.b.x),x1=Math.max(g.a.x,g.b.x),y0=Math.min(g.a.y,g.b.y),y1=Math.max(g.a.y,g.b.y),cols=this.data.cols
   if(g.kind==='copiar'){
    const w=x1-x0+1,h=y1-y0+1;let tiles='',props=''
@@ -275,61 +296,119 @@ class MapScene extends Stage{
   for(let y=0;y<c.h;y++)for(let x=0;x<c.w;x++){const X=cell.x+x,Y=cell.y+y,j=y*c.w+x;if(!this.inside(X,Y)||c.tiles[j]===' ')continue;tiles.push([Y*cols+X,c.tiles[j]]);props.push([Y*cols+X,c.props[j]])}
   if(tiles.length)this.sendEdits({tiles,props})
  }
- // Se ve al instante (el servidor confirma con la siguiente actualización).
+ // Se ve al instante. Lo que aún no se ha guardado se vuelve a pintar encima de cada respuesta del servidor,
+ // y se envía de una vez en cuanto termina lo anterior: pintar deprisa no pierde ni hace parpadear casillas.
  sendEdits(edits){
-  this.data.shape='' // si el servidor rechaza el cambio, la siguiente consulta trae el plano real
-  for(const layer of ['tiles','props']){const list=edits[layer];if(!list)continue;const a=(this.data[layer]||'.'.repeat(this.data.cols*this.data.rows)).split('');for(const[i,k]of list)a[i]=k;this.data[layer]=a.join('')}
-  this.onAction({op:'paint',...edits})
+  this.edits.push({place:this.data.place,...edits});this.applyEdits(this.data);this.flushEdits()
+ }
+ applyEdits(d){
+  this.edits=this.edits.filter(e=>e.place===d.place);if(!this.edits.length)return
+  d.base||={tiles:d.tiles,props:d.props} // si el servidor rechaza el cambio, la siguiente respuesta parte de aquí
+  for(const layer of ['tiles','props']){const lists=this.edits.map(e=>e[layer]).filter(Boolean);if(!lists.length)continue;const all=new Map(lists.flat());d[layer]=splice(d[layer]||'.'.repeat(d.cols*d.rows),[...all].sort((a,b)=>a[0]-b[0]))}
+ }
+ async flushEdits(){
+  if(this.saving)return;this.saving=true
+  try{while(this.edits.length){
+   while(busy)await new Promise(r=>setTimeout(r,30))
+   const sent=[...this.edits],join=l=>{const m=new Map(sent.flatMap(e=>e[l]||[]));return m.size?[...m]:undefined}
+   if(!sent.length)break
+   this.edits=[] // la respuesta ya los trae; si no, vuelve lo que hay guardado
+   await this.onAction({op:'paint',place:sent[0].place,tiles:join('tiles'),props:join('props')})
+  }}finally{this.saving=false}
  }
  // Qué casillas forman piezas grandes (se recalcula solo cuando cambia el plano).
  bigBlocks(){
   const d=this.data,props=d.props||'';if(this._bigSrc===props&&this._bigCols===d.cols)return this._big
   const out=new Map(),P=(x,y)=>this.inside(x,y)?props[y*d.cols+x]:''
-  for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++){
-   const k=P(x,y),B=BIG_PROPS[k];if(!B||out.has(y*d.cols+x))continue
+  for(const{0:k,index:n}of props.matchAll(BIG_RE)){
+   const x=n%d.cols,y=Math.floor(n/d.cols),B=BIG_PROPS[k];if(out.has(n))continue
    let ok=true;for(let j=0;j<B.h&&ok;j++)for(let i=0;i<B.w;i++)if(P(x+i,y+j)!==k||out.has((y+j)*d.cols+x+i)){ok=false;break}
    if(!ok)continue
    for(let j=0;j<B.h;j++)for(let i=0;i<B.w;i++)out.set((y+j)*d.cols+x+i,{anchor:!i&&!j})
   }
   this._bigSrc=props;this._bigCols=d.cols;return this._big=out
  }
+ // Lo que hay en un rectángulo del plano, en un texto: si no cambia, lo dibujado sigue valiendo.
+ region(x0,y0,x1,y1){
+  const d=this.data,a=Math.max(0,x0),b=Math.min(d.cols,x1+1),out=[]
+  for(const l of ['tiles','props'])if(d[l])for(let y=Math.max(0,y0);y<=Math.min(d.rows-1,y1);y++)out.push(d[l].slice(y*d.cols+a,y*d.cols+b))
+  return out.join('/')
+ }
+ // Incluye un borde (paredes, sombras y luces vecinas) y cómo quedan armadas las piezas grandes.
+ chunkSig(cx,cy){
+  const CH=16,d=this.data,x0=cx*CH-3,y0=cy*CH-3,x1=cx*CH+CH+2,y1=cy*CH+CH+2,sig=this.region(x0,y0,x1,y1)
+  if(sig.search(BIG_RE)<0)return sig
+  const big=this.bigBlocks();let s=sig+'#'
+  for(let y=Math.max(0,y0);y<=Math.min(d.rows-1,y1);y++)for(let x=Math.max(0,x0);x<=Math.min(d.cols-1,x1);x++){const b=big.get(y*d.cols+x);if(b)s+=b.anchor?'A':'b'}
+  return s
+ }
  // ---------- caché del dibujo ----------
  // El suelo, las paredes, los objetos y sus luces se dibujan una vez en trozos de 16 × 16 casillas y se reutilizan
  // hasta que cambia el plano o el zoom. Cada casilla del trozo mide como mucho 48 píxeles (la resolución del arte).
  chunk(cx,cy,s){
-  const d=this.data,CH=16,dpr=this.dpr||1,cs=Math.max(4,Math.min(48,Math.round(s*dpr)))
-  const key=cs+'|'+d.cols+'|'+(d.tiles?.length||0)+(this.dm?'d':'j')
-  if(this._chunkSrc!==d.tiles||this._chunkProps!==d.props||this._chunkKey!==key){this._chunks=new Map();this._chunkSrc=d.tiles;this._chunkProps=d.props;this._chunkKey=key}
+  const d=this.data,CH=16,want=Math.round(s*(this.dpr||1)),cs=want<16?[4,6,8,12,16].find(n=>n>=want):Math.min(48,want)
+  const key=cs+'|'+d.place+'|'+d.cols+(this.dm?'d':'j')
+  if(this._chunkKey!==key){this._chunks=new Map();this._chunkKey=key}
   const id=cx+','+cy;let ch=this._chunks.get(id)
+  // Al cambiar el plano solo se repinta el trozo en el que cambió algo.
+  if(ch&&(ch.tiles!==d.tiles||ch.props!==d.props)){if(ch.sig===this.chunkSig(cx,cy)){ch.tiles=d.tiles;ch.props=d.props}else ch=null}
   if(ch){this._chunks.delete(id);this._chunks.set(id,ch);return ch} // lo más reciente queda al final
   const w=Math.min(CH,d.cols-cx*CH),h=Math.min(CH,d.rows-cy*CH)
   ch=document.createElement('canvas');ch.width=w*cs;ch.height=h*cs
   const g=ch.getContext('2d');g.translate(-cx*CH*cs,-cy*CH*cs)
   this.drawLayers(g,cs,cx*CH,cy*CH,cx*CH+w-1,cy*CH+h-1,0,{static:true})
-  ch.cells=[w,h];this._chunks.set(id,ch)
-  while(this._chunks.size>24)this._chunks.delete(this._chunks.keys().next().value)
+  Object.assign(ch,{cells:[w,h],tiles:d.tiles,props:d.props,sig:this.chunkSig(cx,cy)});this._chunks.delete(id);this._chunks.set(id,ch)
+  while(this._chunks.size>(this._chunkMax||24))this._chunks.delete(this._chunks.keys().next().value)
   return ch
  }
  drawCached(c,s,x0,y0,x1,y1){
-  const CH=16;c.save();c.imageSmoothingEnabled=false
-  for(let cy=Math.floor(y0/CH);cy<=Math.floor(y1/CH);cy++)for(let cx=Math.floor(x0/CH);cx<=Math.floor(x1/CH);cx++){const ch=this.chunk(cx,cy,s);c.drawImage(ch,cx*CH*s,cy*CH*s,ch.cells[0]*s,ch.cells[1]*s)}
+  const CH=16,X0=Math.floor(x0/CH),X1=Math.floor(x1/CH),Y0=Math.floor(y0/CH),Y1=Math.floor(y1/CH),n=(X1-X0+1)*(Y1-Y0+1),d=this.data;c.save();c.imageSmoothingEnabled=s*(this.dpr||1)<16
+  // De lejos caben cientos de trozos: se juntan en una sola imagen del nivel, que se completa en varios cuadros
+  // y solo repinta los trozos en los que cambió algo.
+  if(n>48){
+   this._chunkMax=24
+   const cs=[4,6,8,12,16].find(k=>k>=Math.round(s*(this.dpr||1)))||16,key=cs+'|'+d.place+'|'+d.cols+'x'+d.rows+(this.dm?'d':'j')
+   let o=this._ov;if(o?.key!==key){const cv=document.createElement('canvas');cv.width=d.cols*cs;cv.height=d.rows*cs;o=this._ov={key,cv,g:cv.getContext('2d'),cs,done:new Map()};o.g.fillStyle='#2a2519';o.g.fillRect(0,0,cv.width,cv.height)}
+   const stop=performance.now()+10
+   for(let cy=Y0;cy<=Y1;cy++)for(let cx=X0;cx<=X1;cx++){
+    const id=cx+','+cy,had=o.done.get(id);if(had&&had.tiles===d.tiles&&had.props===d.props)continue
+    if(performance.now()>stop)continue
+    const sig=this.chunkSig(cx,cy);if(had?.sig===sig){had.tiles=d.tiles;had.props=d.props;continue}
+    const ch=this.chunk(cx,cy,s),w=ch.cells[0]*cs,h=ch.cells[1]*cs;o.g.clearRect(cx*CH*cs,cy*CH*cs,w,h);o.g.drawImage(ch,cx*CH*cs,cy*CH*cs,w,h)
+    o.done.set(id,{sig,tiles:d.tiles,props:d.props})
+   }
+   const a=X0*CH,b=Y0*CH,w=Math.min(d.cols,(X1+1)*CH)-a,h=Math.min(d.rows,(Y1+1)*CH)-b
+   c.drawImage(o.cv,a*cs,b*cs,w*cs,h*cs,a*s,b*s,w*s,h*s);c.restore();return
+  }
+  this._chunkMax=Math.max(24,n+12)
+  for(let cy=Y0;cy<=Y1;cy++)for(let cx=X0;cx<=X1;cx++){const ch=this.chunk(cx,cy,s);c.drawImage(ch,cx*CH*s,cy*CH*s,ch.cells[0]*s,ch.cells[1]*s)}
   c.restore()
  }
+
  // Niebla: un píxel por casilla, estirado con suavizado; así el borde sale difuminado sin coste por cuadro.
  fogImg(){
-  const d=this.data,key=d.fog+(this.dm?'d':'p')+d.cols
-  if(this._fogKey===key)return this._fog
-  const c=this._fog||document.createElement('canvas');c.width=d.cols;c.height=d.rows
-  const g=c.getContext('2d'),img=g.createImageData(d.cols,d.rows)
-  for(let i=0;i<d.cols*d.rows;i++){if(d.fog[i]==='1')continue;img.data[i*4]=7;img.data[i*4+1]=6;img.data[i*4+2]=11;img.data[i*4+3]=this.dm?140:255}
-  g.putImageData(img,0,0);this._fogKey=key;return this._fog=c
+  const d=this.data,key=(this.dm?'d':'p')+d.cols+'x'+d.rows,old=this._fogSrc
+  if(this._fogKey===key&&old===d.fog)return this._fog
+  const fresh=this._fogKey!==key||!old,c=this._fog||document.createElement('canvas'),g=c.getContext('2d')
+  if(fresh){c.width=d.cols;c.height=d.rows;this._fogImg=g.createImageData(d.cols,d.rows)}
+  // Solo se rehacen las filas que cambiaron: en un nivel enorme, cada paso revela unas pocas.
+  const img=this._fogImg,a=img.data,W=d.cols
+  for(let y=0;y<d.rows;y++){
+   if(!fresh&&old.slice(y*W,y*W+W)===d.fog.slice(y*W,y*W+W))continue
+   for(let i=y*W;i<y*W+W;i++){const o=i*4;if(d.fog[i]==='1')a[o+3]=0;else{a[o]=7;a[o+1]=6;a[o+2]=11;a[o+3]=this.dm?140:255}}
+   if(!fresh)g.putImageData(img,0,0,0,y,W,1)
+  }
+  if(fresh)g.putImageData(img,0,0)
+  this._fogKey=key;this._fogSrc=d.fog;return this._fog=c
  }
+
  // ---------- dibujo ----------
  // static: para el caché por trozos (sin animaciones ni parpadeo; las luces de las casillas vecinas se incluyen).
  // anim: solo lo animado (espíritus y drones), encima del caché.
  drawLayers(c,s,x0,y0,x1,y1,now,{static:still=false,anim=false}={}){
   const d=this.data;if(!d.tiles&&!d.props)return
   if(anim){
+   if(s<10)return // de tan lejos no se aprecia
    c.imageSmoothingEnabled=false
    if(d.tiles&&s>=24)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const k=this.chr('tiles',x,y);if(k==='h'||k==='p')suelo.water(c,k,x,y,s,now)}
    this.drawDoors(c,s,x0,y0,x1,y1,now)
@@ -402,6 +481,7 @@ class MapScene extends Stage{
  draw(now,terrain=null,actors=null){
   const c=this.ctx,d=this.data;c.clearRect(0,0,this.w,this.h)
   if(!d)return
+  this.stride(now)
   const s=this.cell
   this.follow(now)
   const still=this.cam,j=this.immersive&&cine.offset()
@@ -438,12 +518,13 @@ class MapScene extends Stage{
   if(d.tiles||d.props)this.drawLayers(c,s,x0,y0,x1,y1,now,{anim:true})
   if(this.immersive)world.light(this,c,s,now)
   // rótulos de zona
-  for(const l of d.labels||[]){if(this.immersive&&s<16)continue;c.save();c.font='bold '+Math.round(Math.max(10,Math.min(15,s*.34)))+'px Arial,sans-serif';const tw=c.measureText(l.text).width+12,cx=(l.x+.5)*s,cy=(l.y+.5)*s;c.fillStyle='rgba(15,28,59,.78)';c.fillRect(cx-tw/2,cy-s*.28,tw,s*.56);c.strokeStyle='#d4af37';c.lineWidth=1;c.strokeRect(cx-tw/2+.5,cy-s*.28+.5,tw-1,s*.56-1);c.restore();this.text(l.text,cx,cy+1,{size:Math.round(Math.max(10,Math.min(15,s*.34))),color:'#f3dd86',weight:'bold',stroke:false})}
+  for(const l of d.labels||[]){if(this.immersive&&s<16||l.x<x0-8||l.x>x1+8||l.y<y0-1||l.y>y1+1)continue;c.save();c.font='bold '+Math.round(Math.max(10,Math.min(15,s*.34)))+'px Arial,sans-serif';const tw=c.measureText(l.text).width+12,cx=(l.x+.5)*s,cy=(l.y+.5)*s;c.fillStyle='rgba(15,28,59,.78)';c.fillRect(cx-tw/2,cy-s*.28,tw,s*.56);c.strokeStyle='#d4af37';c.lineWidth=1;c.strokeRect(cx-tw/2+.5,cy-s*.28+.5,tw-1,s*.56-1);c.restore();this.text(l.text,cx,cy+1,{size:Math.round(Math.max(10,Math.min(15,s*.34))),color:'#f3dd86',weight:'bold',stroke:false})}
   // cuadrícula
   if(!this.immersive||this.dm){
   c.strokeStyle=d.tiles?'rgba(255,240,200,.07)':'rgba(255,240,200,.14)';c.lineWidth=1;c.beginPath()
-  for(let x=1;x<d.cols;x++){c.moveTo(x*s+.5,0);c.lineTo(x*s+.5,H)}
-  for(let y=1;y<d.rows;y++){c.moveTo(0,y*s+.5);c.lineTo(W,y*s+.5)}
+  if(s>=7){const l=x0*s,r=Math.min(W,(x1+1)*s),t=y0*s,b=Math.min(H,(y1+1)*s)
+  for(let x=Math.max(1,x0);x<=x1;x++){c.moveTo(x*s+.5,t);c.lineTo(x*s+.5,b)}
+  for(let y=Math.max(1,y0);y<=y1;y++){c.moveTo(l,y*s+.5);c.lineTo(r,y*s+.5)}}
   c.stroke()
   }
   // casillas alcanzables
@@ -452,7 +533,9 @@ class MapScene extends Stage{
   // niebla
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
   if(!this.dm){c.fillStyle='#07060b';c.fillRect(-s,-s,W+2*s,s);c.fillRect(-s,H,W+2*s,s);c.fillRect(-s,0,s,H);c.fillRect(W,0,s,H)}
-  c.drawImage(this.fogImg(),0,0,W,H)
+  // Solo la parte que se ve, con dos casillas de margen para que el borde difuminado no cambie.
+  const fx=Math.max(0,x0-2),fy=Math.max(0,y0-2),fw=Math.min(d.cols,x1+3)-fx,fh=Math.min(d.rows,y1+3)-fy
+  if(fw>0&&fh>0)c.drawImage(this.fogImg(),fx,fy,fw,fh,fx*s,fy*s,fw*s,fh*s)
   // Las casillas ocultas quedan del todo tapadas para el jugador (el suavizado solo afecta al borde).
   if(!this.dm){c.fillStyle='#07060b';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!this.open(x,y)&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>this.inside(x+a,y+b)&&this.open(x+a,y+b)))c.fillRect(x*s,y*s,s+.6,s+.6)}
   c.restore()

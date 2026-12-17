@@ -8,23 +8,26 @@ async function mesa(body){
 const talk=(()=>{
  const still=matchMedia('(prefers-reduced-motion: reduce)')
  let el,now=null,typing=0,wait=false,back=null
+ const asked=new Set() // lo ya preguntado en esta sesión: personaje, parte y respuesta
  function build(){
   if(el)return
   el=document.createElement('div');el.id='wTalk';el.hidden=true
-  el.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="tkName"><div class="tkArt"></div><div class="tkBox"><header><h2 id="tkName"></h2><small></small></header><p class="tkText"></p><div class="tkOpts"></div><footer></footer></div></section>'
+  el.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="tkName"><div class="tkArt"></div><div class="tkBox"><header><div><h2 id="tkName"></h2><small></small></div><em class="tkRel"></em><button data-tk="end"></button></header><div class="tkLog" role="log" tabindex="-1"><div class="tkPast"></div><p class="tkText"></p></div><h3 class="tkAsk" id="tkAsk"></h3><div class="tkOpts" role="group" aria-labelledby="tkAsk"></div><form class="tkSay"><input maxlength="300" autocomplete="off" placeholder="O di o haz otra cosa…" aria-label="Di o haz otra cosa; responde tu DM"><button>Enviar a tu DM</button></form><footer></footer></div></section>'
   document.body.append(el)
   el.addEventListener('click',e=>{
    const b=e.target.closest('button');if(!b){if(e.target.closest('.tkText'))full();return}
-   if(b.dataset.i!==undefined)choose(+b.dataset.i);else if(b.dataset.tk==='free')free();else if(b.dataset.tk==='attack'){const t=now.token;close();askAttack(t)}else if(b.dataset.ask)crew(b.dataset.ask);else close()
+   if(b.dataset.i!==undefined)choose(+b.dataset.i);else if(b.dataset.tk==='attack'){const t=now.token;close();askAttack(t)}else if(b.dataset.ask)crew(b.dataset.ask);else if(b.dataset.tk==='end')close()
   })
+  el.querySelector('form').addEventListener('submit',e=>{e.preventDefault();free()})
   document.addEventListener('keydown',e=>{
    if(!now||e.ctrlKey||e.altKey||e.metaKey)return
-   if(e.key==='Tab'){const l=[...el.querySelectorAll('button')],i=l.indexOf(document.activeElement);if(l.length){e.preventDefault();l[(i+(e.shiftKey?-1:1)+l.length)%l.length].focus()}e.stopImmediatePropagation();return}
+   if(e.key==='Tab'){const l=[...el.querySelectorAll('button:not(:disabled),input')].filter(x=>x.offsetParent),i=l.indexOf(document.activeElement);if(l.length){e.preventDefault();l[(i+(e.shiftKey?-1:1)+l.length)%l.length].focus()}e.stopImmediatePropagation();return}
    e.stopImmediatePropagation()
    if(e.key==='Escape'){e.preventDefault();close()}
+   else if(e.target.closest?.('.tkSay'))return // escribiendo: las teclas son texto
    else if(/^[1-9]$/.test(e.key)){e.preventDefault();const o=now.view.options[+e.key-1];if(typing)full();else if(o)choose(o.i)}
    else if((e.key==='Enter'||e.key===' ')&&typing){e.preventDefault();full()}
-   else if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const l=[...el.querySelectorAll('button')],i=l.indexOf(document.activeElement);l[(i+(e.key==='ArrowUp'?-1:1)+l.length)%l.length]?.focus()}
+   else if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const l=[...el.querySelectorAll('.tkOpts button,.tkSay input,footer button:not(:disabled)')].filter(x=>x.offsetParent),i=l.indexOf(document.activeElement);l[(i+(e.key==='ArrowUp'?-1:1)+l.length)%l.length]?.focus()}
   },true)
  }
  // Lo que va entre *asteriscos* son gestos. Cada letra se muestra a su tiempo, sin mover el texto.
@@ -38,20 +41,36 @@ const talk=(()=>{
   typing=setInterval(()=>{for(let n=0;n<2&&i<l.length;n++)l[i++].className='';if(i>=l.length)full()},28)
  }
  function full(){clearInterval(typing);typing=0;for(const x of el.querySelectorAll('.tkText .off'))x.className='';ready()}
- function ready(){el.querySelector('section').classList.remove('typing');if(!el.contains(document.activeElement)||document.activeElement===document.body)el.querySelector('.tkOpts button, footer button')?.focus({preventScroll:true})}
+ // Lo dicho hasta ahora queda arriba, para no perder el hilo.
+ function past(who,text){if(text)(now.past||=[]).push({who,text})}
+ function thread(){
+  const box=el.querySelector('.tkPast'),html=(now.past||[]).slice(-30).map(l=>'<p class="'+l.who+'">'+(l.who==='yo'?'<b>Tú</b> ':l.who==='el'?'<b>'+esc(now.view.name)+'</b> ':'')+esc(l.text.replaceAll('*',''))+'</p>').join('')
+  if(box.innerHTML!==html)box.innerHTML=html
+  const log=el.querySelector('.tkLog'),mine=box.querySelector('p.yo:last-of-type,p.nota:last-of-type')
+  let from=box.lastElementChild;while(from?.previousElementSibling&&from.className!=='yo')from=from.previousElementSibling
+  log.scrollTop=from&&mine?from.offsetTop:0
+ }
+ function ready(){el.querySelector('section').classList.remove('typing');if(!el.contains(document.activeElement)||document.activeElement===document.body)(el.querySelector('.tkOpts button')||el.querySelector('header button'))?.focus({preventScroll:true})}
  function show(v){
-  build();now.view=v;el.hidden=false
-  el.querySelector('#tkName').textContent=v.name;el.querySelector('small').textContent=v.title||(v.known?'':'Todavía no se ha presentado')
+  build();const was=now.view;now.view=v;el.hidden=false
+  if(now.shown&&v.relation!==undefined&&was.relation!==v.relation)past('nota',was.relation?'Su relación pasa a ser: '+v.relation+'.':'Ahora se conocen: es '+v.name+'.')
+  now.shown=true
+  el.querySelector('#tkName').textContent=v.name;el.querySelector('header small').textContent=v.title||(v.known?'':'Aún no sabes quién es')
+  const rel=el.querySelector('.tkRel');rel.textContent=v.relation||'';rel.dataset.rel=v.relation||''
+  el.querySelector('header button').textContent=now.preview?'Cerrar la prueba':'Salir'
   const art=el.querySelector('.tkArt'),src=v.img||'';if(art.dataset.src!==src||!art.innerHTML){art.dataset.src=src;art.innerHTML=src?'<img alt="" src="'+src+'">':'<svg viewBox="0 0 100 130" aria-hidden="true"><path d="M50 8a25 27 0 0 1 14 49q27 8 31 73H5q4-65 31-73A25 27 0 0 1 50 8Z"/><text x="50" y="102" text-anchor="middle">?</text></svg>'}
   art.dataset.cara=v.face
-  el.querySelector('.tkOpts').innerHTML=v.options.map((o,n)=>'<button data-i="'+o.i+'"><b>'+(n+1)+'</b><span>'+esc(o.text)+'</span></button>').join('')
+  el.querySelector('.tkOpts').innerHTML=v.options.map((o,n)=>{const old=asked.has(key(v,o)),tag=o.presenta?'Te presentas':o.fin?'Termina la charla':old?'Ya lo preguntaste':'';return '<button data-i="'+o.i+'" class="'+(old&&!o.fin?'old':'')+'"><b>'+(n+1)+'</b><span>'+esc(o.text)+'</span>'+(tag?'<i>'+tag+'</i>':'')+'</button>'}).join('')
+  el.querySelector('.tkAsk').textContent=v.options.length?'¿Qué le respondes?':now.preview?'Aquí termina la charla':'Dile algo: te contesta tu DM'
+  el.querySelector('.tkSay').hidden=!!now.preview
   foot()
-  write(v.text||(now.preview?'':'*Espera a que digas algo.*'))
+  thread();write(v.text||(now.preview?'':'*Espera a que digas algo.*'))
  }
+ const key=(v,o)=>now.token?.npc+'/'+v.node+'/'+o.i
  // Lo que se le puede pedir además de hablar: que te acompañe, que trabaje para ti, despedirse o atacarlo.
  function foot(){
   const n=now.preview?null:npcs.find(x=>x.id===now.token.npc),p=n?.puede,box=el.querySelector('footer')
-  const html=(now.preview?'':(p?.convencer?'<button data-ask="ask" '+(p.intentado?'disabled':'')+'>'+(p.intentado?'Hoy ya se lo pediste':'Pedirle que me acompañe')+'</button>':'')+(p&&p.contratar!=null?'<button data-ask="hire">Contratar · '+coinText(p.contratar)+' por '+(p.dias===1?'un día':p.dias+' días')+'</button>':'')+(n?.sigue?.mio?'<button data-ask="leave">Despedirme</button>':'')+'<button data-tk="free">Decir o hacer otra cosa</button><button data-tk="attack">Atacar</button>')+'<button data-tk="end">'+(now.preview?'Cerrar la prueba':'Terminar conversación')+'</button>'
+  const html=(now.preview?'':(p?.convencer?'<button data-ask="ask" '+(p.intentado?'disabled':'')+'>'+(p.intentado?'Hoy ya se lo pediste':'Pedirle que me acompañe')+'</button>':'')+(p&&p.contratar!=null?'<button data-ask="hire">Contratar · '+coinText(p.contratar)+' por '+(p.dias===1?'un día':p.dias+' días')+'</button>':'')+(n?.sigue?.mio?'<button data-ask="leave">Que deje de acompañarme</button>':'')+'<button data-tk="attack" class="bad">Atacar</button>')
   if(box.dataset.html!==html){box.dataset.html=html;box.innerHTML=html}
  }
  async function crew(op){
@@ -59,7 +78,7 @@ const talk=(()=>{
   const n=npcs.find(x=>x.id===now.token.npc);if(!n)return
   if(op==='hire'&&!confirm('¿Contratar a '+n.name+' por '+coinText(n.puede.contratar)+'?'))return
   wait=true;const mine=now
-  try{const d=await mesa({kind:'companion',op,npc:n.id});live.refresh();if(now!==mine)return;sfx(d.ok===false?'click':'aviso');write((d.dado?'*Sacas '+d.dado+(d.bono?(d.bono>0?' + ':' − ')+Math.abs(d.bono):'')+'.* ':'')+d.texto)}
+  try{const d=await mesa({kind:'companion',op,npc:n.id});live.refresh();if(now!==mine)return;sfx(d.ok===false?'click':'aviso');past('el',now.view.text);past('yo',op==='ask'?'¿Me acompañas?':op==='hire'?'Quiero contratarte.':'Seguiré sin ti.');now.view={...now.view,text:d.texto};thread();write((d.dado?'*Sacas '+d.dado+(d.bono?(d.bono>0?' + ':' − ')+Math.abs(d.bono):'')+'.* ':'')+d.texto)}
   catch(e){if(now===mine)write('*'+(e.name==='TimeoutError'?'Sin respuesta. Vuelve a intentarlo.':e.message)+'*')}
   finally{wait=false}
  }
@@ -70,8 +89,14 @@ const talk=(()=>{
   catch(e){if(now===mine){close(true);$('notice').textContent=e.name==='TimeoutError'?'Sin respuesta. Vuelve a intentarlo.':e.message}}
   finally{wait=false}
  }
- function open(token){if(now||wait)return;back=document.activeElement;now={token,view:{options:[]}};send({op:'open'})}
- function choose(i){if(!now||wait)return;sfx('click');if(now.preview)return now.preview(i);send({op:'choose',node:now.view.node,i})}
+ function open(token){if(now||wait||fightBusy(seat))return;back=document.activeElement;now={token,view:{options:[]}};send({op:'open'})}
+ function choose(i){
+  if(!now||wait)return;sfx('click')
+  const v=now.view,o=v.options.find(x=>x.i===i);if(!o)return
+  asked.add(key(v,o));past('el',v.text);past('yo',o.text)
+  el.querySelector('[data-i="'+i+'"]')?.classList.add('sent')
+  if(now.preview)return now.preview(i);send({op:'choose',node:v.node,i})
+ }
  function close(done){
   if(!now)return
   const was=now;now=null;clearInterval(typing);typing=0;if(el)el.hidden=true
@@ -79,7 +104,14 @@ const talk=(()=>{
   if(back?.isConnected)back.focus({preventScroll:true});back=null
  }
  // Lo que el diálogo no contempla sigue siendo cosa del DM.
- function free(){const t=now.token;close();world.askDM(t)}
+ async function free(){
+  const box=el.querySelector('.tkSay input'),text=box.value.trim(),last=turns.at(-1);if(!now||wait||!text)return box.focus()
+  if(last&&!last.final)return write('*Tu DM todavía no ha respondido tu acción anterior. Mírala en «Narrar».*')
+  wait=true;const mine=now
+  try{await mesa({kind:'act',action:'Con '+mine.view.name+': '+text,last:last?.seq||0});box.value='';if(now===mine)close();await sync();world.open('mesa')}
+  catch(e){if(now===mine)write('*'+(e.name==='TimeoutError'?'Sin respuesta. Vuelve a intentarlo.':e.message)+'*')}
+  finally{wait=false}
+ }
  // Si el DM lo mueve, empieza una pelea o el personaje se va, la conversación termina.
  function check(){
   if(!now||now.preview)return
@@ -91,7 +123,7 @@ const talk=(()=>{
  function preview(npc,d,start,relation){
   const SI={'':()=>true,nuevo:r=>!r,conocido:r=>!!r,amigo:r=>r==='Amistoso'||r==='Aliado',aliado:r=>r==='Aliado',receloso:r=>r==='Desconfiado'||r==='Hostil'},find=id=>d.nodos.find(n=>n.id===id)
   let rel=relation,node=find(start||(rel&&d.conocido)||d.inicio)||d.nodos[0];if(!node)return
-  const fill=s=>s.replaceAll('{nombre}','Mira'),view=()=>({known:!!rel,name:rel?npc.name:'Desconocido',title:rel?'Prueba · '+rel:'Prueba · no se conocen',img:rel?npc.art(node.cara):'',face:node.cara,text:fill(node.texto||'(sin texto)'),options:node.opciones.map((o,i)=>({i,text:fill(o.texto||'(respuesta vacía)'),si:o.si})).filter(o=>SI[o.si](rel))})
+  const fill=s=>s.replaceAll('{nombre}','Mira'),view=()=>({node:node.id,relation:rel||'',known:!!rel,name:rel?npc.name:'Desconocido',title:rel?'Prueba · '+rel:'Prueba · no se conocen',img:rel?npc.art(node.cara):'',face:node.cara,text:fill(node.texto||'(sin texto)'),options:node.opciones.map((o,i)=>({i,text:fill(o.texto||'(respuesta vacía)'),si:o.si,fin:!o.a,presenta:!rel&&o.efecto==='presentar'})).filter(o=>SI[o.si](rel))})
   build();back=document.activeElement;now={preview(i){const o=node.opciones[i];if(o.efecto==='presentar')rel=rel||'Neutral';else if(o.efecto)rel=o.efecto;node=find(o.a);node?show(view()):close(true)},view:{options:[]}};show(view())
  }
  return{open,close,check,preview,get active(){return !!now}}

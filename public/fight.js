@@ -31,7 +31,7 @@ function openFights(){
 function fighterCard(f,x){
  const turn=f.turn===x.fid&&f.status==='combat',d=f.mode==='declarada'&&f.declared.includes(x.fid)
  return `<div class="fighter${x.dead?' dead':''}${turn?' turn':''}">${x.img?'<img alt="" src="'+pic(x.img)+'">':'<div class="portrait none">'+esc(x.name[0])+'</div>'}<div><b>${esc(x.name)}</b>${x.seat?'<span class="muted"> · '+nameOf(x.seat)+'</span>':''}
- <div class="muted">PV ${x.pv}/${x.maxPv}${x.pma!==undefined?' · Maná '+x.pma+'/'+x.maxPma+' · Energía '+x.pe+'/'+x.maxPe:''}${x.pa!==undefined&&f.status==='combat'?' · PA '+x.pa+' · PM '+x.pm:''}</div>${hpBar(x.pv,x.maxPv,'#d9534f')}
+ <div class="muted">PV ${x.pv}/${x.maxPv}${x.pma!==undefined?' · Maná '+x.pma+'/'+x.maxPma+' · Energía '+x.pe+'/'+x.maxPe:''}${x.pa!==undefined&&f.status==='combat'?' · Acción '+x.pa+' · Movimiento '+x.pm:''}</div>${hpBar(x.pv,x.maxPv,'#d9534f')}
  ${x.st.length?'<div class="chips">'+x.st.map(s=>'<span>'+esc(s)+'</span>').join('')+'</div>':''}${x.dead?'<b class="down">Caído</b>':x.fled?'<b class="muted">Huyó</b>':turn?'<b class="now">Su turno</b>':d?'<b class="muted">Declaró</b>':''}</div></div>`
 }
 function renderFight(f){
@@ -73,7 +73,7 @@ function tactical(f){
  <details><summary>Cambiar acción</summary><div class="row"><select id="eab_${cur.fid}" data-ab="${cur.fid}" data-target="etg_${cur.fid}" onchange="fillTargets(fights.find(x=>x.id===${f.id}),this)">${abilityOptions(cur,plan?.ab)}</select><select id="etg_${cur.fid}"></select><button onclick="fightAct(${f.id},{op:'enemy',ab:+$('eab_${cur.fid}').value,target:$('etg_${cur.fid}').value})">Ejecutar esta</button></div></details></article>`
  }
  if(!cur.abilities)return `<article class="call"><h2>Turno de ${esc(cur.name)}</h2><p class="muted">Esperando a que actúe.</p></article>`
- return `<article class="call"><h2>Tu turno · ${esc(cur.name)}</h2><p class="muted">Tienes ${cur.pa} PA y ${cur.pm} PM. Puedes usar varias habilidades mientras te alcancen; luego termina el turno.</p>
+ return `<article class="call"><h2>Tu turno · ${esc(cur.name)}</h2><p class="muted">Tienes ${cur.pa} puntos de acción y ${cur.pm} de movimiento. Puedes usar varias habilidades mientras te alcancen; luego termina el turno.</p>
  <div class="row"><select id="ab_${cur.fid}" data-ab="${cur.fid}" data-target="tg_${cur.fid}" onchange="fillTargets(fights.find(x=>x.id===${f.id}),this)">${abilityOptions(cur,cur.abilities.find(a=>a.usable&&a.lado==='enemigo')?.i)}</select><select id="tg_${cur.fid}" aria-label="Objetivo"></select><button class="primary" onclick="useAbility(${f.id},'${cur.fid}')">Usar</button></div>
  <div class="row"><button onclick="fightAct(${f.id},{op:'end'})">Terminar turno</button><button onclick="if(confirm('¿Intentar huir? Si falla, pierdes el turno.'))fightAct(${f.id},{op:'flee'})">Huir</button></div></article>`
 }

@@ -5,7 +5,7 @@
 // Nunca se activa en producción: exige DEV_LOGIN=1, NODE_ENV distinto de "production" y que
 // tanto el servidor como PUBLIC_URL apunten a localhost.
 import crypto from "node:crypto";
-import { addItem, applyOp, current, newSheet, norm } from "./rules.js";
+import { addItem, applyOp, current, newSheet, norm, sheetFromTemplate } from "./rules.js";
 
 
 const cookieName = "__Host-mesa";
@@ -37,7 +37,7 @@ export function fichaDePrueba(raza, nivel, lore) {
   return s;
 }
 
-export const PRUEBA = "discord:900000000000000005";
+export const PRUEBA = "discord:900000000000000005", RIVAL = "discord:900000000000000006";
 export async function setupDemo({ DB, app, origin, adminEmail }) {
   const people = {
     patrick: { email: adminEmail, id: "900000000000000001", username: "Patrick", label: "Patrick" },
@@ -46,7 +46,9 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     kael: { email: "discord:900000000000000003", id: "900000000000000003", username: "kael", seat: 2, template: "Dranx", label: "Jugador · Dranx (Explorador 02)" },
     mira: { email: "discord:900000000000000004", id: "900000000000000004", username: "mira", seat: 3, character: "Mira Soto", notes: "Ficha nueva: todavía no usa su manzana.", label: "Jugadora · Mira (Explorador 03, ficha nueva)" },
     // Cambia de raza desde /dev/razas. Su ficha es desechable: no toca la de nadie más.
-    prueba: { email: PRUEBA, id: "900000000000000005", username: "pruebas", seat: 4 }
+    prueba: { email: PRUEBA, id: "900000000000000005", username: "pruebas", seat: 4 },
+    // El rival del laboratorio: lo juega la máquina o quien prueba, cambiando de lado con /dev/lado.
+    rival: { email: RIVAL, id: "900000000000000006", username: "rival-de-pruebas", seat: 5 }
   };
 
   async function startSession(person, days) {
@@ -156,10 +158,10 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     const resolved = await play("mira", "Grito para preguntar quién está ahí.");
     await call(admin, { kind: "resolve", seq: resolved, final: "Tu voz regresa en ecos cada vez más débiles. Algo se mueve al otro lado de la esquina.", damage: 7 });
 
-    // Una pelea de prueba en curso: Vincere y Dranx contra dos Pudercerdos. Va sin nivel, así que no ocupa el mapa
+    // Una pelea de prueba en curso: Dranx contra dos Pudercerdos. Vincere queda libre para explorar y hablar. Va sin nivel, así que no ocupa el mapa
     // del Lobby y las Virutas siguen deambulando (en un nivel con pelea en curso se quedan quietas).
     const pud = state.catalog.creatures.find((c) => c.nombre === "Pudercerdo");
-    await call(admin, { kind: "fight", op: "create", name: "Prueba: Pudercerdos", mode: "tactica", players: [1, 2], enemies: [{ creature: pud.id, n: 2 }] });
+    await call(admin, { kind: "fight", op: "create", name: "Prueba: Pudercerdos", mode: "tactica", players: [2], enemies: [{ creature: pud.id, n: 2 }] });
   }
 
   try {
@@ -169,9 +171,11 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
   }
 
   // Jugador de pruebas con la raza elegida, en su propia sala y, si se pide, ya peleando contra dos criaturas o contra otra raza.
-  async function probarRaza({ raza, nivel, contra }) {
+  // «personaje»: en vez de una ficha pareja, una copia de uno de los 12 personajes ya hechos (para pruebas).
+  async function probarRaza({ raza, nivel, contra, manual, personaje }) {
+    if (personaje) nivel = Math.max(1, personaje.nivel || 0); // el rival, a su altura
     const { lore } = app;
-    const sql = (q, ...a) => DB.prepare(q).bind(...a), { email, seat } = people.prueba, rival = { email: "discord:900000000000000006", seat: 5 };
+    const sql = (q, ...a) => DB.prepare(q).bind(...a), { email, seat } = people.prueba, rival = people.rival;
     for (const p of [people.prueba, rival]) if (!(await sql("SELECT 1 FROM seats WHERE seat=? OR email=?", p.seat, p.email).first())) await sql("INSERT INTO seats(seat,email) VALUES(?,?)", p.seat, p.email).run();
     const place = (await sql("SELECT id FROM places WHERE code='PRUEBAS'").first())?.id ?? (await sql("INSERT INTO places(code,name,updated) VALUES('PRUEBAS','Sala de pruebas',1)").run()).meta.last_row_id;
     const boss = await sql("SELECT email FROM seats WHERE seat=19").first(), dm = await startSession({ ...Object.values(people).find((p) => p.email === boss?.email) }, 1);
@@ -180,23 +184,26 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
       const { rev } = await sql("SELECT coalesce(max(rev),0) rev FROM character_events WHERE player=?", p).first();
       await sql("INSERT INTO character_events(player,rev,sheet,message,actor,created) VALUES(?,?,?,?,19,?)", p, rev + 1, JSON.stringify({ ...sheet, place }), "Ficha de pruebas · " + sheet.name, Date.now()).run();
     };
-    await poner(seat, fichaDePrueba(raza, nivel, lore));
+    await poner(seat, personaje ? { ...sheetFromTemplate(personaje), cur: null, dead: false } : fichaDePrueba(raza, nivel, lore));
     const otra = contra === "criaturas" || contra === "nadie" ? null : lore.raceByName.get(norm(contra));
     if (otra) await poner(rival.seat, fichaDePrueba(otra.name, nivel, lore));
     await call(dm, { kind: "state", mapPlace: place });
     await call(dm, { kind: "map", place, op: "fog", all: true, reveal: true });
     if (contra === "nadie") return;
-    const base = { kind: "fight", op: "create", name: "Prueba: " + raza, mode: "tactica", place, players: [seat], auto: true };
+    const base = { kind: "fight", op: "create", name: "Prueba: " + (personaje?.name || raza), mode: "tactica", place, players: [seat], auto: true };
     const pud = [...lore.creatures.values()].find((c) => c.nombre === "Pudercerdo");
-    await call(dm, otra ? { ...base, rivals: [rival.seat] } : { ...base, enemies: [{ creature: pud.id, n: 2, nivel }] });
+    await call(dm, otra ? { ...base, rivals: [rival.seat], bots: manual ? [] : [rival.seat] } : { ...base, enemies: [{ creature: pud.id, n: 2, nivel }] });
   }
   const razas = () => [...app.lore.races.values()].map((r) => r.name);
-  const pageRazas = () => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Probar razas · Ariadna</title>
+  const pageRazas = () => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Probar razas y personajes · Ariadna</title>
 <style>body{margin:0;background:#101110;color:#f4f1e8;font:16px/1.5 system-ui}main{max-width:760px;margin:auto;padding:24px 16px}h1{margin:0 0 6px}label{display:inline-block;margin:10px 14px 10px 0}select{display:block;font:inherit;min-height:44px;background:#24251f;color:inherit;border:1px solid #534b30;border-radius:8px;padding:0 10px}div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}button{min-height:48px;font:600 16px system-ui;background:#f3cf64;color:#161715;border:0;border-radius:8px;cursor:pointer}a{color:#f3cf64}</style>
-<main><h1>Probar razas</h1><p>Toca una raza para jugar con ella. Cada vez empieza con una ficha nueva que no afecta a nadie.</p>
+<main><h1>Probar razas y personajes</h1><p>Toca una raza o un personaje para jugar con él. Cada vez empieza con una ficha nueva que no afecta a nadie.</p>
 <form action="/dev/login"><input type="hidden" name="as" value="prueba"><label>Nivel<select name="nivel">${[1, 5, 10, 20, 50].map((n) => `<option${n === 5 ? " selected" : ""}>${n}</option>`).join("")}</select></label>
 <label>Pelear contra<select name="contra"><option value="criaturas">Dos criaturas</option><option value="nadie">Nadie (solo caminar)</option>${razas().map((r) => `<option>${r}</option>`).join("")}</select></label>
-<div>${razas().map((r) => `<button name="raza" value="${r}">${r}</button>`).join("")}</div></form><p>Contra otra raza, sus turnos los juegas tú como DM provisional. <a href="/dev">Volver a los perfiles</a></p></main></html>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
+<label>Si es otra raza, la juega<select name="rival"><option value="auto">La máquina (automático)</option><option value="manual">Tú (manual: cambias de lado con un botón)</option></select></label>
+<div>${razas().map((r) => `<button name="raza" value="${r}">${r}</button>`).join("")}</div>
+<h2>O juega con un personaje ya hecho</h2><p>Una copia de su ficha, con la vida, el maná y la energía llenos: lo que pase aquí no cambia el original. El rival o las criaturas tendrán su mismo nivel (mínimo 1).</p>
+<div>${[...app.lore.characters.values()].map((c) => `<button name="personaje" value="${c.id}">${c.name}${c.raza || c.razaConfirmada ? " · " + (c.raza || c.razaConfirmada) : ""}</button>`).join("")}</div></form><p>Contra otra raza, en automático el rival se mueve, ataca y esquiva solo. En manual, el botón «Jugar con el rival» de abajo a la izquierda te pasa a su lado, y «Volver a tu personaje» te devuelve. <a href="/dev">Volver a los perfiles</a></p></main></html>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
 
   const page = () => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modo demostración · Ariadna</title>
 <style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#101110;color:#f4f1e8;font:16px/1.6 system-ui}main{width:min(92vw,560px);padding:40px;border:1px solid #534b30;border-radius:16px;background:#181915}b{color:#f3cf64;letter-spacing:.25em}a{display:block;margin:10px 0;padding:14px 18px;border-radius:8px;background:#f3cf64;color:#161715;font-weight:700;text-decoration:none}small{color:#c3b995}</style>
@@ -205,7 +212,7 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
 <a href="/dev/login?as=patrick&papel=dm">Patrick · dirigir como DM provisional</a>
 <p style="margin:18px 0 4px">Otros jugadores de prueba, para ver la mesa desde otras fichas:</p>
 ${Object.entries(people).filter(([key, p]) => p.label && key !== "patrick").map(([key, p]) => `<a href="/dev/login?as=${key}">${p.label}</a>`).join("")}
-<p style="margin:18px 0 4px">Para buscar fallos:</p><a href="/dev/razas">Probar cualquiera de las 50 razas</a>
+<p style="margin:18px 0 4px">Para buscar fallos:</p><a href="/dev/razas">Probar cualquiera de las 50 razas o de los 12 personajes</a>
 <small>Para borrar los datos de ejemplo ejecuta <code>npm run dev:reset</code>.</small></main></html>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
 
   return {
@@ -213,13 +220,16 @@ ${Object.entries(people).filter(([key, p]) => p.label && key !== "patrick").map(
       const url = new URL(request.url);
       if (url.pathname === "/dev") return page();
       if (url.pathname === "/dev/razas") return pageRazas();
-      if (url.pathname !== "/dev/login") return null;
-      const person = people[url.searchParams.get("as")];
-      if (person === people.prueba) {
-        const raza = app.lore.raceByName.get(norm(url.searchParams.get("raza")))?.name, nivel = Number(url.searchParams.get("nivel") || 5);
+      // Laboratorio en modo manual: cambia entre tu personaje y el rival sin rehacer las fichas ni la pelea.
+      const lado = url.pathname === "/dev/lado" && { prueba: people.prueba, rival: people.rival }[url.searchParams.get("a")];
+      if (url.pathname !== "/dev/login" && !lado) return null;
+      const person = lado || people[url.searchParams.get("as")];
+      if (person === people.prueba && !lado) {
+        const personaje = app.lore.characters.get(url.searchParams.get("personaje")) || app.lore.characters.get(Number(url.searchParams.get("personaje")));
+        const raza = personaje?.name || app.lore.raceByName.get(norm(url.searchParams.get("raza")))?.name, nivel = Number(url.searchParams.get("nivel") || 5);
         if (!raza || !Number.isInteger(nivel) || nivel < 1 || nivel > 100) return new Response("Elige una raza en /dev/razas", { status: 400 });
-        await probarRaza({ raza, nivel, contra: url.searchParams.get("contra") || "criaturas" });
-      } else if (!person?.label) return new Response("Perfil desconocido", { status: 404 });
+        await probarRaza({ raza, nivel, personaje, contra: url.searchParams.get("contra") || "criaturas", manual: url.searchParams.get("rival") === "manual" });
+      } else if (!lado && !person?.label) return new Response("Perfil desconocido", { status: 404 });
       // Patrick cambia de papel: su cuenta pasa a la plaza de Vincere (1) o a la de DM 1 (19), y la otra queda en reserva.
       const papel = url.searchParams.get("papel");
       if (person === people.patrick && (papel === "dm" || papel === "jugador")) {

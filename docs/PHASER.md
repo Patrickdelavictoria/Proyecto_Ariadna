@@ -4,9 +4,17 @@ Resumen técnico de la migración gradual a Phaser 4.3.0 (servido localmente). �
 
 ## Estado
 
-Etapas 1 (terreno) y 2 (fichas) terminadas el 15 de diciembre de 2026, más partículas. Canvas sigue siendo el motor predeterminado: el jugador activa Phaser en Esc → Probar Phaser, y recargar, salir del mundo o «Volver al motor original» lo apagan. El cambio de motor es local y no toca la partida. La mesa clásica y la consola del DM siguen solo en Canvas. Hoy Phaser iguala el rendimiento de Canvas (60 cuadros por segundo en las pruebas), no lo mejora.
+Etapas 1 (terreno) y 2 (fichas) terminadas el 15 de diciembre de 2026, más partículas. **Desde el 16 de diciembre de 2026 Phaser es el motor predeterminado del mundo del jugador.** En Esc, la opción «Gráficos: Phaser · usar los sencillos» vuelve a Canvas. La elección se guarda en el navegador (`localStorage`, clave `ariadna-motor`) y se recuerda al recargar. Si Phaser no arranca o pierde el contexto WebGL, esa visita sigue en Canvas (`pilotFailed`). La mesa clásica y la consola del DM siguen solo en Canvas.
 
-**Etapa 3 (no empezada):** llevar luz y niebla dentro de Phaser para no subir la textura intermedia entera en cada cuadro. Necesita que Patrick revise la paridad y la apruebe. Antes de hacer Phaser el predeterminado, comparar tiempos de cuadro, memoria y latencia en escritorio y móvil, y pedir su aprobación.
+Comparación hecha antes del cambio (escritorio simulado y 390 × 844, sin GPU):
+- **Imagen:** igual en los dos; Phaser añade el polvo de partículas.
+- **Tiempo de cuadro:** igual (p95 de 7,6 ms con Canvas y 8,2 ms con Phaser en el Lobby).
+- **Memoria:** unos 41 MB con Phaser frente a 14 MB con Canvas.
+- **Pelea:** se ve bien con Phaser en el teléfono y en el escritorio.
+
+**Etapa 3 (no hecha):** llevar luz y niebla dentro de Phaser. No hizo falta para igualar a Canvas; queda para cuando se vea lento en teléfonos reales.
+
+Mapas enormes (hasta 500 × 500): los bloques de 16 × 16 se invalidan por firma (`region`, `chunkSig`). Con más de 48 bloques visibles se usa una sola imagen de todo el nivel (`_ov`), que sirve a los dos motores. El arte definitivo de piezas sale de `media/piezas.png` (`docs/TILED.md`). Al cargarlo se borran `_chunkKey` y `_ov` para que los dos motores lo repinten.
 
 ## Cómo está montado
 

@@ -29,7 +29,7 @@ function clearGame(){
  $('book').replaceChildren();$('view').replaceChildren();$('role').textContent=$('presence').textContent=''
 }
 function administration(s,body){
- demoSwitch(s)
+ demoSwitch(s);labBar(s)
  $('manage').hidden=!s.admin
  if(!s.admin){
  freshLink=null;$('newLink').hidden=true;$('linkText').value=''
@@ -58,7 +58,7 @@ async function sync(body={kind:'state'}){
  busy=true
  const pulse=Date.now()-lastPulse>15000,requestedPlace=mapPlace
  try{
- const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({...body,activeSeat:seat,pulse,catalogVersion:director?library?.version:undefined,mapPlace:director&&mapPlace?mapPlace:undefined,mapShape:worldMap?.shape||undefined,known:Object.fromEntries(Object.entries(sheets||{}).filter(([,x])=>x?.key).map(([p,x])=>[p,x.key]))}),signal:AbortSignal.timeout(10000)})
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({...body,activeSeat:seat,pulse,catalogVersion:director?library?.version:undefined,mapPlace:director&&mapPlace?mapPlace:undefined,mapShape:worldMap?.shape||'',known:Object.fromEntries(Object.entries(sheets||{}).filter(([,x])=>x?.key).map(([p,x])=>[p,x.key]))}),signal:AbortSignal.timeout(10000)})
  const s=await r.json()
  if(!r.ok){$('notice').textContent=s.error||'Error de conexión';if(r.status===401){clearGame();location.replace("/")};return}
  if(pulse)lastPulse=Date.now()
@@ -180,15 +180,43 @@ function playerLabel(n){
 }
 
 // El servidor no repite el plano del mapa si no cambió: se conserva el que ya teníamos.
+function splice(text,runs){
+ let at=0;const out=[];for(const[i,t]of runs){out.push(text.slice(at,i),t);at=i+t.length}
+ return out.join('')+text.slice(at)
+}
 function keepShape(next,prev){
- if(next?.shapeSame){if(prev&&prev.shape===next.shape)for(const k of ['tiles','props','labels','defs','modules','template'])next[k]=prev[k];else{next.shape='';next.tiles=next.props='';next.labels=[]}}
+ if(!next)return next
+ const had={...prev,...prev?.base} // base: el plano tal como lo mandó el servidor, sin lo que el pincel adelantó
+ if(next.packed){for(const k of ['fog','tiles','props'])next[k]=next[k].replace(/(.)<([0-9a-z]+)>/g,(m,c,n)=>c.repeat(parseInt(n,36)));delete next.packed}
+ const from=next.shapeSame?next.shape:next.patch?.from;if(from===undefined)return next
+ if(prev&&prev.shape===from){
+  for(const k of ['fog','tiles','props','labels','defs','modules','template'])if(next[k]===undefined)next[k]=had[k]
+  for(const k of ['fog','tiles','props']){const p=next.patch?.[k];if(p!==undefined)next[k]=typeof p==='string'?p:splice(had[k]||'.'.repeat(next.cols*next.rows),p)}
+ }else{next.shape='';next.fog='0'.repeat(next.cols*next.rows);next.tiles=next.props='';next.labels=[]}
+ delete next.patch
  return next
 }
 
+// Laboratorio de razas (/dev/razas): dice quién juega al rival y, en manual, cambia de lado. También se ve dentro del mundo.
+let lab=null,labTimer=0
+function labBar(s){
+ lab=s.lab||null;clearInterval(labTimer);labTimer=lab?setInterval(labPaint,1000):0;labPaint()
+}
+function labPaint(){
+ let b=$('labBar')
+ if(!lab){b?.remove();return}
+ if(!b){b=document.createElement('div');b.id='labBar';b.setAttribute('role','status');document.body.append(b)}
+ const other=lab.lado==='prueba'?5:4,f=fights.find(f=>f.status==='combat'&&f.fighters.some(x=>x.seat===other)),rival=f?.fighters.find(x=>x.seat===other)
+ const turn=f&&(f.pending?f.fighters.find(x=>x.fid===f.pending.tgt):f.fighters.find(x=>x.fid===f.turn)),toca=!!rival&&!rival.bot&&turn?.seat===other
+ const go=lab.lado==='prueba'?'<a class="labGo" href="/dev/lado?a=rival">Jugar con el rival</a>':'<a class="labGo" href="/dev/lado?a=prueba">Volver a tu personaje</a>'
+ const html='<b>Laboratorio</b><span>'+(lab.lado==='rival'?(toca?'Le toca a tu personaje: vuelve':'Juegas con el rival'):!rival?'Sin rival':rival.bot?'El rival juega solo (automático)':toca?'Le toca al rival: cambia de lado':'Rival manual')+'</span>'+(rival&&!rival.bot||lab.lado==='rival'?go:'')+'<a href="/dev/razas">Cambiar de raza o personaje</a>'
+ if(b.innerHTML!==html)b.innerHTML=html
+ b.classList.toggle('toca',toca)
+}
 // Modo demostración: Patrick cambia entre jugar con Vincere y dirigir como DM provisional.
 function demoSwitch(s){
  let b=$('demoRole')
- if(!s.demo||s.waiting){b?.remove();return}
+ if(!s.demo||s.waiting||s.lab){b?.remove();return}
  if(!b){b=document.createElement('a');b.id='demoRole';b.className='demoRole';document.body.append(b)}
  if(!s.admin){b.href='/dev/razas';b.textContent='Cambiar de raza (pruebas)';return}
  const dm=s.seat>18;b.href='/dev/login?as=patrick&papel='+(dm?'jugador':'dm');b.textContent=dm?'🎭 Cambiar a Vincere (jugador)':'🎭 Cambiar a DM provisional'

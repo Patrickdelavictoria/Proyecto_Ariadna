@@ -1,0 +1,173 @@
+// Mapas enormes (solo viaja lo que cambia), caminos de varias casillas, pincel del constructor y mapas de Tiled.
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import { openDatabase } from "../src/d1.js";
+import { createApp } from "../src/app.js";
+import { tileDefs } from "../src/tiles.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const origin = "https://mesa.test";
+const source = (f) => fs.readFileSync(path.join(root, "public", f), "utf8");
+const plain = (v) => JSON.parse(JSON.stringify(v)); // lo que sale de otro contexto de JavaScript no compara igual
+// keepShape y splice, tal como los usa el navegador.
+const client = vm.runInNewContext(/function splice[\s\S]*?\nfunction keepShape[\s\S]*?\n}\n/.exec(source("app.js").replaceAll("\r\n", "\n"))[0] + "({keepShape,splice})");
+const tiled = () => vm.runInNewContext(source("tiled.js") + "\ntiled", { Blob, Response, DecompressionStream, TextEncoder, atob, Uint8Array, Uint32Array, console });
+
+async function table() {
+  const DB = openDatabase(":memory:", fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
+  const app = createApp({ DB, env: { ADMIN_EMAIL: "admin@example.com" }, assetsDir: path.join(root, "public"), uploadsDir: fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-mapas-")) });
+  await DB.prepare("UPDATE places SET code='0-prueba' WHERE id=1").run();
+  const login = async (email, id) => {
+    const token = crypto.randomBytes(32).toString("base64url");
+    await DB.prepare("INSERT OR IGNORE INTO members(email,discord_id) VALUES(?,?)").bind(email, id).run();
+    await DB.prepare("INSERT INTO sessions(digest,discord_id,email,expires) VALUES(?,?,?,?)").bind(crypto.createHash("sha256").update(token).digest("base64url"), id, email, Date.now() + 3600e3).run();
+    return "__Host-mesa=" + token;
+  };
+  const api = async (cookie, body, status = 200) => {
+    const res = await app.fetch(new Request(origin + "/api", { method: "POST", headers: { "Content-Type": "application/json", "X-Mesa": "1", Origin: origin, Cookie: cookie }, body: JSON.stringify(body) }));
+    const raw = await res.text(), data = JSON.parse(raw);
+    assert.equal(res.status, status, JSON.stringify(data.error || body).slice(0, 300));
+    data.size = data.map ? JSON.stringify(data.map).length : raw.length;
+    return data;
+  };
+  const dm = await login("admin@example.com", "1");
+  await api(dm, { kind: "assign", target: 19, self: true });
+  await DB.prepare("INSERT INTO seats(seat,email) VALUES(1,'discord:2')").run();
+  const p1 = await login("discord:2", "2");
+  await api(dm, { kind: "sheet", player: 1, rev: 0, op: "move", place: 1 });
+  // Carga un plano y deja al jugador en la casilla donde aparecerían los recién llegados.
+  const load = async (plan) => {
+    const { map } = await api(dm, { kind: "map", place: 1, op: "import", plan });
+    await api(dm, { kind: "map", place: 1, op: "move", token: map.tokens.find((t) => t.seat === 1).id, ...plan.spawn });
+  };
+  return { DB, dm, p1, api, load };
+}
+const plano = (cols, rows, k = "a") => ({ cols, rows, tiles: k.repeat(cols * rows), props: ".".repeat(cols * rows), labels: [], doors: [], tokens: [], spawn: { x: 10, y: 10 } });
+
+test("mapa de 500 × 500: un paso viaja en unos cientos de bytes y el cliente reconstruye lo mismo que el servidor", async () => {
+  const { dm, p1, api, load } = await table();
+  const big = plano(500, 500);
+  big.props = big.props.slice(0, 10 * 500 + 14) + "L" + big.props.slice(10 * 500 + 15);
+  big.labels = [{ x: 14, y: 11, text: "Cruce" }];
+  await load(big);
+  await api(dm, { kind: "map", place: 1, op: "import", plan: plano(501, 500) }, 400);
+  await api(p1, { kind: "map", place: 1, op: "import", plan: plano(10, 10) }, 403);
+
+  const first = await api(p1, { kind: "state", mapShape: "" });
+  assert.ok(first.size < 20000, "el plano casi vacío viaja abreviado: " + first.size);
+  let map = client.keepShape(first.map, null);
+  assert.equal(map.tiles.length, 250000);
+  const full = async () => (await api(p1, { kind: "state" })).map; // sin «mapShape» llega entero
+  const same = async (m) => { const f = await full(); for (const k of ["fog", "tiles", "props", "shape"]) assert.equal(m[k], f[k], k); assert.deepEqual(plain(m.labels), f.labels); };
+  await same(map);
+
+  const me = () => map.tokens.find((t) => t.mine);
+  assert.deepEqual([me().x, me().y], [10, 10]);
+  for (let i = 0; i < 3; i++) {
+    const { x, y, id } = me();
+    const r = await api(p1, { kind: "map", place: 1, op: "move", token: id, x: x + 1, y, mapOnly: true, mapShape: map.shape });
+    assert.ok(r.size < 2500, "el paso pesa " + r.size);
+    assert.ok(r.map.patch && r.map.tiles === undefined);
+    map = client.keepShape(r.map, map);
+    await same(map);
+  }
+  assert.equal(map.props[10 * 500 + 14], "L", "descubrió la lámpara");
+  assert.equal(map.labels[0].text, "Cruce");
+  assert.ok(!map.tiles.slice(0, 499).includes("a"), "lo no explorado no se envía");
+
+  // Volver a cubrir una zona también llega, y un plano desconocido obliga a pedirlo entero.
+  await api(dm, { kind: "map", place: 1, op: "fog", all: true, reveal: false });
+  map = client.keepShape((await api(p1, { kind: "state", mapShape: map.shape })).map, map);
+  await same(map);
+  assert.equal((await api(p1, { kind: "state", mapShape: "otro" })).map.patch, undefined);
+  const lost = client.keepShape({ place: 1, cols: 500, rows: 500, shape: "b", patch: { from: "a" } }, { shape: "z" });
+  assert.deepEqual([lost.shape, lost.tiles, lost.fog.length], ["", "", 250000]);
+});
+
+test("el DM no pierde lo que pinta mientras el servidor responde, ni se queda con lo rechazado", () => {
+  const prev = { shape: "s1", fog: "1111", tiles: "abaa", props: "....", labels: [], base: { tiles: "aaaa", props: "...." } };
+  const same = client.keepShape({ shapeSame: true, shape: "s1", cols: 2, rows: 2 }, prev);
+  assert.equal(same.tiles, "aaaa", "vuelve a lo que el servidor tiene guardado");
+  const next = client.keepShape({ shape: "s2", cols: 2, rows: 2, labels: [], patch: { from: "s1", tiles: [[1, "b"], [3, "c"]], props: "" } }, prev);
+  assert.deepEqual([next.tiles, next.props, next.fog], ["abac", "", "1111"]);
+});
+
+test("el pincel manda cada casilla con su pieza", async () => {
+  const sent = [];
+  const box = { console, Math, WeakMap, performance: { now: () => 0 }, Image: class {}, BIG_PROPS: { p: {} }, busy: false, setTimeout, splice: client.splice };
+  vm.createContext(box);
+  const code = source("stage.js");
+  vm.runInContext(code + "\nthis.MapScene=MapScene", box);
+  const s = Object.create(box.MapScene.prototype);
+  Object.assign(s, { edits: [], saving: false, data: { place: 1, cols: 4, rows: 1, tiles: "", props: "", shape: "x" }, onAction: async (a) => { sent.push(plain(a)); } });
+  s.sendEdits({ tiles: [[2, "w"]] });
+  assert.equal(s.data.tiles, "..w.", "se ve al momento");
+  assert.equal(s.data.shape, "x");
+  s.sendEdits({ tiles: [[0, "a"]], props: [[1, "L"]] });
+  while (s.saving) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(s.data.tiles, "a.w.");
+  assert.deepEqual(sent.flatMap((a) => a.tiles || []).sort(), [[0, "a"], [2, "w"]]);
+  assert.ok(/\[\.\.\.g\.cells\.values\(\)\]/.test(code), "se mandan las casillas, no sus claves");
+});
+
+test("varias casillas en un envío: se validan una a una y se queda en la última buena", async () => {
+  const { p1, api, load } = await table();
+  const p = plano(20, 20);
+  p.tiles = p.tiles.slice(0, 10 * 20 + 13) + "w" + p.tiles.slice(10 * 20 + 14);
+  await load(p);
+  let me = (await api(p1, { kind: "state" })).map.tokens.find((t) => t.mine);
+  const go = async (walk, status) => { const r = await api(p1, { kind: "map", place: 1, op: "move", token: me.id, x: 0, y: 0, path: walk, mapOnly: true }, status); if (r.map) me = r.map.tokens.find((t) => t.mine); };
+  await go([[12, 10]], 400);
+  await go([[11, 10], [11, 11], [12, 11]]);
+  assert.deepEqual([me.x, me.y], [12, 11]);
+  await go([[12, 10], [13, 10], [14, 10]]);
+  assert.deepEqual([me.x, me.y], [12, 10], "se detiene ante la pared");
+  await go([[11, 10], [10, 10], [9, 10], [8, 10], [7, 10], [6, 10], [5, 10]], 400);
+  await go([], 400);
+});
+
+test("Tiled: lo exportado se vuelve a importar igual y se aceptan sus otros formatos", async () => {
+  const { dm, api } = await table();
+  const defs = tileDefs(), t = tiled();
+  const lobby = JSON.parse(fs.readFileSync(path.join(root, "lore/niveles/0.json"), "utf8"));
+  const map = { ...lobby, doors: lobby.doors.map((d) => ({ x: d.x, y: d.y, to: +d.code, locked: d.x === 93 && d.y === 9 })), tokens: [{ kind: "npc", npc: 3, name: "x", x: 5, y: 6 }, { kind: "npc", npc: 4, name: "y", sigue: 1, x: 7, y: 6 }, { kind: "object", name: "Caja", container: { key: "caja" }, x: 8, y: 6 }, { kind: "player", x: 1, y: 1 }] };
+  const file = plain(t.exportMap(map, { 4: "4", 6: "6" }, { 3: "Brando" }));
+  const { plan, notes } = plain(await t.importMap(JSON.stringify(file), defs));
+  assert.deepEqual(notes, []);
+  for (const k of ["cols", "rows", "tiles", "props", "spawn"]) assert.deepEqual(plan[k], lobby[k], k);
+  assert.deepEqual(plan.labels, lobby.labels);
+  assert.deepEqual(plan.doors, [{ x: 93, y: 9, code: "4", locked: true }, { x: 93, y: 15, code: "6", locked: false }]);
+  assert.deepEqual(plan.tokens, [{ npc: "Brando", x: 5, y: 6 }, { container: "caja", x: 8, y: 6 }]);
+
+  // Base64 comprimido, mapa infinito por trozos y giro de una pieza.
+  const bytes = async (list, kind) => { const raw = new Uint8Array(new Uint32Array(list).buffer), s = kind ? new Blob([raw]).stream().pipeThrough(new CompressionStream(kind)) : new Blob([raw]); return Buffer.from(await new Response(s).arrayBuffer()).toString("base64"); };
+  const small = (over, layer) => JSON.stringify({ width: 6, height: 4, tilewidth: 48, tileheight: 48, orientation: "orthogonal", tilesets: [{ firstgid: 1, source: "ariadna-piezas.tsj" }], ...over, layers: [{ type: "tilelayer", name: "S", width: 6, height: 4, ...layer }] });
+  const cells = Array(24).fill(1); cells[3] = (2 | 0x80000000) >>> 0;
+  for (const kind of ["", "deflate", "gzip"]) {
+    const r = plain(await t.importMap(small({}, { encoding: "base64", compression: { deflate: "zlib" }[kind] || kind, data: await bytes(cells, kind) }), defs));
+    assert.equal(r.plan.tiles, "aaaba" + "a".repeat(19));
+  }
+  const inf = plain(await t.importMap(small({ infinite: true }, { chunks: [{ x: -16, y: 0, width: 16, height: 16, data: Array(256).fill(1) }, { x: 0, y: 0, width: 16, height: 16, data: Array(256).fill(1 + 64 + "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKL".indexOf("L")) }] }), defs)).plan;
+  assert.deepEqual([inf.cols, inf.rows, inf.tiles[0], inf.props[16]], [32, 16, "a", "L"]);
+
+  const bad = (text, re) => assert.rejects(() => t.importMap(text, defs), re);
+  await bad("hola", /no es un mapa de Tiled/);
+  await bad(small({ width: 501 }, { data: cells }), /Tiene que ir de/);
+  await bad(small({ tilesets: [{ firstgid: 1, source: "otras.tsj" }] }, { data: cells }), /no son las de la mesa/);
+  await bad(small({}, { data: Array(24).fill(0) }), /vacío/);
+
+  // El servidor lo guarda, resuelve los destinos por número de nivel y descarta lo que no conoce.
+  const place = (await api(dm, { kind: "state" })).places.find((p) => p.id !== 1);
+  const r = (await api(dm, { kind: "map", place: 1, op: "import", plan: { ...plan, doors: [{ x: 93, y: 9, code: String(place.code) }, { x: 93, y: 15, code: "no existe" }], tokens: [...plan.tokens, { npc: "Nadie", x: 9, y: 9 }, { container: "inventado", x: 10, y: 9 }] } })).map;
+  assert.deepEqual([r.cols, r.rows, r.tiles, r.spawn], [lobby.cols, lobby.rows, lobby.tiles, lobby.spawn]);
+  assert.deepEqual(r.doors, [{ x: 93, y: 9, to: place.id, locked: false }, { x: 93, y: 15, to: null, locked: false }]);
+  assert.equal(r.tokens.filter((k) => k.kind === "npc").length, 1);
+  assert.ok(!r.tokens.some((k) => k.kind === "object"));
+  await api(dm, { kind: "map", place: 1, op: "import", plan: { ...plan, tiles: plan.tiles.slice(1) + "$" } }, 400);
+});

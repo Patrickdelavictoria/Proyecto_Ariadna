@@ -197,3 +197,34 @@ test("cliente: con el canal caído mantiene la consulta, al volver recupera el n
   assert.equal(writes.length,1);
   assert.equal(live.mergeMap({rev:7,place:2},ctx.worldMap).rev,8);
 });
+
+test("cliente: la ficha se adelanta al servidor, junta los pasos en espera y vuelve si uno no vale", async () => {
+  const sent = [], answers = [];
+  let reads = 0;
+  const ctx = vm.createContext({
+    seat:3, worldMap:{ place:2, shape:"s", rev:1, tokens:[{id:"yo",x:0,y:0}] }, page:"mesa", busy:false, AbortSignal, queueMicrotask,
+    document:{hidden:false,addEventListener(){}}, window:{addEventListener(){}}, world:{connection(){},update(){}}, $:()=>({}),
+    setInterval(){}, clearInterval(){}, setTimeout(){}, clearTimeout(){}, sync:async()=>{reads++;}, keepShape:m=>m,
+    fetch:(url,init)=>{ sent.push(JSON.parse(init.body)); return new Promise(done=>answers.push(done)); }
+  });
+  const live = vm.runInContext(fs.readFileSync(new URL("../public/live.js",import.meta.url),"utf8")+"\nlive",ctx);
+  const tick = () => new Promise(setImmediate);
+  const reply = (x,rev,ok=true) => answers.shift()({ok,json:async()=>ok?{map:{place:2,shape:"s",rev,tokens:[{id:"yo",x,y:0}]}}:{error:"Esa casilla está ocupada."}});
+  const step = x => live.move({walk:true,token:"yo",x,y:0});
+  for (let x=1;x<=5;x++) step(x);
+  assert.equal(live.full,true,"no se aleja más de cuatro casillas");
+  assert.equal(live.ahead("yo").x,4);
+  assert.equal(live.ahead("otra"),null);
+  assert.equal(sent.length,1,"una petición a la vez");
+  reply(1,2); await tick();
+  assert.deepEqual(sent[1].path,[[2,0],[3,0],[4,0]]);
+  assert.equal(ctx.worldMap.tokens[0].x,1);
+  // Alguien se cruzó: se quedó en la 2 y lo que faltaba deja de valer.
+  step(5); reply(2,3); await tick();
+  assert.equal(live.ahead("yo"),null);
+  assert.equal(sent.length,2,"el paso que salía de una casilla falsa no se envía");
+  const before = reads;
+  step(3); reply(0,0,false); await tick();
+  assert.equal(live.ahead("yo"),null);
+  assert.ok(reads>before,"tras un error vuelve a consultar la posición real");
+});

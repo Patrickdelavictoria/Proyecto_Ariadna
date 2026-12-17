@@ -50,7 +50,24 @@ function paintTile(k,variant){
  }
  return c
 }
-function tileImg(k,x,y){const v=cellHash(x,y)%4,key=k+v;return tileArt[key]||(tileArt[key]=paintTile(k,v))}
+// Arte definitivo de las piezas: media/piezas.png, con la cuadrícula de la plantilla de Tiled (16 columnas de 48 × 48;
+// suelos y paredes del 0 al 61 en el orden de tiled.js, objetos desde el 64). La casilla vacía sigue con el dibujo automático.
+const pieceArt=(()=>{
+ const own={},ABC='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',img=typeof Image==='function'?new Image():{}
+ img.onload=()=>{
+  const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0)
+  for(let id=0;id<128&&(id%16+1)*48<=img.width&&(Math.floor(id/16)+1)*48<=img.height;id++){
+   const x=id%16*48,y=Math.floor(id/16)*48,k=ABC[id%64];if(!k)continue
+   if(!g.getImageData(x,y,48,48).data.some((v,i)=>i%4===3&&v>8))continue
+   const[cell,cg]=canvas();cg.drawImage(c,x,y,48,48,0,0,TILE_PX,TILE_PX);own[(id<64?'t':'p')+k]=cell
+  }
+  for(const o of[tileArt,propArt])for(const key in o)delete o[key]
+  for(const s of[typeof mapScene!=='undefined'&&mapScene,typeof world!=='undefined'&&world.scene])if(s){s._chunkKey='';s._ov=null}
+ }
+ if(typeof document!=='undefined')img.src='/media/piezas.png'
+ return own
+})()
+function tileImg(k,x,y){if(pieceArt['t'+k])return pieceArt['t'+k];const v=cellHash(x,y)%4,key=k+v;return tileArt[key]||(tileArt[key]=paintTile(k,v))}
 // Hoja de una puerta sobre su casilla: «d» (interior) descubre el hueco; «J» (otro nivel) tapa el portal. open: 0 a 1.
 function doorLeaf(c,k,x,y,s,open){
  const u=s/48,[a,b,w,h]=k==='d'?[10,6,28,37]:[12,4,24,39],box=(px,py,pw,ph,col)=>{c.fillStyle=col;c.fillRect(x+px*u,y+py*u,pw*u,ph*u)}
@@ -81,6 +98,7 @@ function wallFace(k,variant){
 }
 // mask: 1 = arriba no es pared, 2 = derecha, 4 = abajo, 8 = izquierda. face: si se ve la cara (debajo hay suelo).
 function wallImg(k,x,y,mask,face){
+ if(pieceArt['t'+k])return pieceArt['t'+k]
  const v=cellHash(x,y)%3,key='W'+k+mask+(face?'f':'t')+v;if(tileArt[key])return tileArt[key]
  const[c,g]=canvas(),S=TILE_PX,W=WALL[k]||WALL.w,top=face?Math.round(S*.34):S
  art(g,k.charCodeAt(0)+mask*7+v).grain(0,0,S,top,W.top,5,3)
@@ -190,7 +208,7 @@ function pavilionImg(){
  return pavCache=c
 }
 const BIG_PROPS={p:{w:3,h:3,img:()=>pavilionImg()},'4':{w:2,h:1,img:()=>bigCarImg()},u:{w:2,h:1,img:()=>vanImg()}}
-const propImg=k=>propArt[k]||(propArt[k]=paintProp(k))
+const propImg=k=>pieceArt['p'+k]||propArt[k]||(propArt[k]=paintProp(k))
 // Carpas de colores distintos (verde, crema, morada, azul), según la casilla.
 const TENT_COLS=[['#1f7a53','#efe6cc'],['#6a3fa0','#efe6cc'],['#2f5fa3','#efe6cc'],['#a8774a','#f6f0dc']]
 function tentImg(v){
@@ -259,6 +277,16 @@ function generateLevel(cols,rows,themeKey,seed=Date.now()){
  const at=(x,y)=>y*cols+x,inb=(x,y)=>x>0&&y>0&&x<cols-1&&y<rows-1
  const walk=i=>tiles[i]!==T.wall&&tiles[i]!=='p'&&!'CDABMUFP'.includes(props[i])
  const spawn={x:1,y:Math.floor(rows/2)}
+ // ¿Tapar estas casillas deja algún suelo aislado? Basta con mirar alrededor: si sus vecinos libres siguen unidos
+ // cerca, cualquier camino que pasaba por ellas puede rodearlas. Si no se unen cerca, se descarta (por prudencia).
+ const splits=cells=>{
+  const M=10,xs=cells.map(c=>c%cols),ys=cells.map(c=>Math.floor(c/cols)),x0=Math.max(0,Math.min(...xs)-M),x1=Math.min(cols-1,Math.max(...xs)+M),y0=Math.max(0,Math.min(...ys)-M),y1=Math.min(rows-1,Math.max(...ys)+M)
+  const near=[];for(const c of cells){const x=c%cols,y=Math.floor(c/cols);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=at(x+a,y+b);if(x+a>=0&&y+b>=0&&x+a<cols&&y+b<rows&&walk(n))near.push(n)}}
+  if(!near.length)return false
+  const seen=new Set([near[0]]),q=[near[0]]
+  for(let i=0;i<q.length;i++){const x=q[i]%cols,y=Math.floor(q[i]/cols);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Y=y+b,n=at(X,Y);if(X>=x0&&Y>=y0&&X<=x1&&Y<=y1&&!seen.has(n)&&walk(n)){seen.add(n);q.push(n)}}}
+  return !near.every(n=>seen.has(n))
+ }
  const connected=()=>{ // ¿todo el suelo se alcanza desde la entrada?
   const seen=new Uint8Array(cols*rows),q=[at(spawn.x,spawn.y)];if(!walk(q[0]))return false;seen[q[0]]=1
   for(let i=0;i<q.length;i++){const x=q[i]%cols,y=Math.floor(q[i]/cols);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=at(x+a,y+b);if(x+a>=0&&y+b>=0&&x+a<cols&&y+b<rows&&!seen[n]&&walk(n)){seen[n]=1;q.push(n)}}}
@@ -275,12 +303,12 @@ function generateLevel(cols,rows,themeKey,seed=Date.now()){
    const horiz=R()<.5,len=ri(2,T.style==='exterior'?3:6),x=ri(1,cols-2),y=ri(1,rows-2),cells=[]
    for(let k=0;k<len;k++){const cx=horiz?x+k:x,cy=horiz?y:y+k;if(inb(cx,cy)&&!(Math.abs(cx-spawn.x)<2&&Math.abs(cy-spawn.y)<2))cells.push(at(cx,cy))}
    const before=cells.map(c=>tiles[c]);cells.forEach(c=>tiles[c]=T.wall)
-   if(!connected())cells.forEach((c,j)=>tiles[c]=before[j])
+   if(cells.length&&splits(cells))cells.forEach((c,j)=>tiles[c]=before[j])
   }
   for(let i=0;i<cols*rows/30;i++){const x=ri(1,cols-3),y=ri(1,rows-3);for(let a=0;a<2;a++)for(let b=0;b<2;b++)if(tiles[at(x+a,y+b)]===T.floor&&R()<.7)tiles[at(x+a,y+b)]=T.alt}
  }else{
   // Cuartos unidos por pasillos (con algún pasillo extra para que haya vueltas).
-  for(let i=0;i<60&&rooms.length<Math.max(3,Math.floor(cols*rows/70));i++){
+  for(let i=0;i<Math.max(60,cols*rows/12)&&rooms.length<Math.max(3,Math.floor(cols*rows/70));i++){
    const w=ri(3,T.style==='piscinas'?9:7),h=ri(3,T.style==='piscinas'?7:5),x=ri(1,cols-w-1),y=ri(1,rows-h-1)
    if(rooms.some(r=>x<r.x+r.w+1&&x+w+1>r.x&&y<r.y+r.h+1&&y+h+1>r.y))continue
    rooms.push({x,y,w,h});carve(x,y,w,h)
@@ -299,7 +327,7 @@ function generateLevel(cols,rows,themeKey,seed=Date.now()){
  const bag=Object.entries(T.props).flatMap(([k,n])=>Array(n).fill(k))
  for(let i=0;i<cols*rows/18&&bag.length;i++){
   const x=ri(1,cols-2),y=ri(1,rows-2),c=at(x,y);if(!walk(c)||props[c]!=='.'||tiles[c]==='h'&&R()<.8||Math.abs(x-spawn.x)+Math.abs(y-spawn.y)<3)continue
-  props[c]=bag[ri(0,bag.length-1)];if(!connected())props[c]='.'
+  props[c]=bag[ri(0,bag.length-1)];if(splits([c]))props[c]='.'
  }
  // Salida: la casilla de suelo más lejana de la entrada.
  const dist=new Int32Array(cols*rows).fill(-1),q=[at(spawn.x,spawn.y)];dist[q[0]]=0

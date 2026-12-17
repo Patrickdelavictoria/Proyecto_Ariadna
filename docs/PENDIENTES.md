@@ -11,6 +11,11 @@ Propuesta del 16 de diciembre de 2026, tras jugar una sesión de prueba (móvil 
 - [x] En móvil: gachas legibles, y los dados y sus avisos ya no tapan habilidades ni títulos.
 - [x] La respuesta del DM se quita de la pantalla al abrirla o a los 30 segundos; sigue en el historial.
 
+**Decisión de la junta del 16 de diciembre de 2026:** la partida actual sigue en Discord y Ariadna será su sucesor. Todos crearán su personaje desde cero: llegan como humanos, eligen su apariencia al terminar el tutorial y lo demás sale por dados y por la manzana racial. Las 12 fichas importadas se quedan como personajes para pruebas (`/dev/razas`).
+- [ ] Al entrar por primera vez, crear el personaje antes de jugar (hoy la creación solo está en la ficha).
+- [ ] La apariencia (chibi) se elige al terminar el tutorial; antes, aspecto de humano genérico.
+- [ ] Quitar la partida de Discord de la demo cuando estorbe (Vincere y Dranx como fichas de ejemplo).
+
 **Imprescindible**
 - [ ] Probar en el servidor real: Docker, Discord, teléfonos y 21 personas a la vez.
 - [ ] Permiso de Maple y Diana para el contenido del repositorio público, o hacerlo privado.
@@ -31,6 +36,8 @@ Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nad
 - [ ] **A distancia** solo atacan Don Decibel y Don Cannoli. Contra los demás, el Escudo de Plástico y las Botas Excalibur no sirven.
 - [ ] **Experiencia:** cada nivel da 3 puntos libres. ¿Cuánto crece la experiencia necesaria? Hoy siempre son 100.
 - [ ] **A 0 PV fuera de pelea:** hoy solo se puede escribir al DM y tirar supervivencia.
+- [ ] **Enemigos con PA de sobra:** los que mueve el juego hacen una sola acción por turno aunque les queden PA. ¿Deben gastar todos?
+- [ ] **Zonas iguales encima:** si dos zonas del mismo tipo se pisan, el movimiento que quitan se suma. ¿Debe contar solo una?
 - [ ] **Invocaciones:** se colocan a 2 casillas como mucho. Con crítico se doblan PV, defensas y daño, pero no las curas ni los escudos que dan.
 
 **Bestiario nuevo** (16 fichas, ids 1001 a 1016)
@@ -271,7 +278,11 @@ Aquí sigue el trabajo de razas. Todo lo que se podía programar sin la DM está
 
 - [ ] Ver partículas, luz y cinemáticas en teléfonos reales y con 21 personas a la vez.
 - [ ] Ver la presentación de jefe en una pelea real: se probó con datos simulados. Cuenta como jefe el enemigo con animación dibujada, igual que la música.
-- [ ] Decidir si Phaser pasa a ser el motor predeterminado. Hoy hay que activarlo en el menú cada vez que se entra. Antes, comparar tiempos de cuadro, memoria y latencia en escritorio y móvil (`docs/PHASER.md`).
-- [ ] **Etapa 3 de Phaser** (luz y niebla dentro de Phaser): no empezada; espera a que Patrick revise la paridad de las etapas 1 y 2.
+- [x] Phaser es el motor predeterminado desde el 16 de diciembre de 2026, tras comparar imagen, tiempos y memoria (`docs/PHASER.md`). Se puede volver a los gráficos sencillos desde Esc.
+- [ ] **Etapa 3 de Phaser** (luz y niebla dentro de Phaser): no hecha; no hizo falta para igualar a Canvas. Retomar si se ve lento en teléfonos reales.
+- [ ] **Arte definitivo:** Patrick pasará la lámina `media/piezas.png` (formato en `docs/TILED.md`). El cargador ya está probado con una lámina de prueba. Las piezas no cambian según sus vecinas.
+- [ ] **Tiled:** importar y exportar está probado con archivos generados, no abriéndolos en el programa Tiled real. Probarlo con quien vaya a hacer mapas.
+- [ ] **Mapas de 500 × 500:** caminar va a unos 11 ms por cuadro de media, pero con picos de 23 ms en una computadora sin gráfica. Medir en teléfonos.
+- [ ] Los nombres de contenedores muy juntos se enciman en el mapa.
 - [ ] Phaser: gestos en teléfonos reales y memoria sin medir; una pelea entera con Phaser activo sin jugar; por encima de 2560 × 1440 píxeles reales se ve algo menos nítido que Canvas.
 - [ ] Confirmar con la DM los textos: «¡Combate!», «Se acerca», «¡Victoria!» y «Derrota».

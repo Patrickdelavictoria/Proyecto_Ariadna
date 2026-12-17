@@ -88,8 +88,8 @@ export const validLayer = (layer, s) => (layer === "props" ? PROP_RE : TILE_RE).
 
 // Las capas se guardan como texto de cols×rows letras; vacío = todo «.».
 export const layer = (m, name) => m[name] || ".".repeat(m.cols * m.rows);
-export const tileAt = (m, x, y) => TILES[layer(m, "tiles")[y * m.cols + x]] || TILES["."];
-export const propAt = (m, x, y) => PROPS[layer(m, "props")[y * m.cols + x]] || PROPS["."];
+export const tileAt = (m, x, y) => TILES[m.tiles ? m.tiles[y * m.cols + x] : "."] || TILES["."];
+export const propAt = (m, x, y) => PROPS[m.props ? m.props[y * m.cols + x] : "."] || PROPS["."];
 export const walkable = (m, x, y) => tileAt(m, x, y).walk && propAt(m, x, y).walk;
 export const seeThrough = (m, x, y) => tileAt(m, x, y).sight && propAt(m, x, y).sight;
 
@@ -102,7 +102,7 @@ export const tileDefs = () => ({
 // Cambia el tamaño de una capa conservando lo que cabe.
 export function resizeLayer(src, oldCols, oldRows, cols, rows) {
   if (!src) return "";
-  let out = "";
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) out += x < oldCols && y < oldRows ? src[y * oldCols + x] : ".";
-  return out;
+  const keep = Math.min(cols, oldCols), out = [];
+  for (let y = 0; y < rows; y++) out.push(y < oldRows ? src.slice(y * oldCols, y * oldCols + keep).padEnd(cols, ".") : ".".repeat(cols));
+  return out.join("");
 }

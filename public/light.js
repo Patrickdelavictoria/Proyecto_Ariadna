@@ -31,12 +31,14 @@ const luz=(()=>{
  function fade(g,r,color,stops){const f=g.createRadialGradient(0,0,0,0,0,r);for(const[k,a]of stops)f.addColorStop(k,'rgba('+color+','+a+')');return f}
  // Las lámparas no se mueven: su mancha de luz se calcula una vez por plano.
  function lamp(s,x,y,color,r){
-  const key=x+','+y+color;let o=lamps.get(key);if(o)return o
+  const key=x+','+y+color;let o=lamps.get(key);if(o?.stamp===stamp)return o
+  // Cambió el plano: solo se recalcula si cambió algo a su alrededor.
+  const near=s.region(Math.floor(x-r),Math.floor(y-r),Math.ceil(x+r),Math.ceil(y+r));if(o?.near===near){o.stamp=stamp;return o}
   const size=Math.ceil(r*2*Q),cut=sheet(),tint=sheet()
   for(const[k,rgb,stops]of[[cut,'0,0,0',[[0,1],[.45,.72],[1,0]]],[tint,hex(color).join(','),[[0,.55],[.35,.26],[1,0]]]]){
    k.el.width=k.el.height=size;k.g.setTransform(Q,0,0,Q,size/2,size/2);outline(s,k.g,x+.5,y+.5,r);k.g.fillStyle=fade(k.g,r,rgb,stops);k.g.fill()
   }
-  lamps.set(key,o={cut:cut.el,tint:tint.el,r,size});return o
+  lamps.set(key,o={cut:cut.el,tint:tint.el,r,size,near,stamp});return o
  }
  const flicker=(x,y,k,now)=>{
   if(still.matches)return 1
@@ -49,7 +51,7 @@ const luz=(()=>{
  // pos: casilla (con decimales) del jugador. ambient: oscuridad fuera de toda luz, de 0 a 1.
  function draw(s,c,cell,now,pos,dir,{lit=false,globe=0,ambient=.56}={}){
   const d=s.data,plan=d.place+'|'+d.shape+'|'+d.cols
-  if(plan!==stamp){stamp=plan;lamps=new Map()}
+  if(plan!==stamp){if(!stamp.startsWith(d.place+'|'))lamps.clear();stamp=plan}
   dark||=sheet();glow||=sheet()
   const x0=s.cam.x/cell,y0=s.cam.y/cell,w=Math.ceil(s.w/cell*Q)+1,h=Math.ceil(s.h/cell*Q)+1
   for(const k of[dark,glow]){if(k.el.width!==w||k.el.height!==h){k.el.width=w;k.el.height=h}k.g.setTransform(1,0,0,1,0,0);k.g.globalAlpha=1;k.g.globalCompositeOperation='source-over';k.g.clearRect(0,0,w,h)}

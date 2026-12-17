@@ -140,7 +140,9 @@ export function engine(f, lore, field = null) {
     const activos = active(x).filter(({ m }) => m.mods || m.mult || m.suma).map(({ m, own, N }) => ({
       mods: m.mods, suma: m.suma, mult: m.mult && Object.fromEntries(Object.entries(m.mult).map(([k, v]) => [k, typeof v === "number" ? v : Number(ev0(v, vars(own, N)))]))
     }));
-    return derive({ ...e, activos }, formulas);
+    const d = derive({ ...e, activos }, formulas);
+    d.PA = Math.max(0, d.PA); d.PM = Math.max(0, d.PM); // varias zonas que frenan a la vez no dejan PM negativos
+    return d;
   }
   // Producto de los porcentajes «dano» o «recibe» que afectan a un ataque. Los estados del mismo nombre se suman entre sí.
   // La raíz espiritual se suma con Duelo Justo (regla de la DM: 100 + 200 + 100 = 400 %), no lo multiplica.
@@ -286,7 +288,14 @@ export function engine(f, lore, field = null) {
     if (before) {
       const after = D(x.e);
       if (after.PV !== before.PV && x.e.cur.pv > 0) x.e.cur.pv = Math.max(1, Math.round(x.e.cur.pv * after.PV / Math.max(1, before.PV)));
-      for (const [k, v] of [["pa", "PA"], ["pm", "PM"]]) if (after[v] > before[v] && S.round) x.e.cur[k] += Math.floor(after[v] - before[v]);
+      // Los PA y PM de la ronda siguen a su máximo, al subir y al bajar: lo gastado sigue gastado. Si al bajar
+      // ya no quedaban bastantes, «debe» lo recuerda para no regalarlos cuando el máximo se recupere.
+      for (const [k, v] of [["pa", "PA"], ["pm", "PM"]]) {
+        const diff = Math.floor(after[v]) - Math.floor(before[v]);
+        if (!diff || !S.round) continue;
+        const debe = x.e.debe ||= {}, left = x.e.cur[k] - (debe[k] || 0) + diff;
+        x.e.cur[k] = Math.max(0, left); debe[k] = Math.max(0, -left);
+      }
     }
     return out;
   }
@@ -808,6 +817,7 @@ export function engine(f, lore, field = null) {
       const d = D(x.e);
       x.e.cur.pa = Math.floor(d.PA);
       x.e.cur.pm = Math.floor(d.PM);
+      delete x.e.debe;
     }
     S.decl = {};
     log("Ronda " + S.round + ". Iniciativa: " + live.map((x) => x.e.name + " " + Math.floor(ini.get(x.fid)) + (tie.get(x.fid) ? " (empate, 1d20: " + tie.get(x.fid) + ")" : "")).join(", ") + tag());

@@ -201,7 +201,7 @@ test("el mapa entrega las mismas fichas a los dos motores y pinta cada una una s
   const calls = [];
   let pose = null;
   const ctx = name => new Proxy({name,measureText:()=>({width:1})},{get:(o,k)=>o[k]??(()=>({addColorStop(){}})),set:()=>true});
-  const box = {calls,console,Math,WeakMap,performance:{now:()=>1000},Image:class{},pic:x=>x,
+  const box = {calls,console,Math,WeakMap,BIG_PROPS:{p:{}},performance:{now:()=>1000},Image:class{},pic:x=>x,
     chibiKit:{frame:[48,48],foot:[24,45]},chibiFrame:()=>({row:0,col:0,flip:false}),lookStamp:look=>JSON.stringify(look),
     groundRing:c=>calls.push([c.name,"anillo"]),drawChibi:(c,look)=>calls.push([c.name,look.id]),
     world:{light(){},air(){},container(){}},arena:{pose:()=>pose,ground:(s,c)=>calls.push([c.name,"casillas"]),over:(s,c)=>calls.push([c.name,"barras"])},cine:{view:()=>null,offset:()=>({x:0,y:0})}};
@@ -210,7 +210,7 @@ test("el mapa entrega las mismas fichas a los dos motores y pinta cada una una s
   const scene = Object.create(box.MapScene.prototype);
   Object.defineProperty(scene,"cell",{value:50});
   const token = (id,x,y) => ({id,x,y,kind:"player",name:id,look:{id}});
-  Object.assign(scene,{ctx:ctx("propio"),w:200,h:200,dpr:1,immersive:true,dm:false,cam:{x:0,y:0},sel:null,hover:null,
+  Object.assign(scene,{ctx:ctx("propio"),w:200,h:200,dpr:1,immersive:true,dm:false,cam:{x:0,y:0},sel:null,hover:null,walk:[],tap:null,
     pos:{},data:{cols:4,rows:4,fog:"1".repeat(16),tokens:[token("delante",1,3),token("detras",1,1)]}});
   scene.follow = () => {}; scene.fogImg = () => ({});
   scene.draw(1000);

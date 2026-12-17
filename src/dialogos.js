@@ -62,10 +62,12 @@ export async function talk(sql, { seat, b, map, name }) {
   let relation = (await sql("SELECT relation FROM npc_links WHERE npc=? AND player=?", npc.id, seat).first())?.relation ?? null, changed = false;
   const dialog = readDialog(npc), find = (id) => dialog?.nodos.find((n) => n.id === id);
   const view = (n) => ({
-    token: t.id, npc: npc.id, known: relation !== null, name: relation === null ? "Desconocido" : npc.name, title: relation === null ? "" : npc.title,
+    token: t.id, npc: npc.id, known: relation !== null, name: relation === null ? "Desconocido" : npc.name, title: relation === null ? "" : npc.title, relation: relation || "",
     // Sin presentarse no hay nombre ni retrato, igual que en el mapa.
     img: relation === null ? "" : imageUrl(npc, n?.cara), face: n?.cara || "neutral", node: n?.id || "", text: n ? n.texto.replaceAll("{nombre}", name || "viajero") : "",
-    options: (n?.opciones || []).map((o, i) => ({ i, text: o.texto.replaceAll("{nombre}", name || "viajero"), si: o.si })).filter((o) => SI[o.si](relation)).map(({ i, text }) => ({ i, text }))
+    options: (n?.opciones || []).map((o, i) => ({ i, text: o.texto.replaceAll("{nombre}", name || "viajero"), o })).filter(({ o }) => SI[o.si](relation))
+      // Lo que se le avisa antes de elegir: si se presenta o si la charla acaba ahí. Los cambios de relación no se anuncian.
+      .map(({ i, text, o }) => ({ i, text, fin: !o.a || undefined, presenta: (relation === null && o.efecto === "presentar") || undefined }))
   });
   let node;
   if (b.op === "open") node = dialog && (find(relation !== null && dialog.conocido ? dialog.conocido : dialog.inicio) || dialog.nodos[0]);

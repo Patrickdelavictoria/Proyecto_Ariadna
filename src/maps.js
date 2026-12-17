@@ -11,14 +11,60 @@ import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt 
 
 export const MOVE = 6;      // casillas por movimiento de un jugador
 export const VISION = 2;    // radio que se revela alrededor de los jugadores (si la visión automática está activa)
-const MAX_TOKENS = 80;
+const MAX_TOKENS = 300;
 // Cinemáticas que lanza un DM: pasajeras, así que viven en memoria y no en la base de datos.
 const CINES = new Map(), CINE_MS = 20_000, CINE_TYPES = ["revelacion", "jefe", "temblor", "apagon", "anomalia"];
 const cineOf = (place) => { const c = CINES.get(place); return c && Date.now() - c.at < CINE_MS ? { id: c.id, tipo: c.tipo, titulo: c.titulo, texto: c.texto } : undefined; };
-const MAX_LABELS = 120;
-const MAX_COLS = 120, MAX_ROWS = 80;
+const MAX_LABELS = 600;
+export const MAX_COLS = 500, MAX_ROWS = 500;
 // Huella corta de un texto (FNV-1a), para saber si el cliente ya tiene el plano.
 const fnv = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+
+// ---------- plano en la red: solo viaja lo que cambió ----------
+// Lo que ve un jugador de una capa: «?» donde no ha explorado.
+function veil(src, fog) {
+  if (!fog.includes("0")) return src;
+  const out = [], n = fog.length;
+  for (let i = 0; i < n;) {
+    const on = fog[i] === "1", end = fog.indexOf(on ? "0" : "1", i), j = end < 0 ? n : end;
+    out.push(on ? src.slice(i, j) : "?".repeat(j - i));
+    i = j;
+  }
+  return out.join("");
+}
+// Quienes miran el mismo nivel ven el mismo plano: se calcula una vez por cambio, no una por persona.
+const PLANOS = new Map();
+function planOf(m, dm) {
+  const id = m.place + (dm ? "d" : "j"), was = PLANOS.get(id), tiles = m.tiles || "", props = m.props || "";
+  if (was && was.src[0] === tiles && was.src[1] === props && was.src[2] === m.fog) return was;
+  const shape = (s) => (/^\.*$/.test(s) ? "" : dm ? s : veil(s, m.fog));
+  const plan = { src: [tiles, props, m.fog], tiles: shape(tiles), props: shape(props), fog: m.fog };
+  plan.hash = fnv(plan.tiles + "|" + plan.props + "|" + plan.fog);
+  PLANOS.set(id, plan);
+  return plan;
+}
+// Últimos planos entregados, para mandar al siguiente solo la diferencia.
+const SENT = new Map(), SENT_MAX = 40;
+// Tramos [inicio, texto] que cambian, uno por fila; si cambió casi todo, la capa completa.
+function diff(a, b, cols) {
+  if (a === b) return undefined;
+  if (!a || !b) return b;
+  const runs = [];
+  let size = 0;
+  for (let i = 0; i < b.length; i += cols) {
+    const p = a.slice(i, i + cols), q = b.slice(i, i + cols);
+    if (p === q) continue;
+    let x = 0, z = cols - 1;
+    while (p[x] === q[x]) x++;
+    while (p[z] === q[z]) z--;
+    runs.push([i + x, q.slice(x, z + 1)]);
+    size += z - x + 9;
+  }
+  return size > b.length / 2 ? b : runs;
+}
+// Repeticiones abreviadas («a<1k>» = la letra a, 56 veces en base 36). El cliente las deshace en keepShape (public/app.js).
+const pack = (s) => (typeof s === "string" ? s.replace(/(.)\1{5,}/g, (r, c) => c + "<" + r.length.toString(36) + ">") : s);
+const PACK_FROM = 4000; // casillas a partir de las que compensa abreviar
 
 // Planos oficiales de los niveles (lore/niveles/<número>.json): un mapa nuevo de ese nivel empieza con su plano
 // y el DM puede volver a cargarlo desde el constructor.
@@ -54,8 +100,8 @@ async function load(sql, place) {
   const t = levelTemplate(code);
   // spawn: dónde aparecen los recién llegados al nivel (si el plano oficial lo indica).
   const doors = await doorsOf(sql, t, row);
-  const spawn = t?.spawn && row && t.cols === row.cols && t.rows === row.rows ? t.spawn : !row ? t?.spawn : null;
-  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), doors, rawDoors: row.doors || "", spawn, code, fresh: false };
+  const spawn = row?.spawn ? JSON.parse(row.spawn) : t?.spawn && row && t.cols === row.cols && t.rows === row.rows ? t.spawn : !row ? t?.spawn : null;
+  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), doors, rawDoors: row.doors || "", rawSpawn: row.spawn || "", spawn, code, fresh: false };
   if (t) {
     const m = { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], doors, rawDoors: "", spawn, code, locked: 0, vision: 1, rev: 0, fresh: true };
     await templateTokens(sql, m, t);
@@ -85,11 +131,11 @@ export async function saveMap(sql, m) {
 async function save(sql, m) {
   const now = Date.now();
   if (m.fresh) {
-    const r = await sql("INSERT OR IGNORE INTO maps(place,cols,rows,fog,tiles,props,labels,tokens,doors,locked,vision,rev,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,1,?)", m.place, m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.labels || []), JSON.stringify(m.tokens), m.rawDoors || "", m.locked, m.vision, now).run();
+    const r = await sql("INSERT OR IGNORE INTO maps(place,cols,rows,fog,tiles,props,labels,tokens,doors,spawn,locked,vision,rev,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?)", m.place, m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.labels || []), JSON.stringify(m.tokens), m.rawDoors || "", m.rawSpawn || "", m.locked, m.vision, now).run();
     if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
     return;
   }
-  const r = await sql("UPDATE maps SET cols=?,rows=?,fog=?,tiles=?,props=?,labels=?,tokens=?,doors=?,locked=?,vision=?,rev=rev+1,updated=? WHERE place=? AND rev=?", m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.labels || []), JSON.stringify(m.tokens), m.rawDoors || "", m.locked, m.vision, now, m.place, m.rev).run();
+  const r = await sql("UPDATE maps SET cols=?,rows=?,fog=?,tiles=?,props=?,labels=?,tokens=?,doors=?,spawn=?,locked=?,vision=?,rev=rev+1,updated=? WHERE place=? AND rev=?", m.cols, m.rows, m.fog, m.tiles || "", m.props || "", JSON.stringify(m.labels || []), JSON.stringify(m.tokens), m.rawDoors || "", m.rawSpawn || "", m.locked, m.vision, now, m.place, m.rev).run();
   if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
 }
 
@@ -97,10 +143,15 @@ export const inside = (m, x, y) => Number.isInteger(x) && Number.isInteger(y) &&
 export const revealed = (m, x, y) => m.fog[y * m.cols + x] === "1";
 // Revela alrededor de (cx, cy) lo que se ve: una pared tapa lo que hay detrás (se ve la pared, no lo de atrás).
 export function reveal(m, cx, cy, r) {
-  const f = m.fog.split("");
-  for (let y = Math.max(0, cy - r); y <= Math.min(m.rows - 1, cy + r); y++)
-    for (let x = Math.max(0, cx - r); x <= Math.min(m.cols - 1, cx + r); x++) if (lineOfSight(m, cx, cy, x, y)) f[y * m.cols + x] = "1";
-  m.fog = f.join("");
+  const y0 = Math.max(0, cy - r), y1 = Math.min(m.rows - 1, cy + r), x0 = Math.max(0, cx - r), x1 = Math.min(m.cols - 1, cx + r), out = [];
+  let from = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = y * m.cols + x;
+    if (m.fog[i] === "1" || !lineOfSight(m, cx, cy, x, y)) continue;
+    out.push(m.fog.slice(from, i), "1");
+    from = i + 1;
+  }
+  if (from) m.fog = out.join("") + m.fog.slice(from);
 }
 export function lineOfSight(m, x0, y0, x1, y1) {
   const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
@@ -137,7 +188,7 @@ export const occupied = (m, x, y, except) => m.tokens.some((t) => t.id !== excep
 export function freeCell(m, near = { x: 1, y: 1 }) {
   for (let r = 0; r < Math.max(m.cols, m.rows); r++)
     for (let y = near.y - r; y <= near.y + r; y++)
-      for (let x = near.x - r; x <= near.x + r; x++) if (inside(m, x, y) && walkable(m, x, y) && !occupied(m, x, y)) return { x, y };
+      for (let x = near.x - r; x <= near.x + r; x += y === near.y - r || y === near.y + r || !r ? 1 : 2 * r) if (inside(m, x, y) && walkable(m, x, y) && !occupied(m, x, y)) return { x, y };
   fail("El mapa está lleno.");
 }
 
@@ -312,19 +363,25 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
     .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
+  // El plano (niebla, suelos, objetos, rótulos y módulos) solo viaja cuando cambió, y entonces solo lo que cambió.
   // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
-  const shape = (name) => {
-    const src = layer(m, name);
-    if (/^\.*$/.test(src)) return "";
-    return dm ? src : [...src].map((ch, i) => (m.fog[i] === "1" ? ch : "?")).join("");
-  };
-  // El plano (suelos, objetos, rótulos, piezas y módulos) solo viaja cuando cambió: en un nivel grande pesa mucho.
-  const plan = { tiles: shape("tiles"), props: shape("props"), labels: (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), modules: dm ? modules : undefined, template: dm ? !!levelTemplate(code) : undefined };
-  const key = m.place + ":" + m.cols + "x" + m.rows + ":" + fnv(plan.tiles + "|" + plan.props + "|" + JSON.stringify(plan.labels) + "|" + JSON.stringify(plan.modules || null) + "|" + plan.template);
-  const body = shapeKnown === key ? { shapeSame: true } : { ...plan, defs: tileDefs() };
+  const plan = planOf(m, dm), labels = (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), template = dm ? !!levelTemplate(code) : undefined;
+  const mods = modules ? fnv(JSON.stringify(modules)) : "", base = m.place + ":" + m.cols + "x" + m.rows + ":" + (dm ? "d" : "j");
+  const key = base + ":" + plan.hash + fnv(JSON.stringify(labels) + "|" + mods + "|" + template), old = SENT.get(shapeKnown);
+  SENT.delete(key);
+  SENT.set(key, { base, plan, mods });
+  if (SENT.size > SENT_MAX) SENT.delete(SENT.keys().next().value);
+  let body;
+  if (shapeKnown === key) body = { shapeSame: true };
+  else if (old?.base === base) body = { patch: { from: shapeKnown, ...Object.fromEntries(["fog", "tiles", "props"].map((k) => [k, diff(old.plan[k], plan[k], m.cols)])) }, labels, template, modules: old.mods === mods ? undefined : modules };
+  else {
+    const small = typeof shapeKnown === "string" && m.cols * m.rows >= PACK_FROM; // solo el cliente dice qué plano tiene
+    body = { fog: plan.fog, tiles: plan.tiles, props: plan.props, labels, modules, template, defs: tileDefs() };
+    if (small) Object.assign(body, { packed: true, fog: pack(plan.fog), tiles: pack(plan.tiles), props: pack(plan.props) });
+  }
   // El jugador solo sabe si una puerta ya explorada se abre, no a dónde lleva.
   const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y }));
-  return { doors, place: m.place, cols: m.cols, rows: m.rows, fog: m.fog, shape: key, ...body, tokens, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
+  return { doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
 }
 
 export async function mapAction(sql, ctx) {
@@ -333,6 +390,59 @@ export async function mapAction(sql, ctx) {
   for (let attempt = 0; ; attempt++) {
     try { return await mapActionOnce(sql, ctx); } catch (error) { if (error.status !== 409 || attempt >= 4) throw error; }
   }
+}
+// Revisa un plano que viene de fuera. Solo pasa lo conocido y dentro del mapa.
+function cleanPlan(p, types) {
+  if (!p || typeof p !== "object" || !Number.isInteger(p.cols) || !Number.isInteger(p.rows) || p.cols < 6 || p.rows < 4 || p.cols > MAX_COLS || p.rows > MAX_ROWS) fail("El mapa tiene que medir de 6×4 a " + MAX_COLS + "×" + MAX_ROWS + " casillas.");
+  for (const k of ["tiles", "props"]) if (typeof p[k] !== "string" || p[k].length !== p.cols * p.rows || !validLayer(k, p[k])) fail("El plano del mapa no es válido.");
+  const list = (v, max, what) => { const l = (Array.isArray(v) ? v : []).filter((o) => o && inside(p, o.x, o.y)); if (l.length > max) fail("El mapa tiene demasiados " + what + " (máximo " + max + ")."); return l; };
+  const text = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+  return {
+    cols: p.cols, rows: p.rows, tiles: p.tiles, props: p.props,
+    labels: list(p.labels, MAX_LABELS, "rótulos").map((l) => ({ x: l.x, y: l.y, text: text(l.text, 60) })).filter((l) => l.text),
+    doors: list(p.doors, 200, "destinos de puerta").map((d) => ({ x: d.x, y: d.y, code: text(d.code, 40), locked: !!d.locked })),
+    tokens: list(p.tokens, 200, "personajes y contenedores").map((t) => ({ x: t.x, y: t.y, npc: text(t.npc, 80) || undefined, container: types?.has(t.container) ? t.container : undefined, name: types?.get(t.container)?.name })).filter((t) => t.npc || t.container),
+    spawn: p.spawn && inside(p, p.spawn.x, p.spawn.y) ? { x: p.spawn.x, y: p.spawn.y } : null
+  };
+}
+// Cambia el nivel entero por un plano: lo cubre de niebla y deja a cada ficha en una casilla libre.
+async function usePlan(sql, m, t) {
+  const blank = (s) => (/^\.*$/.test(s) ? "" : s);
+  Object.assign(m, { cols: t.cols, rows: t.rows, tiles: blank(t.tiles), props: blank(t.props), labels: t.labels || [], rawDoors: "", rawSpawn: t.spawn ? JSON.stringify(t.spawn) : "", fog: "0".repeat(t.cols * t.rows) });
+  for (const tk of m.tokens) if (!inside(m, tk.x, tk.y) || !walkable(m, tk.x, tk.y)) { const near = { x: Math.min(Math.max(tk.x, 0), t.cols - 1), y: Math.min(Math.max(tk.y, 0), t.rows - 1) }; tk.x = tk.y = -9; Object.assign(tk, freeCell(m, near)); }
+  await templateTokens(sql, m, t);
+  if (m.vision) for (const tk of m.tokens) if (tk.kind === "player") reveal(m, tk.x, tk.y, VISION);
+}
+// Lleva una ficha a una casilla con todas sus consecuencias. Devuelve si cayó por un agujero.
+function walkTo(m, t, to, dm) {
+  if (!inside(m, to.x, to.y)) fail("Esa casilla está fuera del mapa.");
+  // Quienes lo acompañan se apartan para dejarlo pasar y luego se ponen a su lado.
+  const friends = t.kind === "player" ? m.tokens.filter((k) => k.sigue === t.seat).map((k) => ({ k, from: { x: k.x, y: k.y } })) : [];
+  for (const { k } of friends) k.x = k.y = -99;
+  try {
+    if (occupied(m, to.x, to.y, t.id)) fail("Esa casilla está ocupada.");
+    if (!dm) {
+      if (!revealed(m, to.x, to.y)) fail("No puedes entrar a una zona sin explorar.");
+      if (dist(t, to) > MOVE) fail("Solo puedes avanzar " + MOVE + " casillas por movimiento.");
+      if (!walkable(m, to.x, to.y)) fail("Ahí no se puede pasar.");
+      if (steps(m, t, to, { limit: MOVE, except: t.id, fogged: true }) > MOVE) fail("No hay camino hasta ahí (las paredes no se atraviesan).");
+    }
+  } catch (error) {
+    for (const { k, from } of friends) Object.assign(k, from);
+    throw error;
+  }
+  t.x = to.x;
+  t.y = to.y;
+  let fell = false;
+  // Agujero de desplazamiento: quien cae aparece en otra casilla al azar del mismo nivel (sin daño).
+  if (t.kind === "player" && propAt(m, t.x, t.y).hole) {
+    const spots = [];
+    for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (walkable(m, x, y) && !propAt(m, x, y).hole && !occupied(m, x, y, t.id) && dist(t, { x, y }) > MOVE) spots.push({ x, y });
+    if (spots.length) { t.from = { x: t.x, y: t.y }; Object.assign(t, spots[crypto.randomInt(spots.length)]); t.fell = Date.now(); fell = true; }
+  }
+  if (t.kind === "player" && m.vision) reveal(m, t.x, t.y, VISION);
+  for (const { k, from } of friends) Object.assign(k, dist(from, t) === 1 && steps(m, t, from, { limit: 1 }) === 1 ? from : beside(m, t, from));
+  return fell;
 }
 async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
   const m = await readMap(sql, b.place);
@@ -346,30 +456,23 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
   switch (b.op) {
     case "move": {
       const t = token(b.token);
-      if (!inside(m, b.x, b.y)) fail("Esa casilla está fuera del mapa.");
-      // Quienes lo acompañan se apartan para dejarlo pasar y luego se ponen a su lado.
-      const friends = t.kind === "player" ? m.tokens.filter((k) => k.sigue === t.seat).map((k) => ({ k, from: { x: k.x, y: k.y } })) : [];
-      for (const { k } of friends) k.x = k.y = -99;
-      if (occupied(m, b.x, b.y, t.id)) fail("Esa casilla está ocupada.");
       if (!dm) {
         if (t.seat !== seat) fail("Solo puedes mover tu propia ficha.", 403);
         if (m.locked) fail("El DM bloqueó el mapa por ahora.");
         if (await sql("SELECT 1 FROM fights f, json_each(f.state,'$.fighters') s WHERE f.status='combat' AND json_extract(s.value,'$.seat')=? AND coalesce(json_extract(s.value,'$.fled'),0)=0", seat).first()) fail("Estás en una pelea: muévete en tu turno.");
-        if (!revealed(m, b.x, b.y)) fail("No puedes entrar a una zona sin explorar.");
-        if (dist(t, b) > MOVE) fail("Solo puedes avanzar " + MOVE + " casillas por movimiento.");
-        if (!walkable(m, b.x, b.y)) fail("Ahí no se puede pasar.");
-        if (steps(m, t, b, { limit: MOVE, except: t.id, fogged: true }) > MOVE) fail("No hay camino hasta ahí (las paredes no se atraviesan).");
       }
-      t.x = b.x;
-      t.y = b.y;
-      // Agujero de desplazamiento: quien cae aparece en otra casilla al azar del mismo nivel (sin daño).
-      if (t.kind === "player" && propAt(m, t.x, t.y).hole) {
-        const spots = [];
-        for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (walkable(m, x, y) && !propAt(m, x, y).hole && !occupied(m, x, y, t.id) && dist(t, { x, y }) > MOVE) spots.push({ x, y });
-        if (spots.length) { t.from = { x: t.x, y: t.y }; Object.assign(t, spots[crypto.randomInt(spots.length)]); t.fell = Date.now(); }
+      // Andando con el teclado pueden llegar varias casillas juntas. Cada una se valida; si una falla, se queda en la anterior.
+      const path = b.path === undefined ? [[b.x, b.y]] : b.path;
+      if (!Array.isArray(path) || !path.length || path.length > MOVE || !path.every((c) => Array.isArray(c) && c.length === 2)) fail("Camino inválido.");
+      for (const [i, [x, y]] of path.entries()) {
+        try {
+          if (b.path && (!inside(m, x, y) || dist(t, { x, y }) !== 1)) fail("El camino tiene que ir de casilla en casilla.");
+          if (walkTo(m, t, { x, y }, dm)) break;
+        } catch (error) {
+          if (!i || !error.status) throw error;
+          break;
+        }
       }
-      if (t.kind === "player" && m.vision) reveal(m, t.x, t.y, VISION);
-      for (const { k, from } of friends) Object.assign(k, dist(from, t) === 1 && steps(m, t, from, { limit: 1 }) === 1 ? from : beside(m, t, from));
       break;
     }
     case "fog": {
@@ -479,10 +582,16 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       if (!dm) fail("Solo el DM carga el plano oficial.", 403);
       const code = (await sql("SELECT code FROM places WHERE id=?", m.place).first())?.code;
       const t = levelTemplate(code) || fail("Este nivel no tiene plano oficial.", 404);
-      Object.assign(m, { cols: t.cols, rows: t.rows, tiles: t.tiles, props: t.props, labels: t.labels || [], rawDoors: "", fog: "0".repeat(t.cols * t.rows) });
-      for (const tk of m.tokens) if (!inside(m, tk.x, tk.y) || !walkable(m, tk.x, tk.y)) { const near = { x: Math.min(Math.max(tk.x, 0), t.cols - 1), y: Math.min(Math.max(tk.y, 0), t.rows - 1) }; tk.x = tk.y = -9; Object.assign(tk, freeCell(m, near)); }
-      await templateTokens(sql, m, t);
-      if (m.vision) for (const tk of m.tokens) if (tk.kind === "player") reveal(m, tk.x, tk.y, VISION);
+      await usePlan(sql, m, { ...t, spawn: null });
+      break;
+    }
+    // Un mapa hecho en Tiled y convertido por public/tiled.js. Tiene la misma forma que un plano oficial.
+    case "import": {
+      if (!dm) fail("Solo el DM importa mapas.", 403);
+      if (await sql("SELECT 1 FROM fights WHERE place=? AND status IN ('combat','loot') LIMIT 1", m.place).first()) fail("Hay una pelea en este nivel: termínala antes de cambiar el mapa.");
+      const t = cleanPlan(b.plan, types), codes = new Map((await sql("SELECT id,code FROM places ORDER BY id DESC").all()).results.map((p) => [String(p.code), p.id]));
+      await usePlan(sql, m, t);
+      m.rawDoors = JSON.stringify(t.doors.map((d) => ({ x: d.x, y: d.y, to: codes.get(d.code) === m.place ? null : codes.get(d.code) ?? null, locked: d.locked })));
       break;
     }
     case "cine": {
