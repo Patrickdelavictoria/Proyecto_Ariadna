@@ -254,8 +254,14 @@ export function engine(f, lore, field = null) {
   const guarda = (a) => Math.max(a.pm ?? 0, a.gasta_pm ? a.minimo_pm || 1 : 0); // PM que hay que conservar al acercarse
   function postsFor(x, a, list) {
     const b = budget(x, guarda(a));
-    if (a.carga?.recta) return new Map(list.map((t) => [t.fid, field.charge(x, t, b)]).filter(([, c]) => c));
-    return field.posts(x, list, rangeOfAbility(a), b, !!a.sin_linea);
+    const posts = a.carga?.recta
+      ? new Map(list.map((t) => [t.fid, field.charge(x, t, b)]).filter(([, c]) => c))
+      : field.posts(x, list, rangeOfAbility(a), b, !!a.sin_linea);
+    // La energía de una embestida depende del recorrido hasta cada blanco.
+    if (a.carga) for (const [fid,c] of posts) {
+      if (cost(x,a,Math.max(1,c.n)).en > x.e.cur.pe) posts.delete(fid);
+    }
+    return posts;
   }
   function walk(x, to) {
     const n = field ? field.step(x, to, budget(x)) : null;
@@ -942,7 +948,7 @@ export function engine(f, lore, field = null) {
       const a = shape(x, raw);
       let valid = targetsFor(x, a, { anywhere: true }), posts = null;
       if (field && a.lado !== "yo" && valid.length) {
-        const key = [a.lado, rangeOfAbility(a), guarda(a), !!a.sin_linea, !!a.carga?.recta].join();
+        const key = [a.lado, rangeOfAbility(a), guarda(a), !!a.sin_linea, !!a.carga?.recta, a.carga ? i : ""].join();
         if (!known.has(key)) known.set(key, postsFor(x, a, valid));
         posts = known.get(key);
         valid = valid.filter((y) => posts.has(y.fid));
