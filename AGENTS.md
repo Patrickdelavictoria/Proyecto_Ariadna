@@ -59,7 +59,7 @@ Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo últim
 | Gachas, dados, loot, NPC | `src/gachas.js`, `src/loot.js`, `src/npcs.js` | `public/gacha.js`, `public/dice.js`, `public/npcs.js` |
 | Fórmulas, criaturas, objetos | `lore/maple.json`, `src/content.js` (cambios de los DM) | — |
 
-Guías: `docs/EFECTOS.md` (escribir una habilidad), `docs/CHIBI.md` (pixel art), `docs/PHASER.md`, `docs/TILED.md` (mapas con Tiled y arte de piezas), `README.md` (instalación y funcionamiento, para personas).
+Guías: `docs/EFECTOS.md` (escribir una habilidad), `docs/CHIBI.md` (pixel art), `docs/PHASER.md`, `docs/TILED.md` (mapas con Tiled y arte de piezas), `docs/SISTEMA-CREACION-PERSONAJES-VISUAL.md` (propuesta del creador de chibis: plantillas por raza, animaciones y colores libres; sin programar), `README.md` (instalación y funcionamiento, para personas).
 
 ## Arrancar y comprobar
 
