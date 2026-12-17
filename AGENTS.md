@@ -26,7 +26,8 @@ Actualizado el 17 de diciembre de 2026. Ramas: `desarrollo` y `main` quedaron ig
 - **Notas de Diana ya aplicadas:** la esquiva es solo a vida o muerte, todo puede fallar con un 1 y las invocaciones críticas salen el doble de fuertes.
 - **Objetos con mecánica propia** completos: pistolagrapadoras, Espada de Micelunara, Escudo de Plástico, Botas Excalibur, Collar Heptaclípso, Tarot XVII y Caja de Galletas. Lo que falta para la 1.0: primera sección de `docs/PENDIENTES.md`.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real, imagen de Docker y abrir los mapas en el programa Tiled. El panel «Raza» de la ficha no se ha visto en un navegador.
-- **Pruebas:** 161 correctas con `npm test`; `npm run razas`, 0 fallos.
+- **Pruebas**. Pasan 164 con `npm test` y 50 razas sin fallos con `npm run razas`.
+- **Lobby y constructor**. Las demos nuevas incluyen nueve sectores en 300 × 300. En partidas existentes el DM decide si amplía el núcleo de 96 × 64 desde Construir el nivel. Ver `src/sectores.js` y `docs/TILED.md`. Se comprobó el dibujo en Canvas fuera del navegador y el intercambio TMJ con el importador del juego. Falta probar la interfaz en un navegador real.
 
 Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo último que cambió: `git log -5 --stat`.
 

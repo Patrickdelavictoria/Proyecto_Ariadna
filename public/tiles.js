@@ -26,6 +26,13 @@ function art(g,seed){
 function paintTile(k,variant){
  const[c,g]=canvas(),{R,px,grain,blot,line,box,ell}=art(g,k.charCodeAt(0)*977+variant*131+7),S=TILE_PX
  switch(k){
+  case 'f':{
+   grain(0,0,48,48,'#d4aa54',8,5)
+   for(const x of [0,45])for(const y of [0,45])px(x,y,3,3,'#866034')
+   for(let i=0;i<5;i++)px(20+i,23-i,9-i*2,2,'#f9dc86')
+   for(let i=0;i<4;i++)px(21+i,25+i,7-i*2,1,'#90673a')
+   break}
+  case 'j':grain(0,0,48,48,'#62564e',10);blot(24,23,32,29,'#262038',.68);break
   case 'a':{ // alfombra amarilla del Nivel 0: fibra con un patrón de rombos apenas visible
    grain(0,0,S,S,'#b9a04a',9,6)
    g.globalAlpha=.08;for(let y=0;y<S;y+=12)for(let x=(y/12%2)*6;x<S;x+=12){px(x+5,y+2,2,2,'#4a3a10');px(x+3,y+4,6,1,'#4a3a10')}g.globalAlpha=1
@@ -114,6 +121,28 @@ function paintProp(k){
  if(!FLAT_PROPS.includes(k)){g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(24,42,18,5,0,0,7);g.fill()}
  switch(k){
   case 'L':g.globalAlpha=.32;box(8,18,32,12,'#fffbe6','#ffffff','#e8dfaa','#a8a490');g.globalAlpha=1;break // panel del techo, apenas visible
+  case 'R':{
+   for(let i=0;i<42;i++){
+    px(3,3+i,43-i,1,'#261e24')
+    if(i<38)px(5,4+i,39-i,1,i<3?'#fff1ad':i>31?'#84552a':'#c39246')
+    if(i<34)px(7,7+i,33-i,1,'#56402e')
+    if(i<30)px(9,9+i,29-i,1,'#80633e')
+   }
+   break}
+  case 'O':{
+   box(7,7,34,34,'#28202a','#745236','#160f1b')
+   for(let i=0;i<14;i++){px(10+i,23-i,2,3,'#fff1aa');px(10+i,23+i,2,3,'#bd8538');px(24+i,10+i,2,3,'#fff1aa');px(24+i,36-i,2,3,'#bd8538')}
+   px(22,17,4,14,'#ffda76');px(17,22,14,4,'#ffda76');break}
+  case 'I':{
+   box(5,8,38,32,'#872934','#ec7970','#490e25')
+   box(8,11,32,25,'#bd4040','#ff9580','#862525')
+   px(21,14,6,19,'#fff2cf');px(14,20,20,6,'#fff2cf')
+   for(const x of [8,36])px(x,37,4,3,'#f3bd66');break}
+  case 'c':{
+   for(const x of [9,34])box(x,37,5,6,'#322633','#6a5660','#211825')
+   box(5,12,38,25,'#59616b','#bcbdad','#293039')
+   for(let i=0;i<6;i++){const x=8+i*5;box(x,6+i%3*2,4,19,i%2?'#ca9d58':'#96744d','#fff0b3','#6f5032');px(x,11+i%3*2,4,3,'#fff8da')}
+   box(5,22,38,14,'#65747d','#b7bdb2','#3a4348');px(19,26,10,3,'#ebd9a6');break}
   case 'C':box(8,2,32,42,'#d8c77a',null,null,'#3a2e14');px(8,2,32,9,'#8c7c46');px(8,2,32,2,'#eadb98');px(8,10,32,1,'#eadb98');for(let y=14;y<36;y+=8)for(let x=(y/8%2)*5+10;x<38;x+=10){g.globalAlpha=.45;px(x+2,y,2,1,'#a8924c');px(x+1,y+1,4,1,'#a8924c');px(x+2,y+2,2,2,'#a8924c');px(x,y+2,1,1,'#a8924c');px(x+5,y+2,1,1,'#a8924c');g.globalAlpha=1}px(36,11,4,27,'#b8a660');px(8,38,32,6,'#6e5532');px(8,38,32,1,'#93744a');break
   case 'D':box(3,16,42,16,'#8a5f38','#a8774a','#6a4528','#2a1a0c');px(4,32,40,8,'#6a4528');px(5,40,4,4,'#3b2616');px(39,40,4,4,'#3b2616');box(16,5,16,12,'#2c3036',null,null,'#111');px(18,7,12,8,'#5f8fb3');px(22,17,4,2,'#2c3036');box(34,20,8,6,'#f2f2ee',null,'#cfcfc8','#888');break
   case 'S':ell(24,38,11,3,'#222');box(15,10,18,14,'#3c4048','#555b65','#2a2d33','#111');box(13,24,22,8,'#30333a','#474c55','#23252a','#111');px(23,32,2,6,'#222');break
@@ -240,7 +269,11 @@ const MODULES=[
  {name:'Cuarto de máquinas',rows:['kkkkkkk','kcUUUck','kcccccc','kBcTcMk','kkkkkkk']},
  {name:'Salida',rows:['#####','#_E_#','#_e_#','#___#','##_##']},
  {name:'Columna suelta',rows:['C']},
- {name:'Lámpara',rows:['L']}
+ {name:'Lámpara',rows:['L']},
+ {name:'Alianza · enfermería',rows:['###########','#I___L___I#','#_Q_____Q_#','#___N_N___#','#_________#','####___####']},
+ {name:'Lobby · archivo',rows:['#########','#A_A_A_B#','#_______#','___L_____', '#_D___D_#','#_S___S_#','####_####']},
+ {name:'Lobby · esquina reforzada',rows:['#######','#R_____','#______','#___L__','#______']},
+ {name:'Lobby · banco de niebla',rows:['  jjj  ',' jjjjj ','jjjjjjj',' jjjjj ','  jjj  ']},
 ]
 // H en la piscina = agua poco profunda con charco: se resuelve abajo.
 function moduleCells(mod,floor,wall){

@@ -5,7 +5,7 @@ const luz=(()=>{
  const RAYS=112, INTO=.8 // la luz entra un poco en la pared para que se vea su cara
  const still=matchMedia('(prefers-reduced-motion: reduce)')
  const sheet=()=>{const el=document.createElement('canvas');return{el,g:el.getContext('2d')}}
- let dark,glow,lamps=new Map(),stamp='',angle=null
+ let nube,dark,glow,lamps=new Map(),stamp='',angle=null
  function opaque(s,x,y){
   if(!s.inside(x,y))return true
   const t=s.chr('tiles',x,y),p=s.chr('props',x,y)
@@ -38,6 +38,7 @@ const luz=(()=>{
   for(const[k,rgb,stops]of[[cut,'0,0,0',[[0,1],[.45,.72],[1,0]]],[tint,hex(color).join(','),[[0,.55],[.35,.26],[1,0]]]]){
    k.el.width=k.el.height=size;k.g.setTransform(Q,0,0,Q,size/2,size/2);outline(s,k.g,x+.5,y+.5,r);k.g.fillStyle=fade(k.g,r,rgb,stops);k.g.fill()
   }
+  if(lamps.size>=256)lamps.delete(lamps.keys().next().value)
   lamps.set(key,o={cut:cut.el,tint:tint.el,r,size,near,stamp});return o
  }
  const flicker=(x,y,k,now)=>{
@@ -64,7 +65,27 @@ const luz=(()=>{
    D.globalAlpha=.74*k;D.drawImage(o.cut,px,py);G.globalAlpha=.3*k;G.drawImage(o.tint,px,py)
   }
   // El jugador: claridad alrededor y, con la linterna, un haz hacia donde mira.
-  const breath=still.matches?1:1+.015*Math.sin(now/810),r=(lit?4.4:3.6)*breath,ox=(pos.x+.5-x0)*Q,oy=(pos.y+.55-y0)*Q
+  // Oscuridad ambiental en las manchas de bruma. Solo se consulta el
+  // rectángulo visible y se compone antes de la linterna y la luz del jugador.
+  if(cell>=8){
+   if(!nube){
+    nube=sheet();nube.el.width=nube.el.height=4*Q
+    const g=nube.g.createRadialGradient(2*Q,2*Q,0,2*Q,2*Q,2*Q)
+    g.addColorStop(0,'#170f30');g.addColorStop(1,'#170f3000')
+    nube.g.fillStyle=g;nube.g.fillRect(0,0,4*Q,4*Q)
+   }
+   D.globalCompositeOperation='source-over'
+   for(let y=Math.max(0,Math.floor(y0)-1);y<=Math.min(d.rows-1,y0+s.h/cell+1);y++)
+    for(let x=Math.max(0,Math.floor(x0)-1);x<=Math.min(d.cols-1,x0+s.w/cell+1);x++){
+     if(s.chr('tiles',x,y)!=='j')continue
+     const phase=still.matches?0:now/1800+x*.6+y*.35
+     D.globalAlpha=.26+.105*Math.sin(phase)
+     D.drawImage(nube.el,(x-x0-1.5)*Q,(y-y0-1.5)*Q)
+    }
+   D.globalCompositeOperation='destination-out'
+  }
+  const bruma=s.chr('tiles',Math.floor(pos.x+.5),Math.floor(pos.y+.5))==='j'
+  const breath=still.matches?1:1+.015*Math.sin(now/810),r=(bruma?(lit?3:2.1):lit?4.4:3.6)*breath,ox=(pos.x+.5-x0)*Q,oy=(pos.y+.55-y0)*Q
   const spot=(g,rr,from,arc,color,stops,alpha)=>{g.save();g.globalAlpha=alpha;g.setTransform(Q,0,0,Q,ox,oy);outline(s,g,pos.x+.5,pos.y+.55,rr,from,arc);g.fillStyle=fade(g,rr,color,stops);g.fill();g.restore()}
   spot(D,r,0,Math.PI*2,'0,0,0',[[0,1],[.5,.82],[1,0]],1)
   if(globe){spot(D,globe+.5,0,Math.PI*2,'0,0,0',[[0,1],[.7,.85],[1,0]],1);spot(G,globe,0,Math.PI*2,'255,240,200',[[0,.3],[.5,.14],[1,0]],.8)}
@@ -73,8 +94,8 @@ const luz=(()=>{
    if(angle===null||still.matches)angle=want
    angle+=Math.atan2(Math.sin(want-angle),Math.cos(want-angle))*.2
    for(const[half,a]of[[.62,.45],[.46,.6],[.3,.6]]){
-    spot(D,7.4,angle-half,half*2,'0,0,0',[[0,1],[.6,.75],[1,0]],a)
-    spot(G,7.2,angle-half,half*2,'255,214,140',[[0,.34],[.5,.16],[1,0]],a)
+    spot(D,bruma?4:7.4,angle-half,half*2,'0,0,0',[[0,1],[.6,.75],[1,0]],a)
+    spot(G,bruma?3.8:7.2,angle-half,half*2,'255,214,140',[[0,.34],[.5,.16],[1,0]],a)
    }
   }else angle=null
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'

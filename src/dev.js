@@ -133,6 +133,9 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
       await call(admin, { kind: "map", place: 1, op: "add", tokenKind, x, y, ...extra });
     }
 
+    const base = (await call(admin, {kind:"state",mapPlace:1})).map;
+    await call(admin,{kind:"map",place:1,op:"sectores",rev:base.rev});
+
     // Oficinas Abandonadas: contenedores junto a Mira (ficha en 1,7) y monedas para la máquina.
     await call(admin, { kind: "state", mapPlace: 2 });
     for (const [container, x, y] of [["archivero", 2, 7], ["caja-carton", 2, 8], ["maquina-expendedora", 5, 6]]) {

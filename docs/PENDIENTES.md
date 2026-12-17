@@ -158,6 +158,8 @@ Diana es la DM y quien decide las reglas.
 - [ ] NPCs que deambulen solos por el mapa (hoy el DM los coloca y los mueve).
 - [x] **Entidades del mapa (Patrick, 16 de diciembre de 2026):** por ahora solo las Virutas andan por el mapa. Dan un paso cada 4 s en grupo (a 3 casillas de las demás) en los niveles con jugadores, y se quedan quietas con el mapa bloqueado o una pelea en el nivel. Los Pudercerdos quedan para pruebas de combate (pestaña Peleas). Lista en `MAP_CREATURES` (`src/maps.js`).
 - [ ] **Virutas, por confirmar:** el ritmo (4 s, la mitad dan paso) y si deben huir de los jugadores, como dice su ficha («evita el enfrentamiento»). Hoy los ignoran.
+- [x] Lobby ampliable a nueve sectores, cuatro accesos al núcleo, bruma, balizas, pinceles y vista previa del generador. Las pruebas recorren los nueve sectores sin usar agujeros.
+- [ ] Validar con Diana el trazado de los seis sectores extrapolados, el radio de visión compartida de 5 casillas (7 sobre luz) y el coste adicional de 2 por casilla con bruma. Revisar fluidez en móvil y legibilidad a distintos niveles de zoom.
 - [ ] **Lobby (Nivel 0), por completar con la DM** (el plano sigue el documento maestro del nivel):
   - Puertas 3 y 4 del campamento: su destino está por registrar. La conexión especial única (ubicación aleatoria) no está en el mapa.
   - Las puertas 1 y 2 ya llevan solas a los niveles 4 y 6. Esos niveles no tienen puerta de vuelta: hay que ponerla con el constructor y darle destino en Menú → Puertas del nivel, o trasladar al jugador.

@@ -2,7 +2,7 @@
 // Cada luchador tiene una sola posición, la de su ficha en el mapa (por plaza si es jugador, por «token» si no).
 import crypto from "node:crypto";
 import { propAt, walkable } from "./tiles.js";
-import { cabe, separacion, VISION, dist, freeCell, inside, lineOfSight, occupied, reveal, revealed, tokenId } from "./maps.js";
+import { cabe, separacion, explorar, dist, freeCell, inside, lineOfSight, occupied, reveal, revealed, tokenId } from "./maps.js";
 import { slugDe } from "./invocaciones.js";
 
 export const FAR = 6;         // alcance de lo que no es cuerpo a cuerpo
@@ -133,7 +133,7 @@ export function battlefield(m, S) {
     if (!t) return;
     t.x = c.x;
     t.y = c.y;
-    if (x.seat) { if (m.vision) reveal(m, t.x, t.y, VISION); }
+    if (x.seat) { if (m.vision) explorar(m, t.x, t.y); }
     else { t.hidden = false; reveal(m, t.x, t.y, 1); } // en pelea nadie actúa sin que se le vea
     F.dirty = true;
   };

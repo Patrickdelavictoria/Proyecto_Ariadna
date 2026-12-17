@@ -3,6 +3,7 @@
 // Las paredes bloquean el paso y la vista; los jugadores se mueven por rutas que las rodean.
 // Cada jugador mueve su ficha; el DM mueve todo, coloca enemigos y objetos, y revela la niebla.
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
+import { expandirLobby, ORIGEN } from "./sectores.js";
 import crypto from "node:crypto";
 import { CAIDO } from "./rules.js";
 import fs from "node:fs";
@@ -142,12 +143,25 @@ async function save(sql, m) {
 export const inside = (m, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < m.cols && y < m.rows;
 export const revealed = (m, x, y) => m.fog[y * m.cols + x] === "1";
 // Revela alrededor de (cx, cy) lo que se ve: una pared tapa lo que hay detrás (se ve la pared, no lo de atrás).
-export function reveal(m, cx, cy, r) {
+// La memoria es compartida y permanente. En los sectores grandes la luz
+// deja cartografiar más lejos. Cada paso en bruma consume visión adicional.
+export function explorar(m,cx,cy) {
+  const grande=m.code==="0" && m.cols>=300 && m.rows>=300;
+  const radio=grande ? (propAt(m,cx,cy).light ? 7 : 5) : VISION;
+  reveal(m,cx,cy,radio,true);
+}
+export function reveal(m, cx, cy, r, auto=false) {
   const y0 = Math.max(0, cy - r), y1 = Math.min(m.rows - 1, cy + r), x0 = Math.max(0, cx - r), x1 = Math.min(m.cols - 1, cx + r), out = [];
   let from = 0;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * m.cols + x;
     if (m.fog[i] === "1" || !lineOfSight(m, cx, cy, x, y)) continue;
+    if(auto){
+      const n=Math.max(Math.abs(x-cx),Math.abs(y-cy));
+      let coste=n;
+      for(let j=0;j<n;j++) if(m.tiles?.[Math.round(cy+(y-cy)*j/n)*m.cols+Math.round(cx+(x-cx)*j/n)]==="j") coste+=2;
+      if(n>1 && coste>r)continue;
+    }
     out.push(m.fog.slice(from, i), "1");
     from = i + 1;
   }
@@ -272,7 +286,7 @@ async function syncPlayers(sql, m) {
     if (!t) {
       t = { id: id(), kind: "player", seat, name, img, ...freeCell(m, anchor) };
       m.tokens.push(t);
-      if (m.vision) reveal(m, t.x, t.y, VISION);
+      if (m.vision) explorar(m, t.x, t.y);
       changed = true;
     } else if (t.name !== name || t.img !== img) {
       Object.assign(t, { name, img });
@@ -336,7 +350,8 @@ async function syncMachines(sql, m) {
   for (const [gacha, name] of open) {
     const t = m.tokens.find((x) => x.gacha === gacha);
     if (t) { if (t.name !== name) { t.name = name; changed = true; } continue; }
-    const spot = MACHINE_SPOTS.find(([x, y]) => inside(m, x, y) && walkable(m, x, y) && !occupied(m, x, y));
+    const spots = m.cols===300 && m.rows===300 ? MACHINE_SPOTS.map(([x,y])=>[x+ORIGEN.x,y+ORIGEN.y]) : MACHINE_SPOTS;
+    const spot = spots.find(([x, y]) => inside(m, x, y) && walkable(m, x, y) && !occupied(m, x, y));
     m.tokens.push({ id: id(), kind: "object", gacha, name, img: "", ...(spot ? { x: spot[0], y: spot[1] } : freeCell(m, m.spawn || undefined)) });
     changed = true;
   }
@@ -420,7 +435,7 @@ async function usePlan(sql, m, t) {
   Object.assign(m, { cols: t.cols, rows: t.rows, tiles: blank(t.tiles), props: blank(t.props), labels: t.labels || [], rawDoors: "", rawSpawn: t.spawn ? JSON.stringify(t.spawn) : "", fog: "0".repeat(t.cols * t.rows) });
   for (const tk of m.tokens) if (!inside(m, tk.x, tk.y) || !walkable(m, tk.x, tk.y)) { const near = { x: Math.min(Math.max(tk.x, 0), t.cols - 1), y: Math.min(Math.max(tk.y, 0), t.rows - 1) }; tk.x = tk.y = -9; Object.assign(tk, freeCell(m, near)); }
   await templateTokens(sql, m, t);
-  if (m.vision) for (const tk of m.tokens) if (tk.kind === "player") reveal(m, tk.x, tk.y, VISION);
+  if (m.vision) for (const tk of m.tokens) if (tk.kind === "player") explorar(m, tk.x, tk.y);
 }
 // Lleva una ficha a una casilla con todas sus consecuencias. Devuelve si cayó por un agujero.
 function walkTo(m, t, to, dm, single) {
@@ -447,11 +462,20 @@ function walkTo(m, t, to, dm, single) {
   let fell = false;
   // Agujero de desplazamiento: quien cae aparece en otra casilla al azar del mismo nivel (sin daño).
   if (t.kind === "player" && propAt(m, t.x, t.y).hole) {
-    const spots = [];
-    for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (walkable(m, x, y) && !propAt(m, x, y).hole && !occupied(m, x, y, t.id) && dist(t, { x, y }) > MOVE) spots.push({ x, y });
-    if (spots.length) { t.from = { x: t.x, y: t.y }; Object.assign(t, spots[crypto.randomInt(spots.length)]); t.fell = Date.now(); fell = true; }
+    const valido = ({x,y}) => dist(t,{x,y}) > MOVE && walkable(m,x,y) && !propAt(m,x,y).hole && !occupied(m,x,y,t.id);
+    let destino;
+    for(let i=0;i<32 && !destino;i++){
+      const p={x:crypto.randomInt(m.cols),y:crypto.randomInt(m.rows)};
+      if(valido(p)) destino=p;
+    }
+    // Muestreo uniforme sin reservar un objeto por casilla en planos casi llenos.
+    if(!destino){
+      let n=0;
+      for(let y=0;y<m.rows;y++)for(let x=0;x<m.cols;x++)if(valido({x,y}) && crypto.randomInt(++n)===0) destino={x,y};
+    }
+    if(destino){t.from={x:t.x,y:t.y};Object.assign(t,destino);t.fell=Date.now();fell=true;}
   }
-  if (t.kind === "player" && m.vision) reveal(m, t.x, t.y, VISION);
+  if (t.kind === "player" && m.vision) explorar(m, t.x, t.y);
   for (const { k, from } of friends) Object.assign(k, dist(from, t) === 1 && steps(m, t, from, { limit: 1 }) === 1 ? from : beside(m, t, from));
   return fell;
 }
@@ -566,7 +590,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       if (b.fog === "hide") m.fog = "0".repeat(m.cols * m.rows);
       // Las fichas que quedaron dentro de una pared se mueven a la casilla libre más cercana.
       for (const t of m.tokens) if (!walkable(m, t.x, t.y)) { const near = { x: t.x, y: t.y }; t.x = t.y = -9; Object.assign(t, freeCell(m, near)); }
-      if (m.vision) for (const t of m.tokens) if (t.kind === "player") reveal(m, t.x, t.y, VISION);
+      if (m.vision) for (const t of m.tokens) if (t.kind === "player") explorar(m, t.x, t.y);
       break;
     }
     // Rótulos de zona («Recepción», «Archivos»…): se ven en el suelo cuando la casilla está explorada.
@@ -591,11 +615,26 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       m.rawDoors = JSON.stringify(m.doors);
       break;
     }
+    case "sectores": {
+      if (!dm) fail("Solo el DM amplía el Lobby.",403);
+      if (m.rev!==b.rev) fail("El mapa cambió. Repite la vista previa.");
+      if (await sql("SELECT 1 FROM fights WHERE place=? AND status IN ('combat','loot') LIMIT 1",m.place).first()) fail("Termina la pelea y el reparto antes de ampliar.");
+      Object.assign(m,expandirLobby(m,b.seed));
+      m.rawDoors=JSON.stringify(m.doors);
+      m.rawSpawn=m.spawn?JSON.stringify(m.spawn):"";
+      if(m.vision)for(const t of m.tokens)if(t.kind==="player") explorar(m,t.x,t.y);
+      break;
+    }
     case "template": {
       if (!dm) fail("Solo el DM carga el plano oficial.", 403);
       const code = (await sql("SELECT code FROM places WHERE id=?", m.place).first())?.code;
       const t = levelTemplate(code) || fail("Este nivel no tiene plano oficial.", 404);
-      await usePlan(sql, m, { ...t, spawn: null });
+      if(code==="0" && m.cols===300 && m.rows===300){
+        if (await sql("SELECT 1 FROM fights WHERE place=? AND status IN ('combat','loot') LIMIT 1",m.place).first()) fail("Termina la pelea antes de restaurar.");
+        const plan=expandirLobby(t);
+        await usePlan(sql,m,plan);
+        m.rawDoors=JSON.stringify(await doorsOf(sql,plan,null));
+      } else await usePlan(sql, m, { ...t, spawn: null });
       break;
     }
     // Un mapa hecho en Tiled y convertido por public/tiled.js. Tiene la misma forma que un plano oficial.
@@ -668,7 +707,7 @@ export async function crossDoor(sql, { seat, b, email, readSheet, writeSheet }) 
     for (const k of friends) k.x = k.y = -99;
     Object.assign(t, side || freeCell(d, back));
     for (const k of friends) Object.assign(k, beside(d, t, t));
-    if (d.vision) reveal(d, t.x, t.y, VISION);
+    if (d.vision) explorar(d, t.x, t.y);
     try { return await save(sql, d); } catch (error) { if (error.status !== 409) throw error; }
   }
 }

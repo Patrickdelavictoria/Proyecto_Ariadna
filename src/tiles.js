@@ -4,6 +4,8 @@
 // walk: se puede pisar. sight: deja ver a través (para la niebla). light: emite luz.
 export const TILES = {
   ".": { name: "Sin construir (imagen del nivel)", walk: true, sight: true },
+  f: { name: "Ruta de la Alianza", walk: true, sight: true },
+  j: { name: "Moqueta con neblina", walk: true, sight: true, mist: true },
   a: { name: "Alfombra amarilla", walk: true, sight: true },
   m: { name: "Moqueta húmeda", walk: true, sight: true },
   o: { name: "Baldosa de oficina", walk: true, sight: true },
@@ -28,6 +30,10 @@ export const TILES = {
 export const PROPS = {
   ".": { name: "Nada", walk: true, sight: true },
   L: { name: "Lámpara fluorescente", walk: true, sight: true, light: "#fff3b0" },
+  R: { name: "Contrafuerte triangular", walk: false, sight: false },
+  O: { name: "Baliza de orientación", walk: true, sight: true, light: "#ffce63" },
+  I: { name: "Botiquín mural", walk: false, sight: true },
+  c: { name: "Carrito de archivo", walk: false, sight: true },
   C: { name: "Columna", walk: false, sight: false },
   D: { name: "Escritorio", walk: false, sight: true },
   S: { name: "Silla", walk: true, sight: true },

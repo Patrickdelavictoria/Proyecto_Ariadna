@@ -2,6 +2,22 @@
 
 Para quien ayude a hacer niveles sin tocar código, y para quien cambie el arte de suelos y muebles.
 
+## El Lobby de nueve sectores
+
+La demo nueva usa la semilla 1701. Cada sector mide 100 × 100 casillas de un metro de lado. A aumenta al norte y B al este. El campamento queda en A0 B0, los salones con columnas en A1 B0 y los pasillos anómalos en A1 B-1. Los otros seis sectores son interpretaciones editables del entorno.
+
+En una partida existente, entra como DM al Nivel 0 y abre **Construir el nivel → Ampliar el Lobby** sobre el plano de 96 × 64. Descarga primero el paquete para Tiled. Es una copia del plano y sus objetos estáticos. Para respaldar la partida completa usa el respaldo de la mesa.
+
+1. Elige la semilla, pulsa **Vista previa** y revisa los accesos. La periferia cambia con la semilla. El campamento se traslada 102 casillas al este y 118 al sur con las fichas, rótulos, puertas, aparición y exploración.
+2. Termina las peleas y el reparto. Confirma **Ampliar a 300 × 300**. Se abren cuatro pasos de tres casillas en el límite del plano original. Si hubo cambios desde la vista previa, repítela.
+3. Usa **Ir al sector** para mover la cámara. **Cargar plano oficial** sobre el Lobby ampliado restaura el trazado de semilla 1701 y reinicia la niebla. Importar un TMJ reemplaza el plano. Para conservar la exploración usa la ampliación.
+
+Con visión automática, la mesa recuerda el terreno descubierto. El Lobby grande revela hasta cinco casillas alrededor del jugador y siete sobre una fuente de luz. Cada casilla de bruma atravesada consume dos unidades adicionales de visión. Las paredes cortan la vista. La linterna ilumina lo conocido. Los agujeros desplazan al jugador dentro del nivel sin infligir daño.
+
+## Herramientas del constructor
+
+Busca una pieza por su nombre. Con el pincel, Alt + clic copia la pieza de la capa activa. El ancho admite 1, 3, 5 o 7 casillas. Los módulos incluyen enfermería, archivo, esquina reforzada y banco de niebla. El generador de cada tema admite una semilla. Previsualizar muestra el resultado sin guardarlo. Generar reemplaza la construcción.
+
 ## Hacer un nivel en tu computadora
 
 1. Instala Tiled, que es gratis: https://www.mapeditor.org

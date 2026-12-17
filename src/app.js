@@ -8,6 +8,7 @@ import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem
 import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, rollAction, recentDice, pendingDice, logPull, gachaLog } from "./gachas.js";
+import { expandirLobby } from "./sectores.js";
 import { describeInteraction, readMap, saveMap, mapView, mapAction, fightFromMap, requireMachine, listModules, crossDoor, roams, wanderAll } from "./maps.js";
 import { PRUEBA, RIVAL } from "./dev.js";
 import { talk, CARAS } from "./dialogos.js";
@@ -714,6 +715,11 @@ async function handle(req, env, ctx) {
     }
   } else if (b.kind === "map") {
     try {
+      if(b.op==="previewSectores"){
+        if(!dm)return fail("Solo el DM puede ver el plano completo.",403);
+        const plan=expandirLobby(await readMap(sql,b.place),b.seed);
+        return json({tiles:plan.tiles,props:plan.props,rev:plan.rev});
+      }
       if (b.op === "fight") {
         if (!dm) return fail("Solo el DM empieza peleas.", 403);
         const error = await fightAdmin(sql, { seat, dm, group, email, b: await fightFromMap(sql, { b, group }), lore, readSheet, writeSheet });

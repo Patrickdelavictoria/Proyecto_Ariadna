@@ -22,6 +22,7 @@ test("la demostración se precarga sin errores y Patrick cambia de papel", async
   console.warn = (...a) => warnings.push(a.join(" "));
   const dev = await setupDemo({ DB, app, origin, adminEmail: env.ADMIN_EMAIL });
   console.warn = warn;
+  assert.equal((await DB.prepare("SELECT cols FROM maps WHERE place=1").first()).cols,300);
   assert.deepEqual(warnings, [], "la partida de prueba se precarga completa");
 
   const login = async (papel) => {

@@ -4,7 +4,7 @@ let worldMap=null,mapPlace=null,mapScene=null,mapBuilt=''
 const placeImage=id=>director?places.find(p=>p.id===id)?.image:myPlace?.id===id?myPlace.image:null
 function openMap(){
  mapScene||=new MapScene()
- const built=[seat,director,worldMap?.place??'none'].join('/')
+ const built=[seat,director,worldMap?.place??'none',worldMap?.cols,worldMap?.rows].join('/')
  if(mapBuilt!==built||!$('mapSlot')){
  mapBuilt=built;bookKey='map'
  $('book').innerHTML=mapShell()
@@ -103,22 +103,69 @@ function zoomBar(){return '<div class="zoomBar" role="group" aria-label="Zoom de
 function paintZoom(){for(const b of document.querySelectorAll('.zoomBar button'))b.classList.toggle('chosen',+b.dataset.zoom===(mapScene?.zoom>0?mapScene.zoom:0))}
 
 // ---------- constructor de niveles (DM) ----------
+function panelSectores(){
+ if(String(placeOf(worldMap.place)?.code)!=='0')return ''
+ if(worldMap.cols===300&&worldMap.rows===300)return `<div class="row maptools2"><b>Ir al sector</b>${Array.from({length:9},(_,i)=>`<button onclick="irSector(${i})">A${1-Math.floor(i/3)} B${i%3-1}</button>`).join('')}</div>`
+ if(worldMap.cols!==96||worldMap.rows!==64)return ''
+ return `<details><summary>Ampliar el Lobby · 9 sectores de 100 × 100</summary>
+ <p>Se conserva el plano en el centro, se abren cuatro accesos y se cubre el exterior con niebla. Guarda una copia en Tiled antes de ampliar.</p>
+ <div class="row maptools2"><label>Semilla exterior<input type="number" id="semillaLobby" min="1" max="999999" value="1701" oninput="$('vistaLobby').hidden=true"></label>
+ <button onclick="preverLobby()">Vista previa</button></div>
+ <div id="vistaLobby" hidden><canvas width="300" height="300" style="width:min(100%,540px);image-rendering:pixelated"></canvas>
+ <p class="small">En violeta se marca la bruma y en negro los agujeros. El norte queda arriba.</p><button class="primary">Ampliar a 300 × 300</button></div></details>`
+}
+function irSector(i){
+ const s=mapScene
+ s.setZoom(16)
+ s.pan(s.cam.x+s.w/2-(i%3*100+50)*s.cell,s.cam.y+s.h/2-(Math.floor(i/3)*100+50)*s.cell)
+}
+async function preverLobby(){
+ const seed=+$('semillaLobby').value,place=worldMap.place,box=$('vistaLobby')
+ box.hidden=true
+ try{
+  const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({kind:'map',place,op:'previewSectores',activeSeat:seat,seed})})
+  const p=await res.json()
+  if(!res.ok)throw Error(p.error||'No se pudo preparar el plano.')
+  if(!box.isConnected||seed!==+$('semillaLobby').value)return
+  const g=box.querySelector('canvas').getContext('2d')
+  for(let i=0;i<p.tiles.length;i++){
+   g.fillStyle=p.props[i]==='6'?'#000':({w:'#332526',j:'#645178',f:'#fff8b3',i:'#787577',s:'#c87c42'})[p.tiles[i]]||'#e8c375'
+   g.fillRect(i%300,Math.floor(i/300),1,1)
+  }
+  box.querySelector('button').onclick=()=>{
+   if(place===worldMap.place&&confirm('¿Ampliar este Lobby? El cambio se guarda para toda la mesa.'))mapAct({op:'sectores',seed,rev:p.rev})
+  }
+  box.hidden=false
+ }catch(e){$('notice').textContent=e.message}
+}
 function buildPanel(){
  const defs=worldMap.defs||{tiles:[],props:[]},b=mapScene?.build||{}
  const sw=(layer,d)=>'<button class="swatch" data-layer="'+layer+'" data-k="'+ea(d.k)+'" title="'+ea(d.name+(d.walk?'':' · no se pasa')+(d.sight?'':' · tapa la vista'))+'" onclick="pickBrush(\''+layer+'\',\''+d.k+'\')"><img alt="'+ea(d.name)+'" src="'+tileSwatch(layer,d.k)+'"></button>'
  const floors=defs.tiles.filter(d=>d.walk&&d.k!=='.'),walls=defs.tiles.filter(d=>d.wall)
  const opt=(list,sel)=>list.map(d=>'<option value="'+d.k+'"'+(d.k===sel?' selected':'')+'>'+esc(d.name)+'</option>').join('')
  return `<details class="buildPanel" open><summary><b>Construir el nivel</b> <span class="muted small">suelos, paredes, objetos y módulos</span></summary>
+ ${panelSectores()}
  <div class="maptools">${[['pincel','Pincel'],['rect','Rectángulo'],['cuarto','Cuarto'],['modulo','Módulo'],['copiar','Guardar módulo'],['rotulo','Rótulo']].map(([k,l])=>'<button data-mode="'+k+'" onclick="mapMode(\''+k+'\')">'+l+'</button>').join('')}</div>
+ <div class="row maptools2">
+ <label>Buscar pieza<input type="search" placeholder="Ej. columna" oninput="buscarPieza(this.value)"></label>
+ <label>Ancho del pincel<select onchange="mapScene.build.radius=+this.value">${[0,1,2,3].map(r=>`<option value="${r}" ${r===(b.radius||0)?'selected':''}>${r*2+1} × ${r*2+1}</option>`).join('')}</select></label>
+ <span class="muted small">Alt + clic toma una muestra de la capa elegida.</span>
+ </div>
  <p class="small">Pieza elegida: <b id="brushName"></b></p><p class="muted small" id="buildHint">Elige una pieza y una herramienta. Las paredes no se atraviesan y tapan la vista; los objetos marcados como «no se pasa» bloquean la casilla.</p>
  <h3>Suelos y paredes</h3><div class="swatches">${defs.tiles.map(d=>sw('tiles',d)).join('')}</div>
  <h3>Objetos de escenario</h3><div class="swatches">${defs.props.map(d=>sw('props',d)).join('')}</div>
  <div class="row maptools2"><label>Suelo de cuartos y módulos<select id="bFloor" onchange="mapScene.build.floor=this.value">${opt(floors,b.floor||'a')}</select></label><label>Pared<select id="bWall" onchange="mapScene.build.wall=this.value">${opt(walls,b.wall||'w')}</select></label>
  <label>Módulo<select id="bModule" onchange="mapScene.build.module=+this.value;mapScene.build.rot=0;paintBuild()"></select></label><button onclick="mapScene.build.rot=(mapScene.build.rot+1)%4;paintBuild()">↻ Girar (R)</button><button id="bModuleDel" onclick="deleteModule()" hidden>Borrar módulo guardado</button></div>
- <div class="row maptools2"><label>Generar un nivel nuevo<select id="bTheme">${Object.entries(LEVEL_THEMES).map(([k,t])=>'<option value="'+k+'">'+esc(t.name)+'</option>').join('')}</select></label><label class="inline"><input type="checkbox" id="bFog" checked> Cubrir con niebla</label><button class="primary" onclick="generateMap()">Generar</button><button onclick="clearBuild()">Quitar lo construido</button>${worldMap.template?'<button onclick="loadTemplate()">Cargar plano oficial del nivel</button>':''}</div>
+ <div class="row maptools2"><label>Generar un nivel nuevo<select id="bTheme" onchange="$('bPreview').hidden=true">${Object.entries(LEVEL_THEMES).map(([k,t])=>'<option value="'+k+'">'+esc(t.name)+'</option>').join('')}</select></label><label class="inline"><input type="checkbox" id="bFog" checked> Cubrir con niebla</label><label>Semilla<input id="bSeed" type="number" min="1" max="999999" value="${1+Math.floor(Math.random()*999999)}" oninput="$('bPreview').hidden=true"></label><button onclick="generateMap(true)">Previsualizar</button><button class="primary" onclick="generateMap()">Generar</button><button onclick="clearBuild()">Quitar lo construido</button>${worldMap.template?'<button onclick="loadTemplate()">Cargar plano oficial del nivel</button>':''}</div>
+ <canvas hidden id="bPreview" aria-label="Vista previa del generador" style="width:min(100%,540px);max-height:50vh;object-fit:contain;image-rendering:pixelated"></canvas>
  <div class="row maptools2"><button onclick="tiledDownload().catch(e=>{$('tiledState').textContent=e.message})">Descargar para Tiled</button><label class="fileBtn">Importar de Tiled (.tmj o .tmx)<input type="file" accept=".tmj,.tmx,.json,.xml" onchange="tiledUpload(this)"></label><span id="tiledState" class="small" role="status"></span></div>
  <p class="muted small">Para hacer mapas con calma en la computadora: descarga el paquete, ábrelo con Tiled (gratis) y trae aquí el archivo. Tus ayudantes no necesitan entrar a la mesa.</p>
  <p class="muted small">El generador reemplaza todo lo construido en este nivel (las fichas se quedan y, si caen en una pared, se mueven a la casilla libre más cercana). Lo que no construyas deja ver la imagen del nivel.</p></details>`
+}
+function buscarPieza(value){
+ const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ const q=clean(value.trim())
+ for(const b of document.querySelectorAll('.buildPanel .swatch'))b.style.display=clean(b.title).includes(q)?'':'none'
 }
 function pickBrush(layer,k){mapScene.build.layer=layer;mapScene.build.k=k;if(!['pincel','rect'].includes(mapScene.mode))mapMode('pincel');paintBuild()}
 function paintBuild(){
@@ -133,10 +180,20 @@ async function saveModule(c){
  await mapAct({op:'module',name,w:c.w,h:c.h,tiles:c.tiles,props:c.props})
 }
 function deleteModule(){const m=mapScene.modules[mapScene.build.module];if(m?.saved&&confirm('¿Borrar el módulo «'+m.name+'» para todos los DM?')){mapScene.build.module=0;mapAct({op:'moduleDelete',id:m.saved})}}
-async function generateMap(){
- if(!confirm('¿Generar un nivel nuevo? Se reemplaza todo lo construido en este mapa.'))return
+async function generateMap(preview=false){
+ const seed=+$('bSeed').value,theme=$('bTheme').value,place=worldMap.place,cols=worldMap.cols,rows=worldMap.rows
+ if(!Number.isInteger(seed)||seed<1||seed>999999){$('notice').textContent='Elige una semilla del 1 al 999999.';return}
+ if(!preview&&!confirm('¿Generar un nivel nuevo? Se reemplaza todo lo construido en este mapa.'))return
  if(worldMap.cols*worldMap.rows>20000){$('notice').textContent='Generando el nivel…';await new Promise(r=>setTimeout(r,60))}
- const g=generateLevel(worldMap.cols,worldMap.rows,$('bTheme').value,Math.floor(Math.random()*1e9))
+ if(place!==worldMap?.place||cols!==worldMap.cols||rows!==worldMap.rows)return
+ const g=generateLevel(cols,rows,theme,seed)
+ if(preview){
+  const cv=$('bPreview'),c=cv.getContext('2d'),scale=Math.max(1,Math.min(12,Math.floor(900/Math.max(cols,rows))))
+  cv.width=cols*scale;cv.height=rows*scale;c.imageSmoothingEnabled=false
+  mapScene.drawLayers.call(Object.assign(Object.create(mapScene),{data:{cols,rows,...g},_blocks:null}),c,scale,0,0,cols-1,rows-1,0,{static:true})
+  cv.hidden=false;$('notice').textContent='Vista previa · semilla '+seed
+  return
+ }
  await mapAct({op:'layout',tiles:g.tiles,props:g.props,spawn:g.spawn,fog:$('bFog').checked?'hide':undefined})
 }
 function clearBuild(){if(confirm('¿Quitar todo lo construido? Vuelve a verse solo la imagen del nivel.'))mapAct({op:'layout',tiles:'',props:''})}

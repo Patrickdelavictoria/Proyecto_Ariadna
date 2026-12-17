@@ -278,6 +278,9 @@ class MapScene extends Stage{
   const tok=this.tokenAt(cell),d=this.data
   if(this.immersive&&world.touch(cell,tok))return
   if(this.dm&&(this.mode==='revelar'||this.mode==='ocultar')){this.paint=new Set([cell.y*d.cols+cell.x]);this.canvas.setPointerCapture?.(e.pointerId);return}
+  if(this.dm&&this.mode==='pincel'&&e.altKey){
+   this.build.k=this.chr(this.build.layer,cell.x,cell.y);this.onBuild?.();return
+  }
   if(this.dm&&this.mode==='pincel'){this.drag={kind:'pincel',cells:new Map()};this.brushAt(cell);this.canvas.setPointerCapture?.(e.pointerId);return}
   if(this.dm&&['rect','cuarto','copiar'].includes(this.mode)){this.drag={kind:this.mode,a:cell,b:cell};this.canvas.setPointerCapture?.(e.pointerId);return}
   if(this.dm&&this.mode==='modulo'){this.stamp(cell);return}
@@ -315,7 +318,19 @@ class MapScene extends Stage{
   }
   this.sendEdits({tiles:tiles.length?tiles:undefined,props:props.length?props:undefined})
  }
- brushAt(cell){const i=cell.y*this.data.cols+cell.x;this.drag.cells.set(i,[i,this.build.k])}
+ // Interpolar el trazo evita huecos cuando el puntero salta entre dos cuadros.
+ brushAt(cell){
+  const g=this.drag,a=g.last||cell,dx=cell.x-a.x,dy=cell.y-a.y,n=Math.max(1,Math.abs(dx),Math.abs(dy))
+  const r=this.build.radius||0
+  for(let i=0;i<=n;i++){
+   const cx=a.x+Math.round(dx*i/n),cy=a.y+Math.round(dy*i/n)
+   for(let y=cy-r;y<=cy+r;y++)for(let x=cx-r;x<=cx+r;x++)if(this.inside(x,y)){
+    const j=y*this.data.cols+x
+    g.cells.set(j,[j,this.build.k])
+   }
+  }
+  g.last=cell
+ }
  moduleCells(){const m=this.modules?.[this.build.module];if(!m)return null;let c=moduleCells(m,this.build.floor,this.build.wall);for(let r=0;r<this.build.rot;r++)c=rotateCells(c);return c}
  stamp(cell){
   const c=this.moduleCells();if(!c)return
@@ -448,13 +463,15 @@ class MapScene extends Stage{
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const k=this.chr('tiles',x,y);if(k==='.'||k==='?')continue
    if(this.walkT?.[k]?.wall&&WALL[k]){
+    if(s<8&&k==='w'){c.fillStyle='#493634';c.fillRect(x*s,y*s,s,s);continue}
     // Pared: cara visible si debajo hay suelo; filos claros donde termina.
     const mask=(wall(x,y-1)?0:1)|(wall(x+1,y)?0:2)|(wall(x,y+1)?0:4)|(wall(x-1,y)?0:8)
     c.drawImage(wallImg(k,x,y,mask,!wall(x,y+1)),Math.floor(x*s),Math.floor(y*s),Math.ceil(s)+1,Math.ceil(s)+1)
     continue
    }
-   c.drawImage(tileImg(k,x,y),Math.floor(x*s),Math.floor(y*s),Math.ceil(s)+1,Math.ceil(s)+1)
-   suelo.detail(this,c,k,x,y,s)
+   c.drawImage(tileImg(k==='j'&&this.immersive&&!this.dm&&s>=8?'a':k,x,y),Math.floor(x*s),Math.floor(y*s),Math.ceil(s)+1,Math.ceil(s)+1)
+   if(s>=10)suelo.detail(this,c,k,x,y,s)
+   if(s<8)continue
    // Sombra que proyecta la pared de arriba sobre el suelo.
    if(wall(x,y-1)){const g=c.createLinearGradient(0,y*s,0,(y+.4)*s);g.addColorStop(0,'rgba(0,0,0,.38)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,y*s,s,s*.4)}
    if(wall(x-1,y)){const g=c.createLinearGradient(x*s,0,(x+.18)*s,0);g.addColorStop(0,'rgba(0,0,0,.22)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x*s,y*s,s*.18,s)}
@@ -497,7 +514,12 @@ class MapScene extends Stage{
  drawGhost(c,s){
   const h=this.hover;if(!h||!this.dm)return
   c.save();c.globalAlpha=.55
-  if(this.mode==='pincel'){const k=this.build.k;if(this.build.layer==='tiles'&&k!=='.')c.drawImage(tileImg(k,h.x,h.y),h.x*s,h.y*s,s,s);else if(k!=='.')c.drawImage(propImg(k),h.x*s,h.y*s,s,s)}
+  if(this.mode==='pincel'){
+   const r=this.build.radius||0
+   c.strokeStyle='#fff3ac';c.lineWidth=2;c.strokeRect((h.x-r)*s,(h.y-r)*s,(2*r+1)*s,(2*r+1)*s)
+   c.fillStyle='#ffcf6355'
+   if(this.drag?.cells)for(const i of this.drag.cells.keys())c.fillRect((i%this.data.cols)*s,Math.floor(i/this.data.cols)*s,s,s)
+   const k=this.build.k;if(this.build.layer==='tiles'&&k!=='.')c.drawImage(tileImg(k,h.x,h.y),h.x*s,h.y*s,s,s);else if(k!=='.')c.drawImage(propImg(k),h.x*s,h.y*s,s,s)}
   if(this.mode==='modulo'){const m=this.moduleCells();if(m)for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){const j=y*m.w+x,X=h.x+x,Y=h.y+y;if(!this.inside(X,Y)||m.tiles[j]===' ')continue;if(m.tiles[j]!=='.')c.drawImage(tileImg(m.tiles[j],X,Y),X*s,Y*s,s,s);if(m.props[j]!=='.')c.drawImage(propImg(m.props[j]),X*s,Y*s,s,s)}
    c.globalAlpha=1;c.strokeStyle='#f3cf64';c.lineWidth=2;if(m)c.strokeRect(h.x*s,h.y*s,m.w*s,m.h*s)}
   c.restore()

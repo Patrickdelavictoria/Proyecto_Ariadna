@@ -106,6 +106,9 @@ test("el pincel manda cada casilla con su pieza", async () => {
   vm.runInContext(code + "\nthis.MapScene=MapScene", box);
   const s = Object.create(box.MapScene.prototype);
   Object.assign(s, { edits: [], saving: false, data: { place: 1, cols: 4, rows: 1, tiles: "", props: "", shape: "x" }, onAction: async (a) => { sent.push(plain(a)); } });
+  s.drag={cells:new Map()};s.build={radius:1,k:"w"};
+  s.brushAt({x:0,y:0});s.brushAt({x:3,y:0});
+  assert.deepEqual([...s.drag.cells.keys()],[0,1,2,3]);
   s.sendEdits({ tiles: [[2, "w"]] });
   assert.equal(s.data.tiles, "..w.", "se ve al momento");
   assert.equal(s.data.shape, "x");
@@ -170,4 +173,68 @@ test("Tiled: lo exportado se vuelve a importar igual y se aceptan sus otros form
   assert.equal(r.tokens.filter((k) => k.kind === "npc").length, 1);
   assert.ok(!r.tokens.some((k) => k.kind === "object"));
   await api(dm, { kind: "map", place: 1, op: "import", plan: { ...plan, tiles: plan.tiles.slice(1) + "$" } }, 400);
+});
+
+import { expandirLobby } from "../src/sectores.js";
+import { explorar, levelTemplate, revealed } from "../src/maps.js";
+import { walkable } from "../src/tiles.js";
+
+test("Lobby · sectores conectados a pie, puertas, servicios y archivo de Tiled",async()=>{
+  const base=levelTemplate("0"), id=t=>t.y*300+t.x;
+  for(const seed of [1,17,1701,999999]){
+    const m=expandirLobby(base,seed);
+    const visto=new Set([id(m.spawn)]);
+    for(const i of visto)for(const j of [i-1,i+1,i-300,i+300]){
+      if(m.props[j]!=="6" && walkable(m,j%300,Math.floor(j/300)))visto.add(j);
+    }
+    for(const p of [...m.tokens,...m.doors,...m.labels.slice(-9)])assert.ok(visto.has(id(p)),JSON.stringify(p));
+    assert.ok(visto.size>70000);
+    assert.ok(m.props.includes("6") && m.tiles.includes("j"));
+    assert.equal(m.tokens.length,base.tokens.length);
+    if(seed!==1701)continue;
+    assert.equal(m.tiles,expandirLobby(base).tiles);
+    const t=tiled();
+    const file=t.exportMap({...m,doors:m.doors.map(d=>({...d,to:d.code})),tokens:m.tokens.map(p=>({...p,kind:p.npc?"npc":"object",name:p.npc||p.name,container:p.container && {key:p.container}}))},{4:"4",6:"6"},{});
+    const {plan,notes}=plain(await t.importMap(JSON.stringify(file),tileDefs()));
+    assert.deepEqual(notes,[]);
+    for(const key of ["tiles","props","labels","spawn"])assert.deepEqual(plan[key],m[key]);
+    assert.deepEqual(plan.doors.map(d=>d.code),["4","6"]);
+    assert.equal(plan.tokens.length,12);
+  }
+});
+
+test("Lobby · la bruma acorta la visión, la luz la amplía y los muros la detienen",()=>{
+  const m={code:"0",cols:300,rows:300,props:".",tiles:"a".repeat(90000)};
+  function mirar(){
+    m.fog="0".repeat(90000);
+    explorar(m,0,0);
+  }
+  mirar();assert.ok(revealed(m,5,0)&&!revealed(m,6,0));
+  m.props="L";mirar();assert.ok(revealed(m,7,0)&&!revealed(m,8,0));
+  m.tiles="j".repeat(90000);mirar();assert.ok(revealed(m,2,0)&&!revealed(m,3,0));
+  m.tiles="aw"+"a".repeat(89998);mirar();assert.ok(!revealed(m,2,0));
+  explorar(m,10,10);assert.ok(revealed(m,0,0));
+});
+
+test("Lobby · vista previa privada, revisión y ampliación sin revelar el exterior",async()=>{
+  const {DB,dm,p1,api}=await table();
+  await DB.prepare("UPDATE places SET code='0' WHERE id=1").run();
+  await api(dm,{kind:"map",op:"template",place:1});
+  const body={kind:"map",place:1,op:"previewSectores",seed:1701};
+  await api(p1,body,403);
+  const p=await api(dm,body);
+  const act={...body,op:"sectores",rev:p.rev};
+  await api(dm,{...act,rev:p.rev-1},400);
+  const before=await DB.prepare("SELECT * FROM maps WHERE place=1").first();
+  assert.equal(before.cols,96);
+  await api(dm,act);
+  const after=await DB.prepare("SELECT * FROM maps WHERE place=1").first();
+  assert.equal(after.tiles,p.tiles);assert.equal(after.props,p.props);
+  assert.equal(JSON.parse(after.doors).length,2);
+  for(const old of JSON.parse(before.tokens)){
+    const t=JSON.parse(after.tokens).find(t=>t.id===old.id);
+    assert.deepEqual([t.x,t.y],[old.x+102,old.y+118]);
+  }
+  const player=await api(p1,{kind:"state",mapPlace:1});
+  assert.equal(client.keepShape(player.map,null).tiles[0],"?");
 });
