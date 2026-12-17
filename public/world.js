@@ -47,7 +47,7 @@ const world = (() => {
       <section id="wZone"><div id="wLocation"></div><div id="wLink"></div></section>
       <div id="wTools">${btn("audio","Sonido")}${btn("fullscreen","Pantalla completa")}${btn("menu","Menú")}</div>
       <div id="wZoom"><button data-do="minus" aria-label="Alejar">−</button>${btn("center","Centrar cámara")}<button data-do="plus" aria-label="Acercar">+</button></div>
-      <div id="wDock"></div><div id="wEvent"></div><section id="wFight" aria-label="Pelea" hidden></section><div id="wTurn" role="status"></div><aside id="wDesk"></aside>
+      <button id="wMapaLibre" data-do="mapalibre" hidden>Ver tablero</button><div id="wDock"></div><div id="wEvent"></div><section id="wFight" aria-label="Pelea" hidden></section><div id="wTurn" role="status"></div><aside id="wDesk"></aside>
       <div id="wPad" aria-label="Movimiento"><button data-dir="nw" aria-label="Noroeste">↖</button><button data-dir="w" aria-label="Arriba">▲</button><button data-dir="ne" aria-label="Noreste">↗</button><button data-dir="a" aria-label="Izquierda">◀</button><button data-dir="d" aria-label="Derecha">▶</button><button data-dir="sw" aria-label="Suroeste">↙</button><button data-dir="s" aria-label="Abajo">▼</button><button data-dir="se" aria-label="Sureste">↘</button></div>
       <div id="wHelp">W A S D &nbsp; · &nbsp; Moverse en 8 direcciones &nbsp;&nbsp; / &nbsp;&nbsp; E &nbsp; · &nbsp; Interactuar</div>
       </div>
@@ -237,7 +237,7 @@ const world = (() => {
   }
   function vitals(sh, n) {
     const fighter = fights.find(f => f.status === "combat" && f.fighters.some(x=>x.seat === n))?.fighters.find(x=>x.seat === n);
-    const portrait = sh.img ? `<img src="${pic(sh.img)}" alt="">` : glyph("mark");
+    const portrait = sh.img ? `<img src="${pic(sh.img)}" alt="">` : `<canvas id="wCara" width="96" height="96"></canvas>`;
     const meters = [["pv","Vida","Vida","maxPv"],["pma","Maná","Maná","maxPma"],["pe","Energía","Energía","maxPe"]].map(([k,label,short,mx]) => {
       const value = fighter?.[k] ?? sh.cur[k], max = fighter?.[mx] ?? sh.max[k];
       const pct = Math.max(0,Math.min(100,value*100/(max||1)));
@@ -269,12 +269,14 @@ const world = (() => {
   }
   function custom(sh) {
     if (panel === "bag" && sh) {
-      const key = [sh.key, inFight(seat)].join("/");
+      const key = [seat, sh.rev, sh.key, inFight(seat)].join("/");
       if (contentsKey === key) return;
       contentsKey = key;
-      html("wCustom", `<div class="wCoins">${sh.inv.length} objetos · ${coinText(sh.dinero)}</div>`+
-        sh.inv.map(it => itemRow(sh,it,inFight(seat)).replace('<div class="noimg"></div>', '<div class="noimg">'+glyph(it.id==="lamp"?"light":it.id==="apple"?"nearby":it.id==="water"?"drop":"bag")+'</div>')).join("")+
+      const filtro=mochila.estado($("wCustom"));
+      html("wCustom", `<div class="wCoins">${sh.name?esc(sh.name)+' · ':''}${coinText(sh.dinero)}</div>`+
+        mochila.lista(sh,inFight(seat))+
         `<button data-do="sheet">${sh.offer?.length ? "Elegir mi raza" : "Ver equipo y ficha"}</button>`);
+      mochila.restaurar($("wCustom"),filtro);
     } else if (panel === "nearby") {
       const locked = inFight(seat);
       html("wCustom", (locked ? "<p>Termina la pelea para interactuar.</p>" : "")+
@@ -306,6 +308,9 @@ const world = (() => {
     } else if (panel === "menu") {
       const list = director ? [["mesa","Revisar acciones"],["sheet","Mis jugadores"],["places","Niveles"],["map","Constructor del mapa"],["audit","Registro y relevos"],["fight","Peleas"],["catalog","Catálogo"],["npcs","Relaciones"],["gacha","Máquinas de gacha"],["cine","Lanzar cinemática"],["doors","Puertas del nivel"]] :
         [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["npcs","Relaciones"],["cineauto","Cinemáticas: "+(cine.auto()?"sí":"no")],["motor",pilot ? "Gráficos: Phaser · usar los sencillos" : "Gráficos: sencillos · usar Phaser"]];
+      if($("labBar"))list.unshift(["laboratorio","Laboratorio · Cambiar de raza"]);
+      const lado=$("labBar")?.querySelector(".labGo");
+      if(lado)list.unshift(["lado",lado.textContent]);
       list.push(["audio","Sonido"],["fullscreen","Pantalla completa"]);
       if (director) list.push(["classic","Volver a la mesa clásica"]);
       if ($("demoRole")) list.push(["role",$("demoRole").textContent]);
@@ -376,6 +381,11 @@ const world = (() => {
     choices = nearby();
     if (director) desk();
     else html("wIdentity",vitals(sh,seat));
+    const cara=$("wCara");
+    if(cara&&!cara.dataset.mounted){
+      cara.dataset.mounted="1";
+      chibiView(cara,()=>worldMap?.tokens.find(t=>t.mine)?.look||sheets[seat]?.look);
+    }
     arena.hud();
     const combat = !director && fighting(seat) && !arena.fight, lamp = !director && sh.inv.some(it=>it.id==="lamp");
     html("wDock",director ?
@@ -434,7 +444,12 @@ const world = (() => {
   // Al empezar una pelea: casillas lo bastante grandes para tocarlas, sin perder de vista los alrededores.
   function closeUp() { const x = scene.w/2-offset(scene), y = scene.h/2, g = scene.glide; if (scene.cell < 46 || scene.cell > 80) zoomAt(x,y,(scene.cell < 46 ? 58 : 80)/scene.cell); scene.glide = g; }
   // El panel de pelea tapa la parte de abajo: lo que se mira se centra en el hueco que queda.
-  function lift() { const el = $("wFight"); return el && !el.hidden ? (el.offsetHeight+90)/2-45 : 0; }
+  function lift() {
+    const el=$("wFight");
+    if(!el||el.hidden||$("wRoot").classList.contains("soloMapa"))return 0;
+    const top=$("wIdentity").getBoundingClientRect().bottom;
+    return (scene.h-top-el.getBoundingClientRect().top)/2;
+  }
   function lookAt(t,{zoom:close=false}={}) {
     scene.snap = false;
     scene.glide = { x:t.x, y:t.y, close, end:performance.now()+1200 };
@@ -524,6 +539,11 @@ const world = (() => {
   }
   function command(k) {
     switch (k) {
+      case "mapalibre":
+        $("wRoot").classList.toggle("soloMapa");
+        arena.hud(); return;
+      case "laboratorio": location.assign("/dev/razas"); return;
+      case "lado": return $("labBar")?.querySelector(".labGo")?.click();
       case "close": return close();
       case "cineauto": cine.setAuto(!cine.auto()); return custom(sheets[seat]);
       case "cinetest": case "cinesend": {

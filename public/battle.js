@@ -57,6 +57,7 @@ const arena = (() => {
     const begins = next?.id !== fight?.id && next?.status === "combat" && lastPlace === worldMap?.place;
     lastPlace = worldMap?.place ?? null;
     if (next?.id !== fight?.id) {
+      $("wRoot")?.classList.remove("soloMapa");
       closing = false;
       queue = []; floats = []; anim = null; shown = {}; picked = {}; unmark(); lastTurn = null; lastStatus = null; called = calling = points = null;
       lastK = next?.fxSeq || 0;
@@ -272,14 +273,31 @@ const arena = (() => {
     if (!director || !combat()) return "";
     return `<div class="afRow afTools">${fight.mode==="tactica"?`<label><input type="checkbox" data-act="auto" ${fight.auto?"checked":""}> Enemigos actúan solos</label>`:""}<label>Ambiente <select data-act="ambiente"><option value="">${esc(fight.ambiente.join(", ")||"normal")}</option>${(fight.ambientes||[]).map(k=>`<option value="${k}">${fight.ambiente.includes(k)?"Quitar":"Poner"}: ${k}</option>`).join("")}</select></label><button data-act="log">Registro</button><button data-act="finish">Dar por ganada</button><button data-act="cancel">Cancelar pelea</button></div>`;
   }
+  // Acceso equivalente al toque, incluso si una ficha queda fuera del visor.
+  function blancos(){
+    const x=combat()&&!fight.pending&&actor(), a=x&&ability(x);
+    if(!a || direct(a) && !a.reparte)return "";
+    const opciones=fight.fighters.filter(y=>!y.dead&&!y.fled&&fits(a,x,y)&&
+      (fight.mode==="declarada"||canHit(a,y.fid))&&worldMap.tokens.some(t=>t.id===y.token));
+    if(!opciones.length)return "";
+    return '<div class="afBlancos">'+opciones.map(y=>
+      `<button data-blanco="${y.fid}" ${a.reparte?'aria-pressed="'+aims(a).includes(y.fid)+'"':''}>${a.reparte?"Marcar":fight.mode==="declarada"?"Declarar":a.lado==="enemigo"?"Atacar":"Usar en"} · ${esc(y.name)} (${y.pv} PV)</button>`).join("")+'</div>';
+  }
   function hud() {
     const el = $("wFight");
     if (!el) return;
     const on = !!fight;
     $("wRoot").classList.toggle("fighting", on);
     el.hidden = !on;
+    const vista=$("wMapaLibre");
+    if(vista){
+      vista.hidden=!on;
+      vista.textContent=$("wRoot").classList.contains("soloMapa")?"Ver acciones":"Ver tablero";
+    }
     el.dataset.turn = on && whose()?.kind || "";
-    const next = on ? `${banner()}<div class="afTop">${turnOrder()}${tools()}</div><div class="afBody">${body()}</div>` : "";
+    const lado=$("labBar")?.querySelector(".labGo");
+    const cambio=lado?`<button data-act="lado">${esc(lado.textContent)}</button>`:"";
+    const next = on ? `${banner()}<div class="afTop">${turnOrder()}${cambio}${tools()}</div><div class="afBody">${body()}${blancos()}</div>` : "";
     if (el.dataset.key === next) return;
     const focused = el.contains(document.activeElement) && document.activeElement.dataset, scroll = el.querySelector(".afSkills")?.scrollLeft;
     el.dataset.key = next; el.innerHTML = next;
@@ -289,6 +307,12 @@ const arena = (() => {
   function click(b) {
     if (!fight) return;
     const x = actor(), a = x && ability(x), d = b.dataset;
+    if (d.act==="lado") return $("labBar")?.querySelector(".labGo")?.click();
+    if (d.blanco) {
+      const t=worldMap.tokens.find(k=>k.id===fighter(d.blanco)?.token);
+      if(t&&x&&a)tap(t,t);
+      return;
+    }
     if (d.look) { const t = worldMap.tokens.find(k => k.id === fighter(d.look)?.token); if (t) world.lookAt(t); return; }
     if (d.ab !== undefined) { if (x) { picked[x.fid] = +d.ab; unmark(); hud(); } return; }
     switch (d.act) {
@@ -379,12 +403,6 @@ const arena = (() => {
     if (!combat() || cine.active) return;
     const x = actor(), cols = s.data.cols, pulse = .5+.5*Math.sin(now/260);
     c.save();
-    if (x?.cells) {
-      c.fillStyle = "rgba(104,170,236,.2)"; c.strokeStyle = "rgba(150,205,255,.42)"; c.lineWidth = 1;
-      for (const i of x.cells) { const px = i%cols*cell, py = Math.floor(i/cols)*cell; c.fillRect(px+1,py+1,cell-2,cell-2); c.strokeRect(px+1.5,py+1.5,cell-3,cell-3); }
-      const h = s.hover;
-      if (h && cellIn(x,h)) { c.strokeStyle = "#e3f2ff"; c.lineWidth = 2; c.strokeRect(h.x*cell+2,h.y*cell+2,cell-4,cell-4); }
-    }
     for (const z of fight.zonas||[]) if (z.x != null) {
       c.fillStyle = z.side===(me()?.side||"A") ? "rgba(120,200,255,.07)" : "rgba(255,120,90,.08)"; c.strokeStyle = z.side===(me()?.side||"A") ? "rgba(150,215,255,.55)" : "rgba(255,150,120,.55)"; c.lineWidth = 2;
       const q = [(z.x-z.radio)*cell,(z.y-z.radio)*cell,(2*z.radio+1)*cell,(2*z.radio+1)*cell];
@@ -412,6 +430,30 @@ const arena = (() => {
     }
     const d = x && fight.mode==="declarada" && fight.decl[x.fid];
     if (d && d.x != null) { c.strokeStyle = "#f5d27a"; c.lineWidth = 3; c.strokeRect(d.x*cell+3,d.y*cell+3,cell-6,cell-6); }
+    c.restore();
+  }
+  // Capa final común. Los marcadores quedan encima de la luz y de la textura de Phaser.
+  function destinos(s,c,cell) {
+    if(!combat()||cine.active)return;
+    const x=actor();
+    if(!x?.cells?.length)return;
+    const cols=s.data.cols, size=Math.max(2,Math.round(cell*.065));
+    c.save();
+    c.translate(-Math.round(s.cam.x),-Math.round(s.cam.y));
+    for(const i of x.cells){
+      const col=i%cols,row=Math.floor(i/cols),px=col*cell,py=row*cell;
+      if(px+cell<s.cam.x||py+cell<s.cam.y||px>s.cam.x+s.w||py>s.cam.y+s.h||!s.open(col,row))continue;
+      const hover=s.hover?.x===col&&s.hover?.y===row;
+      c.fillStyle=hover?"#45d4ff99":"#007fff55";
+      c.fillRect(px+1,py+1,cell-2,cell-2);
+      c.strokeStyle=hover?"#ffffff":"#65dcff";
+      c.lineWidth=hover?3:1.5;
+      c.strokeRect(px+2,py+2,cell-4,cell-4);
+      c.fillStyle="#082a58";
+      c.fillRect(px+cell/2-size-1,py+cell/2-size-1,size*2+2,size*2+2);
+      c.fillStyle=hover?"#fff":"#93ebff";
+      c.fillRect(px+cell/2-size,py+cell/2-size,size*2,size*2);
+    }
     c.restore();
   }
   // Encima de todo: vida, estados, proyectiles y números.
@@ -461,5 +503,5 @@ const arena = (() => {
     for (const f of floats) { const p = where(f.to), q = (now-f.t0)/1100; if (p) s.text(f.text,p.x,p.top-cell*.18-q*cell*.5,{size:f.size,color:f.color,weight:"bold",alpha:1-q*q}); }
   }
   const glow = () => combat() && me()?.luz || 0; // radio de la luz propia que el jugador mantiene encendida
-  return { set, tap, glow, step, key, hud, click, pose, ground, over, get fight(){ return fight; }, get combat(){ return combat(); } };
+  return { set, tap, glow, step, key, hud, click, pose, ground, over, destinos, get fight(){ return fight; }, get combat(){ return combat(); } };
 })();

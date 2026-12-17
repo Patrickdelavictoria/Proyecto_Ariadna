@@ -204,7 +204,7 @@ test("el mapa entrega las mismas fichas a los dos motores y pinta cada una una s
   const box = {calls,console,Math,WeakMap,BIG_PROPS:{p:{}},performance:{now:()=>1000},Image:class{},pic:x=>x,
     chibiKit:{frame:[48,48],foot:[24,45]},chibiFrame:()=>({row:0,col:0,flip:false}),lookStamp:look=>JSON.stringify(look),
     groundRing:c=>calls.push([c.name,"anillo"]),drawChibi:(c,look)=>calls.push([c.name,look.id]),
-    world:{light(){},air(){},container(){}},arena:{pose:()=>pose,ground:(s,c)=>calls.push([c.name,"casillas"]),over:(s,c)=>calls.push([c.name,"barras"])},cine:{view:()=>null,offset:()=>({x:0,y:0})}};
+    world:{light(){},air(){},container(){}},arena:{pose:()=>pose,destinos:(s,c)=>calls.push([c.name,"destinos"]),ground:(s,c)=>calls.push([c.name,"casillas"]),over:(s,c)=>calls.push([c.name,"barras"])},cine:{view:()=>null,offset:()=>({x:0,y:0})}};
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(new URL("../public/stage.js",import.meta.url),"utf8")+"\nthis.MapScene=MapScene",box);
   const scene = Object.create(box.MapScene.prototype);
@@ -214,10 +214,10 @@ test("el mapa entrega las mismas fichas a los dos motores y pinta cada una una s
     pos:{},data:{cols:4,rows:4,fog:"1".repeat(16),tokens:[token("delante",1,3),token("detras",1,1)]}});
   scene.follow = () => {}; scene.fogImg = () => ({});
   scene.draw(1000);
-  assert.deepEqual(calls.splice(0),[["propio","casillas"],["propio","anillo"],["propio","detras"],["propio","anillo"],["propio","delante"],["propio","barras"]]);
+  assert.deepEqual(calls.splice(0),[["propio","casillas"],["propio","anillo"],["propio","detras"],["propio","anillo"],["propio","delante"],["propio","barras"],["propio","destinos"]]);
   let views;
   scene.draw(1000,() => {},{under:()=>ctx("intermedio"),render:v=>{views=v;}});
-  assert.deepEqual(calls.splice(0),[["intermedio","casillas"],["propio","barras"]],"con la capa de personajes, Canvas no las repite");
+  assert.deepEqual(calls.splice(0),[["intermedio","casillas"],["propio","barras"],["propio","destinos"]],"con la capa de personajes, Canvas no las repite");
   assert.equal(scene.ctx.name,"propio");
   assert.deepEqual(Array.from(views,v=>v.id),["detras","delante"]);
   const body = views[0].pieces[1];

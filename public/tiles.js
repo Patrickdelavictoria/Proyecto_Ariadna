@@ -66,7 +66,15 @@ function paintTile(k,variant){
   case 'x':px(0,0,S,S,'#040406');if(variant)for(let i=0;i<3;i++)px(R()*46,R()*46,1,1,'#2a2640');break
   case 'd':grain(0,0,S,S,'#b9a04a',8);box(6,2,36,44,'#7a5230','#9a6a40','#5a3a20','#2a1a0c');px(10,6,28,17,'#86603a');px(10,26,28,16,'#86603a');px(11,7,26,1,'#a77a4a');px(11,27,26,1,'#a77a4a');box(33,22,3,4,'#e1c36b',null,'#a88d3a','#5a4a1a');break
   case 'e':grain(0,0,S,S,'#1d4026',6);px(0,0,S,4,'#2f6b3a');g.fillStyle='#8df59b';g.beginPath();g.moveTo(12,18);g.lineTo(26,18);g.lineTo(26,11);g.lineTo(38,24);g.lineTo(26,37);g.lineTo(26,30);g.lineTo(12,30);g.closePath();g.fill();break
-  case 's':{grain(0,0,S,S,'#8a6440',10,8);for(let y=0;y<S;y+=12){px(0,y,S,1,'#4f3520');px(0,y+1,S,1,'#a37a50');const off=((y/12)%2)*20+variant*7;px(off%S,y,1,12,'#4f3520');px((off+26)%S,y,1,12,'#4f3520')}for(let i=0;i<6;i++)px(R()*46,R()*46,2,1,'#6a4a2c');for(const[x,y]of[[4,5],[30,29]])px(x,y,1,1,'#2a1a0c');break}
+  case 's':{ // Entarimado continuo, sin hiladas de mampostería.
+   grain(0,0,S,S,'#c6965e',6,4)
+   for(let x=0;x<S;x+=16){
+    px(x,0,1,S,'#987047');px(x+1,0,1,S,'#ddb478')
+    for(let i=0;i<8;i++)px(x+3+Math.floor(R()*12),Math.floor(R()*44),1,3+Math.floor(R()*18),i%2?'#bb8952':'#d6a66a')
+    px(x+4,4,2,2,'#8a6842');px(x+4,6,2,1,'#f3c58b')
+   }
+   break}
+
   case 'i':{grain(0,0,S,S,'#5d6062',10);blot(10+R()*28,10+R()*28,16,10,'#2c3a44',.35);if(variant===1){g.globalAlpha=.14;line(6+R()*30,4,12+R()*30,44,'#c9d6dc',2);g.globalAlpha=1}for(let i=0;i<8;i++)px(R()*46,R()*46,2,2,'#4a4c4e');break}
   default:px(0,0,S,S,'#16140f')
  }

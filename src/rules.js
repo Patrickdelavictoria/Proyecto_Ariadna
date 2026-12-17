@@ -32,10 +32,10 @@ export const slotKeys = (type) => (type === "secundaria" ? slotKeys("mano") : ["
 
 // Objetos propios de Ariadna (equipo inicial de la demo original). No están en el catálogo de Maple.
 const BUILTIN = {
-  apple: { id: "apple", nombre: "Manzana de las Esencias Raciales", descripcion: "Al comerla ofrece cinco razas al azar. Un solo uso por ficha.", tipo: "Consumible", rareza: "Único", slot: "", bonos: [], habilidades: [], pasivas: [], efectos: [] },
-  lamp: { id: "lamp", nombre: "Linterna", descripcion: "Una linterna común.", tipo: "Herramienta", rareza: "Común", slot: "", bonos: [], habilidades: [], pasivas: [], efectos: [] },
-  bag: { id: "bag", nombre: "Mochila", descripcion: "Equipo de transporte.", tipo: "Herramienta", rareza: "Común", slot: "", bonos: [], habilidades: [], pasivas: [], efectos: [] },
-  water: { id: "water", nombre: "Agua", descripcion: "Una botella de agua.", tipo: "Consumible", rareza: "Común", slot: "", consumible: { pv: 0, mana: 0, energia: 0 }, bonos: [], habilidades: [], pasivas: [], efectos: [] }
+  apple: { id: "apple", img: "/media/items/apple.webp", nombre: "Manzana de las Esencias Raciales", descripcion: "Al comerla ofrece cinco razas al azar. Un solo uso por ficha.", tipo: "Consumible", rareza: "Único", slot: "", bonos: [], habilidades: [], pasivas: [], efectos: [] },
+  lamp: { id: "lamp", img: "/media/items/lamp.webp", nombre: "Linterna", descripcion: "Una linterna común.", tipo: "Herramienta", rareza: "Común", slot: "", bonos: [], habilidades: [], pasivas: [], efectos: [] },
+  bag: { id: "bag", img: "/media/items/bag.webp", nombre: "Mochila", descripcion: "Equipo de transporte.", tipo: "Herramienta", rareza: "Común", slot: "", bonos: [], habilidades: [], pasivas: [], efectos: [] },
+  water: { id: "water", img: "/media/items/water.webp", nombre: "Agua", descripcion: "Una botella de agua.", tipo: "Consumible", rareza: "Común", slot: "", consumible: { pv: 0, mana: 0, energia: 0 }, bonos: [], habilidades: [], pasivas: [], efectos: [] }
 };
 
 // Premios de los gachas (rareza Error404) y objetos con ficha propia (Botas Excalibur, Caramelo de Idiomas). Efectos: caramelo de atributo = +1 permanente a esa estadística;
@@ -392,7 +392,13 @@ function leerLibro(s, r, lore, d) {
   return "Lee " + it.nombre + " · aprende " + nuevas.map((h) => h.name).join(", ") + (guardadas ? " (sin espacio para equipar " + guardadas + ")" : "");
 }
 
-export const publicItem = (it) => (it ? { id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, ficha: it.ficha || "", pieza: it.pieza || "", identificador: it.identificador || "", descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.balas || porTipo(it) ? null : it.consumible || null, suerte: it.suerte?.bono, libro: esLibro(it), ensena: (it.ensena || []).map((h) => leccion(h).name).filter(Boolean) } : { nombre: "Objeto desconocido" });
+// Campos de la carta visibles para el dueño, sin las notas internas de habilidades.
+export const publicItem = (it) => (it ? {
+  clasificacion:it.clasificacion, estado:it.estado, origen:it.origen, obtencion:it.obtencion,
+  critico:it.critico, peso:it.peso, coste:it.coste, elemento:it.elemento, usos:it.usos,
+  recuperacion:it.recuperacion, info:Array.isArray(it.info)?it.info:[],
+  tecnicas:(it.habilidades||[]).map(({name,desc})=>({name,desc})),
+  id: it.id, nombre: it.nombre, img: it.img || "", hue: it.hue ?? null, efecto: it.efecto || null, ficha: it.ficha || "", pieza: it.pieza || "", identificador: it.identificador || "", descripcion: it.descripcion || "", tipo: it.tipo || "", subtipo: it.subtipo || "", rareza: it.rareza || "", rango: it.rango || "", slot: it.slot || "", dano_base: it.dano_base || "", tipo_dano: it.tipo_dano || "", efecto_base: it.efecto_base || "", efectos_secundarios: it.efectos_secundarios || "", propiedades: it.propiedades || "", bonos: it.bonos || [], consumible: it.balas || porTipo(it) ? null : it.consumible || null, suerte: it.suerte?.bono, libro: esLibro(it), ensena: (it.ensena || []).map((h) => leccion(h).name).filter(Boolean) } : { nombre: "Objeto desconocido" });
 
 function addItem(s, item, cant) {
   const same = !item.slot && s.inv.find((r) => r.item === item.id);

@@ -549,7 +549,7 @@ class MapScene extends Stage{
   if(this.immersive)arena.over(this,c,s,now)
   this.drawGhost(c,s)
   c.restore()
-  if(this.immersive)world.air(this,c,now)
+  if(this.immersive){world.air(this,c,now);arena.destinos(this,c,s)}
   this.cam=still
   if(!this.immersive&&d.locked&&!this.dm)this.text('Mapa bloqueado por el DM',this.w/2,18,{size:14,color:'#f0a35e',weight:'bold'})
  }
