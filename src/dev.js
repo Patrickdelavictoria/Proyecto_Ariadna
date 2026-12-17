@@ -136,12 +136,9 @@ export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false }
     const ampliado=(await call(admin,{kind:"state",mapPlace:1})).map;
     await call(admin,{kind:"map",place:1,op:"campamento",rev:ampliado.rev});
 
-    // Oficinas Abandonadas: contenedores junto a Mira (ficha en 1,7) y monedas para la máquina.
+    // Oficinas Abandonadas (plano lore/niveles/4.json): Mira aparece junto a la puerta de vuelta, con el archivero, la caja
+    // y la máquina expendedora del vestíbulo cerca. Monedas para la máquina.
     await call(admin, { kind: "state", mapPlace: 2 });
-    for (const [container, x, y] of [["archivero", 2, 7], ["caja-carton", 2, 8], ["maquina-expendedora", 5, 6]]) {
-      await call(admin, { kind: "map", place: 2, op: "add", tokenKind: "container", container, x, y });
-    }
-    await call(admin, { kind: "map", place: 2, op: "fog", cells: [6 * 24 + 4, 6 * 24 + 5, 6 * 24 + 6, 7 * 24 + 4, 7 * 24 + 5], reveal: true });
     await call(admin, { kind: "sheet", player: 3, rev: (await call(admin, { kind: "state" })).sheets[3].rev, op: "money", amount: 50 });
 
     // Relaciones de ejemplo con NPCs del grupo: Mira conoce a Alice; Vincere a Brando y a Lycoris.

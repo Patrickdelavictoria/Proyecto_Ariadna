@@ -47,6 +47,7 @@ const luz=(()=>{
   if(k==='L')return h%7===0&&Math.sin(now/67+h)+Math.sin(now/211+h*3)>1.25?.2:1 // solo algunas fluorescentes fallan
   if('y9gF'.includes(k))return .88+.08*Math.sin(now/130+h)+.05*Math.sin(now/71+h*2)
   if('aqJe'.includes(k))return .8+.2*Math.sin(now/620+h)
+  if(k==='x'||k==='TN'||k==='TO'||k==='TP')return h%11===0&&Math.sin(now/53+h)+Math.sin(now/173+h*5)>1.3?.35:.95+.05*Math.sin(now/90+h) // neón: zumba y alguno parpadea
   return 1
  }
  // pos: casilla (con decimales) del jugador. ambient: oscuridad fuera de toda luz, de 0 a 1.
@@ -60,9 +61,10 @@ const luz=(()=>{
   D.fillStyle='rgba(7,5,17,'+ambient+')';D.fillRect(0,0,w,h);D.globalCompositeOperation='destination-out';G.globalCompositeOperation='lighter'
   const R=3.4
   for(let y=Math.max(0,Math.floor(y0-R));y<=Math.min(d.rows-1,y0+s.h/cell+R);y++)for(let x=Math.max(0,Math.floor(x0-R));x<=Math.min(d.cols-1,x0+s.w/cell+R);x++){
-   const p=s.chr('props',x,y),col=s.walkP?.[p]?.light||s.walkT?.[s.chr('tiles',x,y)]?.light;if(!col)continue
-   const o=lamp(s,x,y,col,R),k=flicker(x,y,p,now),px=(x+.5-x0)*Q-o.size/2,py=(y+.5-y0)*Q-o.size/2
-   D.globalAlpha=.74*k;D.drawImage(o.cut,px,py);G.globalAlpha=.3*k;G.drawImage(o.tint,px,py)
+   const p=s.chr('props',x,y),t=s.chr('tiles',x,y),pl=s.walkP?.[p]?.light,col=pl||s.walkT?.[t]?.light;if(!col)continue
+   const o=lamp(s,x,y,col,R),k=flicker(x,y,pl?p:'T'+t,now),px=(x+.5-x0)*Q-o.size/2,py=(y+.5-y0)*Q-o.size/2
+   const neon=pl?p==='x'||p==='r':t==='N'||t==='O'||t==='P' // el neón tiñe más fuerte que una lámpara
+   D.globalAlpha=.74*k;D.drawImage(o.cut,px,py);G.globalAlpha=(neon?.75:.3)*k;G.drawImage(o.tint,px,py)
   }
   // El jugador: claridad alrededor y, con la linterna, un haz hacia donde mira.
   // Oscuridad ambiental en las manchas de bruma. Solo se consulta el
