@@ -14,7 +14,7 @@ import { talk, CARAS } from "./dialogos.js";
 import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
 import { loadInvocaciones } from "./invocaciones.js";
-import { loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./chibi.js";
+import { subidaVisible, criaturaVisual, loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./chibi.js";
 import { effective, contentAction, editState, tableText, SLOT_TYPES, RAREZAS, RANGOS, RULE_HELP } from "./content.js";
 import { ITEM_PROMPT, CREATURE_PROMPT, RECIPE_PROMPT, LOOT_PROMPT } from "./prompts.js";
 import { listNpcs, npcAction, ensureNpcs, npcImage, RELATIONS } from "./npcs.js";
@@ -509,6 +509,7 @@ function dmCatalog(version) {
     recipes: [...lore.recipes.values()].map((r) => ({ ...r, edit: mark("recipe", r.id, baseLore.recipes.has(r.id)) })),
     loot: [...lootTypes.values()].map(({ key, name, apparition, description, cost, once, mimic, mimicBonus, note, entries, summary }) => ({ key, name, apparition, description, cost, once, mimic, mimicBonus: mimicBonus || 0, note: note || "", table: tableText(entries), summary, edit: mark("loot", key, baseLoot.some((t) => t.key === key)) })),
     rules: { formulas: lore.formulas, rules: lore.rules, help: RULE_HELP, edit: mark("rules", "rules", true) },
+    versionesPlantilla: Object.fromEntries(Object.keys(lore.chibi.plantillas).map(k=>[k,mark("plantilla", k, true).updated])),
     pieces: lore.chibi ? [...lore.chibi.pieces.values()].map((p) => ({ id: p.id, name: p.name, slot: p.slot, razas: p.razas || [], layers: p.layers.length, edit: mark("piece", p.id, baseLore.chibi.pieces.has(p.id)), usedBy: [...lore.items.values()].filter((i) => i.pieza === p.id).map((i) => i.nombre) })) : [],
     options: { spriteAnims: SPRITE_ANIMS, slots: SLOT_TYPES, rarezas: RAREZAS, rangos: RANGOS, prompts: { item: ITEM_PROMPT, creature: CREATURE_PROMPT, recipe: RECIPE_PROMPT, loot: LOOT_PROMPT } }
   };
@@ -537,11 +538,17 @@ async function dressTokens(sql, map, mapRow) {
     const bySeat = new Map(rows.map((r) => [r.player, JSON.parse(r.sheet)]));
     for (const t of map.tokens) if (t.kind === "player") {
       const sh = bySeat.get(t.seat);
-      t.look = sh ? lookOf(sh, lore, equippedItems(sh, lore)) : null;
+      t.look = sh ? lookOf(sh, lore, equippedItems(sh, lore)) : lore.chibi.default;
+      const subida = subidaVisible(sh, mapRow.place);
+      if (subida) t.subida = subida;
     }
   }
+  for (const t of map.tokens) if (t.kind === "npc" && t.img && t.name !== "Desconocido" && Object.hasOwn(lore.chibi.npc,t.name)) {
+    const n = await sql("SELECT img FROM npcs WHERE id=?", t.npc).first();
+    if (n?.img?.startsWith("seed:")) t.look = lore.chibi.npc[t.name];
+  }
   const raw = new Map(mapRow.tokens.map((t) => [t.id, t]));
-  for (const t of map.tokens) if (t.kind === "enemy" || t.kind === "ally") t.sprite = spriteForClient(lore.creatures.get(raw.get(t.id)?.creature)?.sprite) || lore.invocaciones?.get(raw.get(t.id)?.inv)?.sprite || null;
+  for (const t of map.tokens) if (t.kind === "enemy" || t.kind === "ally") t.sprite = criaturaVisual(raw.get(t.id)?.creature, lore.creatures.get(raw.get(t.id)?.creature)?.sprite) || lore.invocaciones?.get(raw.get(t.id)?.inv)?.sprite || null;
 }
 
 // Objeto, criatura, receta o reglas completos para abrirlos en el editor.
@@ -659,7 +666,7 @@ async function handle(req, env, ctx) {
   if (/^\/npc\/\d{1,9}$/.test(path)) {
     const seatRow = await DB.prepare("SELECT seat FROM seats WHERE email=?").bind(email).first();
     const sql = (q, ...args) => DB.prepare(q).bind(...args);
-    const file = await npcImage(sql, { id: Number(path.slice(5)), cara: CARAS.includes(url.searchParams.get("cara")) ? url.searchParams.get("cara") : "", seat: seatRow?.seat, dm: seatRow?.seat > 18 || await owner(email), images, mediaDir: npcMedia });
+    const file = await npcImage(sql, { id: Number(path.slice(5)), retro:url.searchParams.get("retro")==="1", cara: CARAS.includes(url.searchParams.get("cara")) ? url.searchParams.get("cara") : "", seat: seatRow?.seat, dm: seatRow?.seat > 18 || await owner(email), images, mediaDir: npcMedia });
     return file ? new Response(file.body, { headers: { ...headers, "Content-Type": file.type, "Cache-Control": "private, max-age=86400" } }) : fail("Imagen no disponible.", 404);
   }
   if (/^\/banner\/up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(path)) {

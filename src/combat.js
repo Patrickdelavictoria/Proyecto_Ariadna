@@ -14,7 +14,8 @@ import { evaluate } from "./formula.js";
 import { abilitiesOf, applyOp, bonosOf, pasivasOf, present, addItem, gastarItem, itemOf, ganarXp, uid, equippedItems, hoy, vigentes } from "./rules.js";
 import { engine, fail, FightError, isBasic, MAX_FIGHTERS } from "./motor.js";
 import { codeOf } from "./raciales.js";
-import { lookOf, spriteForClient } from "./chibi.js";
+import { visual } from "./visual.js";
+import { criaturaVisual, lookOf } from "./chibi.js";
 import { battlefield, rangeOfAbility } from "./battlefield.js";
 import { cabe, loadMap, readMap, saveMap } from "./maps.js";
 import { slugDe } from "./invocaciones.js";
@@ -88,11 +89,11 @@ function view(f, lore, { seat, dm, field }) {
   };
   const fighters = S.fighters.map((x) => {
     const d = eng.D(x.e);
-    const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, bot: x.bot || undefined, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: spriteForClient(x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), luz: Math.max(0, ...(x.e.st || []).map((s) => s.luz || 0)) || undefined, objeto: !!x.e.objeto, npc: !!x.npc, auto: !!x.e.auto, torreta: !!x.e.torreta, tiro: (x.summon && lore.invocaciones?.get(slugDe(x.e.tipoInv))?.tiro) || undefined };
+    const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, bot: x.bot || undefined, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: criaturaVisual(x.creature, x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), luz: Math.max(0, ...(x.e.st || []).map((s) => s.luz || 0)) || undefined, objeto: !!x.e.objeto, npc: !!x.npc, auto: !!x.e.auto, torreta: !!x.e.torreta, tiro: (x.summon && lore.invocaciones?.get(slugDe(x.e.tipoInv))?.tiro) || undefined };
     if (!mine(x)) return base;
     return {
       ...base, cells: acting(x) ? field.cells(x, eng.budget(x)).map((c) => c.y * field.m.cols + c.x) : undefined, reservas: Object.entries(x.e.reservas || {}).filter(([, v]) => v).map(([k, v]) => k + ": " + v), pma: x.e.cur.pma, maxPma: d.PMA, pe: x.e.cur.pe, maxPe: d.PE, pa: x.e.cur.pa, pm: x.e.cur.pm, maxPa: Math.max(x.e.cur.pa, Math.floor(d.PA)), maxPm: Math.max(x.e.cur.pm, Math.floor(d.PM)),
-      abilities: x.e.abilities.map((r, i) => [eng.shape(x, r), i, r]).filter(([a]) => !eng.gone(a)).map(([a, i, r]) => ({ i, name: r.pide ? r.name : a.name, pide: acting(x) ? eng.opciones(x, r) : undefined, tipo: a.tipo, ...eng.cost(x, a), base: a.base, lado: a.lado, objetivo: a.estalla ? "uno" : a.objetivo, nota: a.nota, desc: (a.tipo === "consumo" ? String(a.desc || "").replace(/te quedan \d+/, "te quedan " + Math.max(0, (a.cant ?? 0) - (x.e.used[a.item] || 0))) : String(a.desc || "")).slice(0, 280), reparte: !!a.reparte_golpes || undefined, tiros: a.municion ? Math.max(0, (a.cant || 0) - (x.e.used[a.item] || 0)) : undefined, usable: !a.pasiva && !eng.blocked(x.e, a) && eng.canPay(x.e, a) && !(a.item && (x.e.used[a.item] || 0) >= (a.cant ?? Infinity)), blocked: eng.blocked(x.e, a), ...ranges(x, a) }))
+      abilities: x.e.abilities.map((r, i) => [eng.shape(x, r), i, r]).filter(([a]) => !eng.gone(a)).map(([a, i, r]) => ({ i, ...visual(a), manual: !!a.manual, name: r.pide ? r.name : a.name, pide: acting(x) ? eng.opciones(x, r) : undefined, tipo: a.tipo, ...eng.cost(x, a), base: a.base, lado: a.lado, objetivo: a.estalla ? "uno" : a.objetivo, nota: a.nota, desc: (a.tipo === "consumo" ? String(a.desc || "").replace(/te quedan \d+/, "te quedan " + Math.max(0, (a.cant ?? 0) - (x.e.used[a.item] || 0))) : String(a.desc || "")).slice(0, 280), reparte: !!a.reparte_golpes || undefined, tiros: a.municion ? Math.max(0, (a.cant || 0) - (x.e.used[a.item] || 0)) : undefined, usable: !a.pasiva && !eng.blocked(x.e, a) && eng.canPay(x.e, a) && !(a.item && (x.e.used[a.item] || 0) >= (a.cant ?? Infinity)), blocked: eng.blocked(x.e, a), ...ranges(x, a) }))
     };
   });
   const pending = S.pending[0] ? { ...eng.preview(S.pending[0]), mine: mine(eng.byId(S.pending[0].tgt)) } : null;

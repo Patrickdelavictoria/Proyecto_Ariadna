@@ -4,7 +4,7 @@ Creador de chibis: plantilla por raza, más animaciones y colores libres.
 
 Propuesta del 17 de diciembre de 2026. Une en un solo documento el plan para que el creador de personajes se parezca a los sprites de referencia (Dranx, Vincere, la Ex-Machina del engranaje y Sakury). Es para quien dibuje y para quien programe, sea Claude, GPT u otra persona.
 
-**Todavía no hay nada programado de lo que propone este documento.** Lo que ya funciona está en `docs/CHIBI.md` y no cambia: este documento lo amplía.
+**Implementación local del 17 de diciembre de 2026.** Taller, plantillas, vistas y animaciones incorporados. El DM marca el final del tutorial hasta que exista la misión. Las piezas son dibujos modulares generados por código y comparten bases y perfiles. Continúa pendiente la revisión artística de la mesa. Lo que ya funciona está en `docs/CHIBI.md` y no cambia: este documento lo amplía.
 
 ---
 

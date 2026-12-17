@@ -118,6 +118,10 @@ export class ParticleLayer {
   walks(m, now) {
     for (const t of m.data.tokens) {
       const p = m.pos[t.id];
+      if (p?.celebra != null && now-p.celebra<700 && p.chispas!==p.subida && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        this.burst("chispazo", t.x+.5, t.y+.5, 15);
+        p.chispas=p.subida;
+      }
       if (!p?.at || now-p.at > (p.dur||350) || now-(this.steps.get(t.id)||0) < 95) continue;
       const q = m.at(p,now), x = q.x+.5, y = q.y+.92, wet = WET.includes(m.chr("tiles",t.x,t.y));
       this.steps.set(t.id,now);

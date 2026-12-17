@@ -1,13 +1,13 @@
 {
- "version": 2,
+ "version": 3,
  "style": "pixel",
- "note": "Juego de piezas PROVISIONAL generado por scripts/chibi-provisional.py. Guía: docs/CHIBI.md.",
+ "note": "Taller modular de Ariadna. Consulta docs/CHIBI.md.",
  "frame": [
   48,
   48
  ],
  "cols": 3,
- "rows": 8,
+ "rows": 17,
  "foot": [
   24,
   45
@@ -103,6 +103,75 @@
    "loop": true,
    "optional": true,
    "label": "Victoria"
+  },
+  "reposo": {
+   "row": 8,
+   "label": "Reposo",
+   "seq": [
+    0,
+    1,
+    2
+   ],
+   "optional": true,
+   "fps": 3,
+   "loop": true,
+   "dir": true
+  },
+  "distancia": {
+   "row": 12,
+   "label": "Distancia",
+   "seq": [
+    0,
+    1,
+    2
+   ],
+   "optional": true,
+   "fps": 8,
+   "loop": false,
+   "dir": false
+  },
+  "fuerte": {
+   "row": 13,
+   "label": "Crítico",
+   "seq": [
+    0,
+    1,
+    1,
+    2
+   ],
+   "optional": true,
+   "fps": 8,
+   "loop": false,
+   "dir": false
+  },
+  "defensa": {
+   "row": 14,
+   "label": "Defensa",
+   "seq": [
+    0,
+    1,
+    2
+   ],
+   "optional": true,
+   "fps": 8,
+   "loop": false,
+   "dir": false
+  },
+  "nivel": {
+   "row": 15,
+   "label": "Subir de nivel",
+   "seq": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "optional": true,
+   "fps": 8,
+   "loop": false,
+   "dir": false
   }
  },
  "layers": [
@@ -505,7 +574,8 @@
      "colors": [
       "#6328aa",
       "#8b5bda",
-      "#a482e3"
+      "#a482e3",
+      "#fff4f8"
      ]
     },
     {
@@ -514,7 +584,8 @@
      "colors": [
       "#503620",
       "#774b2e",
-      "#b26c45"
+      "#b26c45",
+      "#fff4f8"
      ]
     },
     {
@@ -523,7 +594,8 @@
      "colors": [
       "#265999",
       "#458fd3",
-      "#72aedd"
+      "#72aedd",
+      "#fff4f8"
      ]
     },
     {
@@ -532,7 +604,8 @@
      "colors": [
       "#2e6d43",
       "#43a15c",
-      "#68c07c"
+      "#68c07c",
+      "#fff4f8"
      ]
     },
     {
@@ -541,7 +614,8 @@
      "colors": [
       "#9a761f",
       "#d99e37",
-      "#e2b167"
+      "#e2b167",
+      "#fff4f8"
      ]
     },
     {
@@ -550,7 +624,8 @@
      "colors": [
       "#8f3028",
       "#cc4242",
-      "#d86f73"
+      "#d86f73",
+      "#fff4f8"
      ]
     },
     {
@@ -559,7 +634,8 @@
      "colors": [
       "#5f5e69",
       "#8d8d98",
-      "#a8a8b1"
+      "#a8a8b1",
+      "#fff4f8"
      ]
     }
    ]
@@ -768,16 +844,46 @@
      ]
     }
    ]
+  },
+  "metal": {
+   "label": "Metal",
+   "presets": [
+    {
+     "id": "metal",
+     "name": "Metal",
+     "colors": [
+      "#69354b",
+      "#c17442",
+      "#ffb64b",
+      "#ffe997"
+     ]
+    }
+   ]
+  },
+  "aura": {
+   "label": "Aura",
+   "presets": [
+    {
+     "id": "aura",
+     "name": "Aura",
+     "colors": [
+      "#772570",
+      "#e85090",
+      "#ff9abd",
+      "#fff3d5"
+     ]
+    }
+   ]
   }
  },
  "default": {
   "parts": {
-   "cuerpo": "cuerpo-humano",
-   "cara": "cara-basica",
-   "pelo": "pelo-corto",
-   "camisa": "camisa-basica",
-   "pantalon": "pantalon-basico",
-   "calzado": "botas-basicas"
+   "cuerpo": "t-cuerpo-0",
+   "cara": "t-cara-0",
+   "pelo": "t-pelo-0",
+   "camisa": "t-camisa-0",
+   "pantalon": "t-pantalon-0",
+   "calzado": "t-calzado-0"
   },
   "colors": {
    "piel": "clara",
@@ -785,7 +891,9 @@
    "ojos": "violeta",
    "ropa": "azul",
    "ropa2": "gris",
-   "extra": "dorado"
+   "extra": "dorado",
+   "metal": "metal",
+   "aura": "aura"
   }
  },
  "pieces": [
@@ -1008,6 +1116,3274 @@
      "file": "shiro-lin/cuerpo.png"
     }
    ]
+  },
+  {
+   "id": "t-cuerpo-0",
+   "slot": "cuerpo",
+   "name": "Humano",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "taller/t-cuerpo-0-cuerpo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cuerpo-1",
+   "slot": "cuerpo",
+   "name": "Bestial",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "taller/t-cuerpo-1-cuerpo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cuerpo-2",
+   "slot": "cuerpo",
+   "name": "Robusto",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "taller/t-cuerpo-2-cuerpo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cuerpo-3",
+   "slot": "cuerpo",
+   "name": "Pequeño",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "taller/t-cuerpo-3-cuerpo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cuerpo-4",
+   "slot": "cuerpo",
+   "name": "Alado",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "taller/t-cuerpo-4-cuerpo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cuerpo-5",
+   "slot": "cuerpo",
+   "name": "Escamas",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "taller/t-cuerpo-5-cuerpo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cuerpo-6",
+   "slot": "cuerpo",
+   "name": "Astral",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cuerpo",
+     "file": "taller/t-cuerpo-6-cuerpo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cara-0",
+   "slot": "cara",
+   "name": "Ámbar",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cara",
+     "file": "taller/t-cara-0-cara.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cara-1",
+   "slot": "cara",
+   "name": "Serena",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cara",
+     "file": "taller/t-cara-1-cara.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cara-2",
+   "slot": "cara",
+   "name": "Firme",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cara",
+     "file": "taller/t-cara-2-cara.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cara-3",
+   "slot": "cara",
+   "name": "Alegre",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cara",
+     "file": "taller/t-cara-3-cara.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cara-4",
+   "slot": "cara",
+   "name": "Rúnica",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cara",
+     "file": "taller/t-cara-4-cara.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cara-5",
+   "slot": "cara",
+   "name": "Soñadora",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cara",
+     "file": "taller/t-cara-5-cara.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pelo-0",
+   "slot": "pelo",
+   "name": "Mechones",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "taller/t-pelo-0-pelo_atras.png"
+    },
+    {
+     "layer": "pelo",
+     "file": "taller/t-pelo-0-pelo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pelo-1",
+   "slot": "pelo",
+   "name": "Cascada",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "taller/t-pelo-1-pelo_atras.png"
+    },
+    {
+     "layer": "pelo",
+     "file": "taller/t-pelo-1-pelo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pelo-2",
+   "slot": "pelo",
+   "name": "Coleta",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "taller/t-pelo-2-pelo_atras.png"
+    },
+    {
+     "layer": "pelo",
+     "file": "taller/t-pelo-2-pelo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pelo-3",
+   "slot": "pelo",
+   "name": "Bob",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "taller/t-pelo-3-pelo_atras.png"
+    },
+    {
+     "layer": "pelo",
+     "file": "taller/t-pelo-3-pelo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pelo-4",
+   "slot": "pelo",
+   "name": "Ondas",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "taller/t-pelo-4-pelo_atras.png"
+    },
+    {
+     "layer": "pelo",
+     "file": "taller/t-pelo-4-pelo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pelo-5",
+   "slot": "pelo",
+   "name": "Puntas",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "taller/t-pelo-5-pelo_atras.png"
+    },
+    {
+     "layer": "pelo",
+     "file": "taller/t-pelo-5-pelo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pelo-6",
+   "slot": "pelo",
+   "name": "Moños",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "taller/t-pelo-6-pelo_atras.png"
+    },
+    {
+     "layer": "pelo",
+     "file": "taller/t-pelo-6-pelo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pelo-7",
+   "slot": "pelo",
+   "name": "Rebelde",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "taller/t-pelo-7-pelo_atras.png"
+    },
+    {
+     "layer": "pelo",
+     "file": "taller/t-pelo-7-pelo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pelo-8",
+   "slot": "pelo",
+   "name": "Trenza",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "taller/t-pelo-8-pelo_atras.png"
+    },
+    {
+     "layer": "pelo",
+     "file": "taller/t-pelo-8-pelo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pelo-9",
+   "slot": "pelo",
+   "name": "Melena",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pelo_atras",
+     "file": "taller/t-pelo-9-pelo_atras.png"
+    },
+    {
+     "layer": "pelo",
+     "file": "taller/t-pelo-9-pelo.png"
+    }
+   ]
+  },
+  {
+   "id": "t-camisa-0",
+   "slot": "camisa",
+   "name": "Sudadera",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "camisa",
+     "file": "taller/t-camisa-0-camisa.png"
+    }
+   ]
+  },
+  {
+   "id": "t-camisa-1",
+   "slot": "camisa",
+   "name": "Gala",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "camisa",
+     "file": "taller/t-camisa-1-camisa.png"
+    }
+   ]
+  },
+  {
+   "id": "t-camisa-2",
+   "slot": "camisa",
+   "name": "Cadete",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "camisa",
+     "file": "taller/t-camisa-2-camisa.png"
+    }
+   ]
+  },
+  {
+   "id": "t-camisa-3",
+   "slot": "camisa",
+   "name": "Oficial",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "camisa",
+     "file": "taller/t-camisa-3-camisa.png"
+    }
+   ]
+  },
+  {
+   "id": "t-camisa-4",
+   "slot": "camisa",
+   "name": "Verano",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "camisa",
+     "file": "taller/t-camisa-4-camisa.png"
+    }
+   ]
+  },
+  {
+   "id": "t-camisa-5",
+   "slot": "camisa",
+   "name": "Abrigo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "camisa",
+     "file": "taller/t-camisa-5-camisa.png"
+    }
+   ]
+  },
+  {
+   "id": "t-camisa-6",
+   "slot": "camisa",
+   "name": "Piloto",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "camisa",
+     "file": "taller/t-camisa-6-camisa.png"
+    }
+   ]
+  },
+  {
+   "id": "t-camisa-7",
+   "slot": "camisa",
+   "name": "Uniforme",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "camisa",
+     "file": "taller/t-camisa-7-camisa.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pantalon-0",
+   "slot": "pantalon",
+   "name": "Cargo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pantalon",
+     "file": "taller/t-pantalon-0-pantalon.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pantalon-1",
+   "slot": "pantalon",
+   "name": "Viaje",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pantalon",
+     "file": "taller/t-pantalon-1-pantalon.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pantalon-2",
+   "slot": "pantalon",
+   "name": "Corto",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pantalon",
+     "file": "taller/t-pantalon-2-pantalon.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pantalon-3",
+   "slot": "pantalon",
+   "name": "Plisada",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pantalon",
+     "file": "taller/t-pantalon-3-pantalon.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pantalon-4",
+   "slot": "pantalon",
+   "name": "Falda",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pantalon",
+     "file": "taller/t-pantalon-4-pantalon.png"
+    }
+   ]
+  },
+  {
+   "id": "t-pantalon-5",
+   "slot": "pantalon",
+   "name": "Túnica",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "pantalon",
+     "file": "taller/t-pantalon-5-pantalon.png"
+    }
+   ]
+  },
+  {
+   "id": "t-calzado-0",
+   "slot": "calzado",
+   "name": "Urbanas",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "calzado",
+     "file": "taller/t-calzado-0-calzado.png"
+    }
+   ]
+  },
+  {
+   "id": "t-calzado-1",
+   "slot": "calzado",
+   "name": "Botines",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "calzado",
+     "file": "taller/t-calzado-1-calzado.png"
+    }
+   ]
+  },
+  {
+   "id": "t-calzado-2",
+   "slot": "calzado",
+   "name": "Botas",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "calzado",
+     "file": "taller/t-calzado-2-calzado.png"
+    }
+   ]
+  },
+  {
+   "id": "t-calzado-3",
+   "slot": "calzado",
+   "name": "Tenis",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "calzado",
+     "file": "taller/t-calzado-3-calzado.png"
+    }
+   ]
+  },
+  {
+   "id": "t-calzado-4",
+   "slot": "calzado",
+   "name": "Altas",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "calzado",
+     "file": "taller/t-calzado-4-calzado.png"
+    }
+   ]
+  },
+  {
+   "id": "t-calzado-5",
+   "slot": "calzado",
+   "name": "Grebas",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "calzado",
+     "file": "taller/t-calzado-5-calzado.png"
+    }
+   ]
+  },
+  {
+   "id": "t-sombrero-0",
+   "slot": "sombrero",
+   "name": "Tigre",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "sombrero",
+     "file": "taller/t-sombrero-0-sombrero.png"
+    }
+   ]
+  },
+  {
+   "id": "t-sombrero-1",
+   "slot": "sombrero",
+   "name": "Camelias",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "sombrero",
+     "file": "taller/t-sombrero-1-sombrero.png"
+    }
+   ]
+  },
+  {
+   "id": "t-sombrero-2",
+   "slot": "sombrero",
+   "name": "Visera",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "sombrero",
+     "file": "taller/t-sombrero-2-sombrero.png"
+    }
+   ]
+  },
+  {
+   "id": "t-sombrero-3",
+   "slot": "sombrero",
+   "name": "Engranaje",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "sombrero",
+     "file": "taller/t-sombrero-3-sombrero.png"
+    }
+   ]
+  },
+  {
+   "id": "t-sombrero-4",
+   "slot": "sombrero",
+   "name": "Halo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "sombrero",
+     "file": "taller/t-sombrero-4-sombrero.png"
+    }
+   ]
+  },
+  {
+   "id": "t-sombrero-5",
+   "slot": "sombrero",
+   "name": "Cuernos",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "sombrero",
+     "file": "taller/t-sombrero-5-sombrero.png"
+    }
+   ]
+  },
+  {
+   "id": "t-sombrero-6",
+   "slot": "sombrero",
+   "name": "Astas",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "sombrero",
+     "file": "taller/t-sombrero-6-sombrero.png"
+    }
+   ]
+  },
+  {
+   "id": "t-sombrero-7",
+   "slot": "sombrero",
+   "name": "Diablo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "sombrero",
+     "file": "taller/t-sombrero-7-sombrero.png"
+    }
+   ]
+  },
+  {
+   "id": "t-capa-0",
+   "slot": "capa",
+   "name": "Plumas",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "capa_atras",
+     "file": "taller/t-capa-0-capa_atras.png"
+    },
+    {
+     "layer": "capa_frente",
+     "file": "taller/t-capa-0-capa_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-capa-1",
+   "slot": "capa",
+   "name": "Cuervo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "capa_atras",
+     "file": "taller/t-capa-1-capa_atras.png"
+    },
+    {
+     "layer": "capa_frente",
+     "file": "taller/t-capa-1-capa_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-capa-2",
+   "slot": "capa",
+   "name": "Cristal",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "capa_atras",
+     "file": "taller/t-capa-2-capa_atras.png"
+    },
+    {
+     "layer": "capa_frente",
+     "file": "taller/t-capa-2-capa_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-capa-3",
+   "slot": "capa",
+   "name": "Murciélago",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "capa_atras",
+     "file": "taller/t-capa-3-capa_atras.png"
+    },
+    {
+     "layer": "capa_frente",
+     "file": "taller/t-capa-3-capa_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-0",
+   "slot": "orejas",
+   "name": "Gato",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-0-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-1",
+   "slot": "orejas",
+   "name": "Conejo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-1-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-2",
+   "slot": "orejas",
+   "name": "Zorro",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-2-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-3",
+   "slot": "orejas",
+   "name": "Oso",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-3-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-4",
+   "slot": "orejas",
+   "name": "Aletas",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-4-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-5",
+   "slot": "orejas",
+   "name": "Elfo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-5-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-6",
+   "slot": "orejas",
+   "name": "Lobo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-6-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-7",
+   "slot": "orejas",
+   "name": "Ratón",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-7-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-8",
+   "slot": "orejas",
+   "name": "Dragón",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-8-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-9",
+   "slot": "orejas",
+   "name": "Caballo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-9-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-10",
+   "slot": "orejas",
+   "name": "Panda",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-10-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-orejas-11",
+   "slot": "orejas",
+   "name": "Cornamenta",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "orejas",
+     "file": "taller/t-orejas-11-orejas.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-0",
+   "slot": "cola",
+   "name": "Gato",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-0-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-0-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-1",
+   "slot": "cola",
+   "name": "Conejo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-1-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-1-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-2",
+   "slot": "cola",
+   "name": "Zorro",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-2-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-2-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-3",
+   "slot": "cola",
+   "name": "Tigre",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-3-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-3-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-4",
+   "slot": "cola",
+   "name": "Acuática",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-4-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-4-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-5",
+   "slot": "cola",
+   "name": "Sirena",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-5-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-5-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-6",
+   "slot": "cola",
+   "name": "Lobo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-6-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-6-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-7",
+   "slot": "cola",
+   "name": "Mapache",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-7-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-7-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-8",
+   "slot": "cola",
+   "name": "Dragón",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-8-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-8-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-9",
+   "slot": "cola",
+   "name": "Panda",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-9-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-9-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-10",
+   "slot": "cola",
+   "name": "Ratón",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-10-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-10-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-cola-11",
+   "slot": "cola",
+   "name": "Caballo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "cola",
+     "file": "taller/t-cola-11-cola.png"
+    },
+    {
+     "layer": "cola_frente",
+     "file": "taller/t-cola-11-cola_frente.png"
+    }
+   ]
+  },
+  {
+   "id": "t-arma-0",
+   "slot": "arma",
+   "name": "Estoque",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "arma_atras",
+     "file": "taller/t-arma-0-arma_atras.png"
+    },
+    {
+     "layer": "arma",
+     "file": "taller/t-arma-0-arma.png"
+    }
+   ]
+  },
+  {
+   "id": "t-accesorio-0",
+   "slot": "accesorio",
+   "name": "Flor",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "accesorio",
+     "file": "taller/t-accesorio-0-accesorio.png"
+    }
+   ]
+  },
+  {
+   "id": "t-accesorio-1",
+   "slot": "accesorio",
+   "name": "Órbita",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "accesorio",
+     "file": "taller/t-accesorio-1-accesorio.png"
+    }
+   ]
+  },
+  {
+   "id": "t-accesorio-2",
+   "slot": "accesorio",
+   "name": "Guitarra",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "accesorio",
+     "file": "taller/t-accesorio-2-accesorio.png"
+    }
+   ]
+  },
+  {
+   "id": "t-accesorio-3",
+   "slot": "accesorio",
+   "name": "Martillo",
+   "razas": [],
+   "layers": [
+    {
+     "layer": "accesorio",
+     "file": "taller/t-accesorio-3-accesorio.png"
+    }
+   ]
   }
- ]
+ ],
+ "plantillas": {
+  "Neko’s": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-0",
+    "cola": "t-cola-0"
+   },
+   "colors": {
+    "extra": "#b95a84",
+    "aura": "#b95a84"
+   },
+   "sugeridas": [
+    "t-pelo-1",
+    "t-cara-0",
+    "t-camisa-0",
+    "t-pantalon-0",
+    "t-calzado-0"
+   ]
+  },
+  "Hebi": {
+   "parts": {
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-5",
+    "cola": "t-cola-4"
+   },
+   "colors": {
+    "extra": "#755092",
+    "aura": "#755092"
+   },
+   "sugeridas": [
+    "t-pelo-4",
+    "t-cara-1",
+    "t-camisa-1",
+    "t-pantalon-1",
+    "t-calzado-0"
+   ]
+  },
+  "Mamútida": {
+   "parts": {
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-3",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "extra": "#945235",
+    "aura": "#945235"
+   },
+   "sugeridas": [
+    "t-pelo-2",
+    "t-cara-2",
+    "t-camisa-2",
+    "t-pantalon-2",
+    "t-calzado-1"
+   ]
+  },
+  "Gekkō Penguin": {
+   "parts": {
+    "cuerpo": "t-cuerpo-0",
+    "sombrero": "t-sombrero-2",
+    "capa": "t-capa-0"
+   },
+   "colors": {
+    "extra": "#40599c",
+    "aura": "#40599c"
+   },
+   "sugeridas": [
+    "t-pelo-0",
+    "t-cara-3",
+    "t-camisa-3",
+    "t-pantalon-3",
+    "t-calzado-1"
+   ]
+  },
+  "Uma": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-9",
+    "cola": "t-cola-11"
+   },
+   "colors": {
+    "extra": "#b93540",
+    "aura": "#b93540"
+   },
+   "sugeridas": [
+    "t-pelo-8",
+    "t-cara-4",
+    "t-camisa-4",
+    "t-pantalon-4",
+    "t-calzado-2"
+   ]
+  },
+  "Kōmori": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-5",
+    "capa": "t-capa-3"
+   },
+   "colors": {
+    "extra": "#693595",
+    "aura": "#693595"
+   },
+   "sugeridas": [
+    "t-pelo-7",
+    "t-cara-0",
+    "t-camisa-5",
+    "t-pantalon-5",
+    "t-calzado-2"
+   ]
+  },
+  "Inu": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-6",
+    "cola": "t-cola-6"
+   },
+   "colors": {
+    "extra": "#c53230",
+    "aura": "#c53230"
+   },
+   "sugeridas": [
+    "t-pelo-9",
+    "t-cara-1",
+    "t-camisa-6",
+    "t-pantalon-0",
+    "t-calzado-3"
+   ]
+  },
+  "Usagi": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-1",
+    "cola": "t-cola-1"
+   },
+   "colors": {
+    "extra": "#f07596",
+    "aura": "#f07596"
+   },
+   "sugeridas": [
+    "t-pelo-6",
+    "t-cara-2",
+    "t-camisa-7",
+    "t-pantalon-1",
+    "t-calzado-3"
+   ]
+  },
+  "Kitsune": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-2",
+    "cola": "t-cola-2"
+   },
+   "colors": {
+    "extra": "#ce3221",
+    "aura": "#ce3221"
+   },
+   "sugeridas": [
+    "t-pelo-5",
+    "t-cara-3",
+    "t-camisa-0",
+    "t-pantalon-2",
+    "t-calzado-4"
+   ]
+  },
+  "Fénix": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "sombrero": "t-sombrero-5",
+    "capa": "t-capa-0"
+   },
+   "colors": {
+    "extra": "#ff8820",
+    "aura": "#ff8820"
+   },
+   "sugeridas": [
+    "t-pelo-3",
+    "t-cara-4",
+    "t-camisa-1",
+    "t-pantalon-3",
+    "t-calzado-4"
+   ]
+  },
+  "Umikage-zoku": {
+   "parts": {
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-5"
+   },
+   "colors": {
+    "extra": "#236dc4",
+    "aura": "#236dc4"
+   },
+   "sugeridas": [
+    "t-pelo-1",
+    "t-cara-0",
+    "t-camisa-2",
+    "t-pantalon-4",
+    "t-calzado-5"
+   ]
+  },
+  "Kuma": {
+   "parts": {
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-3"
+   },
+   "colors": {
+    "extra": "#58353a",
+    "aura": "#58353a"
+   },
+   "sugeridas": [
+    "t-pelo-4",
+    "t-cara-1",
+    "t-camisa-3",
+    "t-pantalon-5",
+    "t-calzado-5"
+   ]
+  },
+  "Tauruzoku": {
+   "parts": {
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-3",
+    "cola": "t-cola-0",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "extra": "#cd2628",
+    "aura": "#cd2628"
+   },
+   "sugeridas": [
+    "t-pelo-2",
+    "t-cara-2",
+    "t-camisa-4",
+    "t-pantalon-0",
+    "t-calzado-0"
+   ]
+  },
+  "Kurage-zoku": {
+   "parts": {
+    "cuerpo": "t-cuerpo-6",
+    "orejas": "t-orejas-4",
+    "sombrero": "t-sombrero-4"
+   },
+   "colors": {
+    "extra": "#647ffa",
+    "aura": "#647ffa"
+   },
+   "sugeridas": [
+    "t-pelo-0",
+    "t-cara-3",
+    "t-camisa-5",
+    "t-pantalon-1",
+    "t-calzado-0"
+   ]
+  },
+  "Enano": {
+   "parts": {
+    "cuerpo": "t-cuerpo-3",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "extra": "#8a4422",
+    "aura": "#8a4422"
+   },
+   "sugeridas": [
+    "t-pelo-8",
+    "t-cara-4",
+    "t-camisa-6",
+    "t-pantalon-2",
+    "t-calzado-1"
+   ]
+  },
+  "Elfo": {
+   "parts": {
+    "cuerpo": "t-cuerpo-0",
+    "orejas": "t-orejas-5"
+   },
+   "colors": {
+    "extra": "#679053",
+    "aura": "#679053"
+   },
+   "sugeridas": [
+    "t-pelo-7",
+    "t-cara-0",
+    "t-camisa-7",
+    "t-pantalon-3",
+    "t-calzado-1"
+   ]
+  },
+  "Siren": {
+   "parts": {
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-4",
+    "cola": "t-cola-5"
+   },
+   "colors": {
+    "extra": "#3979d0",
+    "aura": "#3979d0"
+   },
+   "sugeridas": [
+    "t-pelo-9",
+    "t-cara-1",
+    "t-camisa-0",
+    "t-pantalon-4",
+    "t-calzado-2"
+   ]
+  },
+  "Ōkami Ártico": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-6",
+    "cola": "t-cola-6"
+   },
+   "colors": {
+    "extra": "#687db3",
+    "aura": "#687db3"
+   },
+   "sugeridas": [
+    "t-pelo-6",
+    "t-cara-2",
+    "t-camisa-1",
+    "t-pantalon-5",
+    "t-calzado-2"
+   ]
+  },
+  "Shika": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-9",
+    "cola": "t-cola-1",
+    "sombrero": "t-sombrero-6"
+   },
+   "colors": {
+    "extra": "#52844a",
+    "aura": "#52844a"
+   },
+   "sugeridas": [
+    "t-pelo-5",
+    "t-cara-3",
+    "t-camisa-2",
+    "t-pantalon-0",
+    "t-calzado-3"
+   ]
+  },
+  "Ex-Machina": {
+   "parts": {
+    "cuerpo": "t-cuerpo-6",
+    "sombrero": "t-sombrero-2",
+    "accesorio": "t-accesorio-1"
+   },
+   "colors": {
+    "extra": "#9a3668",
+    "aura": "#9a3668"
+   },
+   "sugeridas": [
+    "t-pelo-7",
+    "t-cara-4",
+    "t-camisa-2",
+    "t-pantalon-1",
+    "t-calzado-3"
+   ]
+  },
+  "Hobbit": {
+   "parts": {
+    "cuerpo": "t-cuerpo-3",
+    "orejas": "t-orejas-5"
+   },
+   "colors": {
+    "extra": "#a4452a",
+    "aura": "#a4452a"
+   },
+   "sugeridas": [
+    "t-pelo-1",
+    "t-cara-0",
+    "t-camisa-4",
+    "t-pantalon-2",
+    "t-calzado-4"
+   ]
+  },
+  "Hamusuta": {
+   "parts": {
+    "cuerpo": "t-cuerpo-3",
+    "orejas": "t-orejas-7",
+    "cola": "t-cola-1"
+   },
+   "colors": {
+    "extra": "#d38131",
+    "aura": "#d38131"
+   },
+   "sugeridas": [
+    "t-pelo-4",
+    "t-cara-1",
+    "t-camisa-5",
+    "t-pantalon-3",
+    "t-calzado-4"
+   ]
+  },
+  "Kame": {
+   "parts": {
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-4",
+    "cola": "t-cola-4",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "extra": "#638669",
+    "aura": "#638669"
+   },
+   "sugeridas": [
+    "t-pelo-2",
+    "t-cara-2",
+    "t-camisa-6",
+    "t-pantalon-4",
+    "t-calzado-5"
+   ]
+  },
+  "Hada": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-1",
+    "capa": "t-capa-2"
+   },
+   "colors": {
+    "extra": "#89ae59",
+    "aura": "#89ae59"
+   },
+   "sugeridas": [
+    "t-pelo-0",
+    "t-cara-3",
+    "t-camisa-7",
+    "t-pantalon-5",
+    "t-calzado-5"
+   ]
+  },
+  "Rakun": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-10",
+    "cola": "t-cola-7"
+   },
+   "colors": {
+    "extra": "#975031",
+    "aura": "#975031"
+   },
+   "sugeridas": [
+    "t-pelo-8",
+    "t-cara-4",
+    "t-camisa-0",
+    "t-pantalon-0",
+    "t-calzado-0"
+   ]
+  },
+  "Reddopanda": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-10",
+    "cola": "t-cola-9"
+   },
+   "colors": {
+    "extra": "#c84523",
+    "aura": "#c84523"
+   },
+   "sugeridas": [
+    "t-pelo-7",
+    "t-cara-0",
+    "t-camisa-1",
+    "t-pantalon-1",
+    "t-calzado-0"
+   ]
+  },
+  "Shironezumi": {
+   "parts": {
+    "cuerpo": "t-cuerpo-3",
+    "orejas": "t-orejas-7",
+    "cola": "t-cola-10"
+   },
+   "colors": {
+    "extra": "#c46882",
+    "aura": "#c46882"
+   },
+   "sugeridas": [
+    "t-pelo-9",
+    "t-cara-1",
+    "t-camisa-2",
+    "t-pantalon-2",
+    "t-calzado-1"
+   ]
+  },
+  "Tora": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-0",
+    "cola": "t-cola-3",
+    "sombrero": "t-sombrero-0"
+   },
+   "colors": {
+    "extra": "#ff9226",
+    "aura": "#ff9226",
+    "ropa": "#ff9226"
+   },
+   "sugeridas": [
+    "t-pelo-0",
+    "t-cara-2",
+    "t-camisa-0",
+    "t-pantalon-0",
+    "t-calzado-1"
+   ]
+  },
+  "Washi": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "capa": "t-capa-0"
+   },
+   "colors": {
+    "extra": "#927458",
+    "aura": "#927458"
+   },
+   "sugeridas": [
+    "t-pelo-5",
+    "t-cara-3",
+    "t-camisa-4",
+    "t-pantalon-4",
+    "t-calzado-2"
+   ]
+  },
+  "Tiranozoku": {
+   "parts": {
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-8",
+    "sombrero": "t-sombrero-7"
+   },
+   "colors": {
+    "extra": "#c12639",
+    "aura": "#c12639"
+   },
+   "sugeridas": [
+    "t-pelo-3",
+    "t-cara-4",
+    "t-camisa-5",
+    "t-pantalon-5",
+    "t-calzado-2"
+   ]
+  },
+  "Hitsuji": {
+   "parts": {
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-3",
+    "cola": "t-cola-1",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "extra": "#b886ca",
+    "aura": "#b886ca"
+   },
+   "sugeridas": [
+    "t-pelo-1",
+    "t-cara-0",
+    "t-camisa-6",
+    "t-pantalon-0",
+    "t-calzado-3"
+   ]
+  },
+  "Ninfa": {
+   "parts": {
+    "cuerpo": "t-cuerpo-0",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-1",
+    "accesorio": "t-accesorio-0"
+   },
+   "colors": {
+    "extra": "#95ac4a",
+    "aura": "#95ac4a"
+   },
+   "sugeridas": [
+    "t-pelo-4",
+    "t-cara-1",
+    "t-camisa-1",
+    "t-pantalon-3",
+    "t-calzado-3"
+   ]
+  },
+  "Buki": {
+   "parts": {
+    "cuerpo": "t-cuerpo-6",
+    "sombrero": "t-sombrero-3",
+    "accesorio": "t-accesorio-1"
+   },
+   "colors": {
+    "extra": "#b72b49",
+    "aura": "#b72b49"
+   },
+   "sugeridas": [
+    "t-pelo-2",
+    "t-cara-2",
+    "t-camisa-0",
+    "t-pantalon-2",
+    "t-calzado-4"
+   ]
+  },
+  "Ankylosaurusu": {
+   "parts": {
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-11",
+    "cola": "t-cola-8",
+    "sombrero": "t-sombrero-6"
+   },
+   "colors": {
+    "extra": "#856e45",
+    "aura": "#856e45"
+   },
+   "sugeridas": [
+    "t-pelo-0",
+    "t-cara-3",
+    "t-camisa-1",
+    "t-pantalon-3",
+    "t-calzado-4"
+   ]
+  },
+  "Yamori": {
+   "parts": {
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-4"
+   },
+   "colors": {
+    "extra": "#99568c",
+    "aura": "#99568c"
+   },
+   "sugeridas": [
+    "t-pelo-8",
+    "t-cara-4",
+    "t-camisa-2",
+    "t-pantalon-4",
+    "t-calzado-5"
+   ]
+  },
+  "Chōzoku": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-5",
+    "capa": "t-capa-2"
+   },
+   "colors": {
+    "extra": "#b940af",
+    "aura": "#b940af"
+   },
+   "sugeridas": [
+    "t-pelo-7",
+    "t-cara-0",
+    "t-camisa-3",
+    "t-pantalon-5",
+    "t-calzado-5"
+   ]
+  },
+  "Arashigarasu": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "extra": "#5c3db1",
+    "aura": "#5c3db1"
+   },
+   "sugeridas": [
+    "t-pelo-9",
+    "t-cara-1",
+    "t-camisa-4",
+    "t-pantalon-0",
+    "t-calzado-0"
+   ]
+  },
+  "Koizoku": {
+   "parts": {
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-4",
+    "cola": "t-cola-5",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "extra": "#f85a33",
+    "aura": "#f85a33"
+   },
+   "sugeridas": [
+    "t-pelo-6",
+    "t-cara-2",
+    "t-camisa-5",
+    "t-pantalon-1",
+    "t-calzado-0"
+   ]
+  },
+  "Phantasma": {
+   "parts": {
+    "cuerpo": "t-cuerpo-6",
+    "sombrero": "t-sombrero-4"
+   },
+   "colors": {
+    "extra": "#6f439c",
+    "aura": "#6f439c"
+   },
+   "sugeridas": [
+    "t-pelo-5",
+    "t-cara-3",
+    "t-camisa-6",
+    "t-pantalon-2",
+    "t-calzado-1"
+   ]
+  },
+  "Datenshi": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-4",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "extra": "#475dc0",
+    "aura": "#475dc0"
+   },
+   "sugeridas": [
+    "t-pelo-3",
+    "t-cara-4",
+    "t-camisa-7",
+    "t-pantalon-3",
+    "t-calzado-1"
+   ]
+  },
+  "Jōōbachi": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-11",
+    "cola": "t-cola-3",
+    "capa": "t-capa-2"
+   },
+   "colors": {
+    "extra": "#e89f32",
+    "aura": "#e89f32"
+   },
+   "sugeridas": [
+    "t-pelo-1",
+    "t-cara-0",
+    "t-camisa-0",
+    "t-pantalon-4",
+    "t-calzado-2"
+   ]
+  },
+  "Wani": {
+   "parts": {
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-4"
+   },
+   "colors": {
+    "extra": "#487453",
+    "aura": "#487453"
+   },
+   "sugeridas": [
+    "t-pelo-4",
+    "t-cara-1",
+    "t-camisa-1",
+    "t-pantalon-5",
+    "t-calzado-2"
+   ]
+  },
+  "Shachi": {
+   "parts": {
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-4",
+    "cola": "t-cola-8"
+   },
+   "colors": {
+    "extra": "#4977ba",
+    "aura": "#4977ba"
+   },
+   "sugeridas": [
+    "t-pelo-2",
+    "t-cara-2",
+    "t-camisa-2",
+    "t-pantalon-0",
+    "t-calzado-3"
+   ]
+  },
+  "Oni": {
+   "parts": {
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-7",
+    "capa": "t-capa-3"
+   },
+   "colors": {
+    "extra": "#e23347",
+    "aura": "#e23347"
+   },
+   "sugeridas": [
+    "t-pelo-0",
+    "t-cara-3",
+    "t-camisa-3",
+    "t-pantalon-1",
+    "t-calzado-3"
+   ]
+  },
+  "Tenshi": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "sombrero": "t-sombrero-4",
+    "capa": "t-capa-0"
+   },
+   "colors": {
+    "extra": "#e9b642",
+    "aura": "#e9b642"
+   },
+   "sugeridas": [
+    "t-pelo-8",
+    "t-cara-4",
+    "t-camisa-4",
+    "t-pantalon-2",
+    "t-calzado-4"
+   ]
+  },
+  "Fukurō": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-10",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "extra": "#765196",
+    "aura": "#765196"
+   },
+   "sugeridas": [
+    "t-pelo-7",
+    "t-cara-0",
+    "t-camisa-5",
+    "t-pantalon-3",
+    "t-calzado-4"
+   ]
+  },
+  "Vampir": {
+   "parts": {
+    "cuerpo": "t-cuerpo-0",
+    "orejas": "t-orejas-5",
+    "capa": "t-capa-3"
+   },
+   "colors": {
+    "extra": "#b8224b",
+    "aura": "#b8224b"
+   },
+   "sugeridas": [
+    "t-pelo-9",
+    "t-cara-1",
+    "t-camisa-6",
+    "t-pantalon-4",
+    "t-calzado-5"
+   ]
+  },
+  "Rurizoku": {
+   "parts": {
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-8",
+    "sombrero": "t-sombrero-6",
+    "capa": "t-capa-0"
+   },
+   "colors": {
+    "extra": "#157bd9",
+    "aura": "#157bd9"
+   },
+   "sugeridas": [
+    "t-pelo-6",
+    "t-cara-2",
+    "t-camisa-7",
+    "t-pantalon-5",
+    "t-calzado-5"
+   ]
+  },
+  "Gorirā": {
+   "parts": {
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-3"
+   },
+   "colors": {
+    "extra": "#8e563b",
+    "aura": "#8e563b"
+   },
+   "sugeridas": [
+    "t-pelo-5",
+    "t-cara-3",
+    "t-camisa-0",
+    "t-pantalon-0",
+    "t-calzado-0"
+   ]
+  },
+  "Ryūzoku": {
+   "parts": {
+    "cuerpo": "t-cuerpo-6",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-8",
+    "sombrero": "t-sombrero-5",
+    "capa": "t-capa-3"
+   },
+   "colors": {
+    "extra": "#ad2533",
+    "aura": "#ad2533"
+   },
+   "sugeridas": [
+    "t-pelo-3",
+    "t-cara-4",
+    "t-camisa-1",
+    "t-pantalon-1",
+    "t-calzado-0"
+   ]
+  }
+ },
+ "npc": {
+  "Alice": {
+   "parts": {
+    "pelo": "t-pelo-1",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-3",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "pelo": "#d97242",
+    "ropa": "#387267",
+    "aura": "#387267"
+   }
+  },
+  "Astrid": {
+   "parts": {
+    "pelo": "t-pelo-4",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-0",
+    "sombrero": "t-sombrero-1"
+   },
+   "colors": {
+    "pelo": "#f3c8eb",
+    "ropa": "#893bb2",
+    "aura": "#893bb2"
+   }
+  },
+  "Jojaro": {
+   "parts": {
+    "pelo": "t-pelo-5",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-2",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-4",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "pelo": "#332240",
+    "ropa": "#512b76",
+    "aura": "#512b76"
+   }
+  },
+  "Brando": {
+   "parts": {
+    "pelo": "t-pelo-7",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-3",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-5"
+   },
+   "colors": {
+    "pelo": "#c88751",
+    "ropa": "#782896",
+    "aura": "#782896"
+   }
+  },
+  "Aphrodi": {
+   "parts": {
+    "pelo": "t-pelo-9",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-4",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-0",
+    "cola": "t-cola-0",
+    "sombrero": "t-sombrero-4"
+   },
+   "colors": {
+    "pelo": "#f2dfcf",
+    "ropa": "#c39551",
+    "aura": "#c39551"
+   }
+  },
+  "Edwin": {
+   "parts": {
+    "pelo": "t-pelo-5",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-5",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-2",
+    "accesorio": "t-accesorio-3"
+   },
+   "colors": {
+    "pelo": "#cb984e",
+    "ropa": "#a72e24",
+    "aura": "#a72e24"
+   }
+  },
+  "Kairo": {
+   "parts": {
+    "pelo": "t-pelo-0",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-6",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-0"
+   },
+   "colors": {
+    "pelo": "#2e2d4e",
+    "ropa": "#495587",
+    "aura": "#495587"
+   }
+  },
+  "Lycoris": {
+   "parts": {
+    "pelo": "t-pelo-9",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-7",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-7",
+    "capa": "t-capa-3"
+   },
+   "colors": {
+    "pelo": "#f1a9c2",
+    "ropa": "#bb2040",
+    "aura": "#bb2040"
+   }
+  },
+  "Noire": {
+   "parts": {
+    "pelo": "t-pelo-6",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-4",
+    "cuerpo": "t-cuerpo-6",
+    "sombrero": "t-sombrero-4",
+    "capa": "t-capa-3"
+   },
+   "colors": {
+    "pelo": "#41213d",
+    "ropa": "#bd2866",
+    "aura": "#bd2866"
+   }
+  },
+  "Kanaria": {
+   "parts": {
+    "pelo": "t-pelo-1",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-4",
+    "cuerpo": "t-cuerpo-4",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "pelo": "#42213e",
+    "ropa": "#892455",
+    "aura": "#892455"
+   }
+  },
+  "Lucerian": {
+   "parts": {
+    "pelo": "t-pelo-0",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-2",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-5",
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-4",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "pelo": "#c6a6e5",
+    "ropa": "#8044b3",
+    "aura": "#8044b3"
+   }
+  },
+  "Raegar": {
+   "parts": {
+    "pelo": "t-pelo-7",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-3",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-5",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-0",
+    "cola": "t-cola-3",
+    "accesorio": "t-accesorio-2"
+   },
+   "colors": {
+    "pelo": "#d66739",
+    "ropa": "#893847",
+    "aura": "#893847"
+   }
+  },
+  "Ciel": {
+   "parts": {
+    "pelo": "t-pelo-4",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-4",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-0",
+    "sombrero": "t-sombrero-1"
+   },
+   "colors": {
+    "pelo": "#cbd6ff",
+    "ropa": "#3a67b4",
+    "aura": "#3a67b4"
+   }
+  },
+  "Orion": {
+   "parts": {
+    "pelo": "t-pelo-5",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-5",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-0"
+   },
+   "colors": {
+    "pelo": "#8db440",
+    "ropa": "#5c861c",
+    "aura": "#5c861c"
+   }
+  },
+  "Sebastián": {
+   "parts": {
+    "pelo": "t-pelo-0",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-6",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-0"
+   },
+   "colors": {
+    "pelo": "#e1d3ca",
+    "ropa": "#514590",
+    "aura": "#514590"
+   }
+  },
+  "Ulfar": {
+   "parts": {
+    "pelo": "t-pelo-8",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-7",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-0"
+   },
+   "colors": {
+    "pelo": "#d7dfff",
+    "ropa": "#356498",
+    "aura": "#356498"
+   }
+  },
+  "Hoshika": {
+   "parts": {
+    "pelo": "t-pelo-9",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-0"
+   },
+   "colors": {
+    "pelo": "#9582f9",
+    "ropa": "#697edc",
+    "aura": "#697edc"
+   }
+  },
+  "Thorgar": {
+   "parts": {
+    "pelo": "t-pelo-2",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-2",
+    "sombrero": "t-sombrero-5",
+    "accesorio": "t-accesorio-3"
+   },
+   "colors": {
+    "pelo": "#e8804c",
+    "ropa": "#925437",
+    "aura": "#925437"
+   }
+  },
+  "Akari": {
+   "parts": {
+    "pelo": "t-pelo-1",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-2",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-0"
+   },
+   "colors": {
+    "pelo": "#d1b8dd",
+    "ropa": "#614894",
+    "aura": "#614894"
+   }
+  },
+  "Kaien Arashi": {
+   "parts": {
+    "pelo": "t-pelo-7",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-3",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-0"
+   },
+   "colors": {
+    "pelo": "#b85a34",
+    "ropa": "#da5a23",
+    "aura": "#da5a23"
+   }
+  }
+ },
+ "muestras": {
+  "Neko’s": {
+   "parts": {
+    "pelo": "t-pelo-1",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-0",
+    "cola": "t-cola-0"
+   },
+   "colors": {
+    "extra": "#b95a84",
+    "aura": "#b95a84",
+    "pelo": "#d697ad",
+    "ropa": "#b95a84"
+   }
+  },
+  "Hebi": {
+   "parts": {
+    "pelo": "t-pelo-4",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-5",
+    "cola": "t-cola-4"
+   },
+   "colors": {
+    "extra": "#755092",
+    "aura": "#755092",
+    "pelo": "#d4bdc7",
+    "ropa": "#755092"
+   }
+  },
+  "Mamútida": {
+   "parts": {
+    "pelo": "t-pelo-2",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-2",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-3",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "extra": "#945235",
+    "aura": "#945235",
+    "pelo": "#c68150",
+    "ropa": "#945235"
+   }
+  },
+  "Gekkō Penguin": {
+   "parts": {
+    "pelo": "t-pelo-0",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-3",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-0",
+    "sombrero": "t-sombrero-2",
+    "capa": "t-capa-0"
+   },
+   "colors": {
+    "extra": "#40599c",
+    "aura": "#40599c",
+    "pelo": "#373456",
+    "ropa": "#40599c"
+   }
+  },
+  "Uma": {
+   "parts": {
+    "pelo": "t-pelo-8",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-4",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-9",
+    "cola": "t-cola-11"
+   },
+   "colors": {
+    "extra": "#b93540",
+    "aura": "#b93540",
+    "pelo": "#ab5139",
+    "ropa": "#b93540"
+   }
+  },
+  "Kōmori": {
+   "parts": {
+    "pelo": "t-pelo-7",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-5",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-5",
+    "capa": "t-capa-3"
+   },
+   "colors": {
+    "extra": "#693595",
+    "aura": "#693595",
+    "pelo": "#9a588e",
+    "ropa": "#693595"
+   }
+  },
+  "Inu": {
+   "parts": {
+    "pelo": "t-pelo-9",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-6",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-6",
+    "cola": "t-cola-6"
+   },
+   "colors": {
+    "extra": "#c53230",
+    "aura": "#c53230",
+    "pelo": "#ca7756",
+    "ropa": "#c53230"
+   }
+  },
+  "Usagi": {
+   "parts": {
+    "pelo": "t-pelo-6",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-7",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-1",
+    "cola": "t-cola-1"
+   },
+   "colors": {
+    "extra": "#f07596",
+    "aura": "#f07596",
+    "pelo": "#f995ad",
+    "ropa": "#f07596"
+   }
+  },
+  "Kitsune": {
+   "parts": {
+    "pelo": "t-pelo-5",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-4",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-2",
+    "cola": "t-cola-2"
+   },
+   "colors": {
+    "extra": "#ce3221",
+    "aura": "#ce3221",
+    "pelo": "#f8dabe",
+    "ropa": "#ce3221"
+   }
+  },
+  "Fénix": {
+   "parts": {
+    "pelo": "t-pelo-3",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-4",
+    "cuerpo": "t-cuerpo-4",
+    "sombrero": "t-sombrero-5",
+    "capa": "t-capa-0"
+   },
+   "colors": {
+    "extra": "#ff8820",
+    "aura": "#ff8820",
+    "pelo": "#f86924",
+    "ropa": "#ff8820"
+   }
+  },
+  "Umikage-zoku": {
+   "parts": {
+    "pelo": "t-pelo-1",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-2",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-5",
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-5"
+   },
+   "colors": {
+    "extra": "#236dc4",
+    "aura": "#236dc4",
+    "pelo": "#354594",
+    "ropa": "#236dc4"
+   }
+  },
+  "Kuma": {
+   "parts": {
+    "pelo": "t-pelo-4",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-3",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-5",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-3"
+   },
+   "colors": {
+    "extra": "#58353a",
+    "aura": "#58353a",
+    "pelo": "#865339",
+    "ropa": "#58353a"
+   }
+  },
+  "Tauruzoku": {
+   "parts": {
+    "pelo": "t-pelo-2",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-4",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-3",
+    "cola": "t-cola-0",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "extra": "#cd2628",
+    "aura": "#cd2628",
+    "pelo": "#9c3b38",
+    "ropa": "#cd2628"
+   }
+  },
+  "Kurage-zoku": {
+   "parts": {
+    "pelo": "t-pelo-0",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-5",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-6",
+    "orejas": "t-orejas-4",
+    "sombrero": "t-sombrero-4"
+   },
+   "colors": {
+    "extra": "#647ffa",
+    "aura": "#647ffa",
+    "pelo": "#bba4fc",
+    "ropa": "#647ffa"
+   }
+  },
+  "Enano": {
+   "parts": {
+    "pelo": "t-pelo-8",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-6",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-3",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "extra": "#8a4422",
+    "aura": "#8a4422",
+    "pelo": "#e57839",
+    "ropa": "#8a4422"
+   }
+  },
+  "Elfo": {
+   "parts": {
+    "pelo": "t-pelo-7",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-7",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-0",
+    "orejas": "t-orejas-5"
+   },
+   "colors": {
+    "extra": "#679053",
+    "aura": "#679053",
+    "pelo": "#e9d98f",
+    "ropa": "#679053"
+   }
+  },
+  "Siren": {
+   "parts": {
+    "pelo": "t-pelo-9",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-4",
+    "cola": "t-cola-5"
+   },
+   "colors": {
+    "extra": "#3979d0",
+    "aura": "#3979d0",
+    "pelo": "#88bef4",
+    "ropa": "#3979d0"
+   }
+  },
+  "Ōkami Ártico": {
+   "parts": {
+    "pelo": "t-pelo-6",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-6",
+    "cola": "t-cola-6"
+   },
+   "colors": {
+    "extra": "#687db3",
+    "aura": "#687db3",
+    "pelo": "#d7e3ff",
+    "ropa": "#687db3"
+   }
+  },
+  "Shika": {
+   "parts": {
+    "pelo": "t-pelo-5",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-2",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-9",
+    "cola": "t-cola-1",
+    "sombrero": "t-sombrero-6"
+   },
+   "colors": {
+    "extra": "#52844a",
+    "aura": "#52844a",
+    "pelo": "#c39a66",
+    "ropa": "#52844a"
+   }
+  },
+  "Ex-Machina": {
+   "parts": {
+    "pelo": "t-pelo-7",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-2",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-6",
+    "sombrero": "t-sombrero-2",
+    "accesorio": "t-accesorio-1"
+   },
+   "colors": {
+    "extra": "#9a3668",
+    "aura": "#9a3668",
+    "pelo": "#cdc2e6",
+    "ropa": "#9a3668"
+   }
+  },
+  "Hobbit": {
+   "parts": {
+    "pelo": "t-pelo-1",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-4",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-4",
+    "cuerpo": "t-cuerpo-3",
+    "orejas": "t-orejas-5"
+   },
+   "colors": {
+    "extra": "#a4452a",
+    "aura": "#a4452a",
+    "pelo": "#a46442",
+    "ropa": "#a4452a"
+   }
+  },
+  "Hamusuta": {
+   "parts": {
+    "pelo": "t-pelo-4",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-5",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-4",
+    "cuerpo": "t-cuerpo-3",
+    "orejas": "t-orejas-7",
+    "cola": "t-cola-1"
+   },
+   "colors": {
+    "extra": "#d38131",
+    "aura": "#d38131",
+    "pelo": "#e69f55",
+    "ropa": "#d38131"
+   }
+  },
+  "Kame": {
+   "parts": {
+    "pelo": "t-pelo-2",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-6",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-5",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-4",
+    "cola": "t-cola-4",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "extra": "#638669",
+    "aura": "#638669",
+    "pelo": "#8b7950",
+    "ropa": "#638669"
+   }
+  },
+  "Hada": {
+   "parts": {
+    "pelo": "t-pelo-0",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-7",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-5",
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-1",
+    "capa": "t-capa-2"
+   },
+   "colors": {
+    "extra": "#89ae59",
+    "aura": "#89ae59",
+    "pelo": "#f3daac",
+    "ropa": "#89ae59"
+   }
+  },
+  "Rakun": {
+   "parts": {
+    "pelo": "t-pelo-8",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-10",
+    "cola": "t-cola-7"
+   },
+   "colors": {
+    "extra": "#975031",
+    "aura": "#975031",
+    "pelo": "#90664d",
+    "ropa": "#975031"
+   }
+  },
+  "Reddopanda": {
+   "parts": {
+    "pelo": "t-pelo-7",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-10",
+    "cola": "t-cola-9"
+   },
+   "colors": {
+    "extra": "#c84523",
+    "aura": "#c84523",
+    "pelo": "#df6a42",
+    "ropa": "#c84523"
+   }
+  },
+  "Shironezumi": {
+   "parts": {
+    "pelo": "t-pelo-9",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-2",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-3",
+    "orejas": "t-orejas-7",
+    "cola": "t-cola-10"
+   },
+   "colors": {
+    "extra": "#c46882",
+    "aura": "#c46882",
+    "pelo": "#f4e5ed",
+    "ropa": "#c46882"
+   }
+  },
+  "Tora": {
+   "parts": {
+    "pelo": "t-pelo-0",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-0",
+    "cola": "t-cola-3",
+    "sombrero": "t-sombrero-0"
+   },
+   "colors": {
+    "extra": "#ff9226",
+    "aura": "#ff9226",
+    "ropa": "#ff9226",
+    "pelo": "#492337"
+   }
+  },
+  "Washi": {
+   "parts": {
+    "pelo": "t-pelo-5",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-4",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-4",
+    "capa": "t-capa-0"
+   },
+   "colors": {
+    "extra": "#927458",
+    "aura": "#927458",
+    "pelo": "#d5cebf",
+    "ropa": "#927458"
+   }
+  },
+  "Tiranozoku": {
+   "parts": {
+    "pelo": "t-pelo-3",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-5",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-8",
+    "sombrero": "t-sombrero-7"
+   },
+   "colors": {
+    "extra": "#c12639",
+    "aura": "#c12639",
+    "pelo": "#b33847",
+    "ropa": "#c12639"
+   }
+  },
+  "Hitsuji": {
+   "parts": {
+    "pelo": "t-pelo-1",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-6",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-1",
+    "orejas": "t-orejas-3",
+    "cola": "t-cola-1",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "extra": "#b886ca",
+    "aura": "#b886ca",
+    "pelo": "#f2dbea",
+    "ropa": "#b886ca"
+   }
+  },
+  "Ninfa": {
+   "parts": {
+    "pelo": "t-pelo-4",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-0",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-1",
+    "accesorio": "t-accesorio-0"
+   },
+   "colors": {
+    "extra": "#95ac4a",
+    "aura": "#95ac4a",
+    "pelo": "#c494be",
+    "ropa": "#95ac4a"
+   }
+  },
+  "Buki": {
+   "parts": {
+    "pelo": "t-pelo-2",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-4",
+    "cuerpo": "t-cuerpo-6",
+    "sombrero": "t-sombrero-3",
+    "accesorio": "t-accesorio-1"
+   },
+   "colors": {
+    "extra": "#b72b49",
+    "aura": "#b72b49",
+    "pelo": "#eddbea",
+    "ropa": "#b72b49"
+   }
+  },
+  "Ankylosaurusu": {
+   "parts": {
+    "pelo": "t-pelo-0",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-4",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-11",
+    "cola": "t-cola-8",
+    "sombrero": "t-sombrero-6"
+   },
+   "colors": {
+    "extra": "#856e45",
+    "aura": "#856e45",
+    "pelo": "#a89068",
+    "ropa": "#856e45"
+   }
+  },
+  "Yamori": {
+   "parts": {
+    "pelo": "t-pelo-8",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-2",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-5",
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-4"
+   },
+   "colors": {
+    "extra": "#99568c",
+    "aura": "#99568c",
+    "pelo": "#cf90cd",
+    "ropa": "#99568c"
+   }
+  },
+  "Chōzoku": {
+   "parts": {
+    "pelo": "t-pelo-7",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-3",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-5",
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-5",
+    "capa": "t-capa-2"
+   },
+   "colors": {
+    "extra": "#b940af",
+    "aura": "#b940af",
+    "pelo": "#e29bee",
+    "ropa": "#b940af"
+   }
+  },
+  "Arashigarasu": {
+   "parts": {
+    "pelo": "t-pelo-9",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-4",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-4",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "extra": "#5c3db1",
+    "aura": "#5c3db1",
+    "pelo": "#462760",
+    "ropa": "#5c3db1"
+   }
+  },
+  "Koizoku": {
+   "parts": {
+    "pelo": "t-pelo-6",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-5",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-4",
+    "cola": "t-cola-5",
+    "sombrero": "t-sombrero-5"
+   },
+   "colors": {
+    "extra": "#f85a33",
+    "aura": "#f85a33",
+    "pelo": "#ffe5d9",
+    "ropa": "#f85a33"
+   }
+  },
+  "Phantasma": {
+   "parts": {
+    "pelo": "t-pelo-5",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-6",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-6",
+    "sombrero": "t-sombrero-4"
+   },
+   "colors": {
+    "extra": "#6f439c",
+    "aura": "#6f439c",
+    "pelo": "#9570c2",
+    "ropa": "#6f439c"
+   }
+  },
+  "Datenshi": {
+   "parts": {
+    "pelo": "t-pelo-3",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-7",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-1",
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-4",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "extra": "#475dc0",
+    "aura": "#475dc0",
+    "pelo": "#393458",
+    "ropa": "#475dc0"
+   }
+  },
+  "Jōōbachi": {
+   "parts": {
+    "pelo": "t-pelo-1",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-11",
+    "cola": "t-cola-3",
+    "capa": "t-capa-2"
+   },
+   "colors": {
+    "extra": "#e89f32",
+    "aura": "#e89f32",
+    "pelo": "#fac533",
+    "ropa": "#e89f32"
+   }
+  },
+  "Wani": {
+   "parts": {
+    "pelo": "t-pelo-4",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-2",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-4"
+   },
+   "colors": {
+    "extra": "#487453",
+    "aura": "#487453",
+    "pelo": "#5c8664",
+    "ropa": "#487453"
+   }
+  },
+  "Shachi": {
+   "parts": {
+    "pelo": "t-pelo-2",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-2",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-5",
+    "orejas": "t-orejas-4",
+    "cola": "t-cola-8"
+   },
+   "colors": {
+    "extra": "#4977ba",
+    "aura": "#4977ba",
+    "pelo": "#243553",
+    "ropa": "#4977ba"
+   }
+  },
+  "Oni": {
+   "parts": {
+    "pelo": "t-pelo-0",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-3",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-3",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-5",
+    "sombrero": "t-sombrero-7",
+    "capa": "t-capa-3"
+   },
+   "colors": {
+    "extra": "#e23347",
+    "aura": "#e23347",
+    "pelo": "#d52e57",
+    "ropa": "#e23347"
+   }
+  },
+  "Tenshi": {
+   "parts": {
+    "pelo": "t-pelo-8",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-4",
+    "pantalon": "t-pantalon-2",
+    "calzado": "t-calzado-4",
+    "cuerpo": "t-cuerpo-4",
+    "sombrero": "t-sombrero-4",
+    "capa": "t-capa-0"
+   },
+   "colors": {
+    "extra": "#e9b642",
+    "aura": "#e9b642",
+    "pelo": "#fff3cf",
+    "ropa": "#e9b642"
+   }
+  },
+  "Fukurō": {
+   "parts": {
+    "pelo": "t-pelo-7",
+    "cara": "t-cara-0",
+    "camisa": "t-camisa-5",
+    "pantalon": "t-pantalon-3",
+    "calzado": "t-calzado-4",
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-10",
+    "capa": "t-capa-1"
+   },
+   "colors": {
+    "extra": "#765196",
+    "aura": "#765196",
+    "pelo": "#9e80b6",
+    "ropa": "#765196"
+   }
+  },
+  "Vampir": {
+   "parts": {
+    "pelo": "t-pelo-9",
+    "cara": "t-cara-1",
+    "camisa": "t-camisa-6",
+    "pantalon": "t-pantalon-4",
+    "calzado": "t-calzado-5",
+    "cuerpo": "t-cuerpo-0",
+    "orejas": "t-orejas-5",
+    "capa": "t-capa-3"
+   },
+   "colors": {
+    "extra": "#b8224b",
+    "aura": "#b8224b",
+    "pelo": "#ee97a8",
+    "ropa": "#b8224b"
+   }
+  },
+  "Rurizoku": {
+   "parts": {
+    "pelo": "t-pelo-6",
+    "cara": "t-cara-2",
+    "camisa": "t-camisa-7",
+    "pantalon": "t-pantalon-5",
+    "calzado": "t-calzado-5",
+    "cuerpo": "t-cuerpo-4",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-8",
+    "sombrero": "t-sombrero-6",
+    "capa": "t-capa-0"
+   },
+   "colors": {
+    "extra": "#157bd9",
+    "aura": "#157bd9",
+    "pelo": "#4381dc",
+    "ropa": "#157bd9"
+   }
+  },
+  "Gorirā": {
+   "parts": {
+    "pelo": "t-pelo-5",
+    "cara": "t-cara-3",
+    "camisa": "t-camisa-0",
+    "pantalon": "t-pantalon-0",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-2",
+    "orejas": "t-orejas-3"
+   },
+   "colors": {
+    "extra": "#8e563b",
+    "aura": "#8e563b",
+    "pelo": "#503a33",
+    "ropa": "#8e563b"
+   }
+  },
+  "Ryūzoku": {
+   "parts": {
+    "pelo": "t-pelo-3",
+    "cara": "t-cara-4",
+    "camisa": "t-camisa-1",
+    "pantalon": "t-pantalon-1",
+    "calzado": "t-calzado-0",
+    "cuerpo": "t-cuerpo-6",
+    "orejas": "t-orejas-8",
+    "cola": "t-cola-8",
+    "sombrero": "t-sombrero-5",
+    "capa": "t-capa-3"
+   },
+   "colors": {
+    "extra": "#ad2533",
+    "aura": "#ad2533",
+    "pelo": "#e4dce1",
+    "ropa": "#ad2533"
+   }
+  }
+ }
 }

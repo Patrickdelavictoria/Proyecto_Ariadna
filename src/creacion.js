@@ -75,7 +75,7 @@ export function crear(s, b, lore) {
     if (order(l) !== order(c.dados)) no("Reparte los siete resultados: cada uno va a una sola estadística.");
     s.stats = Object.fromEntries(STATS.map((k, i) => [k, l[i]]));
     s.cur = null; // PV, maná y energía al máximo con los valores nuevos
-    delete s.creacion;
+    delete s.creacion; s.tutorialListo = false;
     return "Creación terminada · humano de nivel 0 con una mochila. Estadísticas: " + STATS.map((k) => k + " " + s.stats[k]).join(", ");
   }
   no("Paso desconocido.");

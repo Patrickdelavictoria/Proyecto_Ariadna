@@ -88,7 +88,9 @@ async function sync(body={kind:'state'}){
  ensureKit(s.chibi)
  soundButton()
  templates=s.templates||null;fights=s.fights||[];gachas=s.gachas||[];worldMap=live.mergeMap(s.map||null,worldMap);lootTypes=s.loot||lootTypes;npcs=s.npcs||[];attacks=s.attacks||[];relations=s.relations||relations;if(director&&worldMap&&requestedPlace===mapPlace)mapPlace=worldMap.place;receiveDice(s.dice||[],s.diceRequests||[]);diceTray()
+ const desbloqueado=!director&&sheets[seat]?.aparienciaCerrada&&s.sheets[seat]?.tutorialListo
  sheets=s.sheets
+ if(desbloqueado)Promise.resolve(chibiLoading).then(()=>{if(seat===s.seat&&chibiKit&&!document.querySelector('dialog[open]'))openArmador(seat)})
  $('raceTab').hidden=$('auditTab').hidden=$('placeTab').hidden=!director
  // Fuera del mundo el jugador solo tiene la mesa, su ficha y sus relaciones; lo demás ocurre en el mapa.
  $('fightTab').hidden=!director&&!fights.some(f=>!f.grid&&f.status!=='end')

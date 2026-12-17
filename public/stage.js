@@ -153,9 +153,16 @@ class MapScene extends Stage{
   for(const k of data.tokens){
    // Lo que ya anduviste y el servidor aún no confirma no se deshace en pantalla.
    const p=this.pos[k.id],a=p&&!p.sink&&(!k.fell||k.fell===p.fell)&&live.ahead(k.id),t=a?{...k,x:a.x,y:a.y}:k
-   if(!p)this.pos[t.id]={x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0,dir:'abajo',fell:t.fell,seen:true}
+   if(!p)this.pos[t.id]={quietSince:now,x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0,dir:'abajo',fell:t.fell,seen:true}
    else if(t.fell&&t.fell!==p.fell){p.fell=t.fell;if(t.from)this.sink(t,p,now);else Object.assign(p,{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0})}
    else if(p.sink?p.sink.x!==t.x||p.sink.y!==t.y:p.tx!==t.x||p.ty!==t.y){if(p.sink)this.land(p);this.slide(t,p,now)}
+  }
+  for(const t of data.tokens){
+   const p=this.pos[t.id]
+   if(t.subida && p.subida!==t.subida){
+    p.subida=t.subida;p.celebra=now
+    if(!t.mine)sfx('nivel')
+   }
   }
   if(data.defs){this.walkT=Object.fromEntries(data.defs.tiles.map(d=>[d.k,d]));this.walkP=Object.fromEntries(data.defs.props.map(d=>[d.k,d]))}
   this.data=data;this.dm=dm;this.bg=bg;this.applyEdits(data)
@@ -601,10 +608,12 @@ class MapScene extends Stage{
    else if(t.look&&chibiKit){
     const moving=P&&P.at&&now-P.at<(P.dur||350)+30,[FW,FH]=chibiKit.frame,[fx,fy]=chibiKit.foot,sc=s/FH
     const act=B&&B.anim!=='quieto',side=P?.dir==='izquierda'?'izquierda':'derecha'
-    const pose={scale:sc,anim:act?B.anim:moving?'caminar':'quieto',dir:act?side:P?.dir||'abajo',k:B?.k||0,gray:down,t:now+seed,alpha},foot=top+s*(fy+1)/FH,flip=chibiFrame(pose.anim,pose.dir,0,pose.t).flip
+    const nivel=!act&&P?.celebra!=null&&now-P.celebra<1750
+    const idle=!B?.turn&&now-(P?.at?P.at+(P.dur||350):P?.quietSince||0)>2000
+    const pose={scale:sc,anim:act?B.anim:nivel?'nivel':moving?'caminar':idle?'reposo':'quieto',dir:act?side:nivel?'abajo':P?.dir||'abajo',k:nivel?Math.min(1,(now-P.celebra)/750):B?.k||0,gray:down,t:now+seed,alpha},foot=top+s*(fy+1)/FH,flip=chibiFrame(pose.anim,pose.dir,0,pose.t).flip
     if(!down)halo(chosen?14+10*pulse:t.mine?6:0)
     // Los gestos de pelea (y la caída) se salen del cuadro: su caja es más grande, con la misma densidad exacta.
-    if(act)add('cuerpo',c=>drawChibi(c,t.look,cx,foot,0,pose),()=>lookStamp(t.look,pose)+'|'+alpha,{x:Math.round(cx)-FW*1.5*sc,y:Math.round(foot)-Math.round(FH*1.3)*sc,w:FW*3*sc,h:FH*2*sc,density:1/sc})
+    if(act||nivel)add('cuerpo',c=>drawChibi(c,t.look,cx,foot,0,pose),()=>lookStamp(t.look,pose)+'|'+alpha,{x:Math.round(cx)-FW*1.5*sc,y:Math.round(foot)-Math.round(FH*1.3)*sc,w:FW*3*sc,h:FH*2*sc,density:1/sc})
     else
     // La textura guarda el cuadro original (48 × 48), así que no depende del zoom ni de la densidad de la pantalla.
     add('cuerpo',c=>drawChibi(c,t.look,cx,foot,0,pose),()=>lookStamp(t.look,pose)+'|'+alpha,
