@@ -8,7 +8,7 @@ Mesa de rol web en los Backrooms para 18 jugadores y 3 DM. Servidor Node + SQLit
 
 Actualizado el 17 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` quedó igualada ese día y solo se actualiza cuando Patrick lo pide.
 
-- **Rumbo (junta del 16/12/2026):** la partida actual sigue en Discord; Ariadna será su sucesor. Todos crearán su personaje desde cero: llegan como humanos, eligen su apariencia al terminar el tutorial, y lo demás sale por dados y por la manzana racial. Los 12 personajes de `lore/maple.json` se quedan como fichas para pruebas: en `/dev/razas` se juega con una copia de cualquiera. Falta obligar a crear personaje al entrar y bloquear la apariencia hasta terminar el tutorial.
+- **Rumbo (junta del 16/12/2026):** la partida actual sigue en Discord; Ariadna será su sucesor. Todos crearán su personaje desde cero: llegan como humanos, eligen su apariencia al terminar el tutorial, y lo demás sale por dados y por la manzana racial. Los 12 personajes de `lore/maple.json` se quedan como fichas para pruebas: en `/dev/razas` se juega con una copia de cualquiera. Falta obligar a crear personaje al entrar. El DM desbloquea la apariencia tras la creación mediante «Terminar tutorial» mientras se escribe la misión.
 
 - **Hecho:** exploración por casillas, fichas, gachas, dados (el jugador solo tira lo que pide su acción o su DM), contenedores, relaciones y diálogos con NPC, pelea por turnos en el mapa, habilidades de razas (también las 13 que la DM dio por listas, con estados que duran días), creación de personaje (solo fichas nuevas), supervivencia, puertas entre niveles, invocaciones, luz, suelos y cinemáticas.
 - **Pelea entre jugadores y NPC compañeros:** hechos (`src/companeros.js`). El jugador pide atacar y el DM acepta; los NPC acompañan si el DM los asigna, se dejan convencer (Carisma) o se contratan.
@@ -25,9 +25,13 @@ Actualizado el 17 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` qu
 - **Notas de Diana ya aplicadas:** la esquiva es solo a vida o muerte, todo puede fallar con un 1 y las invocaciones críticas salen el doble de fuertes.
 - **Objetos con mecánica propia** completos: pistolagrapadoras, Espada de Micelunara, Escudo de Plástico, Botas Excalibur, Collar Heptaclípso, Tarot XVII y Caja de Galletas. Lo que falta para la 1.0: primera sección de `docs/PENDIENTES.md`.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real, imagen de Docker y abrir los mapas en el programa Tiled. El panel «Raza» de la ficha no se ha visto en un navegador.
-- **Pruebas:** 147 correctas con `npm test`; `npm run razas`, 0 fallos.
+- **Pruebas:** 156 correctas con `npm test`; `npm run razas`, 0 fallos.
 
 Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo último que cambió: `git log -5 --stat`.
+
+- **Taller visual del 17/12**. Las 50 plantillas y los 20 NPC iniciales tienen muestras de mapa y vistas retro. El armador admite ocho canales, cinco combinaciones por ficha y hojas de 4, 8 y 17 filas. Revisar las variaciones artísticas con Diana. La guía de reproducción está en `docs/CHIBI.md`.
+
+- **Combate gráfico (17/12)**. Hay 50 hojas raciales de respaldo y 27 criaturas animadas en `media/chibi/combate`. Se regeneran con `python scripts/arte-combate.py` y Pillow. Los sellos de las 194 habilidades comparten efectos por familia. Quedan reglas manuales y la validación visual con Diana.
 
 ## Reglas de trabajo
 
@@ -59,7 +63,7 @@ Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo últim
 | Gachas, dados, loot, NPC | `src/gachas.js`, `src/loot.js`, `src/npcs.js` | `public/gacha.js`, `public/dice.js`, `public/npcs.js` |
 | Fórmulas, criaturas, objetos | `lore/maple.json`, `src/content.js` (cambios de los DM) | — |
 
-Guías: `docs/EFECTOS.md` (escribir una habilidad), `docs/CHIBI.md` (pixel art), `docs/PHASER.md`, `docs/TILED.md` (mapas con Tiled y arte de piezas), `docs/SISTEMA-CREACION-PERSONAJES-VISUAL.md` (propuesta del creador de chibis: plantillas por raza, animaciones y colores libres; sin programar), `README.md` (instalación y funcionamiento, para personas).
+Guías: `docs/EFECTOS.md` (escribir una habilidad), `docs/CHIBI.md` (pixel art), `docs/PHASER.md`, `docs/TILED.md` (mapas con Tiled y arte de piezas), `docs/SISTEMA-CREACION-PERSONAJES-VISUAL.md` (propuesta del creador de chibis: plantillas por raza, animaciones y colores libres), `README.md` (instalación y funcionamiento, para personas).
 
 ## Arrancar y comprobar
 

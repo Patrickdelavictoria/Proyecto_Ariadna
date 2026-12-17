@@ -42,14 +42,14 @@ export async function listNpcs(sql, { dm, seat, group }) {
   if (dm) {
     const npcs = (await sql("SELECT * FROM npcs ORDER BY name COLLATE NOCASE").all()).results;
     const links = (await sql("SELECT * FROM npc_links WHERE player IN (" + (group.join(",") || "0") + ")").all()).results;
-    return npcs.map(({ dialog, faces, ...n }) => ({ ...n, ficha: readFicha(n), sigue: along.has(n.id) ? { player: along.get(n.id).player, modo: along.get(n.id).modo, hasta: along.get(n.id).hasta } : null, img: imageUrl(n), hasImg: !!n.img, parts: readDialog({ dialog })?.nodos.length || 0, links: links.filter((l) => l.npc === n.id).map(({ player, relation, note, updated }) => ({ player, relation, note, updated })) }));
+    return npcs.map(({ dialog, faces, ...n }) => ({ ...n, ficha: readFicha(n), sigue: along.has(n.id) ? { player: along.get(n.id).player, modo: along.get(n.id).modo, hasta: along.get(n.id).hasta } : null, retro: n.img?.startsWith("seed:") ? imageUrl(n)+"&retro=1" : undefined, img: imageUrl(n), hasImg: !!n.img, parts: readDialog({ dialog })?.nodos.length || 0, links: links.filter((l) => l.npc === n.id).map(({ player, relation, note, updated }) => ({ player, relation, note, updated })) }));
   }
   // El jugador recibe solo lo público de los NPCs que conoce; nunca las notas secretas.
   const tried = new Set((await sql("SELECT npc FROM npc_tries WHERE player=? AND dia=?", seat, hoy()).all()).results.map((r) => r.npc));
-  return (await sql("SELECT n.id,n.name,n.title,n.raza,n.img,n.description,n.place,n.updated,n.ficha,l.relation,l.note FROM npc_links l JOIN npcs n ON n.id=l.npc WHERE l.player=? ORDER BY n.name COLLATE NOCASE", seat).all()).results.map(({ ficha, ...n }) => ({ ...n, img: imageUrl(n), ...ofertas({ ficha }, n.relation, along.get(n.id), seat, tried.has(n.id)) }));
+  return (await sql("SELECT n.id,n.name,n.title,n.raza,n.img,n.description,n.place,n.updated,n.ficha,l.relation,l.note FROM npc_links l JOIN npcs n ON n.id=l.npc WHERE l.player=? ORDER BY n.name COLLATE NOCASE", seat).all()).results.map(({ ficha, ...n }) => ({ ...n, retro: n.img?.startsWith("seed:") ? imageUrl(n)+"&retro=1" : undefined, img: imageUrl(n), ...ofertas({ ficha }, n.relation, along.get(n.id), seat, tried.has(n.id)) }));
 }
 
-export async function npcImage(sql, { id, cara, seat, dm, images, mediaDir }) {
+export async function npcImage(sql, { id, retro, cara, seat, dm, images, mediaDir }) {
   const n = await sql("SELECT img,faces FROM npcs WHERE id=?", id).first();
   if (n && cara) n.img = facesOf(n)[cara] || n.img;
   if (!n?.img) return null;
@@ -57,6 +57,10 @@ export async function npcImage(sql, { id, cara, seat, dm, images, mediaDir }) {
   if (n.img.startsWith("seed:")) {
     const name = n.img.slice(5);
     if (!/^[a-z0-9-]+\.webp$/.test(name)) return null;
+    if (retro) {
+      const png = path.join(mediaDir, name.slice(0,-5)+"-retro.png");
+      if (fs.existsSync(png)) return {body:fs.readFileSync(png), type:"image/png"};
+    }
     try { return { body: fs.readFileSync(path.join(mediaDir, name)), type: "image/webp" }; } catch { return null; }
   }
   return images.read(n.img);

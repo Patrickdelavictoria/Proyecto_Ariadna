@@ -2,13 +2,13 @@
 
 Cada personaje tiene dos dibujos:
 
-- **Sprite jugable**: pixel art de **48 × 48** (estilo 16 bits), visto **desde arriba en 4 direcciones**, en el formato de hoja de RPG Maker MV/MZ. Se arma **por piezas** (cuerpo, cara, pelo, ropa, armas…) o como **un solo dibujo completo**, y lo recoloreable usa **paletas fijas** que elige cada jugador.
+- **Sprite jugable**: pixel art de **48 × 48** (estilo 16 bits), visto **desde arriba en 4 direcciones**, en el formato de hoja de RPG Maker MV/MZ. Se arma **por piezas** (cuerpo, cara, pelo, ropa, armas…) o como **un solo dibujo completo**, y lo recoloreable usa **paletas o tonos libres** que elige cada jugador.
 - **Vista**: ilustración de cuerpo completo en pixel art, más grande y detallada, que se ve al abrir **Ficha e inventario**. La sube el DM.
 
 - Los jugadores arman su sprite en **Ficha e inventario → Personaje**. Si no tienen uno, se sigue usando su retrato.
 - Los DM suben piezas nuevas en **Catálogo → Chibi**, sin tocar código.
 - Un objeto puede cambiar el chibi al equiparse (campo «Se ve en el chibi al equiparlo»). Ejemplo: las Botas Excalibur.
-- Las criaturas comunes siguen usando su imagen. Los **jefes** pueden tener **tiras de animación** en pixel art (sección 11).
+- Las criaturas normales usan las tiras de combate si existen. El arte del DM tiene prioridad. Los **jefes** pueden tener **tiras de animación** en pixel art (sección 11).
 
 Las piezas que vienen ahora son **provisionales** (hechas por código) para que todo funcione mientras llega el arte de verdad.
 
@@ -18,7 +18,7 @@ Se generan con `python3 scripts/chibi-plantillas.py CARPETA`:
 
 | Archivo | Para qué sirve |
 |---|---|
-| plantilla-hoja.psd | La hoja de 144 × 384 (3 × 8 cuadros) con una capa vacía por cada capa del sprite, la cuadrícula, la línea del suelo y una referencia transparente. |
+| plantilla-hoja.psd | La hoja de 144 × 816 (3 × 17 cuadros) con una capa vacía por cada capa del sprite, la cuadrícula, la línea del suelo y una referencia transparente. |
 | guia-hoja.png | La hoja ampliada ×4: qué animación y dirección va en cada cuadro, y el orden de capas. |
 | paleta-clave.png | Los colores clave de cada canal, para tomarlos con el cuentagotas. |
 | plantilla-jefe.psd | Tira de 6 cuadros de 96 × 96 para jefes. |
@@ -26,7 +26,7 @@ Se generan con `python3 scripts/chibi-plantillas.py CARPETA`:
 
 ## 2. La hoja
 
-Cada capa de cada pieza es **una hoja PNG de 3 columnas** de cuadros de **48 × 48**: **144 × 192** con solo las filas de caminar, o **144 × 384** con las de pelea.
+Cada capa de cada pieza es **una hoja PNG de 3 columnas** de cuadros de **48 × 48**: **144 × 192** con solo las filas de caminar, **144 × 384** con pelea o **144 × 816** con todas las animaciones.
 
 | Fila | Columna 1 | Columna 2 | Columna 3 |
 |---|---|---|---|
@@ -38,6 +38,12 @@ Cada capa de cada pieza es **una hoja PNG de 3 columnas** de cuadros de **48 × 
 | 6 (opcional) | Magia 1 | Magia 2 | Magia 3 |
 | 7 (opcional) | Recibe golpe (y primer cuadro de caer) | Esquiva | Caído en el suelo |
 | 8 (opcional) | Victoria 1 | Victoria 2 | Victoria 3 |
+| 9–12 | Reposo | Respiración | Parpadeo |
+| 13 | Apuntar | Disparo | Retroceso |
+| 14 | Carga | Crítico | Remate |
+| 15 | Alzar guardia | Bloqueo | Aguantar |
+| 16 | Agacharse | Impulso | Salto |
+| 17 | Brillo | Aterrizar | Pose |
 
 - Las filas 1 a 4 son **las mismas que una hoja de un personaje de RPG Maker MV/MZ** (48 × 48, 3 × 4): el juego camina con los cuadros 1-2-3-2 y se queda quieto en el 2. La izquierda **se dibuja** (no se voltea), así los detalles que van de un solo lado quedan bien.
 - Las filas 5 a 8 son de pelea, mirando a la derecha; para los enemigos el juego las voltea. **Son opcionales**: si la hoja del cuerpo no las trae, en la pelea el juego usa el cuadro «de pie» mirando a la derecha y lo mueve por código (embestida, salto, destello al recibir golpe y caída de lado).
@@ -51,9 +57,9 @@ Cada capa de cada pieza es **una hoja PNG de 3 columnas** de cuadros de **48 × 
 - Contorno de 1 px con el color fijo de contorno (#1a1420). Puede romperse en zonas de luz.
 - Proporción chibi: la cabeza ocupa casi la mitad de la altura (unos 18–20 px de los ~38 del cuerpo).
 - Al caminar, en los cuadros de paso el torso y la cabeza bajan 1 px.
-- **Cada capa se exporta como la hoja completa** (144 × 192 o 144 × 384, fondo transparente), sin recortar ni mover.
+- **Cada capa se exporta como la hoja completa** (144 × 192, 144 × 384 o 144 × 816, fondo transparente), sin recortar ni mover.
 
-## 4. Colores: paletas fijas
+## 4. Colores: paletas o tonos libres
 
 El jugador elige una **paleta** para cada canal: **piel, pelo, ojos, ropa principal, ropa secundaria y detalles**. El juego cambia cada **color clave** por el color de la paleta elegida, píxel por píxel.
 
@@ -136,7 +142,7 @@ Revisa en la vista previa del armador las 4 direcciones al caminar y las animaci
 
 ## 9. Exportar desde Clip Studio y subir
 
-1. Crea el lienzo con `plantilla-hoja.psd` (144 × 384, sin antialias; si solo dibujas las filas de caminar, recórtalo a 144 × 192).
+1. Crea el lienzo con `plantilla-hoja.psd` (144 × 816, sin antialias; si solo dibujas las filas de caminar, recórtalo a 144 × 192).
 2. Oculta las capas de guía, referencia y fondo.
 3. Exporta cada capa como **PNG de la hoja completa con transparencia**, con su nombre de capa como nombre de archivo (`pelo.png`, `pelo_atras.png`).
    - Si tu versión de Clip Studio exporta capas por lotes, úsala con el nombre de cada capa.
@@ -173,7 +179,7 @@ Si prefieres reemplazar las piezas en el servidor: los PNG están en `media/chib
 
 ## 13. Sprite y vista de los personajes importados
 
-Las 12 fichas importadas de Maple pueden traer su sprite y su vista desde `lore/apariencias.json` (por id de personaje): al asignar el personaje a una plaza, la ficha los recibe. Hoy están **Dranx** (de Morfeus, raza Tora), **Vincere** (de Patrick, Ex-Machina), **Sakury** (de Sofy) y **Shiro Lin** (de Diana, Buki), cada uno con su sprite (`lore/sprites/<pieza>/cuerpo.png`) y su vista (`media/vistas/<pieza>.png`). Son imágenes de ejemplo: cuando estén las definitivas, se reemplazan esos dos PNG con el mismo nombre (y se corre `python3 scripts/chibi-provisional.py` para copiar la hoja a `media/chibi`). Para una hoja de ejemplo nueva (3 × 4 sobre fondo liso) y su vista: `python3 scripts/importar-sprite.py PIEZA hoja.png vista.png --gif revision.gif`.
+Las 12 fichas importadas de Maple pueden traer su sprite y su vista desde `lore/apariencias.json` (por id de personaje): al asignar el personaje a una plaza, la ficha los recibe. Hoy están **Dranx** (de Morfeus, raza Tora), **Vincere** (de Patrick, Ex-Machina), **Sakury** (de Sofy) y **Shiro Lin** (de Diana, Buki), cada uno con su sprite (`lore/sprites/<pieza>/cuerpo.png`) y su vista (`media/vistas/<pieza>.png`). Son imágenes de ejemplo: cuando estén las definitivas, se reemplazan esos dos PNG con el mismo nombre (y se copia la hoja a `media/chibi/<pieza>/cuerpo.png`). Para una hoja de ejemplo nueva (3 × 4 sobre fondo liso) y su vista: `python3 scripts/importar-sprite.py PIEZA hoja.png vista.png --gif revision.gif`.
 
 ## 14. Invocaciones: torretas, plantas, abejas, ovejas…
 
@@ -193,3 +199,19 @@ Cada invocación tiene su carpeta en `media/invocaciones/`, con su nombre en min
 - Si falta un archivo o está dañado, el juego no falla: se ve un círculo con su inicial y el disparo como una esfera.
 
 Carpetas: `planta-lanzaguisantes` y `lanzadora-de-coles` (con dibujo provisional), y sin dibujo todavía `arbol-santuario`, `rosal-espinoso`, `monstruo-gastronomico`, `estructura-viviente`, `oveja-explosiva`, `oveja-chef`, `abeja-obrera` y `abeja-guerrera`.
+
+## Taller visual
+
+La manzana sustituye únicamente las ranuras y los canales indicados en la plantilla. En Catálogo → Chibi, dirección puede cambiar las piezas, sugerencias y colores iniciales. Un campo vacío conserva la elección previa. En la ficha, «Volver a la plantilla de mi raza» reinicia el borrador desde el humano base. «Mis colores» conserva cinco combinaciones junto con el sprite. Los colores libres usan #rrggbb o una lista de cuatro tonos. Metal y aura son canales independientes.
+
+La vista de 96 × 96 es una referencia fija. El sprite del mapa se compone por capas de 48 × 48 y usa el mismo dibujante en Canvas y Phaser. Los perfiles comparten geometría, con variaciones para adornos asimétricos. Al quedarse quieto durante dos segundos, el personaje entra en reposo. Si una capa carece de una fila, usa una pose disponible. La subida de nivel se muestra sobre las fichas visibles del mismo mapa durante el evento.
+
+Desde la raíz, con Python 3.10 o posterior, Pillow y Node instalados, ejecuta lo siguiente para regenerar y revisar el arte. Los dos primeros comandos reescriben los recursos del taller. Guarda tus modificaciones de dibujo antes de ejecutarlos.
+
+```sh
+python scripts/chibi-taller.py
+python scripts/vistas-retro.py
+python scripts/revisar-sprites.py control.png hojas
+```
+
+Revisa el PNG de control y las hojas exportadas a escala natural. Comprueba ojos, manos, contraste, apoyo de pies, dirección y continuidad. La prueba verifica las 70 muestras de referencia. Las mezclas libres de accesorios aún requieren inspección visual.

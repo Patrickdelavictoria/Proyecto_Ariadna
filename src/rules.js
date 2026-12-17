@@ -1,12 +1,13 @@
 // Sistema de reglas de Ariadna, portado del proyecto de Maple (maplehugs/backrooms-rpg):
 // estadísticas, fórmulas derivadas, inventario con 36 casillas de equipo, habilidades y recetas.
 // El catálogo (objetos, criaturas, recetas, fórmulas) vive en lore/maple.json.
+import { visual } from "./visual.js";
 import fs from "node:fs";
 import { conMecanica } from "./objetos.js";
 import crypto from "node:crypto";
 import path from "node:path";
 import { evaluate } from "./formula.js";
-import { cleanAvatar, lookOf } from "./chibi.js";
+import { bloqueado, aplicarPlantilla, cleanAvatar, lookOf } from "./chibi.js";
 import { crear, pasivaRaiz, sobrevivir } from "./creacion.js";
 import { MECANICAS, acciones, codeOf, darRaciales, esPocion, racial, variantes } from "./raciales.js";
 
@@ -356,12 +357,13 @@ export function current(s, lore) {
 export function present(s, lore, { dm }) {
   const d = current(s, lore);
   const inv = s.inv.map((r) => ({ uid: r.uid, cant: r.cant, ...publicItem(itemOf(lore, r)), quedan: quedan(r, itemOf(lore, r) || {}), ...(r.almacen ? { almacen: true } : {}), ...(esMaterial(itemOf(lore, r)) ? { material: true } : {}) }));
-  const abilities = s.abilities.map((a) => ({ ...a, equipped: s.abEquip.includes(a.id) }));
+  const abilities = s.abilities.map((a) => ({ ...a, ...visual(racial(a)), equipped: s.abEquip.includes(a.id) }));
   const out = {
     ...s, inv, abilities, derived: d, max: { pv: d.PV, pma: d.PMA, pe: d.PE },
     hp: s.cur.pv, recetas: s.recetas.map((id) => lore.recipes.get(id)).filter(Boolean), usable: abilitiesOf(s, lore).map((a) => a.name)
   };
   if (!dm) delete out.notes;
+  out.aparienciaCerrada = bloqueado(s);
   out.look = lookOf(s, lore, equippedItems(s, lore));
   return out;
 }
@@ -409,7 +411,8 @@ export const findItemByName = (lore, name) => [...lore.items.values()].find((i) 
 export { addItem, dropItem };
 
 // Estrenar raza: sus bonos y todas sus habilidades. Quien estaba al máximo sigue al máximo.
-function takeRace(s, race, lore, before) {
+function takeRace(s, race, lore, before, manzana = false) {
+  if (manzana && lore.chibi) aplicarPlantilla(s, lore.chibi, race.name);
   s.bonos.push(...raceBonos(race, "Raza " + race.name));
   darRaciales(s, Math.floor(before.HAB));
   const after = derived(s, lore);
@@ -435,6 +438,7 @@ export function ganarXp(s, n) {
 }
 export function subirNivel(s, n = 1) {
   s.nivel += n;
+  s.celebracion = { at: Date.now(), place: s.place };
   s.puntosLibres = (s.puntosLibres || 0) + 3 * n;
 }
 
@@ -458,7 +462,7 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     if (s.razaElegida) { // la eligió al crear el personaje; hasta ahora seguía siendo humano
       const race = lore.races.get(s.razaElegida);
       s.raza = race.name;
-      takeRace(s, race, lore, d);
+      takeRace(s, race, lore, d, true);
       return "Manzana consumida · deja de ser humano: " + race.name;
     }
     const pool = [...lore.races.keys()];
@@ -470,7 +474,7 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     const race = lore.races.get(b.race);
     s.raza = race.name;
     s.offer = [];
-    takeRace(s, race, lore, d);
+    takeRace(s, race, lore, d, true);
     return "Raza elegida · " + race.name;
   }
   if (!dm && op === "light") {
@@ -615,8 +619,19 @@ export function applyOp(s, b, { dm, lore, inFight }) {
   }
 
   // Chibi: lo arma el jugador (o su DM). Es solo apariencia, así que se puede cambiar también en pelea.
+  if (dm && op === "tutorialListo") {
+    if (s.creacion || !bloqueado(s)) fail("Comprueba la creación y el tutorial.");
+    s.tutorialListo = true;
+    s.avatar ??= structuredClone(lore.chibi.default);
+    return "Tutorial terminado · apariencia desbloqueada";
+  }
   if (op === "avatar") {
+    if (bloqueado(s)) fail("Termina primero el tutorial.");
     if (!lore.chibi) fail("No hay juego de piezas chibi.");
+    if (b.misColores !== undefined) {
+      if (!Array.isArray(b.misColores) || b.misColores.length > 5) fail("Máximo cinco combinaciones.");
+      s.misColores = b.misColores.map(colors => cleanAvatar({ parts:lore.chibi.default.parts, colors }, lore.chibi).colors);
+    }
     s.avatar = cleanAvatar(b.avatar, lore.chibi);
     return s.avatar ? "Actualiza su chibi" : "Vuelve a usar su retrato";
   }
@@ -689,7 +704,7 @@ export function applyOp(s, b, { dm, lore, inFight }) {
     Object.assign(s, next);
     return "Ficha nueva: el jugador crea otro personaje";
   }
-  if (op === "creacionLista") { if (!s.creacion) fail("Esa ficha ya está hecha."); delete s.creacion; return "El DM da por terminada la creación"; }
+  if (op === "creacionLista") { if (!s.creacion) fail("Esa ficha ya está hecha."); delete s.creacion; s.tutorialListo = false; return "El DM da por terminada la creación"; }
   // Vista: ilustración de cuerpo completo (pixel art) que se ve al abrir la ficha e inventario.
   if (op === "vista") {
     const img = String(b.img ?? "");

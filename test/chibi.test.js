@@ -50,7 +50,9 @@ test("chibi: el jugador arma su chibi y el equipo cambia su aspecto", async () =
   assert.equal((await req("", "/media/chibi/pelo-corto/pelo.png")).status, 200);
 
   let s = await sheet(p1);
-  assert.equal(s.look, null);
+  assert.deepEqual(s.look.parts,kit.default.parts);
+  assert.equal((await api(p1,{kind:"sheet",player:1,rev:s.rev,op:"avatar",avatar:null})).status,400);
+  s = await desbloquear(api,dm,p1,s);
   // Falta una ranura obligatoria.
   assert.match((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cara: "cara-basica" } } })).data.error, /cuerpo/i);
   // Pieza en la ranura equivocada.
@@ -58,7 +60,7 @@ test("chibi: el jugador arma su chibi y el equipo cambia su aspecto", async () =
   // Un sprite completo puede ser solo el cuerpo (sin cara ni ropa aparte).
   assert.equal((await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { cuerpo: "cuerpo-humano" } } })).status, 200);
   s = await sheet(p1);
-  const ok = await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { ...kit.default.parts, cola: "cola-neko" }, colors: { pelo: "rojo", piel: "nope" } } });
+  const ok = await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { ...kit.default.parts, cola: "cola-neko" }, colors: { pelo: "rojo", piel: "clara" } } });
   assert.equal(ok.status, 200, JSON.stringify(ok.data));
   s = ok.data.sheets[1];
   assert.equal(s.look.parts.cola, "cola-neko");
@@ -97,6 +99,7 @@ test("chibi: el DM sube piezas y tiras de jefe; no se borra lo que está en uso"
   assert.ok(piece.edit.created && piece.layers === 2);
 
   let s = await sheet(p1);
+  s = await desbloquear(api,dm,p1,s);
   const kitDefault = { cuerpo: "cuerpo-humano", cara: "cara-basica" };
   s = (await api(p1, { kind: "sheet", player: 1, rev: s.rev, op: "avatar", avatar: { parts: { ...kitDefault, pelo: id } } })).data.sheets[1];
   assert.equal(s.look.parts.pelo, id);
@@ -126,4 +129,90 @@ test("chibi: las fichas importadas traen su sprite y su vista (Dranx)", async ()
   const kit = await (await (await import("node:fs")).promises.readFile(path.join(root, "media/chibi/kit.json"), "utf8"));
   assert.ok(JSON.parse(kit).pieces.some((p) => p.id === "dranx"));
   void p1;
+});
+
+async function desbloquear(api,dm,p1,s) {
+  const op = (who,rev,op)=>api(who,{kind:"sheet",player:1,rev,op});
+  const c = await op(dm,s.rev,"creacionLista");
+  assert.equal(c.status,200);
+  const rev=c.data.sheets[1].rev;
+  assert.notEqual((await op(p1,rev,"tutorialListo")).status,200);
+  const t=await op(dm,rev,"tutorialListo");
+  assert.equal(t.status,200);
+  return t.data.sheets[1];
+}
+
+import vm from "node:vm";
+import { cleanAvatar, loadKit, kitForClient, subidaVisible } from "../src/chibi.js";
+import { applyOp, newSheet, loadLore, subirNivel } from "../src/rules.js";
+const kit=loadKit(path.join(root,"media/chibi/kit.json"));
+
+test("Taller · manzana conserva pelo, cara y tonos ajenos a la plantilla",()=>{
+ const lore=loadLore(path.join(root,"lore/maple.json"),JSON.parse(fs.readFileSync(path.join(root,"src/catalog.json"))));
+ lore.chibi=kit;
+ assert.equal(lore.races.size,50);
+ for(const race of lore.races.values()){
+  const t=kit.plantillas[race.name],s=newSheet();
+  delete s.creacion;
+  s.avatar=structuredClone(kit.default);
+  s.avatar.parts.pelo="pelo-largo";s.avatar.colors.ojos="#124589";
+  s.razaElegida=race.id;s.inv.push({item:"apple",uid:"a",cant:1});
+  applyOp(s,{op:"apple"},{dm:false,lore});
+  assert.equal(s.avatar.parts.pelo,"pelo-largo");
+  assert.equal(s.avatar.colors.ojos,"#124589");
+  for(const [k,v] of Object.entries(t.parts))assert.equal(s.avatar.parts[k],v);
+  assert.ok(t.sugeridas.every(id=>kit.pieces.has(id)));
+ }
+});
+test("Taller · tonos válidos, contraste y cinco combinaciones persistentes",async()=>{
+ const avatar=pelo=>({...kit.default,colors:{pelo}});
+ for(const c of ["#123","ff4422","#12345z",["#abcdef"],"nope",{}])assert.throws(()=>cleanAvatar(avatar(c),kit));
+ const ramp=["#000000","#335577","#99aacc","#faffff"];
+ assert.notEqual(cleanAvatar(avatar(ramp),kit).colors.pelo[0],"#000000");
+ const {api,dm,p1,sheet}=await setup();
+ const s=await desbloquear(api,dm,p1,await sheet(p1));
+ const save=n=>api(p1,{kind:"sheet",op:"avatar",player:1,rev:s.rev,avatar:avatar("#ff5588"),misColores:Array(n).fill({pelo:ramp})});
+ assert.equal((await save(6)).status,400);
+ assert.equal((await save(5)).status,200);
+ assert.equal((await sheet(p1)).misColores.length,5);
+});
+test("Taller · permisos, edición y revisión de plantilla",async()=>{
+ const {api,dm,p1,req}=await setup();
+ const data={parts:{cola:"t-cola-2"},colors:{aura:"#cc44ee"},sugeridas:["t-pelo-4"]};
+ const edit=who=>api(who,{kind:"content",op:"save",type:"plantilla",id:"Tora",updated:0,data});
+ assert.equal((await edit(p1)).status,403);
+ assert.equal((await edit(dm)).status,200);
+ assert.equal((await edit(dm)).status,409);
+ assert.deepEqual((await (await req(p1,"/chibi/kit")).json()).plantillas.Tora,data);
+});
+test("Taller · la subida solo corresponde al mapa original y caduca",()=>{
+ const s=newSheet();s.place=3;subirNivel(s);
+ const at=s.celebracion.at;
+ assert.equal(subidaVisible(s,3,at),at);
+ assert.equal(subidaVisible(s,2,at),undefined);
+ assert.equal(subidaVisible(s,3,at+4000),undefined);
+ s.place=2;assert.equal(subidaVisible(s,3,at),undefined);
+});
+test("Taller · hojas cortas, reposo direccional, nivel en dos filas y movimiento reducido",()=>{
+ const k=kitForClient(kit);
+ k.pieceMap=Object.fromEntries(k.pieces.map(p=>[p.id,p]));
+ k.order=Object.fromEntries(k.layers.map((l,i)=>[l.key,i]));
+ let reduce=false;
+ const api=vm.runInNewContext(fs.readFileSync(path.join(root,"public/chibi.js"),"utf8")+
+  "\nchibiKit=k;({chibiFrame,drawChibi})",{k,requestAnimationFrame(){},matchMedia:()=>({matches:reduce}),loadImg:url=>({naturalHeight:url.includes("dranx")?192:url.includes("pelo-largo")?384:816})});
+ assert.equal(api.chibiFrame("reposo","arriba",0,500).row,11);
+ assert.equal(api.chibiFrame("nivel","abajo",1,0).row,16);
+ const calls=[],ctx=new Proxy({drawImage:(img,x,y)=>calls.push([img.naturalHeight,y])},{get:(o,k)=>o[k]??(()=>{})});
+ const draw=(cuerpo,anim)=>{calls.length=0;api.drawChibi(ctx,{parts:{cuerpo,pelo:"pelo-largo"}},0,0,48,{anim,k:1,t:100});assert.ok(calls.length>=2);assert.ok(calls.every(([h,y])=>y<h));};
+ draw("dranx","distancia");draw("t-cuerpo-0","nivel");assert.equal(calls[1][1],768);
+ reduce=true;draw("t-cuerpo-0","nivel");assert.ok(calls.every(([,y])=>y===0));
+});
+test("Taller · las vistas retro de NPC mantienen permisos de relación",async()=>{
+ const {api,dm,p1,req}=await setup();
+ const npcs=(await api(dm,{kind:"state"})).data.npcs;
+ assert.equal(npcs.length,20);
+ for(const n of npcs){
+  assert.equal((await req(p1,n.retro)).status,404);
+  assert.equal((await req(dm,n.retro)).headers.get("Content-Type"),"image/png");
+ }
 });

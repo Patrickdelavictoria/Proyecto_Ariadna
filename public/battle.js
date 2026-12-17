@@ -205,7 +205,7 @@ const arena = (() => {
   function tray(x) {
     const now = ability(x);
     return `<div class="afSkills">${usable(x).map((a,i) => `<button data-ab="${a.i}" aria-pressed="${a===now}" ${a.usable?"":"disabled"} title="${esc((a.blocked||a.desc||"").replaceAll('"',"'"))}">
-      ${i<9?"<kbd>"+(i+1)+"</kbd>":""}<b>${esc(a.name)}</b><span>${cost(a)}</span><span>${a.blocked?esc(a.blocked):reachText(a)}</span></button>`).join("")}</div>`;
+      ${i<9?"<kbd>"+(i+1)+"</kbd>":""}<b>${sellos.icono(a)}${esc(a.name)}</b><span>${a.manual?"DM · ":""}${cost(a)}</span><span>${a.blocked?esc(a.blocked):reachText(a)}</span></button>`).join("")}</div>`;
   }
   // Miniatura de quien no tiene retrato: el primer cuadro de su dibujo o, si no hay, su inicial.
   function thumb(x) {
@@ -325,7 +325,7 @@ const arena = (() => {
   }
 
   // ---------- animación ----------
-  const TIME = { attack:420,hit:380,dodge:420,miss:300,heal:520,fall:420,cast:420,summon:420,flee:350,rescue:500 };
+  const TIME = { passive:210,attack:375,guard:375,hit:380,dodge:420,miss:300,heal:520,fall:420,cast:420,summon:420,flee:350,rescue:500 };
   function tick(s,now) {
     if (anim && now-anim.t0 >= anim.dur) anim = null;
     if (cine.active) return; // los golpes esperan a que termine la presentación
@@ -336,7 +336,7 @@ const arena = (() => {
     for (const x of fight.fighters) { const p = s.pos[x.token]; if (p?.at && now-p.at < (p.dur||350)) return; }
     const e = queue.shift();
     sfx({attack:e.magic?"magia":null,hit:e.crit?"golpeCritico":"golpe",miss:"falla",dodge:"esquiva",heal:"cura",cast:"magia",summon:"invoca",fall:"cae",flee:"huye",rescue:"rescate"}[e.type]);
-    anim = { e, t0:now, dur:TIME[e.type]||300 };
+    anim = { e, t0:now, dur:e.fuerte?500:TIME[e.type]||300 };
     const from = s.data.tokens.find(t => t.id === fighter(e.from)?.token), to = s.data.tokens.find(t => t.id === fighter(e.to)?.token);
     if (from && to && from !== to) for (const [a,b] of [[from,to],[to,from]]) { const p = s.pos[a.id]; if (p && b.x !== a.x && (a===from || e.type!=="heal")) p.dir = b.x<a.x ? "izquierda" : "derecha"; }
     world.scene?.fx?.hit(e, from, to, anim.dur, now);
@@ -345,7 +345,7 @@ const arena = (() => {
     if (say && (e.type!=="heal" || e.amount)) floats.push({ to:e.to, text:say[0], color:say[1], size:say[2], t0:now });
   }
   // Las torretas no embisten: disparan desde su sitio.
-  const shoots = e => { const x = fighter(e.from); return !!(x?.torreta || x?.tiro); };
+  const shoots = e => { const x = fighter(e.from); return !!(e.distancia || x?.torreta || x?.tiro); };
   // Pose de una ficha que pelea. dx y dy son fracciones de casilla.
   function pose(t,now) {
     const x = fight && ofToken(t);
@@ -361,10 +361,11 @@ const arena = (() => {
     const bump = still.matches ? 0 : Math.sin(Math.PI*k);
     if (e.from === x.fid && e.type === "attack") {
       const n = other && Math.max(1,Math.hypot(other.x-t.x,other.y-t.y));
-      return { ...out, anim:e.magic?"magia":"ataque", k, ...(!e.magic&&!shoots(e)&&other?{dx:(other.x-t.x)/n*.45*bump,dy:(other.y-t.y)/n*.45*bump}:{}) };
+      return { ...out, anim:e.fuerte?"fuerte":shoots(e)?"distancia":e.magic?"magia":"ataque", k, ...(!e.magic&&!shoots(e)&&other?{dx:(other.x-t.x)/n*.45*bump,dy:(other.y-t.y)/n*.45*bump}:{}) };
     }
     if (e.from === x.fid && ["cast","summon","heal"].includes(e.type)) return { ...out, anim:"magia", k };
     if (e.to !== x.fid) return out;
+    if (e.type === "guard") return { ...out, anim:"defensa", k };
     if (e.type === "hit") return { ...out, anim:"golpe", k, dx:still.matches?0:Math.sin(k*40)*(1-k)*.08 };
     if (e.type === "dodge") return { ...out, anim:"esquiva", k, dx:(other&&other.x>t.x?-1:1)*.35*bump, dy:-.12*bump };
     return out;
@@ -439,6 +440,7 @@ const arena = (() => {
     if (e) {
       const k = Math.min(1,(now-anim.t0)/anim.dur), from = where(e.from), to = where(e.to);
       c.save();
+      sellos.pintar(c,e,from,to,k,cell,still.matches);
       if (e.type==="attack" && shoots(e) && from && to) {
         const q = ease(k), x = lerp(from.x,to.x,q), y = lerp(from.y,to.y,q)-Math.sin(Math.PI*k)*cell*.35, tiro = fighter(e.from).tiro, img = tiro && loadImg(tiro.url);
         if (img) {
@@ -446,7 +448,7 @@ const arena = (() => {
           c.imageSmoothingEnabled = false; c.translate(x,y); if (to.x > from.x) c.scale(-1,1);
           c.drawImage(img,Math.floor(now/1000*tiro.fps)%tiro.frames*fw,0,fw,fh,-w/2,-h/2,w,h);
         } else { c.fillStyle = "#a6e88a"; c.beginPath(); c.arc(x,y,Math.max(4,cell*.1),0,Math.PI*2); c.fill(); }
-      } else if (e.type==="attack" && e.magic && from && to) {
+      } else if (e.type==="attack" && e.magic && !e.estilo && from && to) {
         c.shadowColor = "#b46cff"; c.shadowBlur = 20; c.fillStyle = "#ecd6ff"; c.beginPath();
         c.arc(lerp(from.x,to.x,ease(k)),lerp(from.y,to.y,ease(k))-Math.sin(Math.PI*k)*cell*.35,Math.max(4,cell*.1),0,Math.PI*2); c.fill();
       } else if (to && ["hit","cast","summon"].includes(e.type)) {

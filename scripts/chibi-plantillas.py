@@ -4,7 +4,7 @@ Uso:  python3 scripts/chibi-plantillas.py CARPETA_DE_SALIDA
 Necesita: pip install pillow psd-tools
 
 Crea:
-  plantilla-hoja.psd     hoja de 288 × 336 (6 × 7 cuadros de 48 × 48) con una capa vacía por cada capa del chibi,
+  plantilla-hoja.psd     hoja de 144 × 816 (3 × 17 cuadros de 48 × 48) con una capa vacía por cada capa del chibi,
                          la cuadrícula, los puntos de apoyo y una referencia transparente
   guia-hoja.png          la hoja ampliada ×4 con qué va en cada fila y columna, y el orden de capas
   paleta-clave.png       los colores clave de cada canal (para tomarlos con el cuentagotas)
@@ -38,14 +38,16 @@ def cell_label(row, col):
     names = {v: k for k, v in KIT["dirs"].items()}
     found = []
     for name, a in KIT["anims"].items():
-        rows = list(KIT["dirs"].values()) if a.get("dir") else [a["row"]]
+        if name=="nivel" and row in (15,16):
+            return ["agacharse","impulso","salto","brillo","aterrizar","pose"][(row-15)*3+col], "nivel · frente"
+        rows = [a.get("row",0)+v for v in KIT["dirs"].values()] if a.get("dir") else [a["row"]]
         seq = a.get("seq", [0])
         if row in rows and col in seq:
             pos = [i + 1 for i, c in enumerate(seq) if c == col]
             found.append(f"{name} {pos[0]}" if len(set(seq)) > 1 else name)
     if not found:
         return "", ""
-    sub = names.get(row, "pelea, mirando →" + (" (opcional)" if row >= 4 else ""))
+    sub = names.get(row-8 if 8<=row<12 else row, "pelea, mirando →" + (" (opcional)" if row >= 4 else ""))
     if row in names and names[row] == "izquierda" and KIT.get("izquierda") == "espejo":
         sub += " (espejo: vacía)"
     return " / ".join(found), sub
@@ -123,7 +125,9 @@ for line in [f"Hoja: {W} × {H} px = {COLS} × {ROWS} cuadros de {FW} × {FH}.",
              "abajo, izquierda, derecha, arriba.",
              "Columnas: paso, de pie, paso (caminar = 1-2-3-2).",
              "Filas 5–8 (opcionales): pelea, mirando a la derecha.",
-             "Si no las dibujas, el juego mueve el cuadro de pie.",
+             "Filas 9–12 · reposo en las cuatro direcciones.",
+             "13–15 · distancia, crítico y defensa.",
+             "16–17 · subida de nivel de frente.",
              "Sin antialias: lápiz de píxel, borrador duro.",
              "Lo recoloreable, solo con los colores clave."]:
     d.text((x0, y), line, font=f(20), fill="#eee"); y += 30

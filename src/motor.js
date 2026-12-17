@@ -1,6 +1,7 @@
 // Motor de combate: turnos, ataques, estados, zonas, invocaciones y habilidades raciales.
 // No toca la base de datos: recibe la pelea (f), el lore y, si es en el mapa, el campo (src/battlefield.js).
 // El vocabulario de habilidades, pasivas y estados está explicado en docs/EFECTOS.md.
+import { visual } from "./visual.js";
 import crypto from "node:crypto";
 import { evaluate } from "./formula.js";
 import { derive, basico, findItemByName, uid, BASIC, STATS } from "./rules.js";
@@ -305,11 +306,13 @@ export function engine(f, lore, field = null) {
     x.e.cur.pe = Math.min(D(x.e).PE, x.e.cur.pe + n);
     return true;
   }
-  function heal(x, n, from) {
+  function heal(x, n, from, arte) {
     n = Math.max(0, Math.floor(n));
     if (x.e.sin_cura) return 0;
-    x.e.cur.pv = Math.min(D(x.e).PV, x.e.cur.pv + n);
-    fx("heal", { to: x.fid, from, amount: n });
+    const antes = x.e.cur.pv;
+    x.e.cur.pv = Math.min(D(x.e).PV, antes + n);
+    n = x.e.cur.pv - antes;
+    fx("heal", { to: x.fid, from, amount: n, ...arte });
     return n;
   }
   function drop(x, test) { // quita estados sin disparar lo que harían al terminar
@@ -329,7 +332,11 @@ export function engine(f, lore, field = null) {
     const e = x.e;
     let note = "";
     for (const s of e.st || []) if (s.escudo > 0 && dmg > 0) { const k = Math.min(s.escudo, dmg); s.escudo -= k; dmg -= k; note += " (el escudo absorbe " + k + ")"; }
-    if (note) drop(x, (s) => s.escudo === 0);
+    if (note) {
+      drop(x, (s) => s.escudo === 0);
+      const last = S.fx?.at(-1);
+      if (last?.type !== "guard" || last.to !== x.fid) fx("guard",{to:x.fid,from:opts.from||null});
+    }
     fx("hit", { to: x.fid, from: opts.from || null, amount: dmg, crit: !!opts.crit });
     for (const r of traits(e, "reserva")) if (r.recibe) bank(x, r.nombre, dmg * r.recibe / 100);
     const over = dmg - e.cur.pv;
@@ -580,11 +587,16 @@ export function engine(f, lore, field = null) {
       const who = ef.a === "yo" ? src : tgt;
       if (!who || who.e.dead) continue;
       if (ef.coste_en) { if (se.cur.pe < ef.coste_en) continue; se.cur.pe -= ef.coste_en; }
+      const antes = out.length;
       perform(ef.hacer, src, who, { dmg, a }, out);
+      if (ef.origenVisual && out.length > antes) {
+        fx("passive", { ...visual({ name: ef.origenVisual, pasiva: true }), from: src.fid, to: who.fid });
+      }
     }
     return out.filter(Boolean);
   }
-  const effectsOf = (x) => active(x).flatMap(({ m }) => m.efectos || []);
+  const effectsOf = (x) => active(x).flatMap(({ m }) =>
+    (m.efectos || []).map(ef => ({ ...ef, origenVisual: m.nombre })));
 
   // Copiar habilidades ajenas: «usadas» da un uso de cada una que haya usado el otro bando; «enemigo», todas las del más cercano por unos turnos.
   function copy(act, src, out) {
@@ -738,7 +750,7 @@ export function engine(f, lore, field = null) {
       if (!t || !alive(t)) continue;
       rolls = [];
       const d = Math.floor(Math.max(0, int(rules.reducM, { A: D(x.e), B: D(t.e), DMG: Math.floor(dealt * pct / 100) })) * toughness(t, { id: "", name: "", tipo: "magico", elem: "electricidad" }));
-      fx("attack", { from: x.fid, to: t.fid, magic: true });
+      fx("attack", { ...visual({ elem: "electricidad", name: "Gato espiritual" }), from: x.fid, to: t.fid, magic: true });
       log("El gato espiritual de " + x.e.name + " dispara 5 proyectiles: " + t.e.name + " recibe " + d + " de daño mágico (electricidad)" + hurt(t, d, { from: x.fid }));
     }
     if (crits.length) checkEnd();
@@ -998,7 +1010,7 @@ export function engine(f, lore, field = null) {
     if (a.mana_golpe) { times = Math.min(times, Math.floor(e.cur.pma / a.mana_golpe)); e.cur.pma -= times * a.mana_golpe; }
     const hits = a.oleadas ? a.oleadas.flatMap((w) => area(x, a, chosen, valid).filter((t) => near(x, t, w.alcance)).map((t) => ({ t, base: w.base })))
       : Array.from({ length: times }, (_, i) => (a.objetivo === "aleatorio" ? (valid.length ? [pick(valid)] : []) : list ? [list[i % list.length]] : area(x, a, chosen, valid))).flat().map((t) => ({ t, base: a.centro && t === chosen ? a.centro : baseOf(a) }));
-    if (!hits.length) { log(e.name + " usa " + a.name + ", pero no alcanza a nadie"); return; }
+    if (!hits.length) { fx("cast", { ...visual(a), from: x.fid, to: x.fid }); log(e.name + " usa " + a.name + ", pero no alcanza a nadie"); return; }
 
     let RES = 0;
     if (a.reserva) { RES = Math.floor((e.reservas?.[a.reserva] || 0) * (a.parte ?? 100) / 100); e.reservas[a.reserva] -= RES; }
@@ -1054,12 +1066,12 @@ export function engine(f, lore, field = null) {
       // «Al usar» ocurre una vez por objetivo (y una sola si recae en quien la usa), por muchos golpes que dé.
       const te = o.t.e, first = !seen.size && !again, twice = seen.has(o.t.fid), opt = { a, skip: (ef) => (ef.a === "yo" ? !first : twice) };
       seen.add(o.t.fid);
-      if (o.efecto) { fx("cast", { from: x.fid, to: o.t.fid }); parts.push(...runEfectos(a.efectos, "al_usar", x, o.t, opt), ...runEfectos(a.efectos, "al_golpear", x, o.t, { a })); continue; }
+      if (o.efecto) { fx("cast", { ...visual(a), from: x.fid, to: o.t.fid }); parts.push(...runEfectos(a.efectos, "al_usar", x, o.t, opt), ...runEfectos(a.efectos, "al_golpear", x, o.t, { a })); continue; }
       parts.push(...runEfectos(a.efectos, "al_usar", x, o.t, opt));
-      if (o.heal != null) { const n = heal(o.t, o.heal, x.fid); if (te.cur.pv > 0) te.dead = false; parts.push(te.name + " +" + n + " PV"); }
-      else if (o.miss) { fx("miss", { from: x.fid, to: o.t.fid }); parts.push(te.name + ": " + o.miss); }
+      if (o.heal != null) { const n = heal(o.t, o.heal, x.fid, visual(a)); if (te.cur.pv > 0) te.dead = false; parts.push(te.name + " +" + n + " PV"); }
+      else if (o.miss) { fx("miss", { ...visual(a), from: x.fid, to: o.t.fid }); parts.push(te.name + ": " + o.miss); }
       else {
-        fx("attack", { from: x.fid, to: o.t.fid, magic: F === "M" });
+        fx("attack", { ...visual(a), from: x.fid, to: o.t.fid, magic: F === "M", fuerte: !!(crit || a.fuerte), distancia: a.alcance > 1 && !a.cac });
         S.pending.push({ atk: x.fid, tgt: o.t.fid, ab: a.name, uso, a: mini, bruto: o.bruto, lleno: o.lleno, final: o.final, crit, tipo, ef: (a.efectos || []).filter((y) => y.cuando === "al_golpear"), ...(a.empuja ? { empuja: a.empuja } : {}) });
         parts.push(te.name + ": " + o.lleno + " de daño bruto " + tipo + o.nota + " (" + o.final + " tras defensa)");
       }
@@ -1097,13 +1109,14 @@ export function engine(f, lore, field = null) {
     };
     // Tirada universal: 1 falla (y gasta la acción), 20 duplica. Todo puede fallar (Diana): también invocar, beber una poción o lo que resuelve el DM.
     const roll = Number(ev(rules.tirada || "d(20)", { A: D(e) })), crit = roll === 20;
-    const fumble = () => { pay(); fx("miss", { from: x.fid, to: targetFid || x.fid }); log(e.name + " usa " + a.name + " y falla: sacó un 1" + tag()); };
+    const fumble = () => { pay(); fx("miss", { ...visual(a), from: x.fid, to: targetFid || x.fid }); log(e.name + " usa " + a.name + " y falla: sacó un 1" + tag()); };
     if (a.tipo === "invocacion") {
       const cr = [...lore.creatures.values()].find((k) => k.nombre.toLowerCase() === String(a.invoca).toLowerCase()) || fail("«" + (a.invoca || "?") + "» no está en el bestiario.");
       const n = a.cantidad || 1;
       if (S.fighters.length + n > MAX_FIGHTERS) fail("Ya no caben más en la pelea.");
       if (roll === 1) return fumble();
       pay();
+      fx("cast", { ...visual(a), from: x.fid, to: x.fid });
       join(x, Array.from({ length: n }, () => spawn(cr, cr.nombre + " de " + e.name, x.side)).map((y) => (crit ? doubled(y) : y)), at);
       return log(e.name + " usa " + a.name + (crit ? " · ¡CRÍTICO! El doble de fuerte" : "") + ": invoca " + (n > 1 ? n + "× " : "") + cr.nombre + tag());
     }
@@ -1116,13 +1129,13 @@ export function engine(f, lore, field = null) {
       energize(x, a.restore.pe * k);
       if (e.cur.pv > 0) e.dead = false;
       const got = [["PV", e.cur.pv - before.pv], ["maná", e.cur.pma - before.pma], ["energía", e.cur.pe - before.pe]].filter(([, v]) => v).map(([k, v]) => "+" + v + " " + k);
-      fx("heal", { to: x.fid, from: x.fid, amount: e.cur.pv - before.pv });
+      fx("heal", { ...visual(a), to: x.fid, from: x.fid, amount: e.cur.pv - before.pv });
       return log(e.name + " " + a.name.replace(/^Usar/, "usa") + (crit ? " · ¡CRÍTICO!" : "") + (got.length ? ": " + got.join(", ") : " (ya estaba al máximo)"));
     }
     if (a.manual || a.crea || a.zona) {
       if (roll === 1) return fumble();
       pay();
-      fx("cast", { from: x.fid, to: x.fid });
+      fx("cast", { ...visual(a), from: x.fid, to: x.fid });
       watch(x, a);
       if (a.manual) return log(e.name + " usa " + a.name + (crit ? " · ¡CRÍTICO!" : "") + ". " + (a.nota || "Lo aplica el DM."));
       if (a.zona) { log(e.name + " usa " + a.name + ". " + openZone(x, a) + tag()); return checkEnd(); }
@@ -1148,7 +1161,7 @@ export function engine(f, lore, field = null) {
     watch(x, a);
     if (a.tabla) {
       const parts = [];
-      fx("cast", { from: x.fid, to: chosen.fid });
+      fx("cast", { ...visual(a), from: x.fid, to: chosen.fid });
       table(a.tabla, x, chosen, { dmg: 0, a }, parts);
       if (a.domina && int("d(10)", {}) === 1) parts.push(giveSt(x, { nombre: "Dominado por el demonio", turnos: 5, malo: true, desvario: "azar" }));
       log(e.name + " usa " + a.name + ": " + parts.filter(Boolean).join(" · ") + tag());
@@ -1238,7 +1251,7 @@ export function engine(f, lore, field = null) {
     if ((s = st("senuelos")) && crypto.randomInt(s.senuelos + 1) < s.senuelos) { s.senuelos--; fx("dodge", { to: t.fid, from: p.atk }); log("El golpe destruye una copia de " + te.name + " (quedan " + s.senuelos + ")"); return null; }
     if ((s = st("desvia")) && p.a.alcance > 1 && !p.a.cac && (!p.a.area || s.desvia === "mayores" || !s.desvia_menores)) return back(0, "desvía el proyectil con " + s.nombre);
     // Escudo de Plástico: solo alcanza a ataques de hasta su rareza (sin rareza escrita cuentan como comunes).
-    if (p.a.alcance > 1 && !p.a.cac && traits(te, "desvio").some((k) => (p.a.rareza || 0) <= k.rareza && chance(k.prob))) { fx("dodge", { to: t.fid, from: p.atk }); return back(0, "desvía el proyectil con su escudo"); }
+    if (p.a.alcance > 1 && !p.a.cac && traits(te, "desvio").some((k) => (p.a.rareza || 0) <= k.rareza && chance(k.prob))) { fx("guard", { to: t.fid, from: p.atk }); return back(0, "desvía el proyectil con su escudo"); }
     if ((s = st("devora")) && s.ultimo !== S.round) { s.ultimo = S.round; return back(dmg, "devora el ataque y lo devuelve"); }
     if ((s = st("refleja"))) { if (--s.refleja <= 0) drop(t, (y) => y === s); return back(dmg, "refleja el ataque"); }
     if (traits(te, "glitch").some(chance)) { S.tarde.push({ fid: p.atk, de: t.fid, dmg, ronda: S.round + 1 }); log("El ataque desaparece: volverá contra " + (af?.e.name || "su autor") + " en su próximo turno"); return null; }
@@ -1290,7 +1303,7 @@ export function engine(f, lore, field = null) {
     const roll = Number(ev(rules.tirada || "d(20)", { A: D(e) })), n = c.vuelve * (roll === 20 ? 2 : 1);
     if (roll === 1) { log(e.name + " usa " + c.a.name + " y falla: sacó un 1 (−" + c.vida + " PV)" + tag()); return false; }
     S.pending = S.pending.filter((q) => !c.all.includes(q));
-    fx("attack", { from: t.fid, to: af.fid });
+    fx("attack", { ...visual(c.a), from: t.fid, to: af.fid });
     log(e.name + " usa " + c.a.name + (roll === 20 ? " · ¡CRÍTICO!" : "") + " (−" + c.vida + " PV) y devuelve el ataque: " + af.e.name + " recibe " + n + " de daño" + hurt(af, n, { from: t.fid }) + tag());
     checkEnd();
     return true;
@@ -1307,7 +1320,10 @@ export function engine(f, lore, field = null) {
     const met = te.atacado ||= {}, first = met[p.atk] === undefined || (p.uso && met[p.atk] === p.uso);
     met[p.atk] ??= p.uso || 0;
     if (te.dead) log(te.name + " ya había caído");
-    else if (!esquivar) take(p, t, p.final, te.name + " recibe ", " de daño", p.crit);
+    else if (!esquivar) {
+      fx("guard", { to:t.fid, from:p.atk });
+      take(p, t, p.final, te.name + " recibe ", " de daño", p.crit);
+    }
     else {
       const A = D(at), B = D(te), k = Math.max(1, ...traits(te, "esq")), wild = first ? Math.max(1, ...traits(te, "esq_primera")) : 1;
       let best = 0;

@@ -236,3 +236,10 @@ img.vista{image-rendering:pixelated;max-height:420px;max-width:100%;object-fit:c
 .swatches{display:flex;flex-wrap:wrap;gap:4px}.swatch{display:inline-flex;padding:3px;border-radius:7px;min-width:0;width:auto}.swatch img{width:26px;height:26px;image-rendering:pixelated;border-radius:4px}.swatch.chosen{outline:2px solid #f3cf64;background:#2c2716}
 .mapStage canvas{touch-action:none}
 .demoRole{position:fixed;left:14px;bottom:14px;z-index:70;background:#2c2716;border:1px solid #f3cf64;color:#f3cf64;padding:8px 14px;border-radius:999px;font-size:13px;text-decoration:none;box-shadow:0 6px 18px #0008}
+#armador input[type=color]{min-width:32px;width:36px;height:30px;padding:1px;cursor:pointer}
+#armador .swatches{flex-wrap:wrap}
+#armador .swatches details[open]{flex-basis:100%}
+#armador .armgrid>div{min-width:0}
+#armador .armgrid>div:first-child{position:sticky;top:0;align-self:start;background:#191a18;z-index:1}
+@media(max-width:740px){#armador .armgrid{display:block}#armador .armgrid>div:first-child{position:static}#armador canvas.chibiPrev.big{height:192px}}
+.retro{display:block;image-rendering:pixelated;object-fit:contain}

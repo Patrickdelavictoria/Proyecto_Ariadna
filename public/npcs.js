@@ -2,7 +2,7 @@
 let attacks=[] // peticiones de ataque: las de su grupo (DM) o la suya (jugador)
 let npcs=[],relations=[],npcKey='',npcEdit=null,npcImg,npcQuery=''
 const relColor={Aliado:'#5fbf7f',Amistoso:'#93c4a2',Neutral:'#c9c6b8',Desconfiado:'#e0b23a',Hostil:'#e05656',Desconocida:'#8d8c84'}
-const npcPic=n=>n.img?'<img class="npcImg" alt="Retrato de '+esc(n.name)+'" title="Ver en grande" src="'+n.img+'" onclick="window.open(this.src)">':'<div class="npcImg none">'+esc((n.name||'?')[0])+'</div>'
+const npcPic=n=>n.img?(n.retro?'<img class="npcImg retro" alt="Sprite de '+esc(n.name)+'" src="'+ea(n.retro)+'">':'')+'<img class="npcImg" alt="Retrato de '+esc(n.name)+'" title="Ver en grande" src="'+n.img+'" onclick="window.open(this.src)">':'<div class="npcImg none">'+esc((n.name||'?')[0])+'</div>'
 const npcRace=n=>n.raza?'<span class="chip">'+esc(n.raza)+'</span>':''
 function openNpcs(){
  if(dlg&&director){if(bookKey!=='npcs'||!$('dlgForm'))drawDlg();return}

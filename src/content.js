@@ -9,10 +9,10 @@ import { STATS, SLOTS, uid } from "./rules.js";
 import { RAREZAS, conMecanica } from "./objetos.js";
 import { MECANICAS } from "./raciales.js";
 import { buildLoot } from "./loot.js";
-import { cleanPiece, cleanSprite, PIECE_ID } from "./chibi.js";
+import { plantillaLimpia, cleanPiece, cleanSprite, PIECE_ID } from "./chibi.js";
 import { cleanSound } from "./sound.js";
 
-export const TYPES = ["item", "creature", "recipe", "loot", "rules", "piece", "sound"];
+export const TYPES = ["item", "creature", "recipe", "loot", "rules", "piece", "plantilla", "sound"];
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 
 // ---------- utilidades de limpieza ----------
@@ -265,12 +265,13 @@ const idFromKey = (k) => (/^\d+$/.test(k) ? Number(k) : k);
 // Junta lo original con lo editado. Devuelve un lore nuevo (nunca modifica el original).
 export function overlay(base, baseLoot, rows) {
   const lore = { ...base, items: new Map(base.items), creatures: new Map(base.creatures), recipes: new Map(base.recipes) };
-  if (base.chibi) lore.chibi = { ...base.chibi, pieces: new Map(base.chibi.pieces) };
+  if (base.chibi) lore.chibi = { ...base.chibi, plantillas: {...base.chibi.plantillas}, pieces: new Map(base.chibi.pieces) };
   const loot = new Map(baseLoot.map((t) => [t.key, t]));
   const maps = { item: lore.items, creature: lore.creatures, recipe: lore.recipes, piece: lore.chibi?.pieces };
   for (const r of rows) {
     const data = r.data == null ? null : JSON.parse(r.data);
     if (r.type === "rules") { if (data) Object.assign(lore, { formulas: data.formulas, rules: data.rules }); continue; }
+    if (r.type === "plantilla") { if(data && lore.chibi) lore.chibi.plantillas[r.key] = data; continue; }
     if (r.type === "sound") { lore.sound = data; continue; }
     if (r.type === "loot") { if (data) loot.set(r.key, data); else loot.delete(r.key); continue; }
     const m = maps[r.type];
@@ -329,6 +330,13 @@ export async function contentAction(sql, { dm, seat, b, base, baseLoot, entry, i
   const checkRev = () => { if (b.updated !== undefined && (row?.updated ?? 0) !== b.updated) fail("Otro DM cambió esto mientras lo editabas. Vuelve a abrirlo.", 409); };
   const write = (k, data) => sql("INSERT INTO content(type,key,data,updated,by) VALUES(?,?,?,?,?) ON CONFLICT(type,key) DO UPDATE SET data=excluded.data,updated=excluded.updated,by=excluded.by", type, k, data == null ? null : JSON.stringify(data), Math.max(now, (row?.updated ?? 0) + 1), seat).run();
 
+  if (type === "plantilla") {
+    if (!Object.hasOwn(base.chibi.plantillas, key) || b.op !== "save" || !b.data) fail("Plantilla desconocida.");
+    checkRev();
+    await write(key, plantillaLimpia(b.data, lore.chibi));
+    return key;
+  }
+  const enUso = id => [lore.chibi.default, ...Object.values(lore.chibi.plantillas), ...Object.values(lore.chibi.npc)].some(t => Object.values(t.parts).includes(id) || t.sugeridas?.includes(id));
   if (b.op === "restore") {
     checkRev();
     const exists = type === "rules" || type === "sound" ? true : type === "loot" ? baseLoot.some((t) => t.key === key) : baseMaps[type].has(kf(key));
@@ -347,6 +355,7 @@ export async function contentAction(sql, { dm, seat, b, base, baseLoot, entry, i
       const id = kf(key);
       if (!maps[type].has(id)) fail("Eso ya no existe.", 404);
       if (type === "piece") {
+        if (enUso(id)) fail("Una plantilla utiliza esta pieza.",409);
         const who = await sheetsWhere(sql, (s) => Object.values(s.avatar?.parts || {}).includes(id));
         if (who.length) fail("La usan " + who.length + " chibi(s). Cámbiala en sus fichas primero.", 409);
         const items = [...lore.items.values()].filter((x) => x.pieza === id);
@@ -403,7 +412,7 @@ export async function contentAction(sql, { dm, seat, b, base, baseLoot, entry, i
     }
     const clean = cleanPiece(data, maps.piece.get(k), k, lore.chibi, images);
     const was = maps.piece.get(k);
-    if (was && was.slot !== clean.slot && (await sheetsWhere(sql, (s) => s.avatar?.parts?.[was.slot] === k)).length) fail("Hay chibis que usan esta pieza en " + was.slot + ": no se puede cambiar de ranura.", 409);
+    if (was && was.slot !== clean.slot && (enUso(k) || (await sheetsWhere(sql, (s) => s.avatar?.parts?.[was.slot] === k)).length)) fail("Hay chibis que usan esta pieza en " + was.slot + ": no se puede cambiar de ranura.", 409);
     await write(k, clean);
     return k;
   }

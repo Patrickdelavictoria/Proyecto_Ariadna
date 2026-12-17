@@ -1,4 +1,4 @@
-"""Genera el juego de piezas PROVISIONAL en pixel art (48 × 48, 4 direcciones) y media/chibi/kit.json.
+"""Genera el juego de piezas PROVISIONAL en pixel art (48 × 48, 4 direcciones) en plantillas-chibi/ejemplo-provisional.
 
 Sirve para que el sistema funcione mientras se dibuja el arte de verdad, y como referencia de
 posición. Cada pieza es una hoja de 3 columnas: 4 filas para caminar (como RPG Maker: abajo,
@@ -14,7 +14,7 @@ import shutil
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "media", "chibi")
+OUT = os.path.join(ROOT, "plantillas-chibi", "ejemplo-provisional")
 F = 48            # tamaño del cuadro
 COLS, ROWS = 3, 8
 FOOT = (24, 45)   # punto donde el personaje toca el suelo dentro del cuadro
@@ -334,11 +334,6 @@ def sheet(piece, layer):
     return img
 
 
-if os.path.isdir(OUT):
-    for name in os.listdir(OUT):
-        full = os.path.join(OUT, name)
-        if os.path.isdir(full):
-            shutil.rmtree(full)
 os.makedirs(OUT, exist_ok=True)
 pieces = []
 for pid, name, slot, layers, razas in PIECES:

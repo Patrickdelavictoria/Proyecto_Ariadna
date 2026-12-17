@@ -13,7 +13,8 @@ Propuesta del 16 de diciembre de 2026, tras jugar una sesión de prueba (móvil 
 
 **Decisión de la junta del 16 de diciembre de 2026:** la partida actual sigue en Discord y Ariadna será su sucesor. Todos crearán su personaje desde cero: llegan como humanos, eligen su apariencia al terminar el tutorial y lo demás sale por dados y por la manzana racial. Las 12 fichas importadas se quedan como personajes para pruebas (`/dev/razas`).
 - [ ] Al entrar por primera vez, crear el personaje antes de jugar (hoy la creación solo está en la ficha).
-- [ ] La apariencia (chibi) se elige al terminar el tutorial; antes, aspecto de humano genérico.
+- [x] Humano básico hasta que el DM marca el fin del tutorial. Las fichas anteriores ya creadas conservan su acceso.
+- [ ] Vincular el desbloqueo a la misión cuando esté definida.
 - [ ] Quitar la partida de Discord de la demo cuando estorbe (Vincere y Dranx como fichas de ejemplo).
 
 **Imprescindible**
@@ -26,6 +27,12 @@ Propuesta del 16 de diciembre de 2026, tras jugar una sesión de prueba (móvil 
 - [x] Objetos con efecto escrito que no se aplicaba (sección 2 bis).
 
 ## Para la junta con Diana
+
+- [ ] Validar las siluetas provisionales de las 50 razas y las 27 criaturas. Revisar los sellos de habilidades contra las láminas originales del documento de razas.
+- [ ] Confirmar la división de la esquiva en las secciones 3 y 5. Por ahora se conserva /10 frente a la alternativa /20.
+- [ ] Precisar las habilidades por elemento de Ryūzoku y la forma y potencia de las Pesadillas antes de automatizarlas.
+
+- [ ] Revisar las siluetas, los atuendos y colores iniciales de las razas y NPC. Las vistas son ejemplos artísticos. Ningún accesorio concede objetos ni bonificaciones.
 
 Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nada bloquea el juego mientras tanto. Al decidirse, se cambia el código si hace falta y se borra de aquí.
 
@@ -156,7 +163,7 @@ Diana es la DM y quien decide las reglas.
   - Arte propio para suelos y paredes, si se quiere reemplazar el pixel art generado.
   - **Quest tutorial introductoria** para jugadores nuevos (pedida por Patrick): ahí irá el lore para los jugadores. En ella la Alianza entrega el Libro de Magia Básica (id 84). Sin diseñar.
 
-- [ ] Dibujar la prueba mínima de piezas chibi y confirmar la paleta base (colores clave) antes de dibujar todo.
+- [x] Taller por capas y validación de hojas, paleta y fotogramas de muestra.
 - [ ] Reemplazar los sprites y vistas de ejemplo de Dranx, Vincere, Sakury y Shiro Lin (generados con IA y reducidos) por los definitivos, y hacer los de las otras 8 fichas: Maple, Blue the Star, Richard, Mirec, tapsy, Wallers, Yanj y Kitzuri Devil.
 
 ## 2 bis. Habilidades incompletas
