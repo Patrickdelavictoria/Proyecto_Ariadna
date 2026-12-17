@@ -23,6 +23,10 @@ test("la demostración se precarga sin errores y Patrick cambia de papel", async
   const dev = await setupDemo({ DB, app, origin, adminEmail: env.ADMIN_EMAIL });
   console.warn = warn;
   assert.equal((await DB.prepare("SELECT cols FROM maps WHERE place=1").first()).cols,300);
+  const fichas=JSON.parse((await DB.prepare("SELECT tokens FROM maps WHERE place=1").first()).tokens);
+  assert.equal(fichas.filter(t=>t.bandada).length,45);
+  assert.deepEqual(fichas.filter(t=>t.gacha).map(t=>[t.x,t.y]),[[146,153],[154,153]]);
+  assert.deepEqual(fichas.filter(t=>t.kind==="npc").map(t=>t.name).sort(),["Brando","Edwin","Jojaro","Kairo","Lycoris","Noire","Raegar"]);
   assert.deepEqual(warnings, [], "la partida de prueba se precarga completa");
 
   const login = async (papel) => {

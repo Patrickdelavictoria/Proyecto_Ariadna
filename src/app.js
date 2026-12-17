@@ -4,7 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems, CAIDO, itemOf, current, hoy } from "./rules.js";
+import { tiendas } from "./campamento.js";
+import { addItem, newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems, CAIDO, itemOf, current, hoy } from "./rules.js";
 import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, rollAction, recentDice, pendingDice, logPull, gachaLog } from "./gachas.js";
@@ -76,8 +77,9 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
     },
     // Un paso de las criaturas sueltas (server.js lo llama cada WANDER_MS) y aviso a quien mira esos niveles.
     async wander(rnd) {
-      const { creatures } = (await effective(DB, baseLore, baseLoot)).lore;
-      const places = await wanderAll(sql, (t) => roams(creatures.get(t.creature)), rnd);
+      const mundo = (await effective(DB, baseLore, baseLoot)).lore;
+      const { creatures } = mundo;
+      const places = await wanderAll(sql, (t) => roams(creatures.get(t.creature)), rnd, mundo);
       for (const place of places) notify({ place });
       return places;
     },
@@ -517,6 +519,22 @@ function dmCatalog(version) {
 }
 
 // HTTP y WebSocket comparten el filtro de nivel, niebla, NPC y rol.
+function ofertas(m,seat){
+  const p=m.tokens.find(t=>t.kind==="player"&&t.seat===seat);
+  if(!p||m.locked)return [];
+  const lista=[];
+  for(const [x,y] of [[p.x-1,p.y],[p.x+1,p.y],[p.x,p.y+1],[p.x,p.y-1]]){
+    if(x<0||y<0||x>=m.cols||y>=m.rows||m.fog[y*m.cols+x]!=="1")continue;
+    const tienda=tiendas[m.props[y*m.cols+x]];
+    if(!tienda)continue;
+    for(const [item,precio] of tienda.lista){
+      const it=lore.items.get(item);
+      if(it)lista.push({x,y,item,precio,name:tienda.nombre+" · "+it.nombre,kind:"tienda"});
+    }
+  }
+  return lista;
+}
+
 async function visibleMap(sql, seat, mapPlace, shape) {
   if (!Number.isSafeInteger(mapPlace) || !mapPlace) return null;
   const dm = seat > 18;
@@ -527,6 +545,7 @@ async function visibleMap(sql, seat, mapPlace, shape) {
   const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
   const knownNpcs = !dm && mapRow?.tokens.some((t) => t.kind === "npc") ? new Set((await sql("SELECT npc FROM npc_links WHERE player=?", seat).all()).results.map((r) => r.npc)) : void 0;
   const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0, code: dm ? (await sql("SELECT code FROM places WHERE id=?", mapRow.place).first())?.code : void 0, shapeKnown: typeof shape === "string" ? shape : void 0 }) : null;
+  if(map&&!dm)map.compras=ofertas(mapRow,seat);
   if (map) await dressTokens(sql, map, mapRow);
   return map;
 }
@@ -739,6 +758,20 @@ async function handle(req, env, ctx) {
       if (!error.status) throw error;
       return fail(error.message, error.status);
     }
+  } else if (b.kind === "comprar") {
+    if(dm||await activeFightOf(sql,seat))return fail("No puedes comprar ahora.",403);
+    const {rev,sheet}=await readSheet(sql,seat);
+    current(sheet,lore);
+    if(!sheet.place||sheet.dead||sheet.cur.pv<=0)return fail("No puedes comprar en este estado.",403);
+    if(rev!==b.rev)return fail("La ficha cambió. Actualiza antes de comprar.",409);
+    const m=await readMap(sql,sheet.place);
+    const oferta=m&&ofertas(m,seat).find(o=>o.item===b.item&&o.x===b.x&&o.y===b.y);
+    if(!oferta)return fail("Acércate al mostrador de la tienda.",403);
+    if(sheet.dinero<oferta.precio)return fail("No tienes suficiente cobre.");
+    sheet.dinero-=oferta.precio;
+    addItem(sheet,lore.items.get(oferta.item),1);
+    const message=oferta.name+" · −"+oferta.precio+" C";
+    if(!await writeSheet(sql,{p:seat,rev,sheet,message,seat,email,dm}))return fail("La ficha cambió durante la compra.",409);
   } else if (b.kind === "loot") {
     if (dm || b.op !== "open") return fail("Solo los jugadores abren contenedores.", 403);
     try {

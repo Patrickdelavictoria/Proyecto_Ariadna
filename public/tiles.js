@@ -26,6 +26,21 @@ function art(g,seed){
 function paintTile(k,variant){
  const[c,g]=canvas(),{R,px,grain,blot,line,box,ell}=art(g,k.charCodeAt(0)*977+variant*131+7),S=TILE_PX
  switch(k){
+  case 'A':case 'B':case 'C':case 'D':case 'E':case 'F':case 'G':case 'H':{
+   const i='ABCDEFGH'.indexOf(k)
+   box(0,0,48,48,'#5c332b','#c78d53','#291724','#271221')
+   box(3,3,42,42,['#265984','#763354','#a14f20','#933820','#bf2836','#654236','#43354b','#254363'][i],'#fbe3a1','#673f22','#e1ae62')
+   const mask=[
+    [8,8,0,24,8,8,28],[0,64,94,127,127,65,0],[42,84,42,0,127,62,28],[96,32,63,30,31,0,18],
+    [8,28,28,127,28,28,8],[8,42,107,42,8,62,127],[8,42,62,119,62,42,8],[8,62,127,107,62,28,8]
+   ][i]
+   mask.forEach((bits,j)=>{for(let n=0;n<7;n++)if(bits&(64>>n))px(10+n*4,10+j*4,4,4,'#fff5df')})
+   break}
+  case 'u':case 'v':{
+   grain(0,0,48,48,k==='u'?'#894b61':'#bd6742',8)
+   px(0,0,48,2,'#522f3877');px(0,0,2,48,'#522f3877')
+   for(const x of [3,42])for(const y of [3,42])px(x,y,3,3,'#ffca77')
+   break}
   case 'f':{
    grain(0,0,48,48,'#d4aa54',8,5)
    for(const x of [0,45])for(const y of [0,45])px(x,y,3,3,'#866034')
@@ -121,6 +136,15 @@ function paintProp(k){
  if(!FLAT_PROPS.includes(k)){g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(24,42,18,5,0,0,7);g.fill()}
  switch(k){
   case 'L':g.globalAlpha=.32;box(8,18,32,12,'#fffbe6','#ffffff','#e8dfaa','#a8a490');g.globalAlpha=1;break // panel del techo, apenas visible
+  case 's':g.drawImage(selloAlianza(),0,0,48,48);break
+  case 'm':case 'i':case 'f':{
+   box(3,13,42,28,'#844126','#c38446','#4a1f1e','#261627')
+   box(1,6,46,11,'#873137','#ffcc66','#5b2436','#231322')
+   for(let x=4;x<44;x+=10)px(x,7,5,8,'#ffe5ac')
+   box(10,15,28,24,({m:'#235451',i:'#bc3340',f:'#883624'})[k],null,null,'#edb859')
+   const icon={m:['1100000','0100000','0111111','0011110','0011110','0000000','0010010'],i:['001100','001100','111111','111111','001100','001100'],f:['0101010','1010100','0101010','0000000','1111111','0111110','0011100']}[k]
+   icon.forEach((row,y)=>[...row].forEach((p,x)=>{if(p==='1')px(14+x*3,17+y*3,3,3,'#fff2ce')}))
+   break}
   case 'R':{
    for(let i=0;i<42;i++){
     px(3,3+i,43-i,1,'#261e24')
@@ -156,7 +180,7 @@ function paintProp(k){
   case 'U':box(0,18,S,12,'#6c737a','#9aa2a9','#4f555b','#2a2e32');for(const x of[10,34])box(x,15,5,18,'#5a6066','#80878d','#42474c','#222');break
   case 'K':for(let i=0;i<5;i++)box(6,4+i*8,36,7,i%2?'#77746b':'#8f8b80','#aaa59a','#5b5850','#2a2824');break
   case 'F':box(17,4,14,40,'#f1efe6','#ffffff','#c9c6bd','#555');px(17,12,14,7,'#c9483b');px(17,28,14,7,'#c9483b');box(19,0,10,5,'#ffe7a0',null,null,'#887a40');break
-  case 'G':px(10,4,3,40,'#c0c6cc');px(8,42,8,3,'#8c9399');box(13,6,26,24,'#1f7a53',null,null,'#0c2a1c');px(13,18,26,12,'#1b2f5e');px(13,6,26,2,'#d4af37');px(13,28,26,2,'#d4af37');px(37,6,2,24,'#d4af37');ell(26,18,5,5,'#d4af37');ell(26,18,3,3,'#1b2f5e');break
+  case 'G':px(5,2,3,44,'#efb94e');box(8,4,36,34,'#1e172f','#ffce6f','#cc8426','#120c1d');g.drawImage(selloAlianza(),10,5,32,32);break
   case 'H':box(3,3,42,40,'#5a3b22','#7a5232','#3b2616','#1a0f06');for(let y=6;y<40;y+=11){px(5,y,38,9,'#2a1a0e');for(let x=6;x<42;x+=3)px(x,y+1+(x%2),2,8-(x%2),['#a33b2f','#2f5fa3','#d4af37','#3c8a4f','#c0c6cc','#8a5ab0'][(x*7+y)%6])}break
   case 'N':box(0,16,S,20,'#1b2f5e','#2e4a88','#0f1c3b','#08101f');px(0,16,S,6,'#e4e6e3');px(0,16,S,2,'#d4af37');px(18,27,12,5,'#d4af37');break
   case 'Q':box(4,20,40,8,'#93693f','#b0844f','#6b4a2a','#2a1a0c');px(6,28,4,10,'#4b331d');px(38,28,4,10,'#4b331d');break
@@ -236,7 +260,40 @@ function pavilionImg(){
  px(94,88,20,30,'#1f7a53');px(94,88,20,3,'#d4af37');px(94,115,20,3,'#d4af37');ell(104,103,6,6,'#d4af37');ell(104,103,3,3,'#1b2f5e')
  return pavCache=c
 }
-const BIG_PROPS={p:{w:3,h:3,img:()=>pavilionImg()},'4':{w:2,h:1,img:()=>bigCarImg()},u:{w:2,h:1,img:()=>vanImg()}}
+// Sello de la Alianza. Malla de píxeles enteros para que el centro sobreviva al zoom.
+function selloAlianza(){
+ if(tileArt.sello)return tileArt.sello
+ const [c,g]=canvas(96,96)
+ const color=['#151122','#30213b','#794020','#c58126','#ffcb55','#fff2b5']
+ for(let y=-48;y<48;y++)for(let x=-48;x<48;x++){
+  const r=Math.hypot(x,y),a=Math.atan2(y,x),k=Math.cos(12*a),l=Math.cos(6*a)
+  let p=0
+  if(r>46)continue
+  if(r>43)p=r>45?2:5
+  else if(r>40)p=3
+  else if(r>37)p=1
+  else if(r>25)p=k>.93?4:0
+  else if(r>22)p=r>24?5:3
+  else if(Math.abs(r-(17+4*l))<1.5||Math.abs(r-(17-4*l))<1.5)p=4
+  else if(r<11&&Math.cos(3*a+r*.54)>.05)p=r<4?5:3
+  g.fillStyle=color[p];g.fillRect(48+x,48+y,1,1)
+ }
+ for(let n=0;n<12;n++){
+  const a=n*Math.PI/6,x=Math.round(48+31*Math.cos(a)),y=Math.round(48+31*Math.sin(a))
+  for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){
+   if(Math.abs(i)+Math.abs(j)>5)continue
+   g.fillStyle=color[Math.abs(i)+Math.abs(j)<2?5:i+j<0?4:3]
+   g.fillRect(x+i,y+j,1,1)
+  }
+ }
+ // Dragón de perfil, alas y corona.
+ const dragon=['.......4......4....','....4..44..444.....','....4444444444.....','......4444444444...','....444402444444444','...4444444444444444','..4433444444....44.','.44334444..4444444.','44.344444..........','...3344444.....44..','...4334444444444...','....43334444444....','.....44333344......']
+ for(let j=0;j<dragon.length;j++)for(let i=0;i<dragon[j].length;i++)if(dragon[j][i]!=='.'){
+  g.fillStyle=color[+dragon[j][i]];g.fillRect(29+2*i,4+2*j,2,2)
+ }
+ return tileArt.sello=c
+}
+const BIG_PROPS={s:{w:3,h:3,img:selloAlianza},p:{w:3,h:3,img:()=>pavilionImg()},'4':{w:2,h:1,img:()=>bigCarImg()},u:{w:2,h:1,img:()=>vanImg()}}
 const propImg=k=>pieceArt['p'+k]||propArt[k]||(propArt[k]=paintProp(k))
 // Carpas de colores distintos (verde, crema, morada, azul), según la casilla.
 const TENT_COLS=[['#1f7a53','#efe6cc'],['#6a3fa0','#efe6cc'],['#2f5fa3','#efe6cc'],['#a8774a','#f6f0dc']]

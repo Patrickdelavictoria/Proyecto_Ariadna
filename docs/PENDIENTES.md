@@ -156,8 +156,9 @@ Diana es la DM y quien decide las reglas.
 - [x] Mapas propios por nivel y muros que bloquean el paso y la visión: constructor de niveles por casillas con módulos y generador por tema; personajes del tamaño de una casilla y movimiento con WASD.
 - [ ] Diseñar los demás niveles del mundo con el constructor o con un plano oficial como el del Lobby.
 - [ ] NPCs que deambulen solos por el mapa (hoy el DM los coloca y los mueve).
-- [x] **Entidades del mapa (Patrick, 16 de diciembre de 2026):** por ahora solo las Virutas andan por el mapa. Dan un paso cada 4 s en grupo (a 3 casillas de las demás) en los niveles con jugadores, y se quedan quietas con el mapa bloqueado o una pelea en el nivel. Los Pudercerdos quedan para pruebas de combate (pestaña Peleas). Lista en `MAP_CREATURES` (`src/maps.js`).
-- [ ] **Virutas, por confirmar:** el ritmo (4 s, la mitad dan paso) y si deben huir de los jugadores, como dice su ficha («evita el enfrentamiento»). Hoy los ignoran.
+- [x] A0 B0 octagonal, calle en cada punto cardinal, ocho recintos, almacén, sello y ruletas. Los jugadores compran junto al mostrador con saldo validado por el servidor.
+- [x] Virutas en grupos de cinco en el Lobby remodelado. Ignoran a los jugadores comunes o buscan cobertura. Danzan ante cajas de cartón disponibles y giran junto a personas de raíz Bestia. Un paso cada cuatro segundos en niveles con jugadores, sin bloqueo ni pelea.
+- [ ] Revisar con Diana los valores provisionales. Una Viruta por dos puntos de CAR efectivo, detección a diez casillas para Bestia y seis para cajas, prioridad de Bestia. Una bandada por sector. Revisar las funciones de los NPC salvo Brando y Raegar. Precios en cobre de agua 2, barrita 8, curitas 10, poción de maná 15, linterna 25 y mochila 35.
 - [x] Lobby ampliable a nueve sectores, cuatro accesos al núcleo, bruma, balizas, pinceles y vista previa del generador. Las pruebas recorren los nueve sectores sin usar agujeros.
 - [ ] Validar con Diana el trazado de los seis sectores extrapolados, el radio de visión compartida de 5 casillas (7 sobre luz) y el coste adicional de 2 por casilla con bruma. Revisar fluidez en móvil y legibilidad a distintos niveles de zoom.
 - [ ] **Lobby (Nivel 0), por completar con la DM** (el plano sigue el documento maestro del nivel):

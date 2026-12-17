@@ -238,3 +238,88 @@ test("Lobby · vista previa privada, revisión y ampliación sin revelar el exte
   const player=await api(p1,{kind:"state",mapPlace:1});
   assert.equal(client.keepShape(player.map,null).tiles[0],"?");
 });
+
+import { campamento, MAQUINAS } from "../src/campamento.js";
+import { cupo, poblar } from "../src/virutas.js";
+import { wander } from "../src/maps.js";
+import { newSheet, loadLore } from "../src/rules.js";
+
+test("A0 B0 · cuatro vías, servicios accesibles y nueve bandadas de cinco",()=>{
+  const original=expandirLobby(levelTemplate("0"));
+  const m=campamento(original);
+  const id=t=>t.y*300+t.x;
+  const seen=new Set([id(m.spawn)]);
+  for(const a of seen)for(const b of [a-300,a+300,a-1,a+1]){
+    if(walkable(m,b%300,Math.floor(b/300))&&m.props[b]!=="6")seen.add(b);
+  }
+  for(const t of [...m.tokens,...m.doors])assert.ok(seen.has(id(t)),JSON.stringify(t));
+  for(const [x,y] of [...MAQUINAS,[99,150],[200,150],[150,99],[150,200],[135,156],[164,156],[164,139]])assert.ok(seen.has(y*300+x));
+  assert.deepEqual(m.doors.map(d=>d.code),["4","6"]);
+  for(let i=0;i<90000;i++){
+    if(i%300>=100&&i%300<200&&Math.floor(i/300)>=100&&Math.floor(i/300)<200)continue;
+    assert.equal(m.tiles[i],original.tiles[i]);assert.equal(m.props[i],original.props[i]);
+  }
+  let n=0;
+  const seed=()=>poblar(m,{id:21,nombre:"Viruta"},()=>String(++n));
+  seed();seed();
+  const v=m.tokens.filter(t=>t.creature===21);
+  assert.equal(v.length,45);
+  for(const t of v)assert.equal(v.filter(p=>p.bandada===t.bandada).length,5);
+  for(let i=0;i<50;i++){
+    wander(m,t=>t.creature===21);
+    assert.equal(new Set(m.tokens.map(id)).size,m.tokens.length);
+    for(const t of v)assert.ok(walkable(m,t.x,t.y)&&m.props[id(t)]!=="6");
+  }
+});
+
+test("A0 B0 · tiendas, compras con saldo, distancia, repetición y permisos",async()=>{
+  const {DB,dm,p1,api}=await table();
+  await DB.prepare("UPDATE places SET code='0' WHERE id=1").run();
+  const accion=(op,extra={})=>({kind:"map",place:1,op,...extra});
+  const {map}=await api(dm,accion("template"));
+  const ampliado=await api(dm,accion("sectores",{rev:map.rev}));
+  const plaza=accion("campamento",{rev:ampliado.map.rev});
+  await api(p1,plaza,403);
+  const final=await api(dm,plaza);
+  const token=final.map.tokens.find(t=>t.seat===1).id;
+  const bandada=await api(dm,accion("add",{tokenKind:"enemy",creature:21,x:150,y:115}));
+  assert.equal(bandada.map.tokens.filter(t=>t.creature===21).length,50);
+  const leer=()=>api(p1,{kind:"state",mapPlace:1});
+  const compra={kind:"comprar",item:"lamp",x:135,y:157};
+  const inicio=(await leer()).sheets[1];
+  await api(p1,{...compra,rev:inicio.rev},403);
+  await api(dm,accion("move",{token,x:135,y:156}));
+  await api(p1,{...compra,rev:inicio.rev},400);
+  await api(dm,{kind:"sheet",player:1,op:"money",rev:inicio.rev,amount:80});
+  for(const [x,y,item,precio] of [[135,156,"lamp",25],[164,139,80,8],[164,156,79,10]]){
+    await api(dm,accion("move",{token,x,y}));
+    const antes=await leer(),oferta=antes.map.compras.find(o=>o.item===item);
+    assert.equal(oferta.precio,precio);
+    const b={kind:"comprar",item,x:oferta.x,y:oferta.y,precio:0,rev:antes.sheets[1].rev};
+    await api(p1,b);
+    await api(p1,b,409);
+    const s=(await leer()).sheets[1];
+    assert.equal(s.dinero,antes.sheets[1].dinero-precio);
+    assert.ok(s.inv.some(t=>t.id===item));
+  }
+});
+
+test("Virutas · raíz múltiple, Carisma, órbita de Bestia y danza de cartón",()=>{
+  const lore=loadLore(path.join(root,"lore/maple.json"),JSON.parse(fs.readFileSync(path.join(root,"src/catalog.json")))),s=newSheet();
+  assert.equal(cupo(s,lore),0);
+  s.raizEspiritual={tipo:"Dual",elementos:["Agua","Bestia"]};
+  assert.equal(cupo(s,lore),5);
+  s.stats.CAR=20;assert.equal(cupo(s,lore),10);
+  for(const centro of [{kind:"player",seat:1},{kind:"object",container:"caja-carton"}]){
+    const t={kind:"enemy",x:8,y:8,id:"a"};
+    const m={...plano(21,21),code:"0",tokens:[t,{...centro,x:10,y:10}]};
+    const recorrido=new Set();
+    for(let i=0;i<16;i++){
+      wander(m,()=>true,()=>.7,new Map([[1,1]]));
+      recorrido.add(t.y*21+t.x);
+      assert.equal(Math.max(Math.abs(t.x-10),Math.abs(t.y-10)),2);
+    }
+    assert.equal(recorrido.size,16);
+    assert.deepEqual([t.x,t.y],[8,8]);
+  }
+});

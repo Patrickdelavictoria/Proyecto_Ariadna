@@ -644,7 +644,8 @@ class MapScene extends Stage{
    else if(t.sprite){
     const at=now+seed,big=s*Math.max(1,t.sprite.escala||1)+4,pose={fit:true,t:at,alpha,anim:down?'caer':B?.anim||'quieto',k:B?.k||0,gray:down&&!t.sprite.anims?.caer,flip:!!B&&P?.dir==='derecha'}
     if(!down)halo(chosen?14+10*pulse:0)
-    add('cuerpo',c=>drawSprite(c,t.sprite,cx,top+s*.97,s,pose),()=>spriteStamp(t.sprite,pose)+'|'+alpha,{x:cx-big/2,y:top+s*.97-big+2,w:big,h:big,density:dpr})
+    const salto=t.danza&&!B&&!matchMedia('(prefers-reduced-motion: reduce)').matches?Math.round(s*.16*Math.abs(Math.sin(at/155))):0
+    add('cuerpo',c=>drawSprite(c,t.sprite,cx,top+s*.97-salto,s,pose),()=>spriteStamp(t.sprite,pose)+'|'+alpha+'|'+salto,{x:cx-big/2,y:top+s*.97-big+2-salto,w:big,h:big,density:dpr})
    }
    else{
     const src=pic(t.img),glow=chosen?14+10*pulse:t.mine?6:0

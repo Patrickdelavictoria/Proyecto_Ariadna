@@ -3,6 +3,9 @@
 // La casilla «.» del suelo deja ver la imagen del nivel, así que los mapas viejos siguen igual.
 // walk: se puede pisar. sight: deja ver a través (para la niebla). light: emite luz.
 export const TILES = {
+  ...Object.fromEntries(["Información","Alojamiento","Comedor","Mercado","Clínica","Reunión","Administración","Seguridad"].map((name,i)=>["ABCDEFGH"[i],{name:"Placa · "+name,walk:false,sight:false}])),
+  u:{name:"Alfombra ciruela",walk:true,sight:true},
+  v:{name:"Loseta terracota",walk:true,sight:true},
   ".": { name: "Sin construir (imagen del nivel)", walk: true, sight: true },
   f: { name: "Ruta de la Alianza", walk: true, sight: true },
   j: { name: "Moqueta con neblina", walk: true, sight: true, mist: true },
@@ -28,6 +31,10 @@ export const TILES = {
   i: { name: "Concreto mojado (estacionamiento)", walk: true, sight: true }
 };
 export const PROPS = {
+  s:{name:"Sello de la Alianza (3 × 3)",walk:false,sight:false},
+  m:{name:"Tienda de suministros",walk:false,sight:true},
+  i:{name:"Farmacia",walk:false,sight:true},
+  f:{name:"Comedor",walk:false,sight:true},
   ".": { name: "Nada", walk: true, sight: true },
   L: { name: "Lámpara fluorescente", walk: true, sight: true, light: "#fff3b0" },
   R: { name: "Contrafuerte triangular", walk: false, sight: false },

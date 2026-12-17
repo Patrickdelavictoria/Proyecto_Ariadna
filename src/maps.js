@@ -3,9 +3,11 @@
 // Las paredes bloquean el paso y la vista; los jugadores se mueven por rutas que las rodean.
 // Cada jugador mueve su ficha; el DM mueve todo, coloca enemigos y objetos, y revela la niebla.
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
+import { campamento, esPlaza, MAQUINAS } from "./campamento.js";
+import { poblar, rondar, cupo } from "./virutas.js";
 import { expandirLobby, ORIGEN } from "./sectores.js";
 import crypto from "node:crypto";
-import { CAIDO } from "./rules.js";
+import { CAIDO, upgradeSheet } from "./rules.js";
 import fs from "node:fs";
 import { openGachas } from "./gachas.js";
 import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt } from "./tiles.js";
@@ -227,7 +229,19 @@ const WANDER_SIGHT = 8;          // más lejos ya no cuentan como su grupo: una 
 // esquinas ni pisar puertas o agujeros, y sin alejarse más de WANDER_GROUP casillas de su grupo (las que tiene a
 // WANDER_SIGHT o menos). Si se separó, vuelve hacia la más cercana. No pelean ni hacen daño: solo deambulan.
 // Devuelve si alguna se movió.
-export function wander(m, isRoamer, rnd = Math.random) {
+export function wander(m, isRoamer, rnd = Math.random, capacidades=new Map()) {
+  if(m.code==="0"){
+    const grupo=m.tokens.filter(t=>t.kind==="enemy"&&!t.hidden&&isRoamer(t));
+    const libres=grupo.filter(t=>!t.bandada);
+    // Las Virutas que coloca el DM se agrupan por cercanía.
+    while(libres.length){
+      const primera=libres.shift();
+      primera.bandada=primera.id;
+      libres.sort((a,b)=>dist(a,primera)-dist(b,primera));
+      for(const t of libres.splice(0,4))t.bandada=primera.id;
+    }
+    return rondar(m,grupo,capacidades,rnd,lineOfSight);
+  }
   const herd = m.tokens.filter((t) => t.kind === "enemy" && isRoamer(t));
   let moved = false;
   for (const t of herd) {
@@ -255,12 +269,20 @@ export function wander(m, isRoamer, rnd = Math.random) {
 }
 
 // Da un paso en cada nivel donde hay jugadores, el mapa no está bloqueado y no hay pelea. Devuelve los niveles que cambiaron.
-export async function wanderAll(sql, isRoamer, rnd) {
+export async function wanderAll(sql, isRoamer, rnd, lore) {
   const rows = (await sql("SELECT place FROM maps m WHERE locked=0 AND EXISTS(SELECT 1 FROM json_each(m.tokens) t WHERE json_extract(t.value,'$.kind')='enemy') AND EXISTS(SELECT 1 FROM json_each(m.tokens) t WHERE json_extract(t.value,'$.kind')='player') AND NOT EXISTS(SELECT 1 FROM fights f WHERE f.place=m.place AND f.status IN ('combat','loot'))").all()).results;
   const changed = [];
   for (const { place } of rows) {
     const m = await readMap(sql, place);
-    if (!m || m.locked || !m.tokens.some((t) => t.kind === "player") || !wander(m, isRoamer, rnd)) continue;
+    if (!m || m.locked || !m.tokens.some((t) => t.kind === "player")) continue;
+    const capacidades=new Map();
+    if(lore&&m.code==="0"){
+      for(const t of m.tokens.filter(t=>t.kind==="player")){
+        const row=await sql("SELECT sheet FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1",t.seat).first();
+        if(row)capacidades.set(t.seat,cupo(upgradeSheet(JSON.parse(row.sheet),lore,0),lore));
+      }
+    }
+    if(!wander(m,isRoamer,rnd,capacidades))continue;
     try {
       await save(sql, m);
       changed.push(place);
@@ -350,7 +372,7 @@ async function syncMachines(sql, m) {
   for (const [gacha, name] of open) {
     const t = m.tokens.find((x) => x.gacha === gacha);
     if (t) { if (t.name !== name) { t.name = name; changed = true; } continue; }
-    const spots = m.cols===300 && m.rows===300 ? MACHINE_SPOTS.map(([x,y])=>[x+ORIGEN.x,y+ORIGEN.y]) : MACHINE_SPOTS;
+    const spots = esPlaza(m) ? MAQUINAS : m.cols===300 && m.rows===300 ? MACHINE_SPOTS.map(([x,y])=>[x+ORIGEN.x,y+ORIGEN.y]) : MACHINE_SPOTS;
     const spot = spots.find(([x, y]) => inside(m, x, y) && walkable(m, x, y) && !occupied(m, x, y));
     m.tokens.push({ id: id(), kind: "object", gacha, name, img: "", ...(spot ? { x: spot[0], y: spot[1] } : freeCell(m, m.spawn || undefined)) });
     changed = true;
@@ -384,7 +406,7 @@ export async function readMap(sql, place) {
 export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, danza:t.danza||undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
   // El plano (niebla, suelos, objetos, rótulos y módulos) solo viaja cuando cambió, y entonces solo lo que cambió.
@@ -532,7 +554,23 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
         const radio = radioDe(cr);
         if (radio && !cabe(m,b.x,b.y,radio)) fail("Necesitas un espacio libre de " + (2*radio+1) + " × " + (2*radio+1) + ".");
         const n = m.tokens.filter((t) => t.creature === cr.id).length;
-        m.tokens.push({ id: id(), kind: "enemy", radio, creature: cr.id, name: cr.nombre + (n ? " " + (n + 1) : ""), img: cr.img || "", x: b.x, y: b.y, hidden: !!b.hidden });
+        const cinco=esPlaza(m)&&!b.hidden;
+        const grupo=cinco?id():undefined;
+        const celdas=[{x:b.x,y:b.y}];
+        if(cinco){
+          if(m.tokens.length+5>MAX_TOKENS)fail("No caben cinco Virutas más en el mapa.");
+          if(isDoor(m,b.x,b.y)||propAt(m,b.x,b.y).hole)fail("Elige un suelo sin puertas ni agujeros.");
+          for(const origen of celdas){
+            for(const [dx,dy] of [[0,1],[1,0],[0,-1],[-1,0]]){
+              const x=origen.x+dx,y=origen.y+dy;
+              if(celdas.length>=5||!inside(m,x,y)||!walkable(m,x,y)||isDoor(m,x,y)||propAt(m,x,y).hole||occupied(m,x,y)||celdas.some(p=>p.x===x&&p.y===y))continue;
+              celdas.push({x,y});
+            }
+          }
+          if(celdas.length!==5)fail("Necesitas cinco casillas conectadas para la bandada.");
+        }
+        celdas.forEach((celda,i)=>m.tokens.push({ id:id(),kind:"enemy",radio,creature:cr.id,bandada:grupo,
+          name:cr.nombre+(n+i?" "+(n+i+1):""),img:cr.img||"",...celda,hidden:!!b.hidden }));
       } else if (b.tokenKind === "container") {
         const type = types?.get(b.container) || fail("Ese contenedor no existe.");
         m.tokens.push({ id: id(), kind: "object", container: type.key, name: type.name, img: "", x: b.x, y: b.y, hidden: !!b.hidden });
@@ -615,6 +653,18 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       m.rawDoors = JSON.stringify(m.doors);
       break;
     }
+    case "campamento": {
+      if(!dm)fail("Solo el DM remodela el campamento.",403);
+      if(m.rev!==b.rev)fail("El mapa cambió. Revisa el plano y vuelve a intentarlo.");
+      if(await sql("SELECT 1 FROM fights WHERE place=? AND status IN ('combat','loot') LIMIT 1",m.place).first())fail("Termina la pelea y el reparto antes de remodelar.");
+      if(m.tokens.some(t=>t.radio && t.x>=100-t.radio && t.x<200+t.radio && t.y>=100-t.radio && t.y<200+t.radio))fail("Retira las criaturas grandes del sector central antes de remodelar.");
+      Object.assign(m,campamento(m));
+      poblar(m,[...lore.creatures.values()].find(roams),id);
+      m.rawDoors=JSON.stringify(m.doors);
+      m.rawSpawn=JSON.stringify(m.spawn);
+      if(m.vision)for(const t of m.tokens)if(t.kind==="player")explorar(m,t.x,t.y);
+      break;
+    }
     case "sectores": {
       if (!dm) fail("Solo el DM amplía el Lobby.",403);
       if (m.rev!==b.rev) fail("El mapa cambió. Repite la vista previa.");
@@ -631,9 +681,22 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
       const t = levelTemplate(code) || fail("Este nivel no tiene plano oficial.", 404);
       if(code==="0" && m.cols===300 && m.rows===300){
         if (await sql("SELECT 1 FROM fights WHERE place=? AND status IN ('combat','loot') LIMIT 1",m.place).first()) fail("Termina la pelea antes de restaurar.");
-        const plan=expandirLobby(t);
+        const plan=campamento(expandirLobby(t));
+        // El plano original puede haber dejado cajas en otras coordenadas.
+        // Conservar las que ya están en la mesa, incluso si están abiertas.
+        const previas=m.tokens.filter(t=>t.container && t.x>=100&&t.x<200&&t.y>=100&&t.y<200);
+        plan.tokens=plan.tokens.filter(t=>{
+          if(!t.container)return true;
+          const i=previas.findIndex(o=>o.container===t.container);
+          if(i<0)return true;
+          previas.splice(i,1);return false;
+        });
         await usePlan(sql,m,plan);
-        m.rawDoors=JSON.stringify(await doorsOf(sql,plan,null));
+        m.spawn=plan.spawn;
+        Object.assign(m,campamento({...m,doors:await doorsOf(sql,plan,null)}));
+        m.rawDoors=JSON.stringify(m.doors);
+        poblar(m,[...lore.creatures.values()].find(roams),id);
+        if(m.vision)for(const t of m.tokens)if(t.kind==="player")explorar(m,t.x,t.y);
       } else await usePlan(sql, m, { ...t, spawn: null });
       break;
     }

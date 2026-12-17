@@ -259,7 +259,7 @@ const world = (() => {
         open:(worldMap.doors||[]).some(d=>d.x===x&&d.y===y),
         name:worldMap.labels?.filter(l=>/puerta|salida/i.test(l.text)&&Math.abs(l.x-x)<=5&&Math.abs(l.y-y)<=1)[0]?.text || (scene.chr("tiles",x,y)==="e"?"Salida":"Puerta a otro nivel") });
     }
-    return near;
+    return near.concat(worldMap.compras||[]);
   }
   // Otros jugadores y quien ya te acompaña: casi siempre están al lado, así que no salen en el aviso, solo al tocarlos o en «Interactuar».
   function beside() {
@@ -279,6 +279,7 @@ const world = (() => {
       const locked = inFight(seat);
       html("wCustom", (locked ? "<p>Termina la pelea para interactuar.</p>" : "")+
         (choices.length ? choices.map((t,i) => {
+          if(t.kind==="tienda")return `<article><h3>${esc(t.name)}</h3><p>Saldo · ${coinText(sh.dinero)}</p><button data-choice="${i}" ${locked||sh.dinero<t.precio?"disabled":""}>Comprar · ${t.precio} C</button></article>`;
           const verb = t.gacha ? "Usar la máquina" : t.container ? t.container.opened ? "Ya abierto" : "Abrir · "+lootCost(lootType(t.container.key)?.cost) :
             t.kind === "npc" ? "Hablar" : t.kind === "door" ? t.open ? "Cruzar" : "Intentar abrir" : "Examinar";
           const npc = t.npc && npcs.find(n=>n.id===t.npc);
@@ -488,6 +489,9 @@ const world = (() => {
     const t = choices[i];
     if (!t || director || fightBusy(seat)) return;
     close();
+    if(t.kind==="tienda"){
+      sync({kind:"comprar",rev:sheets[seat].rev,item:t.item,x:t.x,y:t.y});return;
+    }
     if (t.gacha) { gachaSel = t.gacha; gachaKey = ""; open("gacha"); return; }
     if (t.container) { openBox(t); return; }
     if (t.kind === "npc") { talk.open(t); return; }

@@ -105,7 +105,7 @@ function paintZoom(){for(const b of document.querySelectorAll('.zoomBar button')
 // ---------- constructor de niveles (DM) ----------
 function panelSectores(){
  if(String(placeOf(worldMap.place)?.code)!=='0')return ''
- if(worldMap.cols===300&&worldMap.rows===300)return `<div class="row maptools2"><b>Ir al sector</b>${Array.from({length:9},(_,i)=>`<button onclick="irSector(${i})">A${1-Math.floor(i/3)} B${i%3-1}</button>`).join('')}</div>`
+ if(worldMap.cols===300&&worldMap.rows===300)return `<div class="row maptools2"><button onclick="remodelarPlaza()">Remodelar A0 B0</button><span class="small">En el campamento remodelado, colocar Virutas visibles crea una bandada de cinco.</span><b>Ir al sector</b>${Array.from({length:9},(_,i)=>`<button onclick="irSector(${i})">A${1-Math.floor(i/3)} B${i%3-1}</button>`).join('')}</div>`
  if(worldMap.cols!==96||worldMap.rows!==64)return ''
  return `<details><summary>Ampliar el Lobby · 9 sectores de 100 × 100</summary>
  <p>Se conserva el plano en el centro, se abren cuatro accesos y se cubre el exterior con niebla. Guarda una copia en Tiled antes de ampliar.</p>
@@ -113,6 +113,9 @@ function panelSectores(){
  <button onclick="preverLobby()">Vista previa</button></div>
  <div id="vistaLobby" hidden><canvas width="300" height="300" style="width:min(100%,540px);image-rendering:pixelated"></canvas>
  <p class="small">En violeta se marca la bruma y en negro los agujeros. El norte queda arriba.</p><button class="primary">Ampliar a 300 × 300</button></div></details>`
+}
+function remodelarPlaza(){
+ if(confirm('Se reemplazarán el plano y la niebla de A0 B0. Las fichas del centro se reubicarán, se moverán las máquinas y se poblarán los nueve sectores con Virutas. Guarda un respaldo de la mesa antes de seguir. ¿Remodelar?'))mapAct({op:'campamento',rev:worldMap.rev})
 }
 function irSector(i){
  const s=mapScene

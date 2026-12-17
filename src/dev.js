@@ -122,19 +122,16 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
       await call(admin, { kind: "sheet", player: seat, rev: state.sheets[seat].rev, op: "move", place });
     }
 
-    // Mapa de El Lobby (plano oficial del Nivel 0, lore/niveles/0.json): una zona explorada, un grupo de Virutas que deambula
-    // a la vista, otra escondida, un cofre y una puerta. Los Pudercerdos solo salen en la pelea de prueba de abajo.
-    const lobby = (await call(admin, { kind: "state", mapPlace: 1 })).map;
-    const cells = [];
-    for (let y = 2; y <= 11; y++) for (let x = 0; x <= 13; x++) cells.push(y * lobby.cols + x);
-    await call(admin, { kind: "map", place: 1, op: "fog", cells, reveal: true });
-    const virutaId = state.catalog.creatures.find((c) => c.nombre === "Viruta").id;
-    for (const [tokenKind, x, y, extra] of [["enemy", 11, 10, { creature: virutaId }], ["enemy", 12, 10, { creature: virutaId }], ["enemy", 11, 9, { creature: virutaId }], ["enemy", 22, 58, { creature: virutaId, hidden: true }], ["object", 6, 46, { name: "Cofre oxidado" }], ["object", 33, 35, { name: "Puerta de servicio", hidden: true }]]) {
-      await call(admin, { kind: "map", place: 1, op: "add", tokenKind, x, y, ...extra });
+    // La demo usa la misma acción de remodelación que el DM.
+    for(const player of [1,2]){
+      const rev=(await call(admin,{kind:"state"})).sheets[player].rev;
+      await call(admin,{kind:"sheet",player,rev,op:"money",amount:60});
     }
-
     const base = (await call(admin, {kind:"state",mapPlace:1})).map;
     await call(admin,{kind:"map",place:1,op:"sectores",rev:base.rev});
+
+    const ampliado=(await call(admin,{kind:"state",mapPlace:1})).map;
+    await call(admin,{kind:"map",place:1,op:"campamento",rev:ampliado.rev});
 
     // Oficinas Abandonadas: contenedores junto a Mira (ficha en 1,7) y monedas para la máquina.
     await call(admin, { kind: "state", mapPlace: 2 });

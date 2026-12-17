@@ -14,6 +14,16 @@ En una partida existente, entra como DM al Nivel 0 y abre **Construir el nivel �
 
 Con visión automática, la mesa recuerda el terreno descubierto. El Lobby grande revela hasta cinco casillas alrededor del jugador y siete sobre una fuente de luz. Cada casilla de bruma atravesada consume dos unidades adicionales de visión. Las paredes cortan la vista. La linterna ilumina lo conocido. Los agujeros desplazan al jugador dentro del nivel sin infligir daño.
 
+## Remodelar A0 B0
+
+En una partida con el Lobby de 300 × 300 usa **Construir el nivel → Remodelar A0 B0**. Antes de confirmar guarda una copia de la mesa. Se sustituye la construcción del sector central, se reinicia su exploración y se trasladan sus fichas. Las personas del sector aparecen junto al sello. Las ruletas abiertas se reúnen en la plaza. Se conservan las fichas y destinos de las dos puertas. El resto del terreno y la exploración exterior se mantienen. Se añaden bandadas de Virutas. La demo nueva ya incluye esta distribución.
+
+Al norte está Jojaro en recepción y al sur Brando en entrenamiento. Al oeste están Noire en alojamiento, Edwin en el mercado y la sala de reunión. Al este están Kairo en el comedor, Lycoris en la clínica y Raegar en administración.
+
+Para comprar, pisa una casilla contigua a la cara del mostrador con icono y abre **Interactuar**. Los mostradores de mercado, comedor y farmacia se pueden colocar también en otros mapas con el constructor. Cada compra agrega una unidad al inventario y queda en el historial de la ficha.
+
+El archivo TMJ contiene el terreno y las fichas estáticas. Las bandadas y las máquinas activas son estado de la partida. Para actualizar una mesa existente utiliza la acción de remodelación.
+
 ## Herramientas del constructor
 
 Busca una pieza por su nombre. Con el pincel, Alt + clic copia la pieza de la capa activa. El ancho admite 1, 3, 5 o 7 casillas. Los módulos incluyen enfermería, archivo, esquina reforzada y banco de niebla. El generador de cada tema admite una semilla. Previsualizar muestra el resultado sin guardarlo. Generar reemplaza la construcción.
