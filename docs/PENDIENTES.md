@@ -20,6 +20,17 @@ Propuesta del 16 de diciembre de 2026, tras jugar una sesión de prueba (móvil 
 - [x] En móvil: gachas legibles, y los dados y sus avisos ya no tapan habilidades ni títulos.
 - [x] La respuesta del DM se quita de la pantalla al abrirla o a los 30 segundos; sigue en el historial.
 
+**Fallos encontrados al jugar el 17 de diciembre de 2026** (demo en navegador sin pantalla, con Phaser y Canvas; el balance de daños y habilidades queda como está por decisión de Patrick)
+- [ ] Virutas: los NPC con raíz Bestia no las atraen. `rondar` (`src/virutas.js`) solo cuenta fichas con `kind === "player"`, y la regla de Patrick incluye a jugadores y NPC con raíz Bestia. Falta definir de dónde sale el cupo de un NPC.
+- [ ] Virutas: cuando otras cajas ocupan las casillas alrededor de una caja de cartón, las que danzan ante ella tiemblan de ida y vuelta en el mismo sitio.
+- [ ] Calles del campamento (pieza `s`, tablones): las juntas alternadas se leen como pared de ladrillo en Canvas y en Phaser, y no se nota que se puede caminar por ellas.
+- [ ] En pelea, el panel de vida y el aviso de turno pueden tapar a los enemigos: el Gorirā quedó debajo y no se le podía tocar. Mover la cámara o el panel.
+- [ ] El aviso pide «toca una casilla azul», pero en Phaser las casillas a las que se puede mover no se distinguen bien.
+- [ ] Laboratorio: su etiqueta tapa el título de la ventana de Pelea, y el retrato del personaje sale como un cubo.
+- [ ] Laboratorio: las peleas viejas se acumulan como pestañas «terminada».
+- [ ] Botín: dos «Patas de Pudercerdo ×1» en vez de una línea con ×2.
+- [ ] Esc no cerró el menú en la prueba sin pantalla. Comprobar en un navegador real.
+
 **Decisión de la junta del 16 de diciembre de 2026:** la partida actual sigue en Discord y Ariadna será su sucesor. Todos crearán su personaje desde cero: llegan como humanos, eligen su apariencia al terminar el tutorial y lo demás sale por dados y por la manzana racial. Las 12 fichas importadas se quedan como personajes para pruebas (`/dev/razas`).
 - [ ] Al entrar por primera vez, crear el personaje antes de jugar (hoy la creación solo está en la ficha).
 - [x] Humano básico hasta que el DM marca el fin del tutorial. Las fichas anteriores ya creadas conservan su acceso.
