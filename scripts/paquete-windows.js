@@ -51,6 +51,10 @@ const binario = path.join(sqlite, "build", "Release", "better_sqlite3.node");
 if (fs.readFileSync(binario).subarray(0, 2).toString() !== "MZ") throw Error("better_sqlite3.node no es un binario de Windows.");
 fs.rmSync(path.join(sqlite, "deps"), { recursive: true, force: true });
 fs.rmSync(path.join(sqlite, "src"), { recursive: true, force: true });
+// De Phaser el servidor solo sirve dist/phaser.esm.min.js con su licencia (src/app.js, phaserModule).
+const phaser = path.join(carpeta, "node_modules", "phaser");
+for (const f of fs.readdirSync(phaser)) if (!["package.json", "LICENSE.md", "dist"].includes(f)) fs.rmSync(path.join(phaser, f), { recursive: true, force: true });
+for (const f of fs.readdirSync(path.join(phaser, "dist"))) if (f !== "phaser.esm.min.js") fs.rmSync(path.join(phaser, "dist", f), { recursive: true, force: true });
 
 // 4. Node portátil, comprobado con la suma SHA-256 oficial.
 const nombre = `node-v${version}-win-x64`;
