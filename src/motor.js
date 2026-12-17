@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import { evaluate } from "./formula.js";
 import { derive, basico, findItemByName, uid, BASIC, STATS } from "./rules.js";
 import { nivelRareza } from "./objetos.js";
+import { radioDe } from "./maps.js";
 import { rangeOfAbility } from "./battlefield.js";
 import { MECANICAS } from "./raciales.js";
 import { COMUN } from "./razas/base.js";
@@ -917,7 +918,7 @@ export function engine(f, lore, field = null) {
     };
     const d = D(e);
     e.cur = { pv: d.PV, pma: d.PMA, pe: d.PE, pa: 0, pm: 0 };
-    return { fid: uid(), side, creature: cr.id, e, ...extra.meta };
+    return { fid: uid(), side, radio: radioDe(cr), creature: cr.id, e, ...extra.meta };
   }
 
   // ---------- decisiones automáticas ----------

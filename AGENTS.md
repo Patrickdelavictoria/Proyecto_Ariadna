@@ -14,6 +14,7 @@ Actualizado el 17 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` qu
 - **Pelea entre jugadores y NPC compañeros:** hechos (`src/companeros.js`). El jugador pide atacar y el DM acepta; los NPC acompañan si el DM los asigna, se dejan convencer (Carisma) o se contratan.
 - **Bestiario:** 27 criaturas. Las 16 nuevas (ids 1001 a 1016, casi todas del Nivel 6) tienen estadísticas, resistencias, botín e imagen; faltan sus objetos, que pasará Patrick, y la mayoría de sus habilidades.
 - **Libros:** al leerlos se aprende lo que diga su campo `ensena` (se edita en Catálogo). Solo está definido el de Magia Básica; los demás quedan pendientes para el DM.
+- **Laboratorio del 17 de diciembre de 2026.** `npm run efectos` regenera `src/efectos-lab.json` a partir de duelos controlados y pruebas de ficha. Ejecutarlo al cambiar cartas o motor y reiniciar la demo. En `/dev/razas` se ven 163 verificadas, 17 parciales y 14 pendientes. El verde acredita un efecto en las condiciones ensayadas. No garantiza todas las variantes de una carta. Hay seis rivales grandes seleccionables. Los jefes ocupan radio 4 y los semijefes radio 2, con distancia de tablero desde el borde. Teclado y pad admiten diagonales y en combate el teclado consume un paso por pulsación.
 - **Para buscar fallos por raza:** `npm run razas` hace pelear a jugadores automáticos de las 50 razas (unos 4 minutos); en la demo, `/dev/razas` deja jugar con cualquiera (o con uno de los 12 personajes), y contra otra raza el rival juega solo o lo controlas tú cambiando de lado (`/dev/lado`). Última pasada: 0 fallos.
 - **Phaser** es el motor predeterminado del jugador; desde Esc se vuelve a Canvas, y si Phaser falla sigue en Canvas solo. Cómo está montado: `docs/PHASER.md`.
 - **Mapas:** hasta 500 × 500 casillas. El servidor manda solo lo que cambió del plano. Se importan y exportan con Tiled, y el arte definitivo de piezas va en `media/piezas.png`, que todavía no existe (`docs/TILED.md`).
@@ -25,7 +26,7 @@ Actualizado el 17 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` qu
 - **Notas de Diana ya aplicadas:** la esquiva es solo a vida o muerte, todo puede fallar con un 1 y las invocaciones críticas salen el doble de fuertes.
 - **Objetos con mecánica propia** completos: pistolagrapadoras, Espada de Micelunara, Escudo de Plástico, Botas Excalibur, Collar Heptaclípso, Tarot XVII y Caja de Galletas. Lo que falta para la 1.0: primera sección de `docs/PENDIENTES.md`.
 - **Sin probar:** teléfonos reales, 21 personas a la vez, Discord real, imagen de Docker y abrir los mapas en el programa Tiled. El panel «Raza» de la ficha no se ha visto en un navegador.
-- **Pruebas:** 156 correctas con `npm test`; `npm run razas`, 0 fallos.
+- **Pruebas:** 161 correctas con `npm test`; `npm run razas`, 0 fallos.
 
 Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo último que cambió: `git log -5 --stat`.
 

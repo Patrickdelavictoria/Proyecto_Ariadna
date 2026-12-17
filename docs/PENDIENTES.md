@@ -2,6 +2,13 @@
 
 Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lore), luego lo que falta construir.
 
+## Laboratorio de razas · 17 de diciembre de 2026
+
+- [x] 400 peleas en niveles 1 y 20, sin errores ni avisos. Ensayos por separado de las 194 cartas. Solo se marca una raza en verde cuando todas sus habilidades muestran efecto y no queda ninguna nota o variante pendiente en el ensayo.
+- [ ] Ver con Diana las 14 cartas sin efecto aislado y las 17 parciales que desglosa `/dev/razas`. La única activa sin efecto automático demostrado es Invocación de Pesadillas de Phantasma. Ryūzoku aún no tiene cartas.
+- [x] Radio corporal cuadrado según la distancia de ocho direcciones del tablero. Jefes de 9 × 9 y semijefes de 5 × 5. Si una ficha antigua no cabe al iniciar una pelea, el DM debe recolocarla. Las peleas guardadas no se migran.
+- [ ] Revisar en teléfono real el pad de ocho direcciones, el encuadre de los jefes en Canvas y Phaser y los giros al mantener pulsadas dos teclas.
+
 ## Camino a la 1.0
 
 Propuesta del 16 de diciembre de 2026, tras jugar una sesión de prueba (móvil simulado y escritorio, Canvas). Patrick y Diana deciden qué entra.

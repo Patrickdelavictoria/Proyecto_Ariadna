@@ -17,7 +17,7 @@ import { codeOf } from "./raciales.js";
 import { visual } from "./visual.js";
 import { criaturaVisual, lookOf } from "./chibi.js";
 import { battlefield, rangeOfAbility } from "./battlefield.js";
-import { loadMap, readMap, saveMap } from "./maps.js";
+import { cabe, loadMap, readMap, saveMap } from "./maps.js";
 import { slugDe } from "./invocaciones.js";
 import { companionsOf, npcSheet, readFicha } from "./companeros.js";
 
@@ -328,6 +328,8 @@ async function create(sql, { seat, dm, group, b, lore, readSheet }) {
     const t = m.tokens.find((k) => k.id === tid && k.kind === "enemy") || fail("Ese enemigo ya no está en el mapa.");
     const x = eng.spawn(lore.creatures.get(t.creature) || fail("«" + t.name + "» ya no está en el bestiario."), t.name, "B", { meta: { token: t.id } });
     f.state.fighters.push(x);
+    if (x.radio && !cabe(m,t.x,t.y,x.radio,t.id)) fail("Falta espacio para " + t.name + ". Reubica su ficha.");
+    t.radio = x.radio;
     field.put(x, t);
   }
   for (const en of enemies) {

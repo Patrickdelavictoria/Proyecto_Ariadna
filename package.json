@@ -10,7 +10,8 @@
     "dev": "node scripts/dev.js",
     "dev:reset": "node scripts/dev.js --reset",
     "test": "node --test",
-    "razas": "node scripts/probar-razas.js"
+    "razas": "node scripts/probar-razas.js",
+    "efectos": "node scripts/efectos.js"
   },
   "engines": {
     "node": ">=20.12"

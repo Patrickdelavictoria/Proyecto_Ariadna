@@ -43,6 +43,9 @@ export function mesa() {
     const [A, B = []] = equipos, nombres = [...A, ...B], quien = nombres.join(" + ") + (B.length ? " (" + A.join("+") + " contra " + B.join("+") + ")" : "");
     const anota = (m, texto) => suma(m, "[" + quien + " · " + (mode === "tactica" ? "táctico" : "declarado") + "] " + texto);
     const place = (await sql("INSERT INTO places(code,name,updated) VALUES('prueba','Sala de pruebas',1)").run()).meta.last_row_id;
+    // El mapa normal de 24 × 14 no admite tres jefes de 9 × 9.
+    if (criaturas.some(c => /boss/i.test(lore.creatures.get(c.id)?.tipo)))
+      await sql("INSERT INTO maps(place,cols,rows,fog,tokens,updated) VALUES(?,36,24,?,'[]',1)",place,"1".repeat(36*24)).run();
     for (let i = 0; i < nombres.length; i++) {
       const { rev } = await readSheet(sql, i + 1), sheet = fichas[nombres[i]] || ficha(nombres[i], nivel);
       sheet.place = place;

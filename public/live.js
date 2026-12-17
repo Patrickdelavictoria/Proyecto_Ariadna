@@ -96,7 +96,7 @@ const live = (() => {
   }
   async function move({ walk, token, x, y }) {
     if (!worldMap || (walk ? route.length >= MAX_AHEAD : route.length)) return;
-    route.push({ token, x, y, place: worldMap.place, seat });
+    route.push({ token, x, y, walk, place: worldMap.place, seat });
     if (!moving) await sendRoute();
   }
   async function sendRoute() {
@@ -109,7 +109,7 @@ const live = (() => {
         inFlight = route.length;
         const res = await fetch("/api", {
           method: "POST", headers: { "Content-Type": "application/json", "X-Mesa": "1" },
-          body: JSON.stringify({ kind: "map", op: "move", token, x, y, path: inFlight > 1 ? route.map(s => [s.x, s.y]) : undefined,
+          body: JSON.stringify({ kind: "map", op: "move", token, x, y, walk:last.walk, path: inFlight > 1 ? route.map(s => [s.x, s.y]) : undefined,
             activeSeat: last.seat, place: last.place, mapOnly: true, mapShape: worldMap.shape }),
           signal: AbortSignal.timeout(5000)
         });
