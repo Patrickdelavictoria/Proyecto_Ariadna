@@ -31,6 +31,7 @@ function clearGame(){
 function administration(s,body){
  demoSwitch(s);labBar(s)
  $('manage').hidden=!s.admin
+ $('discordAccounts').hidden=!!s.privada
  if(!s.admin){
  freshLink=null;$('newLink').hidden=true;$('linkText').value=''
  adminReady=false;routes={};$('roster').replaceChildren();$('email').value='';return
@@ -218,6 +219,10 @@ function labPaint(){
 // Modo demostración: Patrick cambia entre jugar con Vincere y dirigir como DM provisional.
 function demoSwitch(s){
  let b=$('demoRole')
+ if(s.privada){
+  if(!b){b=document.createElement('a');b.id='demoRole';b.className='demoRole';document.body.append(b)}
+  b.href='/inicio';b.textContent='Elegir espacio';return
+ }
  if(!s.demo||s.waiting||s.lab){b?.remove();return}
  if(!b){b=document.createElement('a');b.id='demoRole';b.className='demoRole';document.body.append(b)}
  if(!s.admin){b.href='/dev/razas';b.textContent='Cambiar de raza (pruebas)';return}

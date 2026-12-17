@@ -48,6 +48,7 @@ const live = (() => {
     }, value ? 16000 : 2000);
   }
   function connect() {
+    if (document.querySelector?.("script[data-modo=lab]")) return;
     if (paused || !seat || socket || !window.WebSocket) return;
     clearTimeout(timer); timer = null;
     watchKey = null;

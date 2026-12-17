@@ -6,3 +6,7 @@ data/
 *.db-wal
 *.log
 .DS_Store
+
+accesos.privados.json
+accesos-privados/
+Ariadna-accesos*.zip

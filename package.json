@@ -11,7 +11,9 @@
     "dev:reset": "node scripts/dev.js --reset",
     "test": "node --test",
     "razas": "node scripts/probar-razas.js",
-    "efectos": "node scripts/efectos.js"
+    "efectos": "node scripts/efectos.js",
+    "privada": "node server.js --privada",
+    "cuentas": "node scripts/cuentas.js"
   },
   "engines": {
     "node": ">=20.12"

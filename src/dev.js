@@ -6,7 +6,8 @@
 // tanto el servidor como PUBLIC_URL apunten a localhost.
 import crypto from "node:crypto";
 import { racialesDe } from "./raciales.js";
-import { radioDe } from "./maps.js";
+import { cripta } from "./cripta.js";
+import { radioDe, habilitarPruebas } from "./maps.js";
 import resultados from "./efectos-lab.json" with { type: "json" };
 
 const escLab = s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll('"',"&quot;");
@@ -58,7 +59,8 @@ export function fichaDePrueba(raza, nivel, lore) {
 }
 
 export const PRUEBA = "discord:900000000000000005", RIVAL = "discord:900000000000000006";
-export async function setupDemo({ DB, app, origin, adminEmail }) {
+export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false }) {
+  habilitarPruebas(cripta());
   const people = {
     patrick: { email: adminEmail, id: "900000000000000001", username: "Patrick", label: "Patrick" },
     // Plaza que Patrick deja libre cuando cambia de papel (nadie entra con ella).
@@ -94,6 +96,7 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     const { c } = await DB.prepare("SELECT count(*) c FROM seats").first();
     if (c > 0) return;
     const admin = await startSession(people.patrick, 1);
+    if (soloLab) return DB.prepare("INSERT INTO seats(seat,email) VALUES(19,?)").bind(adminEmail).run();
     await call(admin, { kind: "assign", target: 19, self: true });
 
     const players = ["lyra", "kael", "mira"], tokens = {};
@@ -182,6 +185,7 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
   try {
     await seed();
   } catch (error) {
+    if (soloLab) throw error;
     console.warn("No se pudieron precargar los datos de demostración:", error.message);
   }
 
@@ -192,7 +196,7 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     const { lore } = app;
     const sql = (q, ...a) => DB.prepare(q).bind(...a), { email, seat } = people.prueba, rival = people.rival;
     for (const p of [people.prueba, rival]) if (!(await sql("SELECT 1 FROM seats WHERE seat=? OR email=?", p.seat, p.email).first())) await sql("INSERT INTO seats(seat,email) VALUES(?,?)", p.seat, p.email).run();
-    const place = (await sql("SELECT id FROM places WHERE code='PRUEBAS'").first())?.id ?? (await sql("INSERT INTO places(code,name,updated) VALUES('PRUEBAS','Sala de pruebas',1)").run()).meta.last_row_id;
+    const place = (await sql("SELECT id FROM places WHERE code='PRUEBAS'").first())?.id ?? (await sql("INSERT INTO places(code,name,updated) VALUES('PRUEBAS','Cripta de los cuatro fosos',1)").run()).meta.last_row_id;
     const boss = await sql("SELECT email FROM seats WHERE seat=19").first(), dm = await startSession({ ...Object.values(people).find((p) => p.email === boss?.email) }, 1);
     for (const f of (await sql("SELECT DISTINCT f.id FROM fights f, json_each(f.state,'$.seats') s WHERE f.status<>'end' AND s.value IN (?,?)", seat, rival.seat).all()).results) await call(dm, { kind: "fight", op: "cancel", fight: f.id });
     const poner = async (p, sheet) => {
@@ -202,7 +206,16 @@ export async function setupDemo({ DB, app, origin, adminEmail }) {
     await poner(seat, personaje ? { ...sheetFromTemplate(personaje), cur: null, dead: false } : fichaDePrueba(raza, nivel, lore));
     const otra = contra === "criaturas" || contra === "nadie" ? null : lore.raceByName.get(norm(contra));
     if (otra) await poner(rival.seat, fichaDePrueba(otra.name, nivel, lore));
-    await call(dm, { kind: "state", mapPlace: place });
+    else if (soloLab) {
+      // Una prueba en solitario no debe conservar al oponente de la anterior.
+      const prev=await sql("SELECT rev,sheet FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1",rival.seat).first();
+      if(prev && JSON.parse(prev.sheet).place===place)
+        await sql("INSERT INTO character_events(player,rev,sheet,message,actor,created) VALUES(?,?,?,?,19,?)",rival.seat,prev.rev+1,JSON.stringify({...JSON.parse(prev.sheet),place:null}),"Fin de la prueba",Date.now()).run();
+    }
+    const mapa=(await call(dm, { kind: "state", mapPlace: place })).map;
+    // Actualiza solo la sala vacía de demos anteriores. Respeta mapas editados.
+    if(mapa.cols===24 && mapa.rows===14 && await sql("SELECT 1 FROM maps WHERE place=? AND coalesce(tiles,'')='' AND coalesce(props,'')=''",place).first())
+      await call(dm,{kind:"map",op:"import",place,rev:mapa.rev,plan:cripta()});
     await call(dm, { kind: "map", place, op: "fog", all: true, reveal: true });
     if (contra === "nadie") return;
     const base = { kind: "fight", op: "create", name: "Prueba: " + (personaje?.name || raza), mode: "tactica", place, players: [seat], auto: true };
@@ -222,15 +235,15 @@ summary{padding:8px;cursor:pointer;text-align:center;font-size:14px}
 details p{margin:8px;border-top:1px solid #454942;padding:8px 0;font-size:14px}
 b,details small:first-of-type{color:var(--tono)}select{max-width:100%}label{max-width:100%}
 </style>
-<main><h1>Probar razas y personajes</h1><p>Toca una raza o un personaje para jugar con él. Cada vez empieza con una ficha nueva que no afecta a nadie.</p>
-<form action="/dev/login"><input type="hidden" name="as" value="prueba"><label>Nivel<select name="nivel">${[1, 5, 10, 20, 50].map((n) => `<option${n === 5 ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+<main>${soloLab?'<a href="/inicio">← Elegir espacio</a>':""}<h1>Probar razas y personajes</h1><p>Cripta de los cuatro fosos · 30 × 30 · Galerías, faroles y nave central para jefes.</p><p>Toca una raza o un personaje para jugar con él. Cada vez empieza con una ficha nueva que no afecta a nadie.</p>
+<form action="/dev/login" ${soloLab?'method="post"':""}><input type="hidden" name="as" value="prueba"><label>Nivel<select name="nivel">${[1, 5, 10, 20, 50].map((n) => `<option${n === 5 ? " selected" : ""}>${n}</option>`).join("")}</select></label>
 <label>Pelear contra<select name="contra"><option value="criaturas">Dos criaturas</option><option value="nadie">Nadie (solo caminar)</option>${jefes()}${razas().map((r) => `<option>${r}</option>`).join("")}</select></label>
 <label>Si es otra raza, la juega<select name="rival"><option value="auto">La máquina (automático)</option><option value="manual">Tú (manual: cambias de lado con un botón)</option></select></label>
 <p><b class="verificada">Verificada</b> · Todas mostraron efecto en combate o en la ficha. <b class="parcial">Parcial</b> · Quedan pruebas o reglas por confirmar. <b class="pendiente">Pendiente</b> · Sin efecto comprobado o sin carta.</p>
 <p>El contador indica habilidades verificadas sobre el total. Abre «Habilidades» para consultar el último ensayo con recursos de prueba. No cubre todas las condiciones de la carta.</p>
 <div>${razas().map(tarjetaRaza).join("")}</div>
 <h2>O juega con un personaje ya hecho</h2><p>Una copia de su ficha, con la vida, el maná y la energía llenos: lo que pase aquí no cambia el original. El rival o las criaturas tendrán su mismo nivel (mínimo 1).</p>
-<div>${[...app.lore.characters.values()].map((c) => `<button name="personaje" value="${c.id}">${c.name}${c.raza || c.razaConfirmada ? " · " + (c.raza || c.razaConfirmada) : ""}</button>`).join("")}</div></form><p>Contra otra raza, en automático el rival se mueve, ataca y esquiva solo. En manual, el botón «Jugar con el rival» de abajo a la izquierda te pasa a su lado, y «Volver a tu personaje» te devuelve. <a href="/dev">Volver a los perfiles</a></p></main></html>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
+<div>${[...app.lore.characters.values()].map((c) => `<button name="personaje" value="${c.id}">${c.name}${c.raza || c.razaConfirmada ? " · " + (c.raza || c.razaConfirmada) : ""}</button>`).join("")}</div></form><p>Contra otra raza, en automático el rival se mueve, ataca y esquiva solo. En manual, el botón «Jugar con el rival» de abajo a la izquierda te pasa a su lado, y «Volver a tu personaje» te devuelve. ${soloLab?'':'<a href="/dev">Volver a los perfiles</a>'}</p></main></html>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
 
   const page = () => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modo demostración · Ariadna</title>
 <style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#101110;color:#f4f1e8;font:16px/1.6 system-ui}main{width:min(92vw,560px);padding:40px;border:1px solid #534b30;border-radius:16px;background:#181915}b{color:#f3cf64;letter-spacing:.25em}a{display:block;margin:10px 0;padding:14px 18px;border-radius:8px;background:#f3cf64;color:#161715;font-weight:700;text-decoration:none}small{color:#c3b995}</style>

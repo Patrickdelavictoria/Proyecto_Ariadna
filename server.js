@@ -1,4 +1,6 @@
 // Servidor HTTP de Ariadna · Mesa de rol (Node.js + SQLite).
+import { portal } from "./src/privada.js";
+import { validarCuentas } from "./src/cuentas.js";
 import http from "node:http";
 import { attachLive } from "./src/live.js";
 import fs from "node:fs";
@@ -17,20 +19,25 @@ try {
   process.loadEnvFile(path.join(root, ".env"));
 } catch {}
 
-const env = process.env;
+const privada = process.argv.includes("--privada");
+const env = privada ? { ...process.env, ADMIN_EMAIL:"patrick@mesa.invalid", DISCORD_CLIENT_ID:"", DISCORD_CLIENT_SECRET:"", DEMO_MODE:"0", PRIVADA:true } : process.env;
+const cuentas = privada && validarCuentas(JSON.parse(fs.readFileSync(env.PRIVATE_ACCOUNTS_FILE || path.join(root,"accesos.privados.json"),"utf8")));
 const port = Number(env.PORT || 3000);
 const host = env.HOST || "127.0.0.1";
 const publicUrl = new URL(env.PUBLIC_URL || `http://localhost:${port}`);
 // Modo demostración (npm run dev): solo en localhost y nunca en producción.
-const demo = demoAllowed(env, host, publicUrl);
+if (privada && publicUrl.protocol !== "https:" && !(publicUrl.protocol === "http:" && [host,publicUrl.hostname].every(h=>["localhost","127.0.0.1"].includes(h))))
+  throw Error("Usa PUBLIC_URL con HTTPS para publicar la mesa privada.");
+const demo = !privada && demoAllowed(env, host, publicUrl);
 if (demo) env.ADMIN_EMAIL ||= "admin@demo.local";
-const dbFile = path.resolve(root, env.DATABASE_FILE || (demo ? "data/demo.db" : "data/mesa.db"));
+const dbFile = path.resolve(root, privada ? env.PRIVATE_DATABASE_FILE || "data/privada/mesa.db" : env.DATABASE_FILE || (demo ? "data/demo.db" : "data/mesa.db"));
 
 fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 const DB = openDatabase(dbFile, fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
 if (demo) env.DEMO_MODE = "1";
 let live;
-const app = createApp({ DB, env, notify: (change) => live?.notify(change), assetsDir: path.join(root, "public"), mediaDir: path.join(root, "media/niveles"), uploadsDir: path.join(path.dirname(dbFile), "niveles") });
+const core = createApp({ DB, env, notify: (change) => live?.notify(change), assetsDir: path.join(root, "public"), mediaDir: path.join(root, "media/niveles"), uploadsDir: path.join(path.dirname(dbFile), "niveles") });
+const app = privada ? await portal({DB,core,origin:publicUrl.origin,cuentas}) : core;
 // Copias automáticas de data/ (no en el modo demostración). BACKUP_HOURS=0 las desactiva.
 const backups = demo ? null : scheduleBackups({ sqlite: DB.db, dataDir: path.dirname(dbFile), env });
 const dev = demo ? await setupDemo({ DB, app, origin: publicUrl.origin, adminEmail: env.ADMIN_EMAIL }) : null;
@@ -62,7 +69,7 @@ const server = http.createServer(async (req, res) => {
       else if (value !== undefined) headers.set(name, value);
     }
     const hasBody = !["GET", "HEAD"].includes(req.method);
-    const request = new Request(url, { method: req.method, headers, body: hasBody ? await readBody(req, url.pathname === "/api/imagen" ? 4 * 1024 * 1024 + 1 : url.pathname === "/api/audio" ? 20 * 1024 * 1024 + 1 : 1024 * 1024) : undefined });
+    const request = new Request(url, { method: req.method, headers, body: hasBody ? await readBody(req, privada && !url.pathname.startsWith("/api") ? 4096 : url.pathname === "/api/imagen" ? 4 * 1024 * 1024 + 1 : url.pathname === "/api/audio" ? 20 * 1024 * 1024 + 1 : 1024 * 1024) : undefined });
     const response = (dev && (await dev.handle(request))) || (await app.fetch(request));
     const cookies = response.headers.getSetCookie();
     for (const [name, value] of response.headers) if (name !== "set-cookie") res.setHeader(name, value);
@@ -84,7 +91,7 @@ roaming.unref();
 server.listen(port, host, () => {
   console.log(`Ariadna escuchando en http://${host}:${port} (URL pública: ${publicUrl.origin})`);
   if (demo) console.log(`MODO DEMOSTRACIÓN: abre ${publicUrl.origin}/dev para entrar sin Discord.`);
-  if (!demo && !/^\d{17,20}$/.test(env.DISCORD_CLIENT_ID || "")) console.warn("Aviso: falta DISCORD_CLIENT_ID; el acceso con Discord no estará disponible.");
+  if (!privada && !demo && !/^\d{17,20}$/.test(env.DISCORD_CLIENT_ID || "")) console.warn("Aviso: falta DISCORD_CLIENT_ID; el acceso con Discord no estará disponible.");
   if (backups) console.log(`Copias de seguridad automáticas en ${backups.dir} (cada ${env.BACKUP_HOURS || 24} h).`);
   if (!env.ADMIN_EMAIL) console.warn("Aviso: falta ADMIN_EMAIL; nadie podrá entrar como administrador.");
 });
@@ -93,6 +100,7 @@ function shutdown() {
   clearInterval(roaming);
   live.close();
   server.close(() => {
+    app.close?.();
     DB.close();
     process.exit(0);
   });

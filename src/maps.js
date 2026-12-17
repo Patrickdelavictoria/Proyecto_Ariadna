@@ -73,6 +73,7 @@ const PACK_FROM = 4000; // casillas a partir de las que compensa abreviar
 // Planos oficiales de los niveles (lore/niveles/<número>.json): un mapa nuevo de ese nivel empieza con su plano
 // y el DM puede volver a cargarlo desde el constructor.
 const TEMPLATES = new Map();
+export function habilitarPruebas(plano){ TEMPLATES.set("PRUEBAS",plano); }
 try {
   const dir = new URL("../lore/niveles/", import.meta.url);
   for (const f of fs.readdirSync(dir)) if (f.endsWith(".json")) { const t = JSON.parse(fs.readFileSync(new URL(f, dir), "utf8")); TEMPLATES.set(String(t.code), t); }

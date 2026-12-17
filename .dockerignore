@@ -6,3 +6,7 @@ data
 *.db-shm
 *.db-wal
 test
+
+accesos.privados.json
+accesos-privados/
+Ariadna-accesos*.zip

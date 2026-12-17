@@ -702,6 +702,7 @@ async function handle(req, env, ctx) {
   if (req.method !== "POST" || req.headers.get("x-mesa") !== "1" || req.headers.get("origin") && req.headers.get("origin") !== url.origin) return fail("Solicitud inválida", 403);
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return fail("Datos inválidos");
+  if (env.PRIVADA === true && ["assign","invite","revoke"].includes(b.kind)) return fail("Plazas privadas fijas.",403);
   // Solo se avisa tras confirmar una escritura. Nunca se transmite el cuerpo de una petición.
   if (!["state", "audit", "gachaLog", "talk"].includes(b.kind) && !(b.kind === "content" && b.op === "get") && b.op !== "dialogGet") ctx.change = {};
   const admin = await owner(email), sql = (q, ...args) => DB.prepare(q).bind(...args);
@@ -928,5 +929,5 @@ async function handle(req, env, ctx) {
   const attacks = await attacksFor(sql, { seat, dm, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
   const diceRequests = await pendingDice(sql, { seat, dm, group });
-  return json({ demo: env.DEMO_MODE === "1" && (admin || email === PRUEBA) ? true : void 0, lab: env.DEMO_MODE === "1" && (email === PRUEBA || email === RIVAL) ? { lado: email === PRUEBA ? "prueba" : "rival" } : void 0, saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets: sent, same, places, place, templates, fights, gachas, dice, diceRequests, map, npcs, attacks, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
+  return json({ privada: env.PRIVADA === true || undefined, demo: env.DEMO_MODE === "1" && (admin || email === PRUEBA) ? true : void 0, lab: env.DEMO_MODE === "1" && (email === PRUEBA || email === RIVAL) ? { lado: email === PRUEBA ? "prueba" : "rival" } : void 0, saved: b.saved, sound: { ...soundFor(lore.sound, { dm, place: dm ? mapPlace : sheets[seat]?.place }), updated: dm ? editState(contentEntry, "sound", "config", true).updated : void 0 }, soundSlots: dm ? SOUND_SLOTS : void 0, chibi: lore.chibi ? contentEntry.key + "/" + lore.chibi.version : null, sheets: sent, same, places, place, templates, fights, gachas, dice, diceRequests, map, npcs, attacks, relations: RELATIONS, loot: lootSummary(lootTypes), catalog: library, ai: enabled(env), seat, admin, turns: dm ? t.results : t.results.reverse(), health: h.results, seats: s.results, ...directory });
 }

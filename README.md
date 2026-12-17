@@ -3,7 +3,32 @@
 Mesa de rol compartida para hasta 21 personas: 18 jugadores y 3 directores de juego (DM).
 Incluye fichas con inventario, catálogo de 50 razas, tiradas de D20, cola de revisión para
 que el DM apruebe cada narración, relevo de partidas entre DM y un registro general de auditoría.
-El acceso es con Discord, sin contraseñas.
+El acceso estándar usa Discord. El modo privado permite usar cuentas locales.
+
+## Inicio privado sin Discord
+
+Instala Node 22 o 24 y ejecuta `npm ci` en la raíz del proyecto. Coloca únicamente `accesos.privados.json` junto a `package.json`, o apunta `PRIVATE_ACCOUNTS_FILE` al archivo fuera del repositorio. El proceso de Node debe poder leerlo. Mantén los TXT y el ZIP fuera de la carpeta del proyecto.
+
+Ejecuta `npm run privada` y abre http://localhost:3000 con la configuración local predeterminada. Si ya configuraste PUBLIC_URL, entra por esa dirección exacta. `npm start` conserva Discord y `npm run dev` conserva los perfiles ficticios de la demo local.
+
+| Usuario | Opciones |
+|---|---|
+| patrick | Administrar como DM, jugar con Dranx o entrar al laboratorio |
+| diana | Dirigir la partida de Dranx |
+| lia | Laboratorio individual |
+| maple | Laboratorio individual |
+
+Patrick puede reasignar la dirección de Dranx desde Administración. Diana comienza en la plaza 19 y Patrick dirige desde la 20. El jugador ocupa la plaza 2. Vincere permanece en el catálogo como plantilla de prueba. Las copias de personajes del laboratorio son independientes.
+
+La campaña empieza en una base nueva en `data/privada/mesa.db`. Conserva el directorio completo en almacenamiento persistente. El laboratorio de cada cuenta usa memoria temporal y se descarta al cambiar a otro espacio, cerrar sesión, entrar de nuevo con la misma cuenta, vencer la sesión de 12 horas o reiniciar Node. Para cambiar de espacio abre el menú y pulsa **Elegir espacio**. Usa una cuenta por persona.
+
+### Para dar acceso por internet
+
+Usa una sola instancia de Node detrás de un proxy HTTPS con WebSocket para `/live`. Define `PUBLIC_URL` con el origen público exacto, por ejemplo `https://mesa.example.org`. Mantén el puerto interno aislado y limita intentos por IP en el proxy. En Docker monta el JSON como secreto de solo lectura, indica su ruta en `PRIVATE_ACCOUNTS_FILE`, usa `PRIVATE_DATABASE_FILE=/data/privada/mesa.db` en el volumen persistente y arranca con `node server.js --privada`. No sirvas la carpeta del proyecto como archivos estáticos.
+
+Entrega por privado a cada persona solo su TXT y la URL. El JSON contiene verificadores scrypt con sal individual. Para reemplazar las cuatro claves, ejecuta `npm run cuentas -- ../nuevas-claves` con una carpeta nueva, sustituye el JSON e inicia otra vez el proceso. El reinicio invalida todas las sesiones y conserva la campaña.
+
+## Mesa estándar
 
 Este repositorio es la versión para **servidor propio** (Node.js + SQLite) del proyecto que
 originalmente corría en Cloudflare Workers + D1. Se conserva la mesa clásica junto a la vista de exploración.
