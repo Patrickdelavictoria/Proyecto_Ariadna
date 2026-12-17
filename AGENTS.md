@@ -6,7 +6,7 @@ Mesa de rol web en los Backrooms para 18 jugadores y 3 DM. Servidor Node + SQLit
 
 ## Estado actual
 
-Actualizado el 17 de diciembre de 2026. Rama de trabajo: `desarrollo`; `main` quedó igualada ese día y solo se actualiza cuando Patrick lo pide.
+Actualizado el 17 de diciembre de 2026. Ramas: `desarrollo` y `main` quedaron iguales ese día y deben seguir así.
 
 - **Rumbo (junta del 16/12/2026):** la partida actual sigue en Discord; Ariadna será su sucesor. Todos crearán su personaje desde cero: llegan como humanos, eligen su apariencia al terminar el tutorial, y lo demás sale por dados y por la manzana racial. Los 12 personajes de `lore/maple.json` se quedan como fichas para pruebas: en `/dev/razas` se juega con una copia de cualquiera. Falta obligar a crear personaje al entrar. El DM desbloquea la apariencia tras la creación mediante «Terminar tutorial» mientras se escribe la misión.
 
@@ -36,7 +36,7 @@ Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo últim
 
 ## Reglas de trabajo
 
-1. Trabaja en `desarrollo`. No toques `main` ni hagas merge o despliegues sin que Patrick lo pida. Commit y push solo cuando él lo pida.
+1. Trabaja en `desarrollo` y deja `main` igual. Patrick autorizó (17/12/2026) hacer commit y push a las dos ramas, también merge entre ellas, siempre que `npm test` y `npm run razas` pasen y no se rompa nada de lo hecho. Despliegues al servidor real, solo cuando él lo pida.
 2. Conserva los cambios sin guardar que encuentres. Nada de `pull`, `reset`, `clean` ni cambios de rama para resolver diferencias.
 3. No uses `npm run dev:reset`. No leas ni copies `.env` ni `data/` (credenciales y partidas). El repositorio es público: nada privado en commits.
 4. No vuelvas a tirar ni reescribas fichas existentes; sí aplican las mismas reglas que a todos (raciales y raíz espiritual).

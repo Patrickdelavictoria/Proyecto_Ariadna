@@ -338,7 +338,7 @@ export function engine(f, lore, field = null) {
       const last = S.fx?.at(-1);
       if (last?.type !== "guard" || last.to !== x.fid) fx("guard",{to:x.fid,from:opts.from||null});
     }
-    fx("hit", { to: x.fid, from: opts.from || null, amount: dmg, crit: !!opts.crit });
+    if (!opts.quiet) fx("hit", { to: x.fid, from: opts.from || null, amount: dmg, crit: !!opts.crit });
     for (const r of traits(e, "reserva")) if (r.recibe) bank(x, r.nombre, dmg * r.recibe / 100);
     const over = dmg - e.cur.pv;
     e.cur.pv = Math.max(0, e.cur.pv - dmg);
@@ -861,6 +861,9 @@ export function engine(f, lore, field = null) {
 
   function checkEnd() {
     if (f.status !== "combat") return;
+    // Quien sigue en pie a 0 PV gastando energía y maná («aferra») cae al quedarse sin ninguno,
+    // también si los gastó él mismo en una habilidad y no por un golpe.
+    for (const x of S.fighters) if (alive(x) && x.e.cur.pv <= 0 && x.e.cur.pe + x.e.cur.pma <= 0 && traits(x.e, "aferra").length) log(x.e.name + " se queda sin energía ni maná" + hurt(x, 0, { quiet: true }));
     const sideAlive = (s) => S.fighters.some((x) => x.side === s && alive(x) && !x.e.objeto);
     if (sideAlive("A") && sideAlive("B")) return;
     for (const x of S.fighters) { if (x.e.st?.length) rescale(x, () => { x.e.st = x.e.st.filter(duradero); }); x.e.cur.pv = Math.min(x.e.cur.pv, D(x.e).PV); }

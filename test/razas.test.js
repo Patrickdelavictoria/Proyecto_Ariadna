@@ -184,6 +184,11 @@ test("Fénix renace una vez; Tenshi aguanta a 0 PV; Hebi reduce el daño al baja
   pega(t); assert.equal(t.x.e.cur.pv, 0); assert.ok(!t.x.e.dead); assert.ok(t.x.e.cur.pe < 5000);
   for (let i = 0; i < 12; i++) { t.full(t.foes[0]); if (t.f.status === "combat") pega(t); }
   assert.ok(t.x.e.dead);
+  // Si gasta él mismo lo último que le queda, también cae (salió en npm run razas, modo declarado).
+  const u = mesa(["Tenshi"], [[5, 4]]); u.foes[0].e.abilities = t.foes[0].e.abilities;
+  pega(u); assert.ok(!u.x.e.dead && u.x.e.cur.pv === 0);
+  Object.assign(u.x.e.cur, { pe: 0, pma: 0 }); u.go(/^Golpe/, u.foes[0]); u.hit();
+  assert.ok(u.x.e.dead, "a 0 PV y sin energía ni maná no sigue en pie");
 });
 
 test("invocaciones: actúan solas, respetan su máximo y las estructuras no sostienen la pelea", () => {
