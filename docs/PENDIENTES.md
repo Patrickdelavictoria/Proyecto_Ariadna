@@ -43,13 +43,13 @@ Propuesta del 16 de diciembre de 2026, tras jugar una sesión de prueba (móvil 
 - [ ] Respuestas de Diana (siguiente apartado).
 - [ ] Equilibrio: los enemigos hacen 1 a 4 de daño por golpe a personajes de unos 80 PV, y casi todos solo tienen el golpe básico.
 - [ ] Tutorial con el lore para jugadores nuevos.
-- [ ] Construir los niveles que se usen en el estreno y sus puertas de vuelta. Hechos el 17/12/2026: Nivel 4 (72 × 48, `lore/niveles/4.json`) y Nivel 6 (64 × 26, `lore/niveles/6.json`), cada uno con puerta de vuelta al Nivel 0. Las partidas que ya guardaron mapa de esos niveles siguen con el viejo hasta que el DM cargue el plano oficial. Faltan los demás niveles del estreno.
+- [ ] Construir los niveles que se usen en el estreno y sus puertas de vuelta. Hechos el 17/12/2026: Nivel 4 (144 × 96, `lore/niveles/4.json`) y Nivel 6 (126 × 51, `lore/niveles/6.json`), cada uno con puerta de vuelta al Nivel 0. Las partidas que ya guardaron mapa de esos niveles siguen con el viejo hasta que el DM cargue el plano oficial. Faltan los demás niveles del estreno.
 - [x] Objetos con efecto escrito que no se aplicaba (sección 2 bis).
 
 ## Para la junta con Diana
 
-- [ ] Nivel 4 (supuestos del plano, `scripts/plano-nivel4.py`): el Campamento A es un puesto pequeño de la Alianza dentro de las Oficinas, como dicen los letreros de la imagen; la llegada desde el Lobby es un vestíbulo al oeste; las salas de impresión y el archivo son la guarida pensada para Don Codo, y los cubículos para Papeltrunco, Tintimpresor y Teléfaxoro. No hay NPC ni criaturas colocadas.
-- [ ] Nivel 6: el diner «infinito» se representa con una pared de cristal al este que no se cruza. Confirmar si debe repetirse de verdad o llevar a otra parte.
+- [ ] Nivel 4 (supuestos del plano, `scripts/plano-nivel4.py`): el Campamento A es un puesto pequeño de la Alianza dentro de las Oficinas, como dicen los letreros de la imagen; la llegada desde el Lobby es un vestíbulo al oeste; las salas de impresión y el archivo son la guarida pensada para Don Codo, y los cubículos para Papeltrunco, Tintimpresor y Teléfaxoro. Alrededor del núcleo se añadieron planta este, despachos, planta sur, archivo muerto (casi a oscuras) y bodega de suministros. No hay NPC ni criaturas colocadas.
+- [ ] Nivel 6: el diner «infinito» son cuatro diners iguales unidos por pasos, con neón rosa y cian de los 80, y una pared de cristal al este que no se cruza. Confirmar si debe repetirse más o llevar a otra parte.
 - [ ] Validar las siluetas provisionales de las 50 razas y las 27 criaturas. Revisar los sellos de habilidades contra las láminas originales del documento de razas.
 - [ ] Confirmar la división de la esquiva en las secciones 3 y 5. Por ahora se conserva /10 frente a la alternativa /20.
 - [ ] Precisar las habilidades por elemento de Ryūzoku y la forma y potencia de las Pesadillas antes de automatizarlas.

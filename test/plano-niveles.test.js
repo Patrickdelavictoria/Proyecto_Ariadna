@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { levelTemplate } from "../src/maps.js";
 import { expandirLobby } from "../src/sectores.js";
-import { validLayer, walkable, TILES } from "../src/tiles.js";
+import { validLayer, walkable, TILES, PROPS } from "../src/tiles.js";
 
 function recorrido(m, from) {
   const seen = new Set([from.y * m.cols + from.x]), q = [from];
@@ -51,5 +51,20 @@ test("el Nivel 4 tiene las zonas de sus letreros y su mobiliario de oficina", ()
   const m = levelTemplate("4"), textos = m.labels.map((l) => l.text).join(" · ");
   for (const zona of ["Zona de entrenamiento", "Campamento A", "Cafetería", "Sala de impresión", "Archivo"]) assert.ok(textos.includes(zona), zona);
   for (const pieza of ["y", "C", "G", "D", "j", "H", "M", "5"]) assert.ok(m.tiles.includes(pieza) || m.props.includes(pieza), pieza);
-  assert.deepEqual(m.tokens.map((t) => t.container).sort(), ["archivero", "archivero", "caja-carton", "caja-carton", "caja-carton", "maquina-expendedora"]);
+  const cuenta = (k) => m.tokens.filter((t) => t.container === k).length;
+  assert.ok(cuenta("archivero") >= 2 && cuenta("caja-carton") >= 3 && cuenta("maquina-expendedora") >= 1, "contenedores de oficina");
+  for (const zona of ["Planta este", "Despachos", "Archivo muerto", "Planta sur", "Bodega de suministros"]) assert.ok(textos.includes(zona), zona);
+  assert.ok(m.cols * m.rows >= 4 * 72 * 48, "el doble de ancho y de alto que el primer plano");
+});
+
+test("el Nivel 6 es un diner grande con neón de los 80 que da luz", () => {
+  const m = levelTemplate("6");
+  assert.ok(m.cols >= 120 && m.rows >= 50, m.cols + " × " + m.rows);
+  assert.ok(m.props.includes("r") && PROPS.r.light, "rocolas");
+  assert.ok(m.props.includes("x") && PROPS.x.light && PROPS.x.walk, "el neón colgante alumbra y se pasa por debajo");
+  for (const k of ["N", "O", "P"]) {
+    assert.ok(m.tiles.includes(k), "pared " + k);
+    assert.ok(TILES[k].wall && TILES[k].light, "la pared con neón " + k + " alumbra");
+  }
+  assert.ok(m.labels.some((l) => l.text.includes("se repite")));
 });

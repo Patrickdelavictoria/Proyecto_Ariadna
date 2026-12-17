@@ -26,6 +26,10 @@ export const TILES = {
   q: { name: "Pared de ladrillo", walk: false, sight: false, wall: true },
   g: { name: "Cristal", walk: false, sight: true, wall: true },
   y: { name: "Mampara de cubículo", walk: false, sight: true, wall: true },
+  // Paredes de azulejo con neón de los 80 (Nivel 6): el tubo se ve en la cara de la pared y alumbra la sala.
+  N: { name: "Pared con neón rosa", walk: false, sight: false, wall: true, light: "#ff3df2" },
+  O: { name: "Pared con neón cian", walk: false, sight: false, wall: true, light: "#33e8ff" },
+  P: { name: "Pared con letrero de neón", walk: false, sight: false, wall: true, light: "#b46bff" },
   d: { name: "Puerta", walk: true, sight: true },
   e: { name: "Salida", walk: true, sight: true, light: "#7cf08a" },
   s: { name: "Tablones de madera (calles del campamento)", walk: true, sight: true },
@@ -99,7 +103,9 @@ export const PROPS = {
   // Nivel 4 (Oficinas Abandonadas) y Nivel 6 (La Cafetería Infinita).
   j: { name: "Fotocopiadora", walk: false, sight: true },
   l: { name: "Gabinete de diner", walk: false, sight: true },
-  r: { name: "Rocola", walk: false, sight: true, light: "#ff6ad5" }
+  r: { name: "Rocola", walk: false, sight: true, light: "#ff6ad5" },
+  // Neón retro de los 80 colgado del techo (Nivel 6). Se pasa por debajo.
+  x: { name: "Neón colgante", walk: true, sight: true, light: "#33e8ff" }
 };
 const TILE_RE = new RegExp("^[" + Object.keys(TILES).join("").replace(".", "\\.") + "]*$");
 const PROP_RE = new RegExp("^[" + Object.keys(PROPS).join("").replace(".", "\\.") + "]*$");

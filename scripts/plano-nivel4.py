@@ -8,7 +8,7 @@ También se puede construir en el editor del juego: este archivo solo es el plan
 Sale de la descripción del nivel en db/schema.sql, de su imagen (media/niveles/nivel-4.webp) y del bestiario
 (lore/maple.json): cubículos vacíos, cajas selladas y papeles por el suelo; columnas cuadradas con estandartes de
 la Alianza; letreros hacia la zona de entrenamiento, el Campamento A y la cafetería; salas de impresión y
-archivos (donde ronda Don Codo, jefe del área). 72 × 48 casillas:
+archivos (donde ronda Don Codo, jefe del área). 144 × 96 casillas. El cuarto noroeste (72 × 48) es el núcleo:
 
 - Oeste: vestíbulo de llegada con la puerta de vuelta al Nivel 0, y la sala de juntas al norte.
 - Centro: la gran planta de cubículos, con columnas, estandartes y un pasillo principal este-oeste.
@@ -16,17 +16,20 @@ archivos (donde ronda Don Codo, jefe del área). 72 × 48 casillas:
 - Noreste: cafetería (mesas, máquinas expendedoras, mostrador).
 - Sureste: Campamento A, un puesto pequeño de la Alianza (supuesto: el letrero de la imagen no dice qué es).
 - Sur: sala de impresión (fotocopiadoras) y archivo (estanterías que forman pasillos).
+
+Alrededor, la oficina sigue: la planta este y la planta sur (más cubículos), un pasillo de despachos al este,
+el archivo muerto al suroeste (estanterías en laberinto, casi a oscuras) y la bodega de suministros al sureste.
 """
 import json
 import pathlib
 import random
 
-W, H = 72, 48
+W, H = 144, 96
 T = [["w"] * W for _ in range(H)]
 P = [["."] * W for _ in range(H)]
 labels, tokens = [], []
 R = random.Random(20261217)
-WALLS = "wkluqgpxy"
+WALLS = "wkluqgpxyNOP"
 BLOCK = set("CDABMNXYZGR12347890UFpkbtywzvohu8qanHcjlr")
 
 
@@ -204,6 +207,75 @@ for x in range(25, 47, 3):
 label(2, 43, "Sala de impresión")
 label(26, 42, "Archivo")
 
+# =====================  ALREDEDOR DEL NÚCLEO: LA OFICINA SIGUE  =====================
+# Planta este: más cubículos, columnas y estandartes.
+carve(72, 1, 120, 46, "m")
+carve(71, 9, 71, 10, "b")                    # paso desde la cafetería
+carve(71, 33, 71, 35, "a")                   # paso desde el Campamento A
+for (x0, y0) in [(75, y) for y in (3, 12, 21, 30, 39)] + [(97, y) for y in (3, 12, 21, 30, 39)]:
+    cubicles(x0, y0, 4)
+for y in (9, 18, 27, 36):
+    prop(94, y, "C")
+    prop(94, y + 1, "G")
+for y in (5, 23, 41):
+    put(118, y, "C")
+for y in range(2, 46, 4):
+    put(72, y, R.choice(["B", "P", "c", "k"]))
+label(74, 1, "Planta este")
+
+# Despachos: un pasillo con oficinas cerradas a un lado.
+carve(122, 1, 124, 46, "o")
+for y0 in (6, 24, 40):
+    carve(121, y0, 121, y0 + 1, "o")         # pasos desde la planta este
+y0, n = 1, 0
+while y0 <= 43:
+    y1 = min(y0 + 5, 46)
+    carve(126, y0, 142, y1, "u" if n == 0 else "o")
+    T[y0 + 2][125] = "d"
+    prop(132, y0 + 2, "D")
+    put(133, y0 + 2, "S")
+    put(141, y0, "P")
+    put(141, y1, "H")
+    put(127, y1, R.choice(["B", "A", "5"]))
+    y0, n = y1 + 2, n + 1
+label(127, 1, "Despacho del gerente")
+label(122, 1, "Despachos")
+
+# Archivo muerto: estanterías en laberinto, casi sin luz.
+carve(1, 48, 48, 94, "c")
+carve(10, 47, 11, 47, "o")                   # paso desde la sala de impresión
+carve(30, 47, 31, 47, "o")                   # paso desde el archivo
+for y in range(51, 93, 4):
+    gaps = set(R.sample(range(4, 44), 3))
+    for x in range(3, 47):
+        if not any(g <= x <= g + 1 for g in gaps):
+            prop(x, y, "H")
+label(2, 49, "Archivo muerto")
+
+# Planta sur: más cubículos entre el archivo muerto y la bodega.
+carve(50, 48, 120, 94, "m")
+carve(59, 47, 60, 47, "s")                   # la calle del Campamento A sigue al sur
+carve(100, 47, 102, 47, "m")                 # paso desde la planta este
+for (x0, y0) in [(x, y) for x in (53, 75, 97) for y in (51, 60, 69, 78, 87)]:
+    cubicles(x0, y0, 4)
+for y in (57, 75):
+    for x in (72, 94):
+        prop(x, y, "C")
+        prop(x, y + 1, "G")
+for (x0, x1, y) in [(49, 49, 60), (49, 49, 80)]:
+    carve(x0, y, x1, y + 1, "c")             # pasos al archivo muerto
+label(52, 48, "Planta sur")
+
+# Bodega de suministros: cajas apiladas en hileras.
+carve(122, 48, 142, 94, "c")
+carve(122, 47, 124, 47, "o")                 # paso desde los despachos
+carve(121, 70, 121, 72, "c")                 # paso desde la planta sur
+for y in range(51, 93, 5):
+    for x in range(125, 141):
+        if x not in (132, 133):
+            prop(x, y, "k" if (x + y) % 3 else "B")
+label(124, 49, "Bodega de suministros")
+
 # Papeles por el suelo y luz de techo.
 for y in range(1, H - 1):
     for x in range(1, W - 1):
@@ -211,8 +283,8 @@ for y in range(1, H - 1):
             continue
         if T[y][x] in "mo" and R.random() < 0.035:
             P[y][x] = "5"
-        elif x % 6 == 3 and y % 5 == 2:
-            P[y][x] = "L"
+        elif x % 6 == 3 and y % 5 == 2 and not (x <= 48 and y >= 48 and (x + y) % 4):
+            P[y][x] = "L"                    # en el archivo muerto solo queda una de cada cuatro
 
 # Contenedores para buscar loot: junto a la llegada y en las zonas de oficina.
 for (x, y, key, name) in [
@@ -226,6 +298,27 @@ for (x, y, key, name) in [
     if P[y][x] in "5L":
         P[y][x] = "."
     container(x, y, key, name)
+
+
+def cerca(x, y):
+    """La casilla libre más cercana a (x, y), para dejar un contenedor sin pisar muebles."""
+    for r in range(0, 8):
+        for yy in range(y - r, y + r + 1):
+            for xx in range(x - r, x + r + 1):
+                if 0 < xx < W - 1 and 0 < yy < H - 1 and T[yy][xx] not in WALLS and P[yy][xx] in ".5L":
+                    P[yy][xx] = "."
+                    return xx, yy
+    raise AssertionError(("sin hueco", x, y))
+
+
+for (x, y, key, name) in [
+    (93, 25, "caja-carton", "Caja de Cartón de Oficina"),
+    (140, 3, "archivero", "Archivero de Metal de Oficina"),
+    (24, 70, "archivero", "Archivero de Metal de Oficina"),
+    (73, 66, "maquina-expendedora", "Máquina expendedora"),
+    (132, 80, "caja-carton", "Caja de Cartón de Oficina"),
+]:
+    container(*cerca(x, y), key, name)
 
 
 def walk(x, y):
