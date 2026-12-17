@@ -141,6 +141,15 @@ test("áreas: franja, cono, estallido, oleadas y empujón", () => {
   assert.equal(u.S.pending.length, 2);
 });
 
+test("Tauruzoku solo ofrece blancos que puede alcanzar y pagar", () => {
+  const g = mesa(["Tauruzoku"], [[9,4],[4,5]]), i = g.ab(/^Embestida del Toro/);
+  g.x.e.cur.pe = 20;
+  assert.equal(g.eng.reachPlan(g.x,i,g.foes[0].fid),null);
+  assert.ok(g.eng.reachPlan(g.x,i,g.foes[1].fid));
+  g.x.e.cur.pe = 35;
+  assert.ok(g.eng.reachPlan(g.x,i,g.foes[0].fid));
+});
+
 test("cargas: daño y energía según las casillas corridas; en línea recta cuando la carta lo pide", () => {
   const g = mesa(["Uma"], [[9, 4]]), [t] = g.foes;
   g.x.e.pasivas = g.x.e.pasivas.filter((p) => p.zancada);
