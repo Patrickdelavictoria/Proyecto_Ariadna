@@ -19,7 +19,7 @@ const salida = path.join(dist, "Ariadna-demo-windows.zip");
 const fuera = ["test", "deploy", "Dockerfile", "docker-compose.yml", ".github", ".gitattributes", ".gitignore"];
 
 const run = (cmd, args, cwd = root) => execFileSync(cmd, args, { cwd, stdio: "inherit", shell: process.platform === "win32" && cmd === "npm" });
-const tiene = (cmd) => { try { execFileSync(cmd, ["--version"], { stdio: "ignore" }); return true; } catch { return false; } };
+const tiene = (cmd) => { try { execFileSync(cmd, ["-h"], { stdio: "ignore" }); return true; } catch { return false; } };
 const bajar = async (url) => {
   const r = await fetch(url);
   if (!r.ok) throw Error(`No se pudo descargar ${url} (${r.status})`);
