@@ -1,0 +1,115 @@
+{
+ "code": "4",
+ "name": "Nivel 4 — Oficinas Abandonadas",
+ "note": "Plano de partida generado por scripts/plano-nivel4.py (descripción del nivel, su imagen y el bestiario).",
+ "cols": 72,
+ "rows": 48,
+ "tiles": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwoooooooooowcccccccccccccccccccccccccccccccccccccwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowcccccccccccccccccccccccccccccccccccccwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowccccccccccccccccccccccccccccccccccccccbbbbbbbbbbbbbbbbbbbbbwwoooooooooowccccccccccccccccccccccccccccccccccccccbbbbbbbbbbbbbbbbbbbbbwwoooooooooowcccccccccccccccccccccccccccccccccccccwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowcccccccccccccccccccccccccccccccccccccwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowcccccccccccccccccccccccccccccccccccccwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowwwwwwwwwcccwwwwwwwwwwcccwwwwwwwwwcccwwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowmmymmmymmmymmmymmmymmmymmmymmmymmmmmmwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowmmymmmymmmymmmymmmymmmymmmymmmymmmmmmbbbbbbbbbbbbbbbbbbbbbbwwoooooooooowmmyyyyyyyyyyyyymmmyyyyyyyyyyyyymmmmmmbbbbbbbbbbbbbbbbbbbbbbwwoooooooooowmmymmmymmmymmmymmmymmmymmmymmmymmmmmmbbbbbbbbbbbbbbbbbbbbbbwwoooooooooowmmymmmymmmymmmymmmymmmymmmymmmymmmmmmbbbbbbbbbbbbbbbbbbbbbbwwwwwwdwwwwwwmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwbbbbbbbbbbbbbbbbbbbbbwwoooooooooowmmymmmymmmymmmymmmymmmymmmymmmymmmmmmwbbbbbbbbbbbbbbbbbbbbbwwooooooooooommymmmymmmymmmymmmymmmymmmymmmymmmmmmwwwwwwwwwaaaawwwwwwwwwwwooooooooooommyyyyyyyyyyyyymmmyyyyyyyyyyyyymmmmmmwaaaaaaaaassaaaaaaaaaawwooooooooooommymmmymmmymmmymmmymmmymmmymmmymmmmmmwaaaaaaaaassaaaaaaaaaawwooooooooooommymmmymmmymmmymmmymmmymmmymmmymmmmmmwaaaaaaaaassaaaaaaaaaawwooooooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwaaaaaaaaassaaaaaaaaaawwooooooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwaaaaaaaaassaaaaaaaaaawwooooooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwaaaaaaaaassaaaaaaaaaawwooooooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwaaaaaaaaassaaaaaaaaaawwoooooooooowmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwaaaaaaaaassaaaaaaaaaawwoooooooooowmmymmmymmmymmmymmmymmmymmmymmmymmmmmmwaaaaaaaaassaaaaaaaaaawwoooooooooowmmymmmymmmymmmymmmymmmymmmymmmymmmmmmaaaaaaaaaassaaaaaaaaaawwoooooooooowmmyyyyyyyyyyyyymmmyyyyyyyyyyyyymmmmmmaaaaaaaaaassaaaaaaaaaawwoooooooooowmmymmmymmmymmmymmmymmmymmmymmmymmmmmmaaaaaaaaaassaaaaaaaaaawwoooooooooowmmymmmymmmymmmymmmymmmymmmymmmymmmmmmaaaaaaaaaassaaaaaaaaaawwoooooooooowmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmaaaaaaaaaassaaaaaaaaaawwoooooooooowmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwaaaaaaaaassaaaaaaaaaawwoooooooooowmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwaaaaaaaaassaaaaaaaaaawwoooooooooowmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmwaaaaaaaaassaaaaaaaaaawwwwwwdwwwwwwwwwwmmwwwwwwwwwwwwwwwwwwmmwwwwwwwwwwwwaaaaaaaaassaaaaaaaaaawwoooooooooooooooooooooowooooooooooooooooooooooooowaaaaaaaaassaaaaaaaaaawwoooooooooooooooooooooowooooooooooooooooooooooooowaaaaaaaaassaaaaaaaaaawwoooooooooooooooooooooowooooooooooooooooooooooooowaaaaaaaaassaaaaaaaaaawwoooooooooooooooooooooooooooooooooooooooooooooooowaaaaaaaaassaaaaaaaaaawwoooooooooooooooooooooooooooooooooooooooooooooooooaaaaaaaaassaaaaaaaaaawwoooooooooooooooooooooowooooooooooooooooooooooooowaaaaaaaaassaaaaaaaaaawwoooooooooooooooooooooowooooooooooooooooooooooooowaaaaaaaaassaaaaaaaaaawwoooooooooooooooooooooowooooooooooooooooooooooooowaaaaaaaaassaaaaaaaaaawwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+ "props": ".........................................................................P...t....P..YY...........................G....kk.P..........MMMMMM...P....L.....L.....L.....L.....L.....L.....L.....L.....L.....L.....L.....L.........5........Z...Z...Z...Z.......X.............................................................................................................................................SS.SS.............S0S.S0S.S0S............SSSSSS.......Q...Q...Q...Q.......................................N.....S000000L.....L.....L.....L.....L.....L.....L.....L.....L.....L....NL.....000000S..........................................................N......SSSSSS.............5........5........5...........S0S.S0S.S0S.....N...................................................B...................N..................S...S5..S.......S...S5..S5...........................N......L.....L..5..D.B.D.B.D...LC..D.L.D.5.D.5..5L.....L.....L.....L.....L.........5....................G................5C.B...S0S.S0S.S0S...................A....D...D.A.D.P.5...D.P.D.P.D......G..........................B........A....S5......S.......S5..S5..S5..................................................5............................B........................P.LG...tLP....L.....L.....L.5...L..5..L.....L.....LS0S.S0S.S0SL.....L...........................................5.............................................S5..S...S.......S...S.5.S5.......c.P...................P................D...D.5.D.......D...D.B.D.A..........................................................C5...................................................L.....D.5.D.L.D...L...D.5.D.P.D.....L..P..L.....L.....L.....L.............5...S...S...S...5.5.S...S................7.V...........7.V....J........................................................9..9.........................5...............5...........5....B....................................5......C............5..C......................................L.....L.....5...5.L.....L.....L.....L.....L.....L.....L.....L.....L.............................................5....c...7.V...........7.V..................S5......S.......S...S...S...............................................D...D...D.......D...D.5.D.A.........................................................5C...................P..........................L5....L.....D.A.D.L.D.B.LG..D.B.D.P.D.5...L..5..L.....L9..9.L.....L.................S...S5..S...........S...S5.....C.....7.V...........7.V....5......................5.....................G.P..........................5.5..........5..............................5.........................5.5.....................................................................BBL.55..LP....L..5..L.....L.....L.....L.....L.....L.....LG..G.L.....L.............................................................................j..j..j..j..j...c.BB..A..A..A..A..A..A..A..A.......................................5.......5...............................X.............kk....5.......................HHHHHH..HHHHHH.HHHHHH...........9..9......b......L.....L.....L.....L....5L.....L.....L.....L.....L.....L.....L.....L......................................5........5......zz.z............................5.......5.....HHHHHH..HHHHHH.HHHHHH.................t.....b..........................................................................BB...............5..AA...........................k.............................................................................................",
+ "labels": [
+  {
+   "x": 4,
+   "y": 22,
+   "text": "Puerta al Nivel 0"
+  },
+  {
+   "x": 3,
+   "y": 29,
+   "text": "Vestíbulo de llegada"
+  },
+  {
+   "x": 3,
+   "y": 3,
+   "text": "Sala de juntas"
+  },
+  {
+   "x": 13,
+   "y": 25,
+   "text": "Zona de entrenamiento · Campamento A · Cafetería"
+  },
+  {
+   "x": 22,
+   "y": 9,
+   "text": "Cubículos"
+  },
+  {
+   "x": 14,
+   "y": 6,
+   "text": "Zona de entrenamiento"
+  },
+  {
+   "x": 51,
+   "y": 3,
+   "text": "Cafetería"
+  },
+  {
+   "x": 55,
+   "y": 21,
+   "text": "Campamento A"
+  },
+  {
+   "x": 56,
+   "y": 38,
+   "text": "Puesto de la Alianza"
+  },
+  {
+   "x": 2,
+   "y": 43,
+   "text": "Sala de impresión"
+  },
+  {
+   "x": 26,
+   "y": 42,
+   "text": "Archivo"
+  }
+ ],
+ "doors": [
+  {
+   "x": 1,
+   "y": 24,
+   "code": "0"
+  }
+ ],
+ "tokens": [
+  {
+   "container": "archivero",
+   "name": "Archivero de Metal de Oficina",
+   "x": 3,
+   "y": 22
+  },
+  {
+   "container": "caja-carton",
+   "name": "Caja de Cartón de Oficina",
+   "x": 3,
+   "y": 26
+  },
+  {
+   "container": "maquina-expendedora",
+   "name": "Máquina expendedora",
+   "x": 6,
+   "y": 19
+  },
+  {
+   "container": "archivero",
+   "name": "Archivero de Metal de Oficina",
+   "x": 27,
+   "y": 43
+  },
+  {
+   "container": "caja-carton",
+   "name": "Caja de Cartón de Oficina",
+   "x": 11,
+   "y": 45
+  },
+  {
+   "container": "caja-carton",
+   "name": "Caja de Cartón de Oficina",
+   "x": 44,
+   "y": 36
+  }
+ ],
+ "spawn": {
+  "x": 2,
+  "y": 24
+ }
+}

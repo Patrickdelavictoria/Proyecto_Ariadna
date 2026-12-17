@@ -25,10 +25,12 @@ export const TILES = {
   l: { name: "Pared de azulejo", walk: false, sight: false, wall: true },
   q: { name: "Pared de ladrillo", walk: false, sight: false, wall: true },
   g: { name: "Cristal", walk: false, sight: true, wall: true },
+  y: { name: "Mampara de cubículo", walk: false, sight: true, wall: true },
   d: { name: "Puerta", walk: true, sight: true },
   e: { name: "Salida", walk: true, sight: true, light: "#7cf08a" },
   s: { name: "Tablones de madera (calles del campamento)", walk: true, sight: true },
-  i: { name: "Concreto mojado (estacionamiento)", walk: true, sight: true }
+  i: { name: "Concreto mojado (estacionamiento)", walk: true, sight: true },
+  z: { name: "Damero del diner", walk: true, sight: true }
 };
 export const PROPS = {
   s:{name:"Sello de la Alianza (3 × 3)",walk:false,sight:false},
@@ -93,7 +95,11 @@ export const PROPS = {
   q: { name: "Mesa de investigación", walk: false, sight: true, light: "#c9a0ff" },
   a: { name: "Anomalía contenida", walk: false, sight: true, light: "#b06bff" },
   n: { name: "Carpa médica", walk: false, sight: false },
-  d: { name: "Dron de patrulla", walk: true, sight: true, light: "#9fe0ff" }
+  d: { name: "Dron de patrulla", walk: true, sight: true, light: "#9fe0ff" },
+  // Nivel 4 (Oficinas Abandonadas) y Nivel 6 (La Cafetería Infinita).
+  j: { name: "Fotocopiadora", walk: false, sight: true },
+  l: { name: "Gabinete de diner", walk: false, sight: true },
+  r: { name: "Rocola", walk: false, sight: true, light: "#ff6ad5" }
 };
 const TILE_RE = new RegExp("^[" + Object.keys(TILES).join("").replace(".", "\\.") + "]*$");
 const PROP_RE = new RegExp("^[" + Object.keys(PROPS).join("").replace(".", "\\.") + "]*$");

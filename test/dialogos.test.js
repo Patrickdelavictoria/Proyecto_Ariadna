@@ -113,21 +113,34 @@ test("puertas: la del plano cruza sola, sin revelar destinos, y las demás piden
   await door({ x: 93, y: 9, to: four.to, locked: false });
   assert.equal((await map()).doors.length, 2, "editar una conserva las demás del plano");
 
-  // Puerta de vuelta en el nivel 4: se aparece junto a ella.
+  // Puerta de vuelta del plano del Nivel 4 (lore/niveles/4.json): se aparece junto a ella.
+  const four4 = JSON.parse(fs.readFileSync(path.join(root, "lore/niveles/4.json"), "utf8")), [gate] = four4.doors;
   const other = await map(2);
-  await api(dm, { kind: "map", place: 2, op: "paint", props: [[5 * other.cols + 12, "J"]] });
-  await api(dm, { kind: "map", place: 2, op: "door", x: 12, y: 5, to: 1 });
+  assert.deepEqual(other.doors, [{ x: gate.x, y: gate.y, to: 1, locked: false }], "el plano trae la puerta al Nivel 0");
   const state = await cross({ x: 93, y: 9 });
   assert.equal(state.place.id, 2);
   const me = state.map.tokens.find((t) => t.mine);
-  assert.deepEqual([me.x, me.y], [12, 6]);
-  assert.equal(state.map.fog[6 * other.cols + 12], "1");
+  assert.ok(Math.abs(me.x - gate.x) <= 1 && Math.abs(me.y - gate.y) <= 1, "aparece junto a la puerta de vuelta");
+  assert.equal(state.map.fog[me.y * other.cols + me.x], "1");
+  assert.deepEqual(state.map.doors, [{ x: gate.x, y: gate.y }], "la ve sin saber a dónde lleva");
   assert.ok(!(await map()).tokens.some((t) => t.seat === 1));
   await cross({ x: 93, y: 9 }, 403);
-  const back = await api(p1, { kind: "map", op: "cross", place: 2, x: 12, y: 5 });
+  const back = await api(p1, { kind: "map", op: "cross", place: 2, x: gate.x, y: gate.y });
   assert.equal(back.place.id, 1);
   const home = back.map.tokens.find((t) => t.mine);
   assert.ok(Math.abs(home.x - 93) <= 1 && Math.abs(home.y - 9) <= 1);
+
+  // Lo mismo con el Nivel 6: ida por la puerta del Lobby y vuelta por la del diner.
+  const six = JSON.parse(fs.readFileSync(path.join(root, "lore/niveles/6.json"), "utf8")).doors[0];
+  await put(92, 15);
+  const diner = await cross({ x: 93, y: 15 });
+  assert.equal(diner.place.id, 3);
+  const guest = diner.map.tokens.find((t) => t.mine);
+  assert.ok(Math.abs(guest.x - six.x) <= 1 && Math.abs(guest.y - six.y) <= 1);
+  const again = await api(p1, { kind: "map", op: "cross", place: 3, x: six.x, y: six.y });
+  assert.equal(again.place.id, 1);
+  const lobby = again.map.tokens.find((t) => t.mine);
+  assert.ok(Math.abs(lobby.x - 93) <= 1 && Math.abs(lobby.y - 15) <= 1);
 });
 
 test("el agujero dice de dónde se cayó, para poder animarlo", async () => {

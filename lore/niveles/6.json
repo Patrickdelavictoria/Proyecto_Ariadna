@@ -1,0 +1,38 @@
+{
+ "code": "6",
+ "name": "Nivel 6 — La Cafetería Infinita",
+ "note": "Plano de partida generado por scripts/plano-nivel6.py (descripción del nivel y su imagen).",
+ "cols": 64,
+ "rows": 26,
+ "tiles": "llllllggllllllggllllllggllllllggllllllggllllllggllllllgglllllllllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzbbbbbbbbbbbbbbbbbbbzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzbbbbbbbbbbbbbbbbbbbzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzgllzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzglllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+ "props": ".................................................................P.L.l...l...l.L.l...l...l.L.l...l...l.L.l...l...l.L.l...l...P.......0...0...0...0...0...0...0...0...0...0...0...0...0...0...........l...l...l...l...l...l...l...l...l...l...l...l...l...l.........r...............................................................................................................................L.....L.....L.....L.....L.....L.....L.....L.....L.....L.....................................MM.....................................................................................................................NNNNNNNNNNNNNNNNNNN..............................................S.S.S.S.S.S.S.S.S...........................L.....L.....L.....L.....L.....L.....L.....L.....L.....L.......J..................P.....................P.r..........................................................................................S0S...S0S...........................S0S...S0S...S0S.........................................................................L.....L.....L.....L.....L.....L.....L.....L.....L.....L.............................................................................S0S...S0S...S0S...S0S...S0S...S0S...S0S...S0S...S0S.................................................................r.......................................................................L.l...l...l.L.l...l...l.L.l...l...l.L.l...l...l.L.l...l...........0...0...0...0...0...0...0...0...0...0...0...0...0...0...........l...l...l...l...l...l...l...l...l...l...l...l...l...l.......P...........................................................P..................................................................",
+ "labels": [
+  {
+   "x": 4,
+   "y": 10,
+   "text": "Puerta al Nivel 0"
+  },
+  {
+   "x": 26,
+   "y": 6,
+   "text": "Barra"
+  },
+  {
+   "x": 48,
+   "y": 16,
+   "text": "El diner se repite hasta perderse de vista"
+  }
+ ],
+ "doors": [
+  {
+   "x": 1,
+   "y": 12,
+   "code": "0"
+  }
+ ],
+ "tokens": [],
+ "spawn": {
+  "x": 2,
+  "y": 12
+ }
+}
