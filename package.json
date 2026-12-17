@@ -13,7 +13,9 @@
     "razas": "node scripts/probar-razas.js",
     "efectos": "node scripts/efectos.js",
     "privada": "node server.js --privada",
-    "cuentas": "node scripts/cuentas.js"
+    "cuentas": "node scripts/cuentas.js",
+    "demo": "node scripts/abrir-demo.js",
+    "paquete:windows": "node scripts/paquete-windows.js"
   },
   "engines": {
     "node": ">=20.12"

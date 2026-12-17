@@ -1,0 +1,57 @@
+ARIADNA · DEMOSTRACIÓN EN TU COMPUTADORA (Windows 10 u 11)
+
+Es una copia de prueba con datos de ejemplo. Corre solo en tu computadora:
+no necesita Discord ni internet, nadie más puede entrar y no toca la partida real.
+
+
+ABRIR EL JUEGO
+
+1. Descarga el archivo "Ariadna-demo-windows.zip" que te mandó Patrick.
+2. Clic derecho sobre el ZIP, "Extraer todo..." y luego "Extraer".
+   (Si lo abres sin extraerlo, no funciona.)
+3. Entra a la carpeta "Ariadna" y da doble clic a "Jugar Ariadna".
+4. Se abre una ventana negra y, unos segundos después, el juego en tu navegador.
+   Si el navegador no se abre solo, escribe la dirección que muestra la
+   ventana negra (casi siempre http://localhost:3000/dev).
+
+
+SI WINDOWS MUESTRA UN AVISO
+
+- "Windows protegió su PC": clic en "Más información" y luego en
+  "Ejecutar de todas formas".
+- "¿Desea ejecutar este archivo?": clic en "Ejecutar".
+Aparecen porque el archivo se descargó de internet.
+
+
+JUGAR COMO DM Y COMO JUGADOR AL MISMO TIEMPO
+
+Usa dos ventanas del navegador que no compartan sesión:
+1. En la ventana normal, elige "Patrick · dirigir como DM provisional".
+2. Abre una ventana privada (Ctrl + Shift + N en Chrome o Edge,
+   Ctrl + Shift + P en Firefox), escribe la misma dirección y elige un
+   jugador, por ejemplo "Jugador · Dranx".
+Dentro de la mesa, el botón "Cambiar a..." (abajo a la izquierda) pasa a
+Patrick de DM a jugador sin perder nada.
+Para buscar fallos de una raza: "Probar cualquiera de las 50 razas".
+
+
+CERRAR
+
+Cierra la ventana negra. El juego se apaga con ella.
+Para volver a jugar, da doble clic otra vez a "Jugar Ariadna".
+
+
+EMPEZAR DE CERO
+
+Cierra el juego y borra la carpeta "data" que está dentro de "Ariadna".
+La próxima vez arranca con los datos de ejemplo como nuevos.
+
+
+VERSIÓN NUEVA
+
+Cuando Patrick te mande otro ZIP, borra la carpeta vieja y repite los pasos.
+
+
+SI ALGO FALLA
+
+Toma una captura de la ventana negra y mándasela a Patrick.
