@@ -141,6 +141,17 @@ La base de ejemplo vive aparte (`data/demo.db`). Este modo solo se activa con `n
 (`DEV_LOGIN=1`), únicamente en `localhost` y nunca con `NODE_ENV=production`, así que no existe en el
 servidor real ni en la imagen de Docker.
 
+## Demo con doble clic para testers y DM (Windows)
+
+Para quien no usa comandos: `npm run paquete:windows` arma `dist/Ariadna-demo-windows.zip` (unos 45 MB) con
+Node portátil y las dependencias ya compiladas para Windows de 64 bits. Se manda ese ZIP; la persona lo
+descomprime y da doble clic a «Jugar Ariadna». Se abre el mismo modo demostración, con su propia
+`data/demo.db` dentro de la carpeta. La guía que va dentro del ZIP está en [`docs/DEMO-WINDOWS.txt`](docs/DEMO-WINDOWS.txt).
+El ZIP solo incluye archivos guardados en git, nunca `.env` ni `data/`. Hay que volver a armarlo cuando cambie el juego.
+
+Con Node ya instalado, `npm run demo` (o el doble clic en `Jugar Ariadna.bat` dentro del repositorio)
+hace lo mismo: busca un puerto libre desde el 3000 y abre el navegador en `/dev`.
+
 ## Mundo y consola en vivo
 
 Con un nivel asignado se abre el mundo, y el jugador juega siempre desde ahí: su menú solo tiene ficha, inventario, narración, relaciones, sonido y pantalla completa (más la prueba de Phaser). Sin nivel ve la mesa clásica hasta que su DM lo traslada. El DM puede alternar con **Menú → Volver a la mesa clásica** y **Consola en vivo**; la preferencia se guarda por plaza en este navegador. La administración de cuentas sigue en la mesa clásica.

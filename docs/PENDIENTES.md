@@ -295,6 +295,7 @@ Aquí sigue el trabajo de razas. Todo lo que se podía programar sin la DM está
 - [ ] Borrar el Worker viejo `ariadna-mesa-6b208e` desde el panel de Cloudflare (Workers & Pages → el Worker → Settings → Delete). Sin su base ya no funciona, pero sigue publicado. Revisar también en la aplicación de Discord que la URL de redirección apunte solo al servidor nuevo.
 - [x] Copias de seguridad automáticas de `data/`: la base cada 24 horas en `data/copias/` (se guardan 14) y los archivos subidos que falten. Falta llevar esa carpeta a otro disco o a la nube de vez en cuando (ver README).
 - [x] Enviar solo las fichas que cambiaron: la consulta cada 2 segundos pasó de unos 103 KB a 46 KB para el DM y de 35 KB a 29 KB para un jugador en el modo demostración.
+- [ ] Probar en una Windows real el ZIP de la demo (`npm run paquete:windows`): doble clic en «Jugar Ariadna», aviso de SmartScreen, ruta con espacios o acentos y borrar `data` para empezar de cero. Se armó y revisó desde Linux (Node 22 y SQLite compilados para Windows x64), pero no se ejecutó en Windows. Solo hay versión para Windows de 64 bits.
 - [ ] Pasar `desarrollo` a `main` cuando el grupo lo apruebe.
 - [ ] **Permiso del grupo:** el repositorio es público y ahora incluye las hojas, el arte y el lore del grupo de Maple. Pedir permiso a Maple y a la DM, o hacer el repositorio privado.
 - [ ] Subir las pistas de audio definitivas (pelea, jefe, gachas, victoria y ambiente de cada nivel) en Catálogo → Sonido, o quedarse con la música generada.
