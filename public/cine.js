@@ -196,10 +196,12 @@ const cine=(()=>{
  }
  function battle(fight,map){
   if(busyScreen())return
-  const spot=x=>map.tokens.find(t=>t.id===x.token),own=fight.fighters.find(x=>x.seat===seat)?.side||'A',foes=fight.fighters.filter(x=>x.side!==own),boss=foes.find(x=>x.sprite&&spot(x)),mine=map.tokens.find(t=>t.mine)
+  const spot=x=>map.tokens.find(t=>t.id===x.token),own=fight.fighters.find(x=>x.seat===seat)?.side||'A',foes=fight.fighters.filter(x=>x.side!==own),boss=foes.find(x=>spot(x)?.radio)||foes.find(x=>x.sprite&&spot(x)),mine=map.tokens.find(t=>t.mine)
   const seen=(boss?[boss]:foes).map(spot).filter(Boolean);if(!mine)return
   const to=seen.length?{x:seen.reduce((n,t)=>n+t.x,0)/seen.length,y:seen.reduce((n,t)=>n+t.y,0)/seen.length}:mine
-  if(boss)play('jefe',{kicker:'Se acerca',title:boss.name,camera:[{...mine,x:mine.x,y:mine.y,zoom:1,at:0},{x:to.x,y:to.y,zoom:1.5,at:.3},{x:to.x,y:to.y,zoom:1.6,at:.74},{x:mine.x,y:mine.y,zoom:1,at:1}]})
+  const radius=boss&&spot(boss).radio
+  const framing=radius?Math.min(1.6,Math.min(innerWidth,innerHeight)*.8/((2*radius+1)*(world.scene?.cell||48))):1.6
+  if(boss)play('jefe',{kicker:'Se acerca',title:boss.name,camera:[{...mine,x:mine.x,y:mine.y,zoom:1,at:0},{x:to.x,y:to.y,zoom:framing*.94,at:.3},{x:to.x,y:to.y,zoom:framing,at:.74},{x:mine.x,y:mine.y,zoom:1,at:1}]})
   else play('pelea',{title:'¡Combate!',vs:[fight.fighters.filter(x=>x.side===own),foes],camera:[{x:mine.x,y:mine.y,zoom:1,at:0},{x:(mine.x+to.x)/2,y:(mine.y+to.y)/2,zoom:1.12,at:.4},{x:mine.x,y:mine.y,zoom:1,at:1}]})
  }
  function outcome(fight){if(!busyScreen()){const title=endText(fight);play(title==='Derrota'?'derrota':'victoria',{title})}}

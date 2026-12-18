@@ -156,6 +156,11 @@ export function subidaVisible(sheet, place, now=Date.now()) {
 const originales = new Set([1,21,24,29,35,38,41,49,53,55,59,...Array.from({length:16},(_,i)=>1001+i)]);
 export function criaturaVisual(id, sprite) {
   if (sprite || !originales.has(id)) return spriteForClient(sprite);
+  if (id === 21 || id === 1013) {
+    const filas = id === 21 ? 4 : 6;
+    const url = `/media/chibi/combate/enemigo_${id}_hoja.png`;
+    return { escala: 1, filas, anims: { quieto: { url, frames: 3, fps: 8 } } };
+  }
   return { escala: 1, anims: Object.fromEntries(["quieto","ataque","magia","golpe","esquiva","caer"].map(anim =>
     [anim, { frames: 3, fps: anim === "quieto" ? 3 : 8, url: `/media/chibi/combate/enemigo_${id}_${anim}.png` }])) };
 }

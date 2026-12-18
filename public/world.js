@@ -480,6 +480,23 @@ const world = (() => {
     const top=$("wIdentity").getBoundingClientRect().bottom;
     return (scene.h-top-el.getBoundingClientRect().top)/2;
   }
+  // Solo en «Ver tablero». Conserva el zoom de las acciones y deja margen para el golpe.
+  function bossView(s) {
+    if (director || !arena.fight || !$("wRoot").classList.contains("soloMapa")) return null;
+    const mine=s.data.tokens.find(t=>t.mine);
+    if (!mine) return null;
+    const dist=t=>Math.hypot(t.x-mine.x,t.y-mine.y);
+    let boss;
+    for (const t of s.data.tokens) {
+      if (t.radio && t.kind==="enemy" && (!boss || dist(t)<dist(boss)) &&
+          arena.fight.fighters.some(f=>f.token===t.id&&!f.fled)) boss=t;
+    }
+    if (!boss) return null;
+    const r=boss.radio, left=Math.min(mine.x,boss.x-r), right=Math.max(mine.x,boss.x+r);
+    const top=Math.min(mine.y,boss.y-r), bottom=Math.max(mine.y,boss.y+r);
+    return {x:(left+right)/2,y:(top+bottom)/2,
+      cell:Math.max(12,Math.floor(Math.min(s.w/(right-left+3),s.h/(bottom-top+3))))};
+  }
   function lookAt(t,{zoom:close=false}={}) {
     scene.snap = false;
     scene.glide = { x:t.x, y:t.y, close, end:performance.now()+1200 };
@@ -570,7 +587,9 @@ const world = (() => {
   function command(k) {
     switch (k) {
       case "mapalibre":
+        const overview=bossView(scene);
         $("wRoot").classList.toggle("soloMapa");
+        if (overview || bossView(scene)) { scene.manualCam=0; scene.glide=null; scene.snap=true; }
         arena.hud(); return;
       case "laboratorio": location.assign("/dev/razas"); return;
       case "lado": return $("labBar")?.querySelector(".labGo")?.click();
@@ -654,6 +673,7 @@ const world = (() => {
   function scale(s) {
     const shot = cine.view();
     if (shot) return Math.round(Math.min(150,Math.min(102,Math.max(48,Math.min(s.w/7,s.h/8)))*zoom*shot.zoom*(arena.combat?.8:1)));
+    if (s.overview) return s.overview.cell;
     if (director) return Math.max(3, Math.min((s.w-2*offset(s)-30)/s.data.cols,Math.max(190,s.h-212)/s.data.rows)*zoom);
     return Math.round(Math.min(102,Math.max(48,Math.min(s.w/7,s.h/8)))*zoom*(arena.combat?.8:1));
   }
@@ -777,6 +797,6 @@ const world = (() => {
     c.restore();
   }
   return { beside:touchBeside, askDM, ready, enter, update, reset, navigate, open, close, touch, blocked, scale, clamp, light, air, connection,
-    offset, container, machine, pans, zoomAt, lookAt, lift, closeUp, get mode(){return mode;}, get panel(){return panel;},
+    offset, container, machine, pans, bossView, zoomAt, lookAt, lift, closeUp, get mode(){return mode;}, get panel(){return panel;},
     get active(){return active;}, get scene(){return scene;} };
 })();

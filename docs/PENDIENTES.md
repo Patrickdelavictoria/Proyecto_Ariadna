@@ -59,7 +59,8 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 - [ ] Nivel 4 (supuestos del plano, `scripts/plano-nivel4.py`): el Campamento A es un puesto pequeño de la Alianza dentro de las Oficinas, como dicen los letreros de la imagen; la llegada desde el Lobby es un vestíbulo al oeste; las salas de impresión y el archivo son la guarida pensada para Don Codo, y los cubículos para Papeltrunco, Tintimpresor y Teléfaxoro. Alrededor del núcleo se añadieron planta este, despachos, planta sur, archivo muerto (casi a oscuras) y bodega de suministros. No hay NPC ni criaturas colocadas.
 - [ ] Nivel 6: el diner «infinito» son cuatro diners iguales unidos por pasos, con neón rosa y cian de los 80, y una pared de cristal al este que no se cruza. Confirmar si debe repetirse más o llevar a otra parte.
-- [ ] Validar las siluetas provisionales de las 50 razas y las 27 criaturas. Revisar los sellos de habilidades contra las láminas originales del documento de razas.
+- [x] Viruta y Papa Jhons con arte de Patrick. Prueba visual en Chromium con vista de escritorio y móvil, incluida la barra del jefe por encima de los ojos.
+- [ ] Validar las siluetas provisionales de las 50 razas y las otras 25 criaturas. Revisar los sellos de habilidades contra las láminas originales del documento de razas.
 - [ ] Confirmar la división de la esquiva en las secciones 3 y 5. Por ahora se conserva /10 frente a la alternativa /20.
 - [ ] Precisar las habilidades por elemento de Ryūzoku y la forma y potencia de las Pesadillas antes de automatizarlas.
 

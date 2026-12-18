@@ -210,8 +210,8 @@ const arena = (() => {
   }
   // Miniatura de quien no tiene retrato: el primer cuadro de su dibujo o, si no hay, su inicial.
   function thumb(x) {
-    const a = worldMap.tokens.find(t => t.id === x.token)?.sprite?.anims?.quieto;
-    return a && loadImg(a.url) ? `<i class="afThumb" style="background-image:url('${esc(a.url)}');background-size:${a.frames*100}% 100%"></i>` : `<i>${esc(x.name[0])}</i>`;
+    const sprite = worldMap.tokens.find(t => t.id === x.token)?.sprite, a = sprite?.anims?.quieto;
+    return a && loadImg(a.url) ? `<i class="afThumb" style="background-image:url('${esc(a.url)}');background-size:${a.frames*100}% ${(sprite.filas||1)*100}%"></i>` : `<i>${esc(x.name[0])}</i>`;
   }
   function turnOrder() {
     const left = fight.order.map(fighter).filter(x => x && !x.dead && !x.fled);
@@ -459,14 +459,15 @@ const arena = (() => {
   // Encima de todo: vida, estados, proyectiles y números.
   function over(s,c,cell,now) {
     if (!fight) return;
-    const where = fid => { const t = s.data.tokens.find(k => k.id === fighter(fid)?.token); if (!t) return null; const p = s.at(s.pos[t.id]||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now); return { x:(p.x+.5)*cell, y:(p.y+.5)*cell, top:p.y*cell }; };
+    const where = fid => { const t = s.data.tokens.find(k => k.id === fighter(fid)?.token); if (!t) return null; const p = s.at(s.pos[t.id]||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now); return { x:(p.x+.5)*cell, y:(p.y+.5)*cell, top:(p.y-(t.radio||0))*cell, radio:t.radio||0 }; };
     for (const x of fight.fighters) {
       const p = where(x.fid);
       if (!p || x.fled) continue;
       const target = x.pv/Math.max(1,x.maxPv), hold = queue.some(e => e.to===x.fid && e.type==="hit");
       const v = shown[x.fid] = (shown[x.fid]??target)+(hold?0:(target-(shown[x.fid]??target))*.14);
       if (x.dead && v < .01) continue;
-      const w = cell*.82, h = Math.max(4,cell*.075), y = p.top-h-3;
+      const w = cell*(p.radio ? p.radio*1.4 : .82), h = Math.max(4,cell*(p.radio?.15:.075));
+      const y = p.radio ? p.top+cell*.18 : p.top-h-3;
       c.fillStyle = "#0a0810d9"; c.fillRect(p.x-w/2-1,y-1,w+2,h+2);
       c.fillStyle = v>.5?"#6cc98a":v>.25?"#e5b643":"#e05a52"; c.fillRect(p.x-w/2,y,w*Math.max(0,Math.min(1,v)),h);
       if (x.st.length && cell>=34) s.text(x.st.slice(0,2).join(" · "),p.x,y-8,{size:10,color:"#d5bcff"});

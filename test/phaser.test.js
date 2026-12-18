@@ -210,7 +210,7 @@ test("el mapa entrega las mismas fichas a los dos motores y pinta cada una una s
   const box = {calls,console,Math,WeakMap,BIG_PROPS:{p:{}},performance:{now:()=>1000},Image:class{},pic:x=>x,
     chibiKit:{frame:[48,48],foot:[24,45]},chibiFrame:()=>({row:0,col:0,flip:false}),lookStamp:look=>JSON.stringify(look),
     groundRing:c=>calls.push([c.name,"anillo"]),drawChibi:(c,look)=>calls.push([c.name,look.id]),
-    world:{light(){},air(){},container(){}},arena:{pose:()=>pose,destinos:(s,c)=>calls.push([c.name,"destinos"]),ground:(s,c)=>calls.push([c.name,"casillas"]),over:(s,c)=>calls.push([c.name,"barras"])},cine:{view:()=>null,offset:()=>({x:0,y:0})}};
+    world:{bossView:()=>null,light(){},air(){},container(){}},arena:{pose:()=>pose,destinos:(s,c)=>calls.push([c.name,"destinos"]),ground:(s,c)=>calls.push([c.name,"casillas"]),over:(s,c)=>calls.push([c.name,"barras"])},cine:{view:()=>null,offset:()=>({x:0,y:0})}};
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(new URL("../public/stage.js",import.meta.url),"utf8")+"\nthis.MapScene=MapScene",box);
   const scene = Object.create(box.MapScene.prototype);

@@ -138,7 +138,7 @@ class MapScene extends Stage{
    this.cam.x+=dx*.16;this.cam.y+=dy*.16;this.clampCam();if(Math.abs(dx)+Math.abs(dy)<2||now>g.end)this.glide=null;return
   }
   const t=this.data.tokens.find(t=>t.id===this.sel)||this.data.tokens.find(t=>t.mine);if(!t||now<this.manualCam){this.clampCam();return}
-  const p=this.at(this.pos[t.id]||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),s=this.cell
+  const p=this.overview||this.at(this.pos[t.id]||{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0},now),s=this.cell
   const tx=(p.x+.5)*s-this.w/2+(this.immersive?world.offset(this):0),ty=(p.y+.5)*s-this.h/2+(this.immersive?world.lift():0)
   if(this.snap){this.cam.x=tx;this.cam.y=ty;this.snap=false}
   // Igual de suave a 60 que a 144 imágenes por segundo.
@@ -555,6 +555,7 @@ class MapScene extends Stage{
  draw(now,terrain=null,actors=null){
   const c=this.ctx,d=this.data;c.clearRect(0,0,this.w,this.h)
   if(!d)return
+  this.overview=this.immersive&&world.bossView(this)
   this.stride(now)
   const s=this.cell
   this.follow(now)
@@ -674,6 +675,14 @@ class MapScene extends Stage{
    }
    else if(t.sprite){
     const at=now+seed,big=s*Math.max(1,t.sprite.escala||1)+4,pose={fit:true,t:at,alpha,anim:down?'caer':B?.anim||'quieto',k:B?.k||0,gray:down&&!t.sprite.anims?.caer,flip:!!B&&P?.dir==='derecha'}
+    if(t.sprite.filas){
+     pose.flip=false
+     pose.dir=P?.dir||'abajo'
+     if(pose.anim==='quieto'&&P?.dur&&now-P.at<P.dur&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      pose.anim='caminar'
+      pose.t=now-P.at
+     }
+    }
     if(!down)halo(chosen?14+10*pulse:0)
     const trote=P?.trote&&now-P.at<P.dur
     const salto=(t.danza||trote)&&!B&&!matchMedia('(prefers-reduced-motion: reduce)').matches?

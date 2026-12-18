@@ -224,6 +224,7 @@ def monster(n,r,j):
     if r==5:im=im.resize((48,36-j*10),Image.Resampling.NEAREST);base=frame();base.paste(im,(0,46-im.height));im=base
     return im
 for n,m in enumerate(json.load(open('lore/maple.json'))['creatures']):
+    if m['id'] in (21,1013): continue  # Hojas de Patrick, ver docs/CHIBI.md.
     for r,anim in enumerate(['quieto','ataque','magia','golpe','esquiva','caer']):
         strip=Image.new('RGBA',(144,48))
         for j in range(3):strip.paste(monster(n,r,j),(48*j,0))

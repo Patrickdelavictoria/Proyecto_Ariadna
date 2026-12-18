@@ -128,20 +128,41 @@ function lookStamp(look,{anim,dir,t,k=0,gray}){
  for(const id of Object.values(look.parts||{}))for(const l of(look.pieces?.[id]||chibiKit.pieceMap[id])?.layers||[])if(l.url)ready+=loadImg(l.url)?1:0
  return[chibiKitKey,anim==='reposo'?Math.floor(t/1000)%2:0,fr.row,fr.col,fr.flip,ready,fr.optional?gestureStamp({anim,dir,k,gray}):'',text].join('|')
 }
-// Lo mismo para drawSprite.
-function spriteStamp(sprite,pose){const a=sprite.anims?.[pose.anim]||(['distancia','fuerte'].includes(pose.anim)&&sprite.anims.ataque)||sprite.anims?.quieto;return a?[a.url,!!loadImg(a.url),sprite.escala,Math.floor(pose.t/1000*a.fps)%a.frames,gestureStamp(pose)].join('|'):''}
-
-// Tiras de animación dibujadas (jefes): cada animación es una fila de cuadros del mismo tamaño, mirando a la izquierda.
-function drawSprite(ctx,sprite,x,y,h,{anim='quieto',k=0,t=performance.now(),flip=false,alpha=1,gray=false,fit=false}={}){
- if(['fuerte','distancia'].includes(anim)&&!sprite?.anims?.[anim])anim='ataque'
- const a=sprite?.anims?.[anim]||sprite?.anims?.quieto;if(!a)return false
- const img=loadImg(a.url);if(!img)return !!sprite
- const fw=img.naturalWidth/a.frames,fh=img.naturalHeight,once=anim!=='quieto'&&sprite.anims[anim]
- const i=once?Math.min(a.frames-1,Math.floor(k*a.frames)):Math.floor(t/1000*a.fps)%a.frames
+// Una única selección de cuadro para el caché de Phaser y el dibujo de Canvas.
+function spriteFrame(sprite,{anim='quieto',dir='abajo',k=0,t=performance.now()}){
+ if(['fuerte','distancia'].includes(anim)&&!sprite.anims[anim])anim='ataque'
+ const a=sprite.anims[anim]||sprite.anims.quieto
+ if(!a)return null
+ const frame=Math.min(a.frames-1,Math.max(0,Math.floor(k*a.frames)))
+ if(!sprite.filas){
+  const once=anim!=='quieto'&&sprite.anims[anim]
+  return {a,row:0,col:once?frame:Math.floor(t/1000*a.fps)%a.frames}
+ }
+ // La columna 0 es reposo. Al andar alterna apoyo, pie izquierdo, apoyo y pie derecho.
+ const side=['abajo','izquierda','derecha','arriba'].indexOf(dir)
+ const row=Math.max(0,side)
+ if(anim==='caminar')return {a,row,col:[1,0,2,0][Math.floor(t*a.fps/1000)%4]}
+ if(sprite.filas===6){
+  if(anim==='ataque'||anim==='magia')return {a,row:4,col:frame}
+  if(anim==='golpe'||anim==='caer')return {a,row:5,col:frame}
+ }
+ return {a,row,col:['ataque','magia','golpe','esquiva'].includes(anim)?[1,2,0][frame]:0}
+}
+function spriteStamp(sprite,pose){
+ const f=spriteFrame(sprite,pose)
+ return f?[f.a.url,!!loadImg(f.a.url),sprite.escala,f.row,f.col,!!pose.flip,!!pose.gray].join('|'):''
+}
+function drawSprite(ctx,sprite,x,y,h,pose={}){
+ const {flip=false,alpha=1,gray=false,fit=false}=pose
+ const frame=spriteFrame(sprite,pose)
+ if(!frame)return false
+ const {a,row,col}=frame,img=loadImg(a.url)
+ if(!img)return true
+ const fw=img.naturalWidth/a.frames,fh=img.naturalHeight/(sprite.filas||1)
  // fit: que el cuadro quepa en h (una casilla del mapa) aunque la escala no sea entera.
  const sc=fit?h*(sprite.escala||1)/Math.max(fw,fh):Math.max(1,Math.round(h*(sprite.escala||1)/fh)),dw=fw*sc,dh=fh*sc
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;if(gray)ctx.filter='grayscale(1) brightness(.6)';ctx.translate(Math.round(x),Math.round(y));if(flip)ctx.scale(-1,1)
- ctx.drawImage(img,i*fw,0,fw,fh,Math.round(-dw/2),-dh,dw,dh);ctx.restore();return true
+ ctx.drawImage(img,col*fw,row*fh,fw,fh,Math.round(-dw/2),-dh,dw,dh);ctx.restore();return true
 }
 function groundRing(ctx,x,y,r,color,glow=0){ctx.save();ctx.globalAlpha*=.9;if(glow){ctx.shadowColor=color;ctx.shadowBlur=glow}ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(x,y,r,r*.32,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();ctx.restore()}
 
