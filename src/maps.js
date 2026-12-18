@@ -149,10 +149,15 @@ export const revealed = (m, x, y) => m.fog[y * m.cols + x] === "1";
 // Revela alrededor de (cx, cy) lo que se ve: una pared tapa lo que hay detrás (se ve la pared, no lo de atrás).
 // La memoria es compartida y permanente. En los sectores grandes la luz
 // deja cartografiar más lejos. Cada paso en bruma consume visión adicional.
+// Percepción provisional basada en SAB base. Solo el radio propio sale del servidor.
+export function radioVision(m,t) {
+  const base = Number.isFinite(t.sab) ? Math.max(3,Math.min(8,3+Math.floor(t.sab/5)))
+    : m.code==="0" && m.cols>=300 && m.rows>=300 ? 5 : VISION;
+  return base + (propAt(m,t.x,t.y).light ? 2 : 0);
+}
 export function explorar(m,cx,cy) {
-  const grande=m.code==="0" && m.cols>=300 && m.rows>=300;
-  const radio=grande ? (propAt(m,cx,cy).light ? 7 : 5) : VISION;
-  reveal(m,cx,cy,radio,true);
+  const t=m.tokens?.find(k=>k.kind==="player"&&k.x===cx&&k.y===cy);
+  reveal(m,cx,cy,radioVision(m,t||{x:cx,y:cy}),true);
 }
 export function reveal(m, cx, cy, r, auto=false) {
   const y0 = Math.max(0, cy - r), y1 = Math.min(m.rows - 1, cy + r), x0 = Math.max(0, cx - r), x1 = Math.min(m.cols - 1, cx + r), out = [];
@@ -162,9 +167,9 @@ export function reveal(m, cx, cy, r, auto=false) {
     if (m.fog[i] === "1" || !lineOfSight(m, cx, cy, x, y)) continue;
     if(auto){
       const n=Math.max(Math.abs(x-cx),Math.abs(y-cy));
-      let coste=n;
+      let coste=Math.hypot(x-cx,y-cy);
       for(let j=0;j<n;j++) if(m.tiles?.[Math.round(cy+(y-cy)*j/n)*m.cols+Math.round(cx+(x-cx)*j/n)]==="j") coste+=2;
-      if(n>1 && coste>r)continue;
+      if(coste>r && Math.hypot(x-cx,y-cy)>2)continue;
     }
     out.push(m.fog.slice(from, i), "1");
     from = i + 1;
@@ -224,7 +229,7 @@ export function freeCell(m, near = { x: 1, y: 1 }) {
 // de 2026): las demás entran al mapa solo con una pelea (pestaña Peleas), que queda para pruebas de combate.
 export const MAP_CREATURES = ["Viruta"];
 export const roams = (cr) => !!cr && MAP_CREATURES.includes(cr.nombre);
-export const WANDER_MS = 4000;   // cada cuánto dan un paso
+export const WANDER_MS = 1400;   // cada cuánto dan un paso
 const WANDER_GROUP = 3;          // separación máxima con otra de su grupo: andan juntas
 const WANDER_SIGHT = 8;          // más lejos ya no cuentan como su grupo: una Viruta sola deambula libre
 
@@ -307,14 +312,17 @@ async function syncPlayers(sql, m) {
   const anchor = m.tokens.find((t) => t.kind === "player") || m.spawn || { x: 1, y: Math.floor(m.rows / 2) };
   for (const [seat, s] of here) {
     let t = m.tokens.find((x) => x.kind === "player" && x.seat === seat);
+    const sab = s.stats?.SAB ?? 10;
     const name = s.name || "Explorador " + String(seat).padStart(2, "0"), img = s.img || "";
     if (!t) {
-      t = { id: id(), kind: "player", seat, name, img, ...freeCell(m, anchor) };
+      t = { id: id(), kind: "player", seat, name, img, sab, ...freeCell(m, anchor) };
       m.tokens.push(t);
       if (m.vision) explorar(m, t.x, t.y);
       changed = true;
-    } else if (t.name !== name || t.img !== img) {
-      Object.assign(t, { name, img });
+    } else if (t.name !== name || t.img !== img || t.sab !== sab) {
+      const ajusta = t.sab !== sab;
+      Object.assign(t, { name, img, sab });
+      if (ajusta && m.vision) explorar(m,t.x,t.y);
       changed = true;
     }
   }
@@ -430,7 +438,8 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
   }
   // El jugador solo sabe si una puerta ya explorada se abre, no a dónde lleva.
   const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y }));
-  return { doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
+  const me = !dm && m.vision && m.tokens.find(t=>t.kind==="player"&&t.seat===seat);
+  return { sight:me ? radioVision(m,me) : undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
 }
 
 export async function mapAction(sql, ctx) {

@@ -160,7 +160,7 @@ function buildPanel(){
  <div class="row maptools2"><label>Suelo de cuartos y módulos<select id="bFloor" onchange="mapScene.build.floor=this.value">${opt(floors,b.floor||'a')}</select></label><label>Pared<select id="bWall" onchange="mapScene.build.wall=this.value">${opt(walls,b.wall||'w')}</select></label>
  <label>Módulo<select id="bModule" onchange="mapScene.build.module=+this.value;mapScene.build.rot=0;paintBuild()"></select></label><button onclick="mapScene.build.rot=(mapScene.build.rot+1)%4;paintBuild()">↻ Girar (R)</button><button id="bModuleDel" onclick="deleteModule()" hidden>Borrar módulo guardado</button></div>
  <div class="row maptools2"><label>Generar un nivel nuevo<select id="bTheme" onchange="$('bPreview').hidden=true">${Object.entries(LEVEL_THEMES).map(([k,t])=>'<option value="'+k+'">'+esc(t.name)+'</option>').join('')}</select></label><label class="inline"><input type="checkbox" id="bFog" checked> Cubrir con niebla</label><label>Semilla<input id="bSeed" type="number" min="1" max="999999" value="${1+Math.floor(Math.random()*999999)}" oninput="$('bPreview').hidden=true"></label><button onclick="generateMap(true)">Previsualizar</button><button class="primary" onclick="generateMap()">Generar</button><button onclick="clearBuild()">Quitar lo construido</button>${worldMap.template?'<button onclick="loadTemplate()">Cargar plano oficial del nivel</button>':''}</div>
- <canvas hidden id="bPreview" aria-label="Vista previa del generador" style="width:min(100%,540px);max-height:50vh;object-fit:contain;image-rendering:pixelated"></canvas>
+ <figure hidden id="bPreview"><canvas aria-label="Vista previa del generador"></canvas><figcaption role="status"></figcaption></figure>
  <div class="row maptools2"><button onclick="tiledDownload().catch(e=>{$('tiledState').textContent=e.message})">Descargar para Tiled</button><label class="fileBtn">Importar de Tiled (.tmj o .tmx)<input type="file" accept=".tmj,.tmx,.json,.xml" onchange="tiledUpload(this)"></label><span id="tiledState" class="small" role="status"></span></div>
  <p class="muted small">Para hacer mapas con calma en la computadora: descarga el paquete, ábrelo con Tiled (gratis) y trae aquí el archivo. Tus ayudantes no necesitan entrar a la mesa.</p>
  <p class="muted small">El generador reemplaza todo lo construido en este nivel (las fichas se quedan y, si caen en una pared, se mueven a la casilla libre más cercana). Lo que no construyas deja ver la imagen del nivel.</p></details>`
@@ -188,13 +188,15 @@ async function generateMap(preview=false){
  if(!Number.isInteger(seed)||seed<1||seed>999999){$('notice').textContent='Elige una semilla del 1 al 999999.';return}
  if(!preview&&!confirm('¿Generar un nivel nuevo? Se reemplaza todo lo construido en este mapa.'))return
  if(worldMap.cols*worldMap.rows>20000){$('notice').textContent='Generando el nivel…';await new Promise(r=>setTimeout(r,60))}
- if(place!==worldMap?.place||cols!==worldMap.cols||rows!==worldMap.rows)return
+ if(place!==worldMap?.place||cols!==worldMap.cols||rows!==worldMap.rows||seed!==+$('bSeed')?.value||theme!==$('bTheme')?.value)return
  const g=generateLevel(cols,rows,theme,seed)
  if(preview){
-  const cv=$('bPreview'),c=cv.getContext('2d'),scale=Math.max(1,Math.min(12,Math.floor(900/Math.max(cols,rows))))
+  const frame=$('bPreview'),cv=frame.querySelector('canvas'),c=cv.getContext('2d'),scale=Math.max(1,Math.min(12,Math.floor(900/Math.max(cols,rows))))
   cv.width=cols*scale;cv.height=rows*scale;c.imageSmoothingEnabled=false
   mapScene.drawLayers.call(Object.assign(Object.create(mapScene),{data:{cols,rows,...g},_blocks:null}),c,scale,0,0,cols-1,rows-1,0,{static:true})
-  cv.hidden=false;$('notice').textContent='Vista previa · semilla '+seed
+  frame.querySelector('figcaption').textContent=LEVEL_THEMES[theme].name+' · Semilla '+seed+' · '+cols+' × '+rows+' · Sin aplicar'
+  frame.hidden=false;$('notice').textContent=''
+  frame.scrollIntoView({block:'nearest'})
   return
  }
  await mapAct({op:'layout',tiles:g.tiles,props:g.props,spawn:g.spawn,fog:$('bFog').checked?'hide':undefined})

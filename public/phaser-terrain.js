@@ -24,9 +24,15 @@ export class TerrainLayer {
   put(key, source, x, y, width, height, depth) {
     if (this.parts.get(key)?.source !== source) {
       this.drop(key);
-      this.scene.textures.addCanvas(key, source);
+      const texture = this.scene.textures.addCanvas(key, source);
       const image = this.scene.add.image(0, 0, key).setOrigin(0).setDepth(depth);
-      this.parts.set(key, { image, source });
+      this.parts.set(key, { image, source, texture, version:source.version });
+    } else {
+      const part = this.parts.get(key);
+      if (part.version !== source.version) {
+        part.texture.refresh();
+        part.version = source.version;
+      }
     }
     this.parts.get(key).image.setPosition(x, y).setDisplaySize(width, height);
   }

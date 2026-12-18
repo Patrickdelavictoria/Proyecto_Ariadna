@@ -55,6 +55,25 @@ function arp(notes,step,opts={}){notes.forEach((n,i)=>n&&tone(N(n),opts.len||ste
 // ---------- efectos ----------
 const RAREZA_NIVEL={'Común':0,'Raro':1,'Excepcional':1,'Extraordinario':2,'Superior':2,'Heroico':2,'Reliquia':3,'Maestro':3,'Obra Maestra':3,'Legendario':3,'Único':3,'Mítico':4,'Trascendente':4,'Ascendente':4,'Bendito':4,'Pactado':4,'Divino':4,'Global':4,'Dimensional':4,'Cósmico':4,'Primordial':4,'Error404':5}
 // grupo: para usar un efecto en otro contexto (p. ej. la magia de un cofre cuenta como cofre).
+// Contacto, resonancia y roce de la suela. Una pequeña variación evita repetir la misma muestra.
+function pisada(k){
+ const pitch=.94+Math.random()*.12
+ const roce=(freq,dur,vol,when=0)=>noise(dur,{vol,freq:freq*pitch,kind:'lowpass',when})
+ const golpe=(freq,dur,vol)=>tone(freq*pitch,dur,{type:'triangle',to:freq*.68,vol})
+ switch(k){
+  case 'a':case 'u':case 'j':roce(460,.11,.16);roce(920,.06,.045,.025);break
+  case 'm':roce(520,.12,.14);noise(.09,{freq:1450,to:680,vol:.055,when:.025});break
+  case 'b':case 'v':case 'o':case 'z':roce(4100,.032,.12);golpe(670,.062,.065);roce(1800,.05,.045,.045);break
+  case 's':case 'd':golpe(196,.105,.13);roce(1380,.065,.12);break
+  case 'r':roce(3800,.05,.1);tone(1220*pitch,.145,{type:'sine',vol:.05});golpe(398,.07,.08);break
+  case 'n':roce(1850,.12,.07);roce(3300,.09,.05,.04);break
+  case 't':roce(880,.09,.16);noise(.075,{freq:2350,vol:.08,when:.02});break
+  case 'h':noise(.17,{freq:700,to:3700,vol:.16});roce(3200,.13,.07,.055);break
+  case 'i':roce(2400,.065,.1);noise(.1,{freq:900,to:2200,vol:.075,when:.025});break
+  case 'c':case 'f':case 'e':roce(2200,.055,.115);golpe(145,.072,.085);break
+  default:roce(350,.05,.12)
+ }
+}
 function sfx(name,arg,grupo){
  if(!sndSet.on||!efectoOn(grupo||SFX_GRUPO[name]||'combate')||!audioReady())return
  switch(name){
@@ -83,7 +102,7 @@ function sfx(name,arg,grupo){
   case 'cae':tone(440,.6,{type:'square',vol:.12,to:70});noise(.25,{vol:.2,freq:300,kind:'lowpass',when:.45});break
   case 'huye':for(let i=0;i<5;i++)noise(.05,{vol:.18,freq:400,kind:'lowpass',when:i*.09});break
   case 'rescate':arp([79,84,88,91],.06,{type:'triangle',vol:.13});break
-  case 'paso':noise(.05,{vol:.12,freq:350,kind:'lowpass'});break
+  case 'paso':pisada(arg);break
   case 'puerta':tone(150,.5,{type:'sawtooth',vol:.035,to:95,vib:14});noise(.35,{vol:.07,freq:500,kind:'lowpass'});noise(.06,{vol:.14,freq:900,kind:'lowpass'});break
   case 'puertaCerrada':for(let i=0;i<3;i++)noise(.05,{vol:.22,freq:600,kind:'lowpass',when:.22+i*.15});tone(80,.16,{type:'triangle',vol:.12,to:55,when:.68});break
   case 'cofre':tone(110,.35,{type:'sawtooth',vol:.08,to:80});noise(.3,{vol:.08,freq:400,kind:'lowpass'});break

@@ -381,3 +381,33 @@ test("Agujeros · el borde respeta diagonales, niebla y límites de fila",()=>{
   celdas.set(2,"6");assert.equal(img.mirar(s,1,1),19);
   celdas.set(3,"6");assert.equal(img.mirar(s,0,0),2);
 });
+
+test("Percepción circular por SAB, con mínimo, tope y memoria compartida",()=>{
+  const t={kind:"player",id:"p",seat:1,x:12,y:12,sab:0};
+  const m={cols:25,rows:25,tiles:"a".repeat(625),props:"",tokens:[t],vision:1,fog:"0".repeat(625)};
+  explorar(m,12,12);
+  assert.ok(revealed(m,15,12)&&!revealed(m,15,13));
+  t.sab=10;
+  explorar(m,12,12);
+  assert.ok(revealed(m,15,16)&&!revealed(m,16,16));
+  t.sab=999;
+  explorar(m,12,12);
+  assert.ok(revealed(m,20,12)&&!revealed(m,21,12));
+  t.sab=0;
+  m.tiles="j".repeat(625);
+  explorar(m,12,12);
+  assert.ok(revealed(m,20,12));
+  m.fog="0".repeat(625);
+  explorar(m,12,12);
+  assert.ok(revealed(m,14,12)&&!revealed(m,15,12));
+});
+
+test("Los pasos distinguen materiales y comparten el timbre de su familia",()=>{
+  const src=fs.readFileSync(path.join(root,"public/sound.js"),"utf8");
+  const calls=[],box={noise:(...args)=>calls.push(["noise",...args]),tone:(...args)=>calls.push(["tone",...args]),Math:{random:()=>.5}};
+  vm.runInNewContext(src.slice(src.indexOf("function pisada("),src.indexOf("function sfx(")),box);
+  const sonido=k=>{calls.length=0;box.pisada(k);return JSON.stringify(calls)};
+  assert.equal(sonido("a"),sonido("u"));
+  assert.equal(sonido("b"),sonido("v"));
+  assert.equal(new Set([..."ambsrnthic"].map(sonido)).size,10);
+});

@@ -49,7 +49,7 @@ test("el terreno sigue la cámara y recicla solo los bloques visibles y vigentes
   const scene = {
     cameras:{main:{setScroll:(x,y) => { scroll = [x,y]; }}},
     textures:{
-      addCanvas:(key,source) => created.push([key,source]),
+      addCanvas(key,source) { created.push([key,source]); return { refresh(){source.uploads++} }; },
       remove:key => removed.push(key)
     },
     add:{image:(x,y,key) => ({
@@ -66,6 +66,12 @@ test("el terreno sigue la cámara y recicla solo los bloques visibles y vigentes
   layer.render(frame);
   layer.render(frame);
   assert.deepEqual(scroll,[5,2]);
+  assert.equal(created.length,2);
+  // Al descubrir suelo nuevo solo se actualiza la textura del bloque modificado.
+  Object.assign(blocks[0],{version:2,uploads:0});
+  layer.render(frame);
+  layer.render(frame);
+  assert.equal(blocks[0].uploads,1);
   assert.equal(created.length,2);
   const edge = layer.parts.get("bloque-1-0").image;
   assert.deepEqual(edge.pos,[320,0]);

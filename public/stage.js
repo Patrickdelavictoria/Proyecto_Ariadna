@@ -155,7 +155,7 @@ class MapScene extends Stage{
    const p=this.pos[k.id],a=p&&!p.sink&&(!k.fell||k.fell===p.fell)&&live.ahead(k.id),t=a?{...k,x:a.x,y:a.y}:k
    if(!p)this.pos[t.id]={quietSince:now,x:t.x,y:t.y,fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0,dir:'abajo',fell:t.fell,seen:true}
    else if(t.fell&&t.fell!==p.fell){p.fell=t.fell;if(t.from)this.sink(t,p,now);else Object.assign(p,{fx:t.x,fy:t.y,tx:t.x,ty:t.y,at:0})}
-   else if(p.sink?p.sink.x!==t.x||p.sink.y!==t.y:p.tx!==t.x||p.ty!==t.y){if(p.sink)this.land(p);this.slide(t,p,now)}
+   else if(p.sink?p.sink.x!==t.x||p.sink.y!==t.y:p.tx!==t.x||p.ty!==t.y){if(p.sink)this.land(p);this.slide(t,p,now,undefined,data)}
   }
   for(const t of data.tokens){
    const p=this.pos[t.id]
@@ -169,11 +169,18 @@ class MapScene extends Stage{
   if(!dm&&!this.sel)this.sel=data.tokens.find(t=>t.mine)?.id||null
   if(this.sel&&!data.tokens.some(t=>t.id===this.sel))this.sel=null
  }
- slide(t,p,now,ms){
+ slide(t,p,now,ms,map=this.data){
   const cur=this.at(p,now),dx=t.x-p.tx,dy=t.y-p.ty,n=Math.max(Math.abs(t.x-cur.x),Math.abs(t.y-cur.y))
   p.dir=Math.abs(dx)>=Math.abs(dy)?(dx<0?'izquierda':'derecha'):(dy<0?'arriba':'abajo')
+  const viruta=t.kind==='enemy'&&/^Viruta(?: |$)/i.test(t.name)&&n<2
+  p.trote=viruta&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  if(p.trote)ms=1160
   Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now,dur:ms||(n<2?190:Math.min(420,n*120))})
-  if(t.kind==='player'){sfx('paso');if(n>1.5)setTimeout(()=>sfx('paso'),170)}
+  if(t.kind==='player'&&map&&n>0){
+   const piso=map.tiles?.[t.y*map.cols+t.x]
+   sfx('paso',piso)
+   if(n>1.5)setTimeout(()=>{if(this.data?.place===map.place&&p.at===now)sfx('paso',piso)},170)
+  }
  }
  // Caer por un agujero: la ficha anda hasta él, se encoge y aparece en el sitio nuevo.
  sink(t,p,now){
@@ -390,16 +397,21 @@ class MapScene extends Stage{
  // hasta que cambia el plano o el zoom. Cada casilla del trozo mide como mucho 48 píxeles (la resolución del arte).
  chunk(cx,cy,s){
   const d=this.data,CH=16,want=Math.round(s*(this.dpr||1)),cs=want<16?[4,6,8,12,16].find(n=>n>=want):Math.min(48,want)
-  const key=cs+'|'+d.place+'|'+d.cols+(this.dm?'d':'j')
+  const key=cs+'|'+d.place+'|'+d.cols+'x'+d.rows+(this.dm?'d':'j')
   if(this._chunkKey!==key){this._chunks=new Map();this._chunkKey=key}
   const id=cx+','+cy;let ch=this._chunks.get(id)
+  const reuse=ch
   // Al cambiar el plano solo se repinta el trozo en el que cambió algo.
   if(ch&&(ch.tiles!==d.tiles||ch.props!==d.props)){if(ch.sig===this.chunkSig(cx,cy)){ch.tiles=d.tiles;ch.props=d.props}else ch=null}
   if(ch){this._chunks.delete(id);this._chunks.set(id,ch);return ch} // lo más reciente queda al final
   const w=Math.min(CH,d.cols-cx*CH),h=Math.min(CH,d.rows-cy*CH)
-  ch=document.createElement('canvas');ch.width=w*cs;ch.height=h*cs
-  const g=ch.getContext('2d');g.translate(-cx*CH*cs,-cy*CH*cs)
+  // Al explorar se actualiza el lienzo existente y Phaser conserva la textura.
+  ch=reuse||document.createElement('canvas')
+  if(!reuse){ch.width=w*cs;ch.height=h*cs}
+  const g=ch.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,ch.width,ch.height)
+  g.save();g.translate(-cx*CH*cs,-cy*CH*cs)
   this.drawLayers(g,cs,cx*CH,cy*CH,cx*CH+w-1,cy*CH+h-1,0,{static:true})
+  g.restore();ch.version=(ch.version||0)+1
   Object.assign(ch,{cells:[w,h],tiles:d.tiles,props:d.props,sig:this.chunkSig(cx,cy)});this._chunks.delete(id);this._chunks.set(id,ch)
   while(this._chunks.size>(this._chunkMax||24))this._chunks.delete(this._chunks.keys().next().value)
   return ch
@@ -436,12 +448,13 @@ class MapScene extends Stage{
   if(fresh){c.width=d.cols;c.height=d.rows;this._fogImg=g.createImageData(d.cols,d.rows)}
   // Solo se rehacen las filas que cambiaron: en un nivel enorme, cada paso revela unas pocas.
   const img=this._fogImg,a=img.data,W=d.cols
+  let first=d.rows,last=-1
   for(let y=0;y<d.rows;y++){
    if(!fresh&&old.slice(y*W,y*W+W)===d.fog.slice(y*W,y*W+W))continue
    for(let i=y*W;i<y*W+W;i++){const o=i*4;if(d.fog[i]==='1')a[o+3]=0;else{a[o]=7;a[o+1]=6;a[o+2]=11;a[o+3]=this.dm?140:255}}
-   if(!fresh)g.putImageData(img,0,0,0,y,W,1)
+   first=Math.min(first,y);last=y
   }
-  if(fresh)g.putImageData(img,0,0)
+  if(last>=first)g.putImageData(img,0,0,0,first,W,last-first+1)
   this._fogKey=key;this._fogSrc=d.fog;return this._fog=c
  }
 
@@ -647,7 +660,9 @@ class MapScene extends Stage{
    else if(t.sprite){
     const at=now+seed,big=s*Math.max(1,t.sprite.escala||1)+4,pose={fit:true,t:at,alpha,anim:down?'caer':B?.anim||'quieto',k:B?.k||0,gray:down&&!t.sprite.anims?.caer,flip:!!B&&P?.dir==='derecha'}
     if(!down)halo(chosen?14+10*pulse:0)
-    const salto=t.danza&&!B&&!matchMedia('(prefers-reduced-motion: reduce)').matches?Math.round(s*.16*Math.abs(Math.sin(at/155))):0
+    const trote=P?.trote&&now-P.at<P.dur
+    const salto=(t.danza||trote)&&!B&&!matchMedia('(prefers-reduced-motion: reduce)').matches?
+     Math.round(s*(t.danza?.16*Math.abs(Math.sin(at/155)):.055*Math.abs(Math.sin(Math.PI*3*(now-P.at)/P.dur)))):0
     add('cuerpo',c=>drawSprite(c,t.sprite,cx,top+s*.97-salto,s,pose),()=>spriteStamp(t.sprite,pose)+'|'+alpha+'|'+salto,{x:cx-big/2,y:top+s*.97-big+2-salto,w:big,h:big,density:dpr})
    }
    else{

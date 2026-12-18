@@ -87,9 +87,22 @@ const luz=(()=>{
    D.globalCompositeOperation='destination-out'
   }
   const bruma=s.chr('tiles',Math.floor(pos.x+.5),Math.floor(pos.y+.5))==='j'
-  const breath=still.matches?1:1+.015*Math.sin(now/810),r=(bruma?(lit?3:2.1):lit?4.4:3.6)*breath,ox=(pos.x+.5-x0)*Q,oy=(pos.y+.55-y0)*Q
+  // El círculo sigue la posición interpolada. Suavizar cambios entre lámparas y bruma.
+  const target=bruma?(lit?3:2.1):Math.max(d.sight||3.6,lit?4.4:0)
+  const prev=s.lightRadius
+  const r=still.matches||!prev||prev.place!==d.place?target:
+   target+(prev.r-target)*Math.exp(-Math.max(0,now-prev.at)/120)
+  s.lightRadius={r,place:d.place,at:now}
+  const ox=(pos.x+.5-x0)*Q,oy=(pos.y+.55-y0)*Q
   const spot=(g,rr,from,arc,color,stops,alpha)=>{g.save();g.globalAlpha=alpha;g.setTransform(Q,0,0,Q,ox,oy);outline(s,g,pos.x+.5,pos.y+.55,rr,from,arc);g.fillStyle=fade(g,rr,color,stops);g.fill();g.restore()}
-  spot(D,r,0,Math.PI*2,'0,0,0',[[0,1],[.5,.82],[1,0]],1)
+  spot(D,r,0,Math.PI*2,'0,0,0',[[0,1],[.55,.94],[.8,.52],[1,0]],1)
+  // Atenuar la memoria explorada sin borrar el plano ni oscurecer el combate.
+  if(d.sight&&!arena.combat){
+   D.save();D.globalCompositeOperation='source-over';D.globalAlpha=1
+   const edge=D.createRadialGradient(ox,oy,r*Q*.55,ox,oy,r*Q*1.12)
+   edge.addColorStop(0,'#09081900');edge.addColorStop(1,'#09081988')
+   D.fillStyle=edge;D.fillRect(0,0,w,h);D.restore()
+  }
   if(globe){spot(D,globe+.5,0,Math.PI*2,'0,0,0',[[0,1],[.7,.85],[1,0]],1);spot(G,globe,0,Math.PI*2,'255,240,200',[[0,.3],[.5,.14],[1,0]],.8)}
   if(lit){
    const want=({arriba:-Math.PI/2,abajo:Math.PI/2,derecha:0,izquierda:Math.PI})[dir]??Math.PI/2

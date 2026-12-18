@@ -290,3 +290,8 @@ dialog.objFlotante{inset:auto;margin:0;width:min(370px,94vw)}
 #book [data-habilidad] .row{flex-wrap:wrap;overflow-wrap:anywhere}
 #book [data-habilidad] button{min-height:44px}
 #book [data-habilidad^="equipada"]{border-left:3px solid #86cfa4;padding-left:12px}
+
+#bPreview,#vistaLobby{margin:12px 0;max-width:100%;min-width:0}
+#bPreview canvas,#vistaLobby canvas{display:block;position:static;width:auto;max-width:100%;height:auto;max-height:48vh;object-fit:contain;image-rendering:pixelated;margin:auto}
+#bPreview figcaption{text-align:center;color:#f3cf64;margin:6px}
+.buildPanel .maptools2 label,.buildPanel .maptools2 select{min-width:0;max-width:100%}
