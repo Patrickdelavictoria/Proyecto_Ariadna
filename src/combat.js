@@ -23,7 +23,7 @@ import { companionsOf, npcSheet, readFicha } from "./companeros.js";
 
 const ACTIVE = ["combat", "loot"];
 const httpFail = (error, status = 400) => Response.json({ error }, { status, headers: { "Cache-Control": "private, no-store" } });
-export { engine };
+export { engine, tacticalFlow };
 // Quien no lleva ningún jugador: enemigos, invocaciones y personajes que acompañan. Un jugador decide siempre por sí mismo,
 // también en el bando contrario (pelea entre jugadores), salvo que el DM lo deje a la máquina («bots», laboratorio de razas).
 const suyo = (x) => !!x.bot || !x.seat && (x.side === "B" || !!x.e.auto);
@@ -117,7 +117,7 @@ function view(f, lore, { seat, dm, field }) {
   });
   const pending = S.pending[0] ? { ...eng.preview(S.pending[0]), mine: mine(eng.byId(S.pending[0].tgt)) } : null;
   return {
-    id: f.id, rev: f.rev, name: f.name, mode: f.mode, status: f.status, director: f.director, place: f.place, grid: !!S.grid, round: S.round, auto: !!S.auto, ambiente: S.ambiente || [], ambientes: dm ? AMBIENTES : undefined, zonas: (S.zones || []).map((z) => ({ nombre: z.nombre, x: z.x, y: z.y, radio: z.radio, quedan: Math.max(0, z.hasta - S.round), side: eng.byId(z.de)?.side })),
+    id: f.id, rev: f.rev, name: f.name, mode: f.mode, status: f.status, director: f.director, place: f.place, grid: !!S.grid, round: S.round, auto: !!S.auto, sigue: !!S.sigue || undefined, ambiente: S.ambiente || [], ambientes: dm ? AMBIENTES : undefined, zonas: (S.zones || []).map((z) => ({ nombre: z.nombre, x: z.x, y: z.y, radio: z.radio, quedan: Math.max(0, z.hasta - S.round), side: eng.byId(z.de)?.side })),
     turn: cur?.fid || null, order: S.order, fighters, pending, fx: (S.fx || []).slice(-30), fxSeq: S.fxSeq || 0, log: S.log.slice(-60), loot: S.loot || [], defeat: !!S.defeat, fled: !!S.fled, pvp: !!S.pvp, amistoso: !!S.amistoso, tregua: !!S.tregua, ganan: S.ganan,
     decl: dm ? S.decl : Object.fromEntries(Object.entries(S.decl || {}).filter(([fid]) => eng.byId(fid)?.seat === seat)),
     declared: Object.keys(S.decl || {}), plan: dm ? S.plan : undefined
@@ -240,6 +240,10 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       if (!AMBIENTES.includes(b.valor)) fail("Ese ambiente no existe.");
       S.ambiente = S.ambiente.includes(b.valor) ? S.ambiente.filter((k) => k !== b.valor) : [...S.ambiente.filter((k) => !(LUNAS.includes(b.valor) && LUNAS.includes(k))), b.valor];
       eng.log("Ambiente: " + (S.ambiente.join(", ") || "normal"));
+    } else if (b.op === "seguir") {
+      // Una pelea que la máquina juega sola se quedó a medias por el tope de pasos: cualquiera de la pelea la reanuda.
+      if (f.mode !== "tactica" || f.status !== "combat" || !S.sigue) fail("La pelea no está esperando.");
+      flow();
     } else if (b.op === "auto") {
       if (!dm) fail("Solo dirección.");
       S.auto = !!b.on;
@@ -382,10 +386,15 @@ async function create(sql, { seat, dm, group, b, lore, readSheet }) {
 // Modo táctico, después de cada jugada: los enemigos esquivan solos; un enemigo que ya actuó
 // cede el turno; si la pelea está «sin revisión», los enemigos actúan solos; si no, queda su plan
 // para que el DM lo confirme o lo cambie. Se detiene cuando le toca decidir a un jugador.
-function tacticalFlow(eng, f) {
+// Cada petición juega como mucho PASOS_SOLOS pasos. Si se acaban, se para con los golpes de la
+// máquina ya resueltos y marca «sigue» para que la pantalla pida el resto (op «seguir»).
+const PASOS_SOLOS = 300;
+function tacticalFlow(eng, f, pasos = PASOS_SOLOS) {
   const S = eng.S;
-  for (let guard = 0; guard < 300 && f.status === "combat"; guard++) {
+  S.sigue = false;
+  for (let guard = 0; f.status === "combat"; guard++) {
     if (!eng.settle((p, t) => (suyo(t) ? eng.aiDodge(p) : null))) return;
+    if (guard >= pasos) { S.sigue = true; return; }
     const x = eng.current();
     if (!x) return;
     if (!eng.alive(x)) { eng.advance(); continue; }

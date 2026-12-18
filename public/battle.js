@@ -444,6 +444,18 @@ const arena = (() => {
     }
   }
 
+  // Una pelea que la máquina juega sola se para cada tantos pasos («sigue»): cuando acaban los golpes,
+  // la pide seguir el DM o, si no está, el jugador de plaza más baja, un poco después para no chocar.
+  let quieto = null;
+  function reanudar(now) {
+    if (!combat() || !fight.sigue || busy) { quieto = null; return; }
+    if (quieto?.rev !== fight.rev) { quieto = { rev:fight.rev, t:now, pedido:false }; return; }
+    const primero = fight.fighters.filter(x => x.seat).map(x => x.seat).sort((a,b) => a-b)[0];
+    if (quieto.pedido || !director && primero !== seat || now-quieto.t < (director ? 800 : 3000)) return;
+    quieto.pedido = true;
+    send({ op:"seguir" });
+  }
+
   // ---------- animación ----------
   const TIME = { passive:210,attack:375,guard:375,hit:380,dodge:420,miss:300,heal:520,fall:420,cast:420,summon:420,flee:350,rescue:500 };
   function tick(s,now) {
@@ -451,6 +463,7 @@ const arena = (() => {
     if (cine.active) return; // los golpes esperan a que termine la presentación
     if (closing && !anim && !queue.length) { closing = false; cine.outcome(fight); return; }
     if (calling && !anim && !queue.length) { announce(calling); calling = null; }
+    if (!anim && !queue.length) reanudar(now);
     if (anim || !queue.length) return;
     // Primero termina de llegar quien va caminando.
     for (const x of fight.fighters) { const p = s.pos[x.token]; if (p?.at && now-p.at < (p.dur||350)) return; }

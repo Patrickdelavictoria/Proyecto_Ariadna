@@ -10,6 +10,7 @@ import { openDatabase } from "../src/d1.js";
 import { createApp } from "../src/app.js";
 import { evaluate, compile } from "../src/formula.js";
 import { loadLore, sheetFromTemplate, current, applyOp, newSheet } from "../src/rules.js";
+import { engine, tacticalFlow } from "../src/combat.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const origin = "https://mesa.test";
@@ -120,6 +121,9 @@ test("pelea táctica completa: turnos, esquiva, enemigos con revisión del DM, b
   assert.equal(fight.fighters.length, 4);
   assert.ok(fight.fighters.find((x) => x.side === "B").abilities, "el DM ve las habilidades enemigas");
 
+  r = await api(p1, { kind: "fight", fight: fight.id, rev: fight.rev, op: "seguir" });
+  assert.equal(r.status, 400, "no se puede reanudar una pelea que no está esperando");
+
   // Visibilidad: el jugador ve su pelea sin datos internos de los enemigos; quien no pelea, no la ve.
   r = await api(p1, { kind: "state" });
   const pv = r.data.fights[0];
@@ -175,6 +179,30 @@ test("pelea táctica completa: turnos, esquiva, enemigos con revisión del DM, b
   if (fight.loot.some((l) => !l.money)) assert.ok(after[1].inv.length > before[1].inv.length, "Vincere recibe el botín que marcó");
   assert.equal(r.data.fights[0].status, "end");
   fs.rmSync(uploadsDir, { recursive: true, force: true });
+});
+
+test("una pelea que la máquina juega sola no se traba al llegar al tope de pasos", () => {
+  // Como cuando cae Sakury y solo quedan sus plantas: los dos bandos los lleva la máquina.
+  const pud = [...lore.creatures.values()].find((c) => c.nombre === "Pudercerdo");
+  const f = { status: "combat", mode: "tactica", state: { fighters: [], seats: [], round: 0, order: [], turn: -1, pending: [], log: [], loot: [], decl: {}, seq: 0, auto: true, ambiente: [] } };
+  const eng = engine(f, lore);
+  for (let i = 0; i < 6; i++) {
+    const x = eng.spawn(pud, "Pudercerdo " + i, i < 3 ? "A" : "B");
+    if (x.side === "A") x.e.auto = true;
+    f.state.fighters.push(x);
+  }
+  eng.newRound();
+  eng.advance();
+  let tandas = 0;
+  while (f.status === "combat" && tandas < 2000) {
+    tacticalFlow(eng, f, 3);
+    tandas++;
+    if (f.status !== "combat") break;
+    assert.equal(f.state.sigue, true, "se para por el tope y avisa que sigue");
+    assert.equal(f.state.pending.length, 0, "no deja golpes de la máquina sin resolver");
+  }
+  assert.notEqual(f.status, "combat", "la pelea termina reanudándola");
+  assert.ok(tandas > 1, "hizo falta reanudarla");
 });
 
 test("pelea declarada: todos declaran y el DM resuelve la ronda", async () => {
