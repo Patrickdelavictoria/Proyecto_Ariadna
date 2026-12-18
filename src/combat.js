@@ -17,7 +17,7 @@ import { codeOf } from "./raciales.js";
 import { visual } from "./visual.js";
 import { criaturaVisual, lookOf } from "./chibi.js";
 import { battlefield, rangeOfAbility } from "./battlefield.js";
-import { cabe, radioDe, loadMap, readMap, saveMap } from "./maps.js";
+import { cabe, radioDe, loadMap, readMap, saveMap, separar } from "./maps.js";
 import { slugDe } from "./invocaciones.js";
 import { companionsOf, npcSheet, readFicha } from "./companeros.js";
 
@@ -268,6 +268,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       if (S.grid) await clearField(sql, f.place, S, (x) => x.summon || x.made);
       return null;
     } else fail("Acción de pelea desconocida.");
+    field?.acomoda();
     if (field?.dirty) await saveMap(sql, field.m); // si el mapa cambió a la vez, aquí se corta y se repite entera
     await saveFight(sql, f);
     return null;
@@ -291,12 +292,16 @@ async function gear(sql, { b, x, lore, seat, email, dm, readSheet, writeSheet, l
 }
 
 // Al terminar, salen del mapa los caídos y las invocaciones (o, si se cancela, lo que la pelea puso ahí).
+// Quien quedó encima de un cuerpo pasa a una casilla libre, porque fuera de la pelea nadie comparte casilla.
 async function clearField(sql, place, S, gone) {
   const ids = new Set(S.fighters.filter((x) => x.token && gone(x)).map((x) => x.token));
-  if (!ids.size) return;
+  const deLaPelea = (t) => S.fighters.some((x) => (x.seat ? t.kind === "player" && t.seat === x.seat : x.token === t.id));
   for (let attempt = 0; attempt < 5; attempt++) {
     const m = await loadMap(sql, place);
+    const antes = m.tokens.length;
     m.tokens = m.tokens.filter((t) => !ids.has(t.id));
+    const movio = separar(m, new Set(m.tokens.filter(deLaPelea).map((t) => t.id)));
+    if (antes === m.tokens.length && !movio) return;
     try { return await saveMap(sql, m); } catch (error) { if (error.status !== 409) throw error; }
   }
 }

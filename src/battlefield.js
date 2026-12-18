@@ -2,7 +2,7 @@
 // Cada luchador tiene una sola posición, la de su ficha en el mapa (por plaza si es jugador, por «token» si no).
 import crypto from "node:crypto";
 import { propAt, walkable } from "./tiles.js";
-import { cabe, separacion, explorar, dist, freeCell, inside, lineOfSight, occupied, reveal, revealed, tokenId } from "./maps.js";
+import { cabe, separacion, explorar, dist, freeCell, inside, lineOfSight, occupied, reveal, revealed, separar, tokenId } from "./maps.js";
 import { slugDe } from "./invocaciones.js";
 
 export const FAR = 6;         // alcance de lo que no es cuerpo a cuerpo
@@ -22,6 +22,14 @@ export function battlefield(m, S) {
   const byId = (fid) => S.fighters.find((x) => x.fid === fid);
   const tokenOf = F.tokenOf = (x) => (x ? m.tokens.find((t) => (x.seat ? t.kind === "player" && t.seat === x.seat : t.id === x.token)) : null) || null;
   const up = (t) => { const x = S.fighters.find((y) => (y.seat ? t.kind === "player" && t.seat === y.seat : y.token === t.id)); return x && { x, standing: !x.e.dead && !x.fled }; };
+  // Un caído no ocupa casilla mientras dura la pelea: se le puede pisar y quedarse encima (Patrick, 18/12/2026).
+  const caido = F.caido = (t) => { const w = up(t); return !!w && !w.standing; };
+  // Si alguien se levanta debajo de otra ficha, se aparta él a la casilla libre más cercana; quien ya estaba en pie se queda.
+  const enPie = new Set(m.tokens.filter((t) => !caido(t)).map((t) => t.id));
+  F.acomoda = () => {
+    const mias = new Set(S.fighters.map((x) => tokenOf(x)?.id).filter(Boolean));
+    if (separar(m, mias, caido, (t) => enPie.has(t.id))) F.dirty = true;
+  };
 
   // Puntos más cercanos de los dos cuerpos. Si sus proyecciones se
   // solapan en un eje, la línea de ataque es recta en el otro.
@@ -74,7 +82,7 @@ export function battlefield(m, S) {
     let k = 0, c = { x: t.x, y: t.y };
     while (k < n && (dx || dy)) {
       const d = { x: c.x + dx, y: c.y + dy };
-      if (t.radio ? !cabe(m,d.x,d.y,t.radio,t.id) : !inside(m, d.x, d.y) || !walkable(m, d.x, d.y) || propAt(m, d.x, d.y).hole || occupied(m, d.x, d.y)) break;
+      if (t.radio ? !cabe(m,d.x,d.y,t.radio,t.id,caido) : !inside(m, d.x, d.y) || !walkable(m, d.x, d.y) || propAt(m, d.x, d.y).hole || occupied(m, d.x, d.y, t.id, caido)) break;
       c = d; k++;
     }
     if (k) F.put(y, c);
@@ -91,7 +99,7 @@ export function battlefield(m, S) {
     return c?.stop && c.n === n - 1 ? c : null;
   };
 
-  // Casillas a las que puede ir con esos PM: Map índice → {x, y, n, prev}. Se pasa junto a aliados y caídos, pero no se acaba encima de nadie.
+  // Casillas a las que puede ir con esos PM: Map índice → {x, y, n, prev}. Se pasa junto a aliados, pero no se acaba encima de nadie de pie. Los caídos no cuentan.
   F.walk = (x, budget, { explored = !!x.seat } = {}) => {
     const t = tokenOf(x), out = new Map();
     if (!t) return out;
@@ -101,10 +109,10 @@ export function battlefield(m, S) {
       if(!inside(m,cx,cy)) return true;
       if(!t.radio) return !walkable(m,cx,cy);
       const k=key(cx,cy);
-      if(!paredes.has(k)) paredes.set(k,!cabe(m,cx,cy,t.radio,t.id));
+      if(!paredes.has(k)) paredes.set(k,!cabe(m,cx,cy,t.radio,t.id,caido));
       return paredes.get(k);
     };
-    for (const o of m.tokens) if (o !== t) {
+    for (const o of m.tokens) if (o !== t && !caido(o)) {
       const w = up(o);
       const r = o.radio || 0;
       for (let j=-r;j<=r;j++) for (let i=-r;i<=r;i++)
@@ -175,12 +183,12 @@ export function battlefield(m, S) {
       const o=anchor[0], r=o.radio+max, free=[];
       for(let y=o.y-r;y<=o.y+r;y++) for(let x=o.x-r;x<=o.x+r;x++) {
         const n=separacion(o,{x,y});
-        if(n>=min && n<=max && cabe(m,x,y,0) && F.sees(o,{x,y},max)) free.push({x,y,n});
+        if(n>=min && n<=max && cabe(m,x,y,0,undefined,caido) && F.sees(o,{x,y},max)) free.push({x,y,n});
       }
       return free;
     }
     const probe = { fid: "", side, token: anchor[0]?.id };
-    return [...F.walk(probe, max + 2, { explored: false }).values()].filter((c) => c.stop && c.n >= min && c.n <= max && !occupied(m, c.x, c.y) && anchor.every((t) => dist(t, c) >= min));
+    return [...F.walk(probe, max + 2, { explored: false }).values()].filter((c) => c.stop && c.n >= min && c.n <= max && !occupied(m, c.x, c.y, undefined, caido) && anchor.every((t) => dist(t, c) >= min));
   };
   // Dónde puede colocar «x» lo que invoca. Un jugador solo elige entre lo que ya exploró.
   F.spots = (x) => { const t = tokenOf(x); return t ? ring(x.side, [t], 1, SUMMON).filter((c) => !x.seat || revealed(m, c.x, c.y)) : []; };
@@ -195,7 +203,7 @@ export function battlefield(m, S) {
       const o = at || anchor[0] || {x:0,y:0};
       for (let r=0; !large && r<Math.max(m.cols,m.rows); r++) {
         for (let y=o.y-r; !large && y<=o.y+r; y++) for(let i=o.x-r;i<=o.x+r;i+= Math.abs(y-o.y)===r ? 1 : 2*r) {
-          if (anchor.every(t=>separacion(t,{x:i,y,radio})>=min) && cabe(m,i,y,radio)) { large={x:i,y}; break; }
+          if (anchor.every(t=>separacion(t,{x:i,y,radio})>=min) && cabe(m,i,y,radio,undefined,caido)) { large={x:i,y}; break; }
         }
       }
       if (!large) throw Object.assign(Error("No hay espacio para " + x.e.name + " (" + (2*radio+1) + " × " + (2*radio+1) + ")."), {status:400});

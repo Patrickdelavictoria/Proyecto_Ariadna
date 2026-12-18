@@ -614,5 +614,5 @@ const arena = (() => {
     for (const f of floats) { const p = where(f.to), q = (now-f.t0)/1100; if (p) s.text(f.text,p.x,p.top-cell*.18-q*cell*.5,{size:f.size,color:f.color,weight:"bold",alpha:1-q*q}); }
   }
   const glow = () => combat() && me()?.luz || 0; // radio de la luz propia que el jugador mantiene encendida
-  return { set, tap, glow, step, key, hud, click, pose, ground, over, destinos, get fight(){ return fight; }, get combat(){ return combat(); } };
+  return { set, tap, glow, step, key, hud, click, pose, ground, over, destinos, caido: t => !!ofToken(t)?.dead, get fight(){ return fight; }, get combat(){ return combat(); } };
 })();

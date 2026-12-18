@@ -45,12 +45,32 @@ test("campo de batalla: alcance, línea de visión, pasos y acercamiento", () =>
   assert.equal(F.step(of("2"), to, 4), to.n);
   assert.deepEqual([m.tokens[1].x, m.tokens[1].y], [to.x, to.y]);
 
-  // Pasillo de una casilla: se pasa junto a un aliado o un caído, nunca a través de un enemigo en pie.
+  // Pasillo de una casilla: se pasa junto a un aliado, nunca a través de un enemigo en pie. Un caído no ocupa casilla.
   const hall = arena(["wwwwww", "1a.b..", "wwwwww"], { 1: "A", a: "A", b: "B" });
   assert.deepEqual(hall.F.cells(hall.of("1"), 5).map((c) => c.x), [2]);
   hall.of("b").e.dead = true;
-  assert.deepEqual(hall.F.cells(hall.of("1"), 5).map((c) => c.x), [2, 4, 5], "el caído no bloquea, pero no se acaba encima");
+  assert.deepEqual(hall.F.cells(hall.of("1"), 5).map((c) => c.x), [2, 3, 4, 5], "se puede quedar encima de un caído");
   assert.equal(hall.F.towards(hall.of("1"), [], 5), null);
+});
+
+test("campo de batalla: los caídos no encierran a nadie y quien se levanta debajo de otro se aparta", () => {
+  // «t» queda rodeada de cuerpos; «x» la ataca desde lejos y antes no tenía dónde ponerse.
+  const { m, of } = arena(["........", ".abc....", ".dte...x", ".fgh....", "........"], { t: "A", a: "B", b: "B", c: "A", d: "B", e: "A", f: "B", g: "B", h: "A", x: "B" });
+  for (const k of "abcdefgh") of(k).e.dead = true;
+  const F = battlefield(m, { fighters: [..."tabcdefghx"].map(of) }); // cada acción arma el campo con la pelea guardada
+  const to = F.towards(of("x"), [of("t")], 6);
+  assert.ok(to, "llega junto a la rodeada");
+  assert.ok(Math.max(Math.abs(to.x - 2), Math.abs(to.y - 2)) <= 1, "se pone encima de un cuerpo pegado a ella");
+  assert.ok(F.posts(of("x"), [of("t")], 1, 6).has("t"), "encuentra desde dónde golpearla");
+  assert.equal(F.step(of("x"), to, 6), to.n);
+  // El cuerpo sobre el que está «x» se levanta: se aparta a la casilla libre más cercana y nadie queda encimado.
+  const bajo = m.tokens.find((t) => t.id !== "x" && t.x === to.x && t.y === to.y);
+  of(bajo.id).e.dead = false;
+  F.acomoda();
+  assert.ok(F.dirty);
+  const vivos = m.tokens.filter((t) => !of(t.id).e.dead);
+  assert.equal(new Set(vivos.map((t) => t.x + "," + t.y)).size, vivos.length, "dos en pie nunca comparten casilla");
+  assert.equal(Math.max(Math.abs(bajo.x - to.x), Math.abs(bajo.y - to.y)), 1, "queda al lado");
 });
 
 async function setup(mode) {
