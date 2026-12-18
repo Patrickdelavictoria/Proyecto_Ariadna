@@ -676,6 +676,11 @@ class MapScene extends Stage{
     const at=now+seed,big=s*Math.max(1,t.sprite.escala||1)+4,pose={fit:true,t:at,alpha,anim:down?'caer':B?.anim||'quieto',k:B?.k||0,gray:down&&!t.sprite.anims?.caer,flip:!!B&&P?.dir==='derecha'}
     if(!down)halo(chosen?14+10*pulse:0)
     const trote=P?.trote&&now-P.at<P.dur
+    // Con hoja de caminar (la Viruta), fuera de pelea mira hacia donde va y da pasos mientras se mueve.
+    if(t.sprite.anims?.caminar&&!B&&!down){
+     const moving=P&&P.at&&now-P.at<(P.dur||350)
+     Object.assign(pose,{anim:'caminar',dir:P?.dir||'abajo',frame:moving?[1,0,2,0][Math.floor((now-P.at)/145)%4]:0})
+    }
     const salto=(t.danza||trote)&&!B&&!matchMedia('(prefers-reduced-motion: reduce)').matches?
      Math.round(s*(t.danza?.16*Math.abs(Math.sin(at/155)):.055*Math.abs(Math.sin(Math.PI*3*(now-P.at)/P.dur)))):0
     add('cuerpo',c=>drawSprite(c,t.sprite,cx,top+s*.97-salto,s,pose),()=>spriteStamp(t.sprite,pose)+'|'+alpha+'|'+salto,{x:cx-big/2,y:top+s*.97-big+2-salto,w:big,h:big,density:dpr})

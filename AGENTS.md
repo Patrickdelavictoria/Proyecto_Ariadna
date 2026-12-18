@@ -31,7 +31,7 @@ Actualizado el 17 de diciembre de 2026. Ramas: `desarrollo` y `main` quedaron ig
 - **Sin probar:** el ZIP de Windows en una Windows real, teléfonos reales, 21 personas a la vez, Discord real, imagen de Docker y abrir los mapas en el programa Tiled. El panel «Raza» de la ficha no se ha visto en un navegador.
 - **Inventario y combate**. Ficha y mochila comparten filtros, detalle público por pulsación prolongada o cursor y arte para los 66 objetos. El panel permite despejar el tablero y atacar por nombre. Movimiento resaltado sobre la iluminación en Phaser y Canvas. Tauruzoku valida la energía de embestida por distancia.
 - **Exploración**. La vista previa se queda dentro del constructor. Los pasos suenan según el suelo. Las Virutas avanzan cada 1,4 s. La visión automática usa SAB base con borde gradual y memoria compartida. El jugador explora los niveles embaldosados con luz continua sin pintar niebla por casillas. Se conserva la máscara en el editor, planos de imagen, combate, cámaras de cinemáticas y visión manual. Phaser reutiliza bloques y reduce solo la resolución de los efectos de suelo al explorar. Probado en Chromium con Vincere y la semilla 660850 del constructor del Faro.
-- **Pruebas**. Pasan 185 con `npm test` y 50 razas sin fallos con `npm run razas`.
+- **Pruebas**. Pasan 186 con `npm test` y 50 razas sin fallos con `npm run razas`.
 - **Agujeros**. A1 B-1 usa tamaños de 1 a 7 casillas conectadas por lado y reproducibles por semilla. La herramienta Agujero · 1–7 del DM usa azar del servidor. Ver `src/agujeros.js`. La pieza 6 dibuja el contorno compartido en el juego.
 - **Lobby y constructor**. Las demos nuevas incluyen nueve sectores en 300 × 300. En partidas existentes el DM decide si amplía el núcleo de 96 × 64 desde Construir el nivel. El DM puede elegir Remodelar A0 B0 tras ampliar. La demo ya incluye el campamento octagonal con compras, gacha en la plaza y 45 Virutas. Ver `src/sectores.js`, `src/campamento.js`, `src/virutas.js` y `docs/TILED.md`. Se comprobó el dibujo en Canvas fuera del navegador y el intercambio TMJ con el importador del juego. Falta probar la interfaz en un navegador real.
 
@@ -40,6 +40,8 @@ Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo últim
 - **Taller visual del 17/12**. Las 50 plantillas y los 20 NPC iniciales tienen muestras de mapa y vistas retro. El armador admite ocho canales, cinco combinaciones por ficha y hojas de 4, 8 y 17 filas. Revisar las variaciones artísticas con Diana. La guía de reproducción está en `docs/CHIBI.md`.
 
 - **Combate gráfico (17/12)**. Hay 50 hojas raciales de respaldo y 27 criaturas animadas en `media/chibi/combate`. Se regeneran con `python scripts/arte-combate.py` y Pillow. Los sellos de las 194 habilidades comparten efectos por familia. Quedan reglas manuales y la validación visual con Diana.
+
+- **Viruta (18/12)**. Usa el dibujo de Patrick: `media/chibi/viruta/hoja-original.png` (3 pasos × 4 direcciones). `python scripts/arte-viruta.py` saca la hoja de caminar y sus seis tiras de pelea en cuadros de 48. En el mapa mira hacia donde va y da pasos al moverse, en Phaser y en Canvas. Las tiras de pelea se derivan del dibujo de lado; falta verlas en una pelea real.
 
 ## Reglas de trabajo
 

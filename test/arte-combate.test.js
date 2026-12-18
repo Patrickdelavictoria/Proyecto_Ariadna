@@ -35,6 +35,13 @@ test("El bestiario incluye seis tiras por criatura y respeta los sprites del DM"
   }
   assert.equal(criaturaVisual(15000),null);
 });
+test("La Viruta usa el dibujo nuevo y camina en cuatro direcciones",()=>{
+  const v=criaturaVisual(21);
+  assert.match(v.anims.quieto.url,/\/media\/chibi\/viruta\//);
+  assert.deepEqual(v.anims.caminar.filas,["abajo","izquierda","derecha","arriba"]);
+  png(v.anims.caminar.url,192);
+  assert.equal(criaturaVisual(21,{anims:{quieto:{img:"mio.png"}}}).anims.caminar,undefined);
+});
 test("Iconos y animaciones para las raciales, variantes y habilidades de criaturas",()=>{
   const sellos=vm.runInNewContext(leer("public/sellos.js").toString()+"\nsellos");
   const razas=[...lore.races.values()].flatMap(r=>racialesDe(r.name));

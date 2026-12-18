@@ -129,19 +129,20 @@ function lookStamp(look,{anim,dir,t,k=0,gray}){
  return[chibiKitKey,anim==='reposo'?Math.floor(t/1000)%2:0,fr.row,fr.col,fr.flip,ready,fr.optional?gestureStamp({anim,dir,k,gray}):'',text].join('|')
 }
 // Lo mismo para drawSprite.
-function spriteStamp(sprite,pose){const a=sprite.anims?.[pose.anim]||(['distancia','fuerte'].includes(pose.anim)&&sprite.anims.ataque)||sprite.anims?.quieto;return a?[a.url,!!loadImg(a.url),sprite.escala,Math.floor(pose.t/1000*a.fps)%a.frames,gestureStamp(pose)].join('|'):''}
+function spriteStamp(sprite,pose){const a=sprite.anims?.[pose.anim]||(['distancia','fuerte'].includes(pose.anim)&&sprite.anims.ataque)||sprite.anims?.quieto;return a?[a.url,!!loadImg(a.url),sprite.escala,pose.frame??Math.floor(pose.t/1000*a.fps)%a.frames,a.filas?pose.dir:'',gestureStamp(pose)].join('|'):''}
 
 // Tiras de animación dibujadas (jefes): cada animación es una fila de cuadros del mismo tamaño, mirando a la izquierda.
-function drawSprite(ctx,sprite,x,y,h,{anim='quieto',k=0,t=performance.now(),flip=false,alpha=1,gray=false,fit=false}={}){
+// Una hoja con «filas» (caminar de la Viruta) trae una fila por dirección; frame elige el cuadro.
+function drawSprite(ctx,sprite,x,y,h,{anim='quieto',k=0,t=performance.now(),flip=false,alpha=1,gray=false,fit=false,dir='abajo',frame=null}={}){
  if(['fuerte','distancia'].includes(anim)&&!sprite?.anims?.[anim])anim='ataque'
  const a=sprite?.anims?.[anim]||sprite?.anims?.quieto;if(!a)return false
  const img=loadImg(a.url);if(!img)return !!sprite
- const fw=img.naturalWidth/a.frames,fh=img.naturalHeight,once=anim!=='quieto'&&sprite.anims[anim]
- const i=once?Math.min(a.frames-1,Math.floor(k*a.frames)):Math.floor(t/1000*a.fps)%a.frames
+ const fw=img.naturalWidth/a.frames,fh=img.naturalHeight/(a.filas?.length||1),row=Math.max(0,a.filas?.indexOf(dir)??0),once=anim!=='quieto'&&sprite.anims[anim]
+ const i=frame!=null?frame%a.frames:once?Math.min(a.frames-1,Math.floor(k*a.frames)):Math.floor(t/1000*a.fps)%a.frames
  // fit: que el cuadro quepa en h (una casilla del mapa) aunque la escala no sea entera.
  const sc=fit?h*(sprite.escala||1)/Math.max(fw,fh):Math.max(1,Math.round(h*(sprite.escala||1)/fh)),dw=fw*sc,dh=fh*sc
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;if(gray)ctx.filter='grayscale(1) brightness(.6)';ctx.translate(Math.round(x),Math.round(y));if(flip)ctx.scale(-1,1)
- ctx.drawImage(img,i*fw,0,fw,fh,Math.round(-dw/2),-dh,dw,dh);ctx.restore();return true
+ ctx.drawImage(img,i*fw,row*fh,fw,fh,Math.round(-dw/2),-dh,dw,dh);ctx.restore();return true
 }
 function groundRing(ctx,x,y,r,color,glow=0){ctx.save();ctx.globalAlpha*=.9;if(glow){ctx.shadowColor=color;ctx.shadowBlur=glow}ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(x,y,r,r*.32,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();ctx.restore()}
 

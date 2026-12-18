@@ -154,8 +154,14 @@ export function subidaVisible(sheet, place, now=Date.now()) {
 
 // Arte de reserva del bestiario original. Un sprite del catálogo tiene prioridad.
 const originales = new Set([1,21,24,29,35,38,41,49,53,55,59,...Array.from({length:16},(_,i)=>1001+i)]);
+// La Viruta (21) usa el dibujo de Patrick (scripts/arte-viruta.py): tiras propias y una hoja para caminar
+// con cuatro filas (de frente, izquierda, derecha y de espaldas) que el mapa elige por la dirección.
+const VIRUTA = 21;
 export function criaturaVisual(id, sprite) {
   if (sprite || !originales.has(id)) return spriteForClient(sprite);
-  return { escala: 1, anims: Object.fromEntries(["quieto","ataque","magia","golpe","esquiva","caer"].map(anim =>
-    [anim, { frames: 3, fps: anim === "quieto" ? 3 : 8, url: `/media/chibi/combate/enemigo_${id}_${anim}.png` }])) };
+  const url = anim => id === VIRUTA ? `/media/chibi/viruta/${anim}.png` : `/media/chibi/combate/enemigo_${id}_${anim}.png`;
+  const anims = Object.fromEntries(["quieto","ataque","magia","golpe","esquiva","caer"].map(anim =>
+    [anim, { frames: 3, fps: anim === "quieto" ? 3 : 8, url: url(anim) }]));
+  if (id === VIRUTA) anims.caminar = { frames: 3, filas: ["abajo","izquierda","derecha","arriba"], fps: 7, url: url("caminar") };
+  return { escala: 1, anims };
 }
