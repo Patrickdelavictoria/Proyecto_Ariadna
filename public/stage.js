@@ -208,7 +208,8 @@ class MapScene extends Stage{
  cellAt(e){const p=this.point(e),c=this.cell,x=Math.floor((p.x+this.cam.x)/c),y=Math.floor((p.y+this.cam.y)/c);return this.data&&x>=0&&y>=0&&x<this.data.cols&&y<this.data.rows?{x,y}:null}
  // Quien estorba el paso de «t»: cualquiera menos quien lo acompaña, que se aparta.
  inWay(x,y,t){const k=this.tokenAt({x,y});return !!k&&k.id!==t?.id&&!(t?.seat&&k.sigue===t.seat)}
- tokenAt(cell){return cell&&this.data.tokens.find(t=>Math.max(Math.abs(t.x-cell.x),Math.abs(t.y-cell.y))<=(t.radio||0))}
+ // En pelea un caído no ocupa su casilla: tocarla es tocar el suelo o a quien esté encima.
+ tokenAt(cell){return cell&&this.data.tokens.find(t=>Math.max(Math.abs(t.x-cell.x),Math.abs(t.y-cell.y))<=(t.radio||0)&&!(this.immersive&&arena.caido(t)))}
  open(x,y){return this.data.fog[y*this.data.cols+x]==='1'}
  // Alguna de las cuatro vecinas está explorada (sin crear arreglos por casilla en cada cuadro).
  abiertaJunto(x,y){const v=(a,b)=>this.inside(a,b)&&this.open(a,b);return v(x+1,y)||v(x-1,y)||v(x,y+1)||v(x,y-1)}
@@ -642,7 +643,9 @@ class MapScene extends Stage{
  // stamp(), que solo cambia cuando hay que volver a pintarla.
  tokenViews(s,now,dpr=this.dpr||1){
   const d=this.data,pulse=.5+.5*Math.sin(now/300)
-  return [...d.tokens].sort((a,b)=>a.y-b.y).map(t=>{
+  // En pelea se puede pisar a un caído: en la misma fila, los caídos van debajo.
+  const abajo=t=>this.immersive&&arena.caido(t)?0:1
+  return [...d.tokens].sort((a,b)=>a.y-b.y||abajo(a)-abajo(b)).map(t=>{
    const cell=s, radio=t.radio||0, size=cell*(1+2*radio)
    return this.tokenView(t,cell,size,radio,now,dpr,pulse)
   })

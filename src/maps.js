@@ -212,12 +212,13 @@ export function steps(m, from, to, { limit = Infinity, except = null, fogged = f
   }
   return Infinity;
 }
-export const occupied = (m, x, y, except) => m.tokens.some((t) => t.id !== except && Math.max(Math.abs(t.x-x), Math.abs(t.y-y)) <= (t.radio || 0));
+// «ignora» deja fuera fichas que no estorban: en una pelea, las de los caídos.
+export const occupied = (m, x, y, except, ignora) => m.tokens.some((t) => t.id !== except && !ignora?.(t) && Math.max(Math.abs(t.x-x), Math.abs(t.y-y)) <= (t.radio || 0));
 export const radioDe = cr => /semi[- ]?boss/i.test(cr.tipo) ? 2 : /\bboss\b/i.test(cr.tipo) ? 4 : 0;
 export const separacion = (a,b) => Math.max(0, dist(a,b) - (a.radio || 0) - (b.radio || 0));
-export function cabe(m, x, y, radio, except) {
+export function cabe(m, x, y, radio, except, ignora) {
   if (!inside(m,x-radio,y-radio) || !inside(m,x+radio,y+radio)) return false;
-  if (m.tokens.some(t => t.id !== except && separacion(t,{x,y,radio}) === 0)) return false;
+  if (m.tokens.some(t => t.id !== except && !ignora?.(t) && separacion(t,{x,y,radio}) === 0)) return false;
   for (let j=y-radio;j<=y+radio;j++) for (let i=x-radio;i<=x+radio;i++)
     if (!walkable(m,i,j) || propAt(m,i,j).hole) return false;
   return true;
@@ -227,6 +228,24 @@ export function freeCell(m, near = { x: 1, y: 1 }) {
     for (let y = near.y - r; y <= near.y + r; y++)
       for (let x = near.x - r; x <= near.x + r; x += y === near.y - r || y === near.y + r || !r ? 1 : 2 * r) if (inside(m, x, y) && walkable(m, x, y) && !occupied(m, x, y)) return { x, y };
   fail("El mapa está lleno.");
+}
+
+// Fichas encimadas: un caído que se levanta debajo de otra, o el final de una pelea en que se pisaban cuerpos.
+// Las grandes se quedan, luego las que «quieta» elige; cada pequeña de «solo» que pise a otra ya colocada pasa a la
+// casilla libre más cercana.
+export function separar(m, solo, ignora = () => false, quieta = () => false) {
+  const vivas = m.tokens.filter((t) => !ignora(t)), puestas = [], peso = (t) => (t.radio ? 0 : quieta(t) ? 1 : 2);
+  let movio = false;
+  for (const t of vivas.sort((a, b) => peso(a) - peso(b))) {
+    if (!t.radio && solo.has(t.id) && puestas.some((o) => Math.max(Math.abs(o.x-t.x), Math.abs(o.y-t.y)) <= (o.radio || 0))) {
+      const antes = { x: t.x, y: t.y };
+      t.x = t.y = -9;
+      Object.assign(t, freeCell(m, antes));
+      movio = true;
+    }
+    puestas.push(t);
+  }
+  return movio;
 }
 
 // Criaturas que andan sueltas por el mapa de exploración. Por ahora solo las Virutas (Patrick, 16 de diciembre
