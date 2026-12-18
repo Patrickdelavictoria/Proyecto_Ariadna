@@ -1,5 +1,8 @@
 // Motor visual en canvas (sin librerías): el mapa, donde se explora y se pelea.
 const IMG={}
+// Una sola consulta de «reducir movimiento»: crear una por ficha y por cuadro genera basura en cada dibujo.
+let consultaMovimiento
+function movimientoReducido(){return !!(consultaMovimiento||=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'))?.matches}
 function loadImg(src){
  if(!src)return null
  if(!IMG[src]){const im=new Image();im.decoding='async';im.src=src;IMG[src]=im}
@@ -175,7 +178,7 @@ class MapScene extends Stage{
   const cur=this.at(p,now),dx=t.x-p.tx,dy=t.y-p.ty,n=Math.max(Math.abs(t.x-cur.x),Math.abs(t.y-cur.y))
   p.dir=Math.abs(dx)>=Math.abs(dy)?(dx<0?'izquierda':'derecha'):(dy<0?'arriba':'abajo')
   const viruta=t.kind==='enemy'&&/^Viruta(?: |$)/i.test(t.name)&&n<2
-  p.trote=viruta&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  p.trote=viruta&&!movimientoReducido()
   if(p.trote)ms=1160
   Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now,dur:ms||(n<2?190:Math.min(420,n*120))})
   if(this.immersive&&t.kind==='enemy'&&t.radio&&n>0&&n<=12&&map?.place===this.data?.place){
@@ -207,6 +210,8 @@ class MapScene extends Stage{
  inWay(x,y,t){const k=this.tokenAt({x,y});return !!k&&k.id!==t?.id&&!(t?.seat&&k.sigue===t.seat)}
  tokenAt(cell){return cell&&this.data.tokens.find(t=>Math.max(Math.abs(t.x-cell.x),Math.abs(t.y-cell.y))<=(t.radio||0))}
  open(x,y){return this.data.fog[y*this.data.cols+x]==='1'}
+ // Alguna de las cuatro vecinas está explorada (sin crear arreglos por casilla en cada cuadro).
+ abiertaJunto(x,y){const v=(a,b)=>this.inside(a,b)&&this.open(a,b);return v(x+1,y)||v(x-1,y)||v(x,y+1)||v(x,y-1)}
  chr(layer,x,y){return (this.data[layer]||'')[y*this.data.cols+x]||'.'}
  walkable(x,y){const t=this.chr('tiles',x,y),p=this.chr('props',x,y);if(t==='?')return false;return (this.walkT?.[t]?.walk??true)&&(this.walkP?.[p]?.walk??true)}
  inside(x,y){return x>=0&&y>=0&&x<this.data.cols&&y<this.data.rows}
@@ -434,7 +439,9 @@ class MapScene extends Stage{
   // y solo repinta los trozos en los que cambió algo.
   if(n>48){
    this._chunkMax=24
-   const cs=[4,6,8,12,16].find(k=>k>=Math.round(s*(this.dpr||1)))||16,key=CH+'|'+cs+'|'+d.place+'|'+d.cols+'x'+d.rows+(this.dm?'d':'j')
+   // Tope de 4096 px por lado: Safari no crea lienzos mayores y en escritorio evita cientos de MB por un zoom.
+   const tope=[4,6,8,12,16].filter(k=>Math.max(d.cols,d.rows)*k<=4096).pop()||4
+   const cs=Math.min(tope,[4,6,8,12,16].find(k=>k>=Math.round(s*(this.dpr||1)))||16),key=CH+'|'+cs+'|'+d.place+'|'+d.cols+'x'+d.rows+(this.dm?'d':'j')
    let o=this._ov;if(o?.key!==key){const cv=document.createElement('canvas');cv.width=d.cols*cs;cv.height=d.rows*cs;o=this._ov={key,cv,g:cv.getContext('2d'),cs,done:new Map()};o.g.fillStyle='#2a2519';o.g.fillRect(0,0,cv.width,cv.height)}
    const stop=performance.now()+10
    for(let cy=Y0;cy<=Y1;cy++)for(let cx=X0;cx<=X1;cx++){
@@ -620,7 +627,7 @@ class MapScene extends Stage{
    const fx=Math.max(0,x0-2),fy=Math.max(0,y0-2),fw=Math.min(d.cols,x1+3)-fx,fh=Math.min(d.rows,y1+3)-fy
    if(fw>0&&fh>0)c.drawImage(this.fogImg(),fx,fy,fw,fh,fx*s,fy*s,fw*s,fh*s)
    // Las casillas ocultas quedan del todo tapadas para el jugador (el suavizado solo afecta al borde).
-   if(!this.dm){c.fillStyle='#07060b';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!this.open(x,y)&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>this.inside(x+a,y+b)&&this.open(x+a,y+b)))c.fillRect(x*s,y*s,s+.6,s+.6)}
+   if(!this.dm){c.fillStyle='#07060b';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!this.open(x,y)&&!this.abiertaJunto(x,y))c.fillRect(x*s,y*s,s+.6,s+.6)}
    c.restore()
   }
   if(this.immersive)arena.ground(this,c,s,now)
@@ -686,16 +693,16 @@ class MapScene extends Stage{
     if(t.sprite.filas){
      pose.flip=false
      pose.dir=P?.dir||'abajo'
-     if(pose.anim==='quieto'&&P?.dur&&now-P.at<P.dur&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     if(pose.anim==='quieto'&&P?.dur&&now-P.at<P.dur&&!movimientoReducido()){
       pose.anim='caminar'
       pose.t=now-P.at
      }
     }
     if(!down)halo(chosen?14+10*pulse:0)
     const trote=P?.trote&&now-P.at<P.dur
-    const salto=(t.danza||trote)&&!B&&!matchMedia('(prefers-reduced-motion: reduce)').matches?
+    const salto=(t.danza||trote)&&!B&&!movimientoReducido()?
      Math.round(s*(t.danza?.16*Math.abs(Math.sin(at/155)):.055*Math.abs(Math.sin(Math.PI*3*(now-P.at)/P.dur)))):0
-    add('cuerpo',c=>drawSprite(c,t.sprite,cx,top+s*.97-salto,s,pose),()=>spriteStamp(t.sprite,pose)+'|'+alpha+'|'+salto,{x:cx-big/2,y:top+s*.97-big+2-salto,w:big,h:big,density:dpr})
+    add('cuerpo',c=>drawSprite(c,t.sprite,cx,top+s*.97-salto,s,pose),()=>spriteStamp(t.sprite,pose)+'|'+alpha,{x:cx-big/2,y:top+s*.97-big+2-salto,w:big,h:big,density:dpr})
    }
    else{
     const src=pic(t.img),glow=chosen?14+10*pulse:t.mine?6:0

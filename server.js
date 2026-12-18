@@ -86,7 +86,13 @@ const server = http.createServer(async (req, res) => {
 
 live = attachLive(server, app, publicUrl.origin);
 // Las Virutas deambulan por los niveles donde hay jugadores (src/maps.js, wander).
-const roaming = setInterval(() => app.wander().catch((error) => console.error(error)), WANDER_MS);
+// Si un paso tarda más que el intervalo, el siguiente espera: nunca corren dos a la vez.
+let paseando = false;
+const roaming = setInterval(() => {
+  if (paseando) return;
+  paseando = true;
+  app.wander().catch((error) => console.error(error)).finally(() => { paseando = false; });
+}, WANDER_MS);
 roaming.unref();
 server.listen(port, host, () => {
   console.log(`Ariadna escuchando en http://${host}:${port} (URL pública: ${publicUrl.origin})`);

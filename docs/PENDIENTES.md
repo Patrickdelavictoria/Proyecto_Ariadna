@@ -7,6 +7,15 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Barra superior con grado, título, estela de daño y pasos graves. Papa Jhons usa un arreglo chiptune de «Funiculì, Funiculà» (Luigi Denza, 1880) salvo que dirección asigne una pista de jefe.
 - [ ] Confirmar con Diana las letras visuales propuestas a partir de la clasificación del bestiario. S extrema, A alta, B considerable, C moderada, D baja y E inofensivo. Las categorías desconocidas muestran «?». No afectan las reglas de combate.
 
+## Revisión del 18 de diciembre de 2026
+
+Corregido en la revisión de código (ver `test/correcciones.test.js`). Queda sin tocar:
+- [ ] Decidir: una ficha oculta por el DM ocupa su casilla y el jugador recibe «Esa casilla está ocupada», lo que delata que hay algo. ¿Debe dejarle pasar o seguir bloqueando?
+- [ ] Optimizar: pincel, niebla, rótulos y puertas del constructor avisan `refresh` a toda la mesa en vez de mandar solo el mapa de ese nivel (`src/app.js`, `ctx.change = {}`).
+- [ ] Optimizar: el cliente pinta y prepara todas las fichas del nivel, también las que quedan fuera de la pantalla (`tokenViews` en `public/stage.js`).
+- [ ] Optimizar: `tacticalFlow` vuelve a calcular el plan del enemigo que `advance` ya dejó en `S.plan`.
+- [ ] Menores: `dialogos.js` responde con un error interno si llega un índice que no es número; una invocación sin ataque básico deja un error en el registro.
+
 ## Interfaz · 17 de diciembre de 2026
 
 - [x] Inicio con arte local, mochila en lista o mosaico, interacción contextual y barras animadas con sonido opcional. El jugador ve el efecto del fluorescente y el DM conserva su marcador.
