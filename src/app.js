@@ -1,3 +1,4 @@
+import { portada } from "./inicio.js";
 // Lógica del servidor de Ariadna · Mesa de rol.
 // Portada desde el Worker de Cloudflare original: usa la API Request/Response estándar
 // y una base de datos con interfaz D1 (ver src/d1.js).
@@ -174,12 +175,10 @@ function redirect(location, ...cookies) {
 }
 
 function entrance(enabled2, msg = "", status = 200) {
-  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ariadna · Acceso privado</title><link rel="icon" href="/media/favicon.png">
- <style>*{box-sizing:border-box}body{background:#101110;color:#f4f1e8;margin:0;font:16px/1.6 system-ui;display:grid;min-height:100dvh;place-items:center}main{padding:clamp(22px,6vw,60px);width:min(94%,630px);border:1px solid #534b30;background:linear-gradient(135deg,#302c1a,#181915 65%);border-radius:16px}b{letter-spacing:.25em;color:#f3cf64}h1{font-size:clamp(32px,6vw,48px);line-height:1.15;letter-spacing:-.04em}p{color:#d5d4ca}a{display:inline-block;background:#f3cf64;color:#161715;padding:13px 22px;font-weight:700;text-decoration:none;border-radius:7px;margin:10px 0}small{display:block;color:#c3b995;margin-top:16px;font-size:14px}</style>
- <main><img src="/media/marca.webp" alt="" width="96" height="96" style="display:block;margin-bottom:12px"><b>ARIADNA</b><h1>Mesa privada</h1><p>Si recibiste un enlace de invitación, ábrelo para activar tu plaza. Después puedes volver aquí con la misma cuenta.</p>
+  return new Response(portada("Acceso privado",`<h1>Mesa privada</h1><p>Si recibiste un enlace de invitación, ábrelo para activar tu plaza. Después puedes volver aquí con la misma cuenta.</p>
  ${msg ? '<p role="alert">' + msg + "</p>" : ""}
  ${enabled2 ? '<a href="/jugador">Acceso de jugadores invitados</a><br><a href="/login">Administración y acceso por correo</a>' : "<p>Acceso en preparación. Falta conectar la aplicación de Discord.</p>"}
- <small>Ambos accesos usan Discord. Solo la segunda opción solicita el correo. La sesión dura 12 horas.</small></main></html>`, { status, headers: { ...headers, "Content-Type": "text/html;charset=utf-8" } });
+ <small>Ambos accesos usan Discord. Solo la segunda opción solicita el correo. La sesión dura 12 horas.</small>`), { status, headers: { ...headers, "Content-Type": "text/html;charset=utf-8" } });
 }
 
 async function authenticate(req, env) {
@@ -642,7 +641,7 @@ async function uploadAudio(req, DB, email, origin) {
 }
 
 // Recursos públicos (logo, favicon, íconos y carteles de gachas): se ven también en la pantalla de acceso.
-const mediaFile = /^\/media\/(marca\.webp|piezas\.png|favicon\.png|apple-touch-icon\.png|(?:gachas|items)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp)|vistas\/[a-z0-9-]+\.(?:png|webp)|invocaciones\/[a-z0-9-]+\/[a-z]+\.png)$/;
+const mediaFile = /^\/media\/(marca\.webp|piezas\.png|favicon\.png|apple-touch-icon\.png|(?:gachas|items|ui)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp)|vistas\/[a-z0-9-]+\.(?:png|webp)|invocaciones\/[a-z0-9-]+\/[a-z]+\.png)$/;
 function media(p) {
   try {
     const body = fs.readFileSync(path.join(here, "..", p));

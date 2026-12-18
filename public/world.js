@@ -49,7 +49,7 @@ const world = (() => {
       <div id="wZoom"><button data-do="minus" aria-label="Alejar">−</button>${btn("center","Centrar cámara")}<button data-do="plus" aria-label="Acercar">+</button></div>
       <button id="wMapaLibre" data-do="mapalibre" hidden>Ver tablero</button><div id="wDock"></div><div id="wEvent"></div><section id="wFight" aria-label="Pelea" hidden></section><div id="wTurn" role="status"></div><aside id="wDesk"></aside>
       <div id="wPad" aria-label="Movimiento"><button data-dir="nw" aria-label="Noroeste">↖</button><button data-dir="w" aria-label="Arriba">▲</button><button data-dir="ne" aria-label="Noreste">↗</button><button data-dir="a" aria-label="Izquierda">◀</button><button data-dir="d" aria-label="Derecha">▶</button><button data-dir="sw" aria-label="Suroeste">↙</button><button data-dir="s" aria-label="Abajo">▼</button><button data-dir="se" aria-label="Sureste">↘</button></div>
-      <div id="wHelp">W A S D &nbsp; · &nbsp; Moverse en 8 direcciones &nbsp;&nbsp; / &nbsp;&nbsp; E &nbsp; · &nbsp; Interactuar</div>
+      <div id="wHelp">W A S D &nbsp; · &nbsp; Moverse en 8 direcciones</div>
       </div>
       <div id="wShade" hidden><section id="wPanel" role="dialog" aria-modal="true" aria-labelledby="wHeading">
         <div id="wTitle"><h2 id="wHeading"></h2>${btn("close","Cerrar ventana")}</div>
@@ -132,6 +132,7 @@ const world = (() => {
     updateSound({});
   }
   function leave() {
+    lastMeters = null;
     if (!active) return;
     stopPilot();
     stopPad();
@@ -235,12 +236,33 @@ const world = (() => {
       $("wLink").textContent = (online ? "En vivo" : "Sincronización periódica") + (pilot ? " · "+pilot.label : "");
     }
   }
-  function vitals(sh, n) {
+  let lastMeters = null;
+  function showVitals(sh, n) {
+    const current = {seat:n};
+    html("wIdentity",vitals(sh,n,current));
+    const prev = lastMeters;
+    lastMeters = current;
+    if (prev?.seat !== n || document.hidden) return;
+    let delay = 0;
+    for (const key of ["pv","pma","pe"]) {
+      const {value,pct} = current[key], old = prev[key];
+      if (old.value === value) continue;
+      const up = value > old.value;
+      sfx("barra",{key,up,delay});
+      delay += .09;
+      if (reduced.matches) continue;
+      const bar = $("wIdentity").querySelector(".wMeter."+key);
+      bar.querySelector("em").animate([{width:old.pct+"%"},{width:pct+"%"}],{duration:390,easing:"ease-out"});
+      bar.querySelector("span").animate([{color:up?"#92ffc8":"#ff9785",transform:"translateY(-3px)"},{color:"inherit",transform:"none"}],650);
+    }
+  }
+  function vitals(sh, n, current) {
     const fighter = fights.find(f => f.status === "combat" && f.fighters.some(x=>x.seat === n))?.fighters.find(x=>x.seat === n);
     const portrait = sh.img ? `<img src="${pic(sh.img)}" alt="">` : `<canvas id="wCara" width="96" height="96"></canvas>`;
     const meters = [["pv","Vida","Vida","maxPv"],["pma","Maná","Maná","maxPma"],["pe","Energía","Energía","maxPe"]].map(([k,label,short,mx]) => {
       const value = fighter?.[k] ?? sh.cur[k], max = fighter?.[mx] ?? sh.max[k];
       const pct = Math.max(0,Math.min(100,value*100/(max||1)));
+      current[k] = {value,pct};
       return `<div class="wMeter ${k}" aria-label="${label} ${value} de ${max}" title="${label}"><i>${short}</i><b><em style="width:${pct}%"></em></b><span>${num(value)} / ${num(max)}</span></div>`;
     }).join("");
     return `<button class="wPortrait" data-do="sheet" aria-label="Abrir ficha">${portrait}</button>
@@ -250,8 +272,8 @@ const world = (() => {
     if (director || !worldMap) return [];
     const me = worldMap.tokens.find(t=>t.mine);
     if (!me || sheets[seat]?.dead) return [];
-    if (arena.combat) return [];
-    const near = worldMap.tokens.filter(t => (t.kind==="object" || t.kind==="npc" && t.sigue!==seat) && Math.max(Math.abs(t.x-me.x), Math.abs(t.y-me.y)) <= 1);
+    if (arena.combat || inFight(seat) || worldMap.locked) return [];
+    const near = worldMap.tokens.filter(t => !t.container?.opened && (t.kind==="object" || t.kind==="npc" && t.sigue!==seat) && Math.max(Math.abs(t.x-me.x), Math.abs(t.y-me.y)) <= 1);
     for (let y=me.y-1; y<=me.y+1; y++) for (let x=me.x-1; x<=me.x+1; x++) {
       if (!scene.inside(x,y) || !scene.open(x,y)) continue;
       // Las puertas interiores se abren solas al acercarse; aquí solo cuentan las que llevan a otro nivel.
@@ -259,7 +281,15 @@ const world = (() => {
         open:(worldMap.doors||[]).some(d=>d.x===x&&d.y===y),
         name:worldMap.labels?.filter(l=>/puerta|salida/i.test(l.text)&&Math.abs(l.x-x)<=5&&Math.abs(l.y-y)<=1)[0]?.text || (scene.chr("tiles",x,y)==="e"?"Salida":"Puerta a otro nivel") });
     }
-    return near.concat(worldMap.compras||[]);
+    const last = turns.at(-1);
+    // Las solicitudes al DM deben esperar, el comercio y las acciones locales siguen disponibles.
+    return near.concat(worldMap.compras||[]).filter(t=>!last || last.final || t.gacha || t.container ||
+      t.kind==="npc" || t.kind==="tienda" || t.open);
+  }
+  function promptFor(t) {
+    const verb = t.gacha ? "Usar" : t.container ? "Abrir" : t.kind==="npc" ? "Hablar con" :
+      t.kind==="door" ? t.open ? "Cruzar" : "Inspeccionar" : t.kind==="tienda" ? "Comprar en" : "Examinar";
+    return verb+" "+(t.kind==="tienda"?t.name.split(" · ")[0]:t.name)+(choices.length>1?"  +"+(choices.length-1):"");
   }
   // Otros jugadores y quien ya te acompaña: casi siempre están al lado, así que no salen en el aviso, solo al tocarlos o en «Interactuar».
   function beside() {
@@ -379,8 +409,8 @@ const world = (() => {
     const loc = director ? placeOf(worldMap?.place) : myPlace;
     html("wLocation", loc ? `<small>Nivel ${esc(String(loc.code))}</small><h1>${esc(loc.name)}</h1>` : "<h1>Sin nivel</h1>");
     choices = nearby();
-    if (director) desk();
-    else html("wIdentity",vitals(sh,seat));
+    if (director) { lastMeters = null; desk(); }
+    else showVitals(sh,seat);
     const cara=$("wCara");
     if(cara&&!cara.dataset.mounted){
       cara.dataset.mounted="1";
@@ -390,22 +420,22 @@ const world = (() => {
     const combat = !director && fighting(seat) && !arena.fight, lamp = !director && sh.inv.some(it=>it.id==="lamp");
     html("wDock",director ?
       btn("mesa","Revisión","T")+btn("sheet","Grupo","C")+btn("places","Niveles","P")+btn("fight","Peleas","F")+btn("audit","Registro","R") :
-      btn("sheet","Ficha","C")+btn("bag","Inventario","I")+btn("mesa","Narrar","T")+btn("nearby","Interactuar","E")+
+      btn("sheet","Ficha","C")+btn("bag","Inventario","I")+btn("mesa","Narrar","T")+
       (lamp?btn("light",sh.lit?"Apagar":"Linterna","L"):"")+(fights.some(f=>f.status!=="end")?btn("fight","Pelea","F"):btn("npcs","Relaciones","N")));
     if (!director) {
       const last = turns.at(-1);
       const [action, msg] = combat ? ["fight","En combate · Ir a la pelea"] :
         sh.dead ? ["sheet",sh.muerto ? "Muerte definitiva · Habla con tu DM" : "Estás a 0 PV · Haz tu tirada de supervivencia"] :
+        choices.length ? ["nearby",promptFor(choices[0])] :
         last && !last.final ? ["mesa",last.roll?"Tu DM está revisando tu acción":"Acción enviada · Lanzar D20"] :
         worldMap.locked ? ["mesa","Tu DM ha detenido el movimiento"] :
         sh.offer?.length ? ["sheet","Elige una de tus cinco razas"] :
-        choices.length ? ["nearby","E  ·  "+(choices[0].gacha?"Usar ":choices[0].kind==="npc"?"Hablar · ":"")+choices[0].name+(choices.length>1?"  +"+(choices.length-1):"")] :
         last?.final && last.seq !== readTurn() ? ["mesa",last.final] : ["",""];
       // La respuesta del DM se quita al abrirla o tras medio minuto a la vista; sigue en el historial.
       if (msg && msg === last?.final && !panel) fade ||= setTimeout(()=>{ fade = 0; readTurn(last.seq); update(); },30000);
       else { clearTimeout(fade); fade = 0; }
       if (panel === "mesa" && last?.final) readTurn(last.seq);
-      html("wEvent",msg?`<button data-do="${action}">${glyph(action)}<span>${esc(msg)}</span></button>`:"");
+      html("wEvent",msg?`<button data-do="${action}">${glyph(action)}${action==="nearby"?"<kbd>E</kbd>":""}<span>${esc(msg)}</span></button>`:"");
       if (sh.offer?.length && !lastOffer && panel==="bag") { lastOffer = true; changePage("sheet"); }
       lastOffer = !!sh.offer?.length;
     } else html("wEvent","");
@@ -559,7 +589,7 @@ const world = (() => {
       case "map": return director ? classic("map") : undefined;
       case "startfight": return startFight();
       case "newfight": formOpen = true; return open("fight");
-      case "nearby": if (choices.length===1 && (choices[0].gacha||choices[0].kind==="npc") && panel!=="nearby") return interact(0); return open(k);
+      case "nearby": if (!choices.length) return; if (choices.length===1 && (choices[0].gacha||choices[0].kind==="npc") && panel!=="nearby") return interact(0); return open(k);
       case "logout": return document.querySelector("header form").requestSubmit();
       case "role": return $("demoRole")?.click();
       case "audio": close(); return $("sndBtn").click();
@@ -616,7 +646,7 @@ const world = (() => {
     }
     if (e.target.closest?.("input,textarea,select,[contenteditable]") || document.querySelector("#sndPanel:not([hidden]),#trayPanel:not([hidden])")) return;
     if (!panel && arena.key(e)) { e.preventDefault(); return; }
-    const k = ({i:director?"sheet":"bag",c:"sheet",e:director?null:"nearby",n:"npcs",f:"fight",t:"mesa",l:director?null:"light",p:director?"places":null,r:director?"audit":null})[e.key.toLowerCase()];
+    const k = ({i:director?"sheet":"bag",c:"sheet",e:director||!choices.length?null:"nearby",n:"npcs",f:"fight",t:"mesa",l:director?null:"light",p:director?"places":null,r:director?"audit":null})[e.key.toLowerCase()];
     if (k && (!panel || k===panel)) { e.preventDefault(); command(k); }
   }
 

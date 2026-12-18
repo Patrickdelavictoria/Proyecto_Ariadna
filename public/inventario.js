@@ -24,8 +24,9 @@ const mochila=(()=>{
  }
  const categoria=it=>it.slot?'Equipo':it.libro?'Libros':it.material||/material/i.test(it.tipo)?'Materiales':it.consumible||it.efecto||it.id==='apple'?'Consumibles':'Otros'
  function fila(it,equipado,botones){
-  const info=[it.rareza,it.rango&&'Rango '+it.rango,it.tipo,it.dano_base&&'Daño '+it.dano_base,it.quedan!=null&&it.quedan+' usos'].filter(Boolean)
-  return `<div class="objFila" data-tipo="${categoria(it)}" data-puesto="${+equipado}" data-busca="${atributo(normal([it.nombre,it.tipo,it.rareza,it.slot,it.identificador].join(' ')))}">
+  const recupera=Object.entries({pv:'PV',mana:'maná',energia:'energía'}).filter(([k])=>it.consumible?.[k]).map(([k,label])=>it.consumible[k]+' '+label).join(' · ')
+  const info=[it.rareza,it.rango&&'Rango '+it.rango,it.tipo,recupera&&'Recupera '+recupera,it.dano_base&&'Daño '+it.dano_base,it.quedan!=null&&it.quedan+' usos'].filter(Boolean)
+  return `<div class="objFila" data-nombre="${atributo(it.nombre)}" data-cantidad="${Number(it.cant)||1}" data-tipo="${categoria(it)}" data-puesto="${+equipado}" data-busca="${atributo(normal([it.nombre,it.tipo,it.rareza,it.slot,it.identificador,recupera,categoria(it)].join(' ')))}">
     <button class="objVer" type="button" aria-haspopup="dialog">${imagen(it)}<span><strong>${texto(it.nombre)} <em>×${it.cant}</em></strong><small>${texto(info.join(' · '))}</small>${equipado?'<b>Equipado</b>':''}</span><span aria-hidden="true">›</span></button>
     <template>${detalles(it)}</template>${botones?'<div class="objAcciones">'+botones+'</div>':''}</div>`
  }
@@ -33,31 +34,65 @@ const mochila=(()=>{
   const items=s.inv.filter(it=>!it.almacen)
   if(!items.length)return '<p class="muted">La mochila está vacía.</p>'
   const tipos=[...new Set(items.map(categoria))]
-  return `<div class="objLista"><div class="objFiltros"><input type="search" aria-label="Buscar en inventario" placeholder="Buscar…"><select aria-label="Filtrar objetos"><option value="">Todos</option><option>Equipados</option>${tipos.map(k=>'<option>'+k+'</option>').join('')}</select></div>
-   <small class="objAyuda">Toca para ver detalles, mantén pulsado o deja el cursor encima.</small>
-   <output aria-live="polite">${items.length} de ${items.length}</output>
-   ${items.map(it=>itemRow(s,it,busy)).join('')}</div>`
+  return `<div class="objLista"><div class="objFiltros"><input type="search" aria-label="Buscar en inventario" placeholder="Buscar…"><select aria-label="Filtrar objetos"><option value="">Todos</option><option>Equipados</option>${tipos.map(k=>'<option>'+k+'</option>').join('')}</select>
+   <select class="objOrden" aria-label="Ordenar inventario"><option value="">Orden original</option><option value="nombre">Nombre A–Z</option><option value="cantidad">Mayor cantidad</option><option value="puesto">Equipados primero</option></select>
+   <button class="objVistaBtn" type="button" aria-pressed="false">▦ Mosaico</button></div>
+   <div class="objResumen"><output aria-live="polite">${items.length} de ${items.length}</output>
+   <button type="button" class="objLimpiar" hidden>Limpiar filtros</button></div>
+   <small class="objAyuda">Toca, mantén pulsado o pasa el cursor para ver la ficha.</small>
+   <div class="objItems">${items.map(it=>itemRow(s,it,busy)).join('')}</div></div>`
  }
  function filtrar(root){
   const q=normal(root.querySelector('input').value.trim()),tipo=root.querySelector('select').value
-  const rows=root.querySelectorAll('.objFila')
+  const orden=root.querySelector('.objOrden').value
+  const list=root.querySelector('.objItems')
+  const rows=[...list.children]
   let n=0
-  for(const row of rows){
+  for(const [i,row] of rows.entries()){
    const d=row.dataset
+   d.indice??=String(i)
    row.hidden=!d.busca.includes(q)||!!tipo&&(tipo==='Equipados'?d.puesto!=='1':d.tipo!==tipo)
    if(!row.hidden)n++
   }
+  if((list.dataset.orden||'')!==orden){
+   list.dataset.orden=orden
+   rows.sort(({dataset:a},{dataset:b})=>{
+    const cmp=orden==='nombre'?a.nombre.localeCompare(b.nombre,'es'):orden?b[orden]-a[orden]:0
+    return cmp||a.indice-b.indice
+   })
+   list.append(...rows)
+  }
+  root.querySelector('.objLimpiar').hidden=!q&&!tipo
   root.querySelector('output').textContent=n?n+' de '+rows.length:'Sin coincidencias'
  }
- const estado=root=>{const el=root.querySelector('.objLista');return el&&[el.querySelector('input').value,el.querySelector('select').value]}
+ function vista(el,mosaico){
+  el.classList.toggle('mosaico',mosaico)
+  el.querySelector('.objVistaBtn').setAttribute('aria-pressed',String(mosaico))
+ }
+ const estado=root=>{
+  const el=root.querySelector('.objLista')
+  return el&&[el.querySelector('input').value,el.querySelector('select').value,el.querySelector('.objOrden').value,el.classList.contains('mosaico')]
+ }
  function restaurar(root,prev){
   const el=root.querySelector('.objLista')
   if(!prev||!el)return
   el.querySelector('input').value=prev[0]
   el.querySelector('select').value=prev[1]
   if(!el.querySelector('select').value)el.querySelector('select').selectedIndex=0
+  el.querySelector('.objOrden').value=prev[2]
+  vista(el,prev[3])
   filtrar(el)
  }
+ document.addEventListener('click',e=>{
+  const btn=e.target.closest?.('.objVistaBtn,.objLimpiar')
+  if(!btn)return
+  const el=btn.closest('.objLista')
+  if(btn.matches('.objVistaBtn'))return vista(el,!el.classList.contains('mosaico'))
+  el.querySelector('input').value=''
+  el.querySelector('select').selectedIndex=0
+  filtrar(el)
+  el.querySelector('input').focus()
+ })
  for(const evento of ['input','change'])document.addEventListener(evento,e=>{
   const el=e.target.closest?.('.objFiltros')
   if(el)filtrar(el.parentElement)

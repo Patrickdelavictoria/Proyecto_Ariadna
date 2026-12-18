@@ -44,8 +44,7 @@ function paintTile(k,variant){
   case 'f':{
    grain(0,0,48,48,'#d4aa54',8,5)
    for(const x of [0,45])for(const y of [0,45])px(x,y,3,3,'#866034')
-   for(let i=0;i<5;i++)px(20+i,23-i,9-i*2,2,'#f9dc86')
-   for(let i=0;i<4;i++)px(21+i,25+i,7-i*2,1,'#90673a')
+   px(21,23,6,2,'#efcb76');px(23,21,2,6,'#efcb76')
    break}
   case 'j':grain(0,0,48,48,'#62564e',10);blot(24,23,32,29,'#262038',.68);break
   case 'a':{ // alfombra amarilla del Nivel 0: fibra con un patrón de rombos apenas visible
@@ -171,13 +170,13 @@ function paintProp(k){
    const icon={m:['1100000','0100000','0111111','0011110','0011110','0000000','0010010'],i:['001100','001100','111111','111111','001100','001100'],f:['0101010','1010100','0101010','0000000','1111111','0111110','0011100']}[k]
    icon.forEach((row,y)=>[...row].forEach((p,x)=>{if(p==='1')px(14+x*3,17+y*3,3,3,'#fff2ce')}))
    break}
-  case 'R':{
-   for(let i=0;i<42;i++){
-    px(3,3+i,43-i,1,'#261e24')
-    if(i<38)px(5,4+i,39-i,1,i<3?'#fff1ad':i>31?'#84552a':'#c39246')
-    if(i<34)px(7,7+i,33-i,1,'#56402e')
-    if(i<30)px(9,9+i,29-i,1,'#80633e')
-   }
+  case 'R':{ // Misma casilla sólida, con zócalo y remate como las paredes del Lobby.
+   box(5,34,38,10,'#765535','#b99860','#473427')
+   box(9,11,30,27,'#b89252','#fae39a','#7d542e')
+   px(12,15,18,21,'#d3ad61');px(31,15,6,22,'#906636')
+   px(10,14,28,4,'#78572e');px(12,35,18,1,'#f8d888')
+   box(5,4,38,11,'#ab8248','#ffe798','#67452b')
+   box(6,3,36,8,'#dfbe77','#fff0aa','#886538')
    break}
   case 'O':{
    box(7,7,34,34,'#28202a','#745236','#160f1b')

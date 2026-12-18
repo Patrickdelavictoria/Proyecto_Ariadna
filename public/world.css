@@ -168,7 +168,11 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 #wCustom .noimg{display:grid;place-items:center;color:#d7b67e;background:radial-gradient(#39313c,#1b1720);border:1px solid #7d654b88}
 #wCustom .noimg svg{width:26px;height:26px;stroke-width:1.4}
 #wDesk{scrollbar-color:#725f45 #17141d}
-@media(max-width:370px){.wMeter{grid-template-columns:42px 0 auto;justify-content:space-between}#wDock button span{font-size:8px}}
+@media(max-width:370px){
+ .wMeter{grid-template-columns:auto auto;justify-content:space-between;gap:1px 2px}
+ .wMeter b{grid-column:1/-1;grid-row:2;height:4px}
+ #wDock button span{font-size:8px}
+}
 /* Pelea en el mapa: orden de turnos, habilidades y acciones. */
 #wHud #wFight{bottom:113px;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 28px));display:grid;gap:8px;padding:10px 14px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);box-shadow:0 8px 28px #0009}
 #wHud #wFight[hidden]{display:none}
@@ -383,3 +387,6 @@ body.inWorld:has(#wRoot.cinema) :is(#tray,#notice){visibility:hidden}
 #wRoot .objVer small,#wRoot .objAyuda{font:13px/1.4 system-ui;color:#cbc2b4}
 #wHud .wPortrait:has(#wCara){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 #wCara{position:static;inset:auto;z-index:auto;min-width:0;min-height:0}
+#wEvent button[data-do="nearby"]{border:1px solid #dab773;min-height:46px;gap:9px}
+#wEvent kbd{border:1px solid #b69763;border-radius:4px;padding:1px 5px}
+@media(pointer:coarse){#wEvent kbd{display:none}}

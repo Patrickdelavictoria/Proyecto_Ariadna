@@ -1,3 +1,4 @@
+import { portada } from "./inicio.js";
 // Modo demostración, SOLO para desarrollo local (npm run dev).
 // Permite entrar sin Discord y precarga una partida de prueba. La cuenta principal es la de Patrick
 // (administración): juega con Vincere o dirige como DM provisional, y cambia de papel con un clic.
@@ -242,15 +243,13 @@ b,details small:first-of-type{color:var(--tono)}select{max-width:100%}label{max-
 <h2>O juega con un personaje ya hecho</h2><p>Una copia de su ficha, con la vida, el maná y la energía llenos: lo que pase aquí no cambia el original. El rival o las criaturas tendrán su mismo nivel (mínimo 1).</p>
 <div>${[...app.lore.characters.values()].map((c) => `<button name="personaje" value="${c.id}">${c.name}${c.raza || c.razaConfirmada ? " · " + (c.raza || c.razaConfirmada) : ""}</button>`).join("")}</div></form><p>Contra otra raza, en automático el rival se mueve, ataca y esquiva solo. En manual, el botón «Jugar con el rival» de abajo a la izquierda te pasa a su lado, y «Volver a tu personaje» te devuelve. ${soloLab?'':'<a href="/dev">Volver a los perfiles</a>'}</p></main></html>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
 
-  const page = () => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modo demostración · Ariadna</title>
-<style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#101110;color:#f4f1e8;font:16px/1.6 system-ui}main{width:min(92vw,560px);padding:40px;border:1px solid #534b30;border-radius:16px;background:#181915}b{color:#f3cf64;letter-spacing:.25em}a{display:block;margin:10px 0;padding:14px 18px;border-radius:8px;background:#f3cf64;color:#161715;font-weight:700;text-decoration:none}small{color:#c3b995}</style>
-<main><img src="/media/marca.webp" alt="" width="96" height="96" style="display:block;margin-bottom:12px"><b>ARIADNA</b><h1>Modo demostración</h1><p>Entra sin Discord con datos de ejemplo. Solo funciona en tu computadora.</p>
-<a href="/dev/login?as=patrick&papel=jugador">Patrick · jugar con Vincere</a>
-<a href="/dev/login?as=patrick&papel=dm">Patrick · dirigir como DM provisional</a>
-<p style="margin:18px 0 4px">Otros jugadores de prueba, para ver la mesa desde otras fichas:</p>
-${Object.entries(people).filter(([key, p]) => p.label && key !== "patrick").map(([key, p]) => `<a href="/dev/login?as=${key}">${p.label}</a>`).join("")}
-<p style="margin:18px 0 4px">Para buscar fallos:</p><a href="/dev/razas">Probar cualquiera de las 50 razas o de los 12 personajes</a>
-<small>Para borrar los datos de ejemplo ejecuta <code>npm run dev:reset</code>.</small></main></html>`, { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
+  const page = () => new Response(portada("Modo demostración",`
+    <h1>Modo demostración</h1><p>Elige cómo entrar a tu mesa local.</p>
+    <a href="/dev/login?as=patrick&papel=jugador">Jugar con Vincere<small>Patrick · Exploración libre</small></a>
+    <a href="/dev/login?as=patrick&papel=dm">Dirigir la mesa<small>Patrick · DM provisional</small></a>
+    <a href="/dev/razas">Laboratorio de razas<small>50 razas · 12 personajes de prueba</small></a>
+    <p style="margin:20px 0 8px">Otras fichas de prueba</p>
+    ${Object.entries(people).filter(([key,p])=>p.label && key!=="patrick").map(([key,p])=>`<a href="/dev/login?as=${key}">${p.label}</a>`).join("")}`), { headers: { "Content-Type": "text/html;charset=utf-8", "Cache-Control": "no-store" } });
 
   return {
     async handle(request) {

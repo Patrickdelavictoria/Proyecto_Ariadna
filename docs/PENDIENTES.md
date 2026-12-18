@@ -2,6 +2,11 @@
 
 Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lore), luego lo que falta construir.
 
+## Interfaz · 17 de diciembre de 2026
+
+- [x] Inicio con arte local, mochila en lista o mosaico, interacción contextual y barras animadas con sonido opcional. El jugador ve el efecto del fluorescente y el DM conserva su marcador.
+- [ ] Validar en teléfono físico el volumen de los tres tonos frente al ambiente y el manejo táctil de la mochila.
+
 ## Laboratorio de razas · 17 de diciembre de 2026
 
 - [x] Cripta con 16 faroles y laboratorios independientes. Accesos privados por perfil, con Dranx como único jugador en la campaña nueva.

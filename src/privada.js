@@ -1,3 +1,4 @@
+import { portada, arteInicio } from "./inicio.js";
 import { Worker } from "node:worker_threads";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -97,14 +98,7 @@ function pagina(n,status=200){
     <label>Contraseña<input required type="password" name="clave" autocomplete="current-password"></label>
     ${status!==200?'<p role="alert">'+(status===429?"Espera un minuto y vuelve a intentar.":"Usuario o contraseña incorrectos.")+'</p>':""}
     <button>Entrar →</button></form>`;
-  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ariadna · Acceso</title>
-  <style>*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100svh;background:radial-gradient(ellipse at top,#302438,#111019 62%);color:#faf4e1;font:16px/1.5 system-ui}
-  main{width:min(92vw,440px);padding:32px;border:1px solid #735a38;background:#171621;box-shadow:0 18px 70px #07060b88}
-  b{letter-spacing:.28em;color:#ecc47a;font:small-caps 18px Georgia}h1{font:34px Georgia;margin-bottom:16px}
-  input,button{display:block;width:100%;margin:6px 0 16px;padding:14px;border:1px solid #585065;color:inherit;background:#100f19;font:inherit}
-  button{cursor:pointer;text-align:left;background:#302638;color:#ffd88b;border-color:#9c7946;font-weight:bold}button:hover,button:focus{background:#43364e}
-  small{display:block;color:#dcd5e0;font-weight:400;margin-top:5px}.salir{border:0;background:none;padding:6px 0;margin:0}p[role]{color:#ffae94}</style>
-  <main><b>✧ ARIADNA</b>${contenido}</main></html>`,{status,headers:{"Content-Type":"text/html;charset=utf-8","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
+  return new Response(portada("Acceso",contenido),{status,headers:{"Content-Type":"text/html;charset=utf-8","Content-Security-Policy":"default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});
 }
 
 export async function portal({DB,core,origin,cuentas}){
@@ -137,6 +131,7 @@ export async function portal({DB,core,origin,cuentas}){
   async function atender(req){
     const url=new URL(req.url),p=url.pathname,post=req.method==="POST";
     if(url.origin!==origin||!post&&req.method!=="GET"||post&&req.headers.get("origin")!==origin)return error(403);
+    if(!post&&arteInicio.has(p))return core.fetch(req);
     const s=actual(req);
     if(p==="/logout"&&post){salir(s);return ir("/",cookie(""));}
     if(p==="/entrar"&&post){

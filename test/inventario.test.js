@@ -31,3 +31,10 @@ test("La ficha distingue cero usos, escapa HTML y no incluye notas internas",()=
   assert.ok(html.includes(item.info[0]));
   assert.doesNotMatch(JSON.stringify(item),/privado/);
 });
+
+test("La mochila muestra recuperación, cantidad y términos de búsqueda sin acentos",()=>{
+  const html=ui.fila({nombre:"Tónico",cant:3,consumible:{mana:15,energia:9}},false,"");
+  assert.match(html,/data-cantidad="3"/);
+  assert.match(html,/data-busca="tonico.*15 mana.*9 energia/);
+  assert.match(html,/Recupera 15 maná · 9 energía/);
+});

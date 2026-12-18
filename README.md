@@ -162,7 +162,7 @@ Con un nivel asignado se abre el mundo, y el jugador juega siempre desde ahí: s
 | Arrastrar / rueda | — | Desplazar el mapa / zoom hacia el cursor |
 | 1 a 9 | Elegir habilidad en la pelea | Elegir habilidad de quien actúa |
 | I / C | Inventario / ficha | Fichas del grupo |
-| E | Interactuar a una casilla | — |
+| E | Activar el aviso contextual a una casilla, también se puede tocar | — |
 | T | Acción, dado e historial | Cola de revisión |
 | L | Encender o apagar la linterna si se tiene | — |
 | F / N | Pelea disponible / relaciones | Peleas / relaciones |
@@ -276,11 +276,17 @@ En **Catálogo** cualquier DM crea, edita y borra **objetos, criaturas, recetas,
 - **Jefes**: una criatura puede tener tiras de animación en pixel art (Catálogo → Bestiario → «Animación dibujada»). Las demás siguen con su imagen.
 - Guía para dibujar y plantillas de Clip Studio: `docs/CHIBI.md` y `python3 scripts/chibi-plantillas.py CARPETA`.
 
+## Portada y mochila
+
+La portada usa **Skyboxes** y **Fantasy UI Borders** de Kenney (CC0), convertidos a WebP local en `media/ui`, y los retratos de la mesa. Funciona sin servicios gráficos externos.
+
+En la ficha o con **I**, busca por nombre, categoría o recuperación, ordena por nombre, cantidad o equipo y pulsa **Mosaico** para alternar la vista. Toca el objeto, mantén pulsado o deja el cursor encima para leer sus detalles.
+
 ## Sonido
 
 - **Sin archivos de audio en el repositorio**: los efectos (dados, gachas según la rareza del premio, golpes, críticos, esquivas, curas, magia, caídas, pasos, cofres, monedas, mimics, explosiones, subida de nivel, victoria y derrota) y la música de respaldo (ambiente de cada nivel, pelea, jefe y gachas, en estilo chiptune) se generan en el navegador con Web Audio (`public/sound.js`).
 - **Pistas propias**: en Catálogo → Sonido el DM sube pistas (MP3, OGG, WAV, M4A, WEBM o FLAC; hasta 20 MB) para la pelea, la pelea contra un jefe (una criatura con animación dibujada), las gachas, la victoria, el ambiente por defecto y el ambiente de cada nivel. Se guardan junto a la base de datos en `data/sonidos/` (fuera de Git) y solo se sirven con sesión (`/sonido/...`, con rangos). Los jugadores solo reciben la pista de su nivel.
-- Solo los DM eligen qué música suena. Cada jugador controla lo que oye con el botón 🔊: volumen general, de música y de efectos, y nada más. «Elegir qué suena» (silenciar tipos de música y grupos de efectos) y los sonidos de prueba son solo del DM. Se guarda en su navegador. El navegador solo deja sonar audio después del primer clic.
+- Solo los DM eligen qué música suena. Cada jugador controla lo que oye con el botón 🔊: volumen general, de música y de efectos. También puede silenciar «Cambios de vida, maná y energía». «Elegir qué suena» (silenciar tipos de música y grupos de efectos) y los sonidos de prueba son solo del DM. Se guarda en su navegador. El navegador solo deja sonar audio después del primer clic.
 
 ## Gachas y dados
 

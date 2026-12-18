@@ -43,7 +43,7 @@ export const PROPS = {
   f:{name:"Comedor",walk:false,sight:true},
   ".": { name: "Nada", walk: true, sight: true },
   L: { name: "Lámpara fluorescente", walk: true, sight: true, light: "#fff3b0" },
-  R: { name: "Contrafuerte triangular", walk: false, sight: false },
+  R: { name: "Pilar de refuerzo", walk: false, sight: false },
   O: { name: "Baliza de orientación", walk: true, sight: true, light: "#ffce63" },
   I: { name: "Botiquín mural", walk: false, sight: true },
   c: { name: "Carrito de archivo", walk: false, sight: true },

@@ -48,6 +48,13 @@ test("Mesa privada, permisos, laboratorios independientes y cierre de sesión",a
       estado:async()=>{await pedir("/");return pedir("/api",{kind:"state"});}};
   }
   const d=cliente(),p=cliente(),l=cliente(),m=cliente();
+  assert.match(await p.pedir("/"),/media\/ui\/noche.webp/);
+  for(const asset of ["ui/noche.webp","ui/filigrana.webp","vistas/vincere.png","vistas/dranx.png","vistas/sakury.png","marca.webp"]){
+    const r=await app.fetch(new Request(origin+"/media/"+asset));
+    assert.equal(r.status,200,asset);
+    assert.match(r.headers.get("content-type"),/^image\//);
+  }
+  await p.pedir("/media/vistas/otro.png",null,401);
   await p.pedir("/api",{kind:"state"},401);
   await p.pedir("/entrar",{usuario:"patrick",clave:"error"},401);
   await p.pedir("/entrar",{},403,{origin:"https://otro.invalid"});

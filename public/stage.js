@@ -501,7 +501,7 @@ class MapScene extends Stage{
   }
   // Piezas grandes: un bloque completo (pabellón 3 × 3, auto o furgoneta 2 × 1) se dibuja como una sola imagen.
   const blocks=this.bigBlocks()
-  for(let y=Math.max(0,y0-2);y<=y1;y++)for(let x=Math.max(0,x0-2);x<=x1;x++){const k=this.chr('props',x,y);if(k==='.'||k==='?')continue
+  for(let y=Math.max(0,y0-2);y<=y1;y++)for(let x=Math.max(0,x0-2);x<=x1;x++){const k=this.chr('props',x,y);if(k==='.'||k==='?'||(k==='L'&&!this.dm))continue // Solo el DM ve el marcador del techo.
    const b=blocks.get(y*d.cols+x)
    if(b){if(b.anchor)c.drawImage(BIG_PROPS[k].img(),Math.floor(x*s),Math.floor(y*s),Math.ceil(BIG_PROPS[k].w*s),Math.ceil(BIG_PROPS[k].h*s));continue}
    if(x<x0||y<y0)continue
