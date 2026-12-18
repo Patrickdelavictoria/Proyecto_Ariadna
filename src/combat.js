@@ -17,7 +17,7 @@ import { codeOf } from "./raciales.js";
 import { visual } from "./visual.js";
 import { criaturaVisual, lookOf } from "./chibi.js";
 import { battlefield, rangeOfAbility } from "./battlefield.js";
-import { cabe, loadMap, readMap, saveMap } from "./maps.js";
+import { cabe, radioDe, loadMap, readMap, saveMap } from "./maps.js";
 import { slugDe } from "./invocaciones.js";
 import { companionsOf, npcSheet, readFicha } from "./companeros.js";
 
@@ -73,6 +73,14 @@ export function playerFighter(seat, sheet, lore) {
 }
 
 // Lo que ve cada quien de una pelea. Los jugadores no reciben estadísticas ni planes de los enemigos.
+// Solo se publica la categoría del jefe, sin sus estadísticas internas.
+const grados = new Map([["extrema","S"],["alta","A"],["considerable","B"],["moderada","C"],["baja","D"],["inofensivo","E"]]);
+function jefeVisible(cr) {
+  if (!cr || !radioDe(cr)) return;
+  const clase = (cr.clasificacion || "").toLowerCase().trim().replace(/^amenaza\s+/, "");
+  return { grado: grados.get(clase) || "?", titulo: cr.apodo || "", pizza: cr.id === 1013 || undefined };
+}
+
 function view(f, lore, { seat, dm, field }) {
   const S = f.state, eng = engine(f, lore, field), cur = eng.current();
   const mine = (x) => dm || x.seat === seat;
@@ -90,6 +98,8 @@ function view(f, lore, { seat, dm, field }) {
   const fighters = S.fighters.map((x) => {
     const d = eng.D(x.e);
     const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, bot: x.bot || undefined, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: criaturaVisual(x.creature, x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), luz: Math.max(0, ...(x.e.st || []).map((s) => s.luz || 0)) || undefined, objeto: !!x.e.objeto, npc: !!x.npc, auto: !!x.e.auto, torreta: !!x.e.torreta, tiro: (x.summon && lore.invocaciones?.get(slugDe(x.e.tipoInv))?.tiro) || undefined };
+    const jefe = jefeVisible(lore.creatures.get(x.creature));
+    if (jefe) base.jefe = jefe;
     if (!mine(x)) return base;
     return {
       ...base, cells: acting(x) ? field.cells(x, eng.budget(x)).map((c) => c.y * field.m.cols + c.x) : undefined, reservas: Object.entries(x.e.reservas || {}).filter(([, v]) => v).map(([k, v]) => k + ": " + v), pma: x.e.cur.pma, maxPma: d.PMA, pe: x.e.cur.pe, maxPe: d.PE, pa: x.e.cur.pa, pm: x.e.cur.pm, maxPa: Math.max(x.e.cur.pa, Math.floor(d.PA)), maxPm: Math.max(x.e.cur.pm, Math.floor(d.PM)),

@@ -2,6 +2,11 @@
 
 Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lore), luego lo que falta construir.
 
+## Jefes · 18 de diciembre de 2026
+
+- [x] Barra superior con grado, título, estela de daño y pasos graves. Papa Jhons usa un arreglo chiptune de «Funiculì, Funiculà» (Luigi Denza, 1880) salvo que dirección asigne una pista de jefe.
+- [ ] Confirmar con Diana las letras visuales propuestas a partir de la clasificación del bestiario. S extrema, A alta, B considerable, C moderada, D baja y E inofensivo. Las categorías desconocidas muestran «?». No afectan las reglas de combate.
+
 ## Interfaz · 17 de diciembre de 2026
 
 - [x] Inicio con arte local, mochila en lista o mosaico, interacción contextual y barras animadas con sonido opcional. El jugador ve el efecto del fluorescente y el DM conserva su marcador.

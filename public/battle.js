@@ -283,7 +283,40 @@ const arena = (() => {
     return '<div class="afBlancos">'+opciones.map(y=>
       `<button data-blanco="${y.fid}" ${a.reparte?'aria-pressed="'+aims(a).includes(y.fid)+'"':''}>${a.reparte?"Marcar":fight.mode==="declarada"?"Declarar":a.lado==="enemigo"?"Atacar":"Usar en"} · ${esc(y.name)} (${y.pv} PV)</button>`).join("")+'</div>';
   }
+  // En encuentros múltiples destaca al jefe activo y después al primero que siga en pie.
+  let featuredBoss;
+  function bossHud() {
+    const el=$("wBoss");
+    if (!el) return;
+    const foes=combat() && !director && me() ? fight.fighters.filter(x=>x.jefe && x.side!==me().side && !x.dead && !x.fled) : [];
+    const boss=foes.find(x=>x.fid===fight.turn)||foes[0];
+    featuredBoss=boss?.fid;
+    el.hidden=!boss;
+    if (!boss) { delete el.dataset.key; return; }
+    const key=fight.id+"/"+boss.fid, track=el.querySelector(".bossTrack");
+    const rank=el.querySelector("b");
+    rank.textContent=boss.jefe.grado;
+    rank.setAttribute("aria-label","Amenaza "+boss.jefe.grado);
+    el.querySelector("strong").textContent=boss.name;
+    el.querySelector("small").textContent=boss.jefe.titulo;
+    el.querySelector("span").textContent=boss.pv+" / "+boss.maxPv;
+    track.setAttribute("aria-label","Vida de "+boss.name);
+    track.setAttribute("aria-valuemax",boss.maxPv);
+    track.setAttribute("aria-valuenow",boss.pv);
+    const ratio=Math.max(0,Math.min(1,boss.pv/Math.max(1,boss.maxPv)));
+    const fresh=el.dataset.key!==key;
+    if (fresh || ratio!==Number(track.dataset.ratio)) track.classList.toggle("damage",!fresh && ratio<Number(track.dataset.ratio));
+    if (fresh) {
+      el.dataset.key=key;
+      track.classList.add("instant");
+    }
+    track.dataset.ratio=ratio;
+    track.style.setProperty("--hp",ratio);
+    if (fresh) { void track.offsetWidth; track.classList.remove("instant"); }
+  }
+
   function hud() {
+    bossHud();
     const el = $("wFight");
     if (!el) return;
     const on = !!fight;
@@ -465,7 +498,7 @@ const arena = (() => {
       if (!p || x.fled) continue;
       const target = x.pv/Math.max(1,x.maxPv), hold = queue.some(e => e.to===x.fid && e.type==="hit");
       const v = shown[x.fid] = (shown[x.fid]??target)+(hold?0:(target-(shown[x.fid]??target))*.14);
-      if (x.dead && v < .01) continue;
+      if (x.fid===featuredBoss || x.dead && v < .01) continue;
       const w = cell*(p.radio ? p.radio*1.4 : .82), h = Math.max(4,cell*(p.radio?.15:.075));
       const y = p.radio ? p.top+cell*.18 : p.top-h-3;
       c.fillStyle = "#0a0810d9"; c.fillRect(p.x-w/2-1,y-1,w+2,h+2);

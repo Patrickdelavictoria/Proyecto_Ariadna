@@ -178,6 +178,9 @@ class MapScene extends Stage{
   p.trote=viruta&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   if(p.trote)ms=1160
   Object.assign(p,{fx:cur.x,fy:cur.y,tx:t.x,ty:t.y,at:now,dur:ms||(n<2?190:Math.min(420,n*120))})
+  if(this.immersive&&t.kind==='enemy'&&t.radio&&n>0&&n<=12&&map?.place===this.data?.place){
+   sfx('pisoton',t.radio,'pasos')
+  }
   if(t.kind==='player'&&map&&n>0){
    const piso=map.tiles?.[t.y*map.cols+t.x]
    sfx('paso',piso)

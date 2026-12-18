@@ -44,6 +44,11 @@ const world = (() => {
     host.hidden = true;
     host.innerHTML = `<div id="wStage"></div><div id="wHud">
       <div id="wIdentity"></div>
+      <section id="wBoss" hidden>
+        <div class="bossName"><b></b><strong></strong><span></span></div>
+        <div class="bossTrack" role="progressbar" aria-valuemin="0"><i></i><em></em></div>
+        <small></small>
+      </section>
       <section id="wZone"><div id="wLocation"></div><div id="wLink"></div></section>
       <div id="wTools">${btn("audio","Sonido")}${btn("fullscreen","Pantalla completa")}${btn("menu","Menú")}</div>
       <div id="wZoom"><button data-do="minus" aria-label="Alejar">−</button>${btn("center","Centrar cámara")}<button data-do="plus" aria-label="Acercar">+</button></div>
@@ -477,7 +482,7 @@ const world = (() => {
   function lift() {
     const el=$("wFight");
     if(!el||el.hidden||$("wRoot").classList.contains("soloMapa"))return 0;
-    const top=$("wIdentity").getBoundingClientRect().bottom;
+    const top=Math.max($("wIdentity").getBoundingClientRect().bottom,$("wBoss").getBoundingClientRect().bottom);
     return (scene.h-top-el.getBoundingClientRect().top)/2;
   }
   // Solo en «Ver tablero». Conserva el zoom de las acciones y deja margen para el golpe.

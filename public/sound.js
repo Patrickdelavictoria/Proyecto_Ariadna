@@ -31,7 +31,11 @@ function applyVolumes(){
 }
 const trackVolume=v=>sndSet.on?Math.min(1,sndSet.master*sndSet.music*1.6*(+v||.8)):0
 // Primer gesto del usuario: se crea el audio y empieza la música que toque.
-for(const ev of ['pointerdown','keydown'])addEventListener(ev,()=>{audioReady();SND.ctx?.resume?.();if(SND.want&&SND.playing!==SND.want.key)playMusic(SND.want)},{capture:true})
+for(const ev of ['pointerdown','keydown'])addEventListener(ev,()=>{
+ const start=()=>{if(SND.want&&SND.playing!==SND.want.key)playMusic(SND.want)}
+ if(audioReady())start()
+ else SND.ctx?.resume?.().then(start).catch(()=>{})
+},{capture:true})
 
 // ---------- piezas básicas ----------
 function tone(freq,dur,{type='square',vol=.18,to=0,attack=.005,when=0,dest=null,vib=0}={}){
@@ -77,6 +81,14 @@ function pisada(k){
 function sfx(name,arg,grupo){
  if(!sndSet.on||!efectoOn(grupo||SFX_GRUPO[name]||'combate')||!audioReady())return
  switch(name){
+  case 'pisoton':{
+   const grave=arg>=4?1:.78
+   tone(146,.36,{type:'sine',to:39,vol:.52*grave})
+   tone(86,.25,{type:'triangle',to:44,vol:.23*grave,when:.025})
+   noise(.27,{vol:.48*grave,freq:530,to:85,kind:'lowpass'})
+   noise(.065,{vol:.15*grave,freq:1100,to:300,when:.015})
+   break
+  }
   case 'barra':{
    if(sndSet.sinEfectos.includes('barras'))break
    const base={pv:330,pma:494,pe:392}[arg.key]
@@ -126,16 +138,52 @@ function sfx(name,arg,grupo){
 }
 
 // ---------- música generada (chiptune) ----------
+// Funiculì, Funiculà (Luigi Denza, 1880). Arreglo en Fa, 6/8.
+// Cada compás tiene seis corcheas. Cero prolonga la nota anterior.
+const pizzaScore=[
+ ['C',76,0,74,76,0,74],['F',77,76,74,77,0,76],
+ ['C',76,0,74,76,0,74],['F',77,76,74,77,0,76],
+ ['F',69,69,69,69,0,0],['F',69,69,69,69,0,0],
+ ['D',69,69,69,69,0,0],['D',69,69,69,69,0,77],
+ ['C',79,0,77,74,77,72],['C',69,69,70,72,70,69],
+ ['F',67,0,0,65,0,0],['C',60,64,67,70,72,76],
+ ['F',72,77,77,76,76,72],['D',72,74,74,69,0,69],
+ ['B',69,67,65,65,0,0],['F',69,67,65,65,0,0],
+ ['F',72,77,77,76,76,72],['D',72,74,74,69,0,69],
+ ['B',69,67,65,65,0,0],['C',67,70,72,76,79,82]
+]
+const pizzaChords={F:[41,57,60],C:[36,52,58],D:[38,53,57],B:[34,50,53]}
+function pizzaBeat(i,step,when,dest){
+ const bar=pizzaScore[Math.floor(i/6)%pizzaScore.length],s=i%6,note=bar[s+1]
+ const [root,third,fifth]=pizzaChords[bar[0]]
+ const play=(n,d,type,vol)=>tone(N(n),d*step,{type,vol,when,dest})
+ if(note){
+  let length=1
+  while(bar[s+1+length]===0)length++
+  play(note,length*1.18,'square',.115)
+  play(note-12,length*1.5,'triangle',.17)
+ }
+ if(s%3===0){
+  play(root+(s?7:0),3,'triangle',.38)
+  tone(125,.16,{type:'sine',to:42,vol:.3,when,dest})
+ }else{
+  play(third,.78,'sawtooth',.065);play(fifth,.78,'square',.052)
+ }
+ if(s===3||s===5)noise(.075,{freq:s===3?1500:6500,vol:s===3?.135:.065,when,dest})
+}
 const THEMES={
+ pizza:{bpm:138},
  pelea:{bpm:150,lead:'square',bass:'triangle',prog:[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],drums:true,vol:.2},
  jefe:{bpm:168,lead:'sawtooth',bass:'square',prog:[[50,53,57],[51,55,58],[50,53,57],[56,59,62]],drums:true,vol:.17},
  gachas:{bpm:104,lead:'triangle',bass:'sine',prog:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],drums:false,vol:.22,box:true}
 }
 function musicLoop(theme){
- const T=THEMES[theme],c=SND.ctx,step=60/T.bpm/4,bus=c.createGain();bus.gain.value=0;bus.connect(SND.music);bus.gain.setTargetAtTime(1,c.currentTime,.4)
+ const T=THEMES[theme],c=SND.ctx,step=60/T.bpm/(theme==='pizza'?3:4),bus=c.createGain();bus.gain.value=0;bus.connect(SND.music);bus.gain.setTargetAtTime(1,c.currentTime,.4)
  let next=c.currentTime+.1,i=0
  const timer=setInterval(()=>{
+  if(next<c.currentTime-.3)next=c.currentTime
   while(next<c.currentTime+.3){
+   if(theme==='pizza'){pizzaBeat(i++,step,next-c.currentTime,bus);next+=step;continue}
    const bar=Math.floor(i/16)%T.prog.length,s=i%16,ch=T.prog[bar],w=next-c.currentTime
    if(s%4===0)tone(N(ch[0]-12),step*3.5,{type:T.bass,vol:T.vol*1.4,when:w,dest:bus})
    const pat=T.box?[0,2,1,2,0,2,1,2,0,2,1,2,0,1,2,1]:[0,1,2,1,2,0,2,1,0,1,2,1,2,1,0,2]
@@ -197,7 +245,7 @@ function updateSound(s){
   const mineF=director||f.fighters?.some(x=>x.seat===seat)
   if(mineF&&was==='combat'&&f.status!=='combat'){
    const won=f.fighters.filter(x=>x.side==='B').every(x=>x.dead)&&f.fighters.some(x=>x.side==='A'&&!x.dead)
-   if(won){SND.victoryUntil=Date.now()+7000;if(P.victoria&&musicaOn('pelea'))playMusic({key:'victoria:'+P.victoria.url,url:P.victoria.url,vol:P.victoria.vol,loop:false});else{stopMusic();sfx('victoria')}}
+   if(won){SND.victoryUntil=Date.now()+7000;if(P.victoria&&musicaOn('pelea'))playMusic({key:'victoria:'+P.victoria.url,url:P.victoria.url,vol:P.victoria.vol,loop:false});else{playMusic(null);sfx('victoria')}}
    else sfx('derrota')
   }
  }
@@ -209,9 +257,12 @@ function updateSound(s){
  const fight=fights.find(f=>f.status==='combat'&&(director?page==='fight'||world.active&&f.place===worldMap?.place:f.fighters?.some(x=>x.seat===seat)))
  let want
  if(fight){
-  const boss=fight.fighters.some(x=>x.side==='B'&&!x.dead&&x.sprite)
-  const t=boss?(P.jefe||P.pelea):P.pelea
-  want=t?{key:'pista:'+t.url,url:t.url,vol:t.vol}:{key:'gen:'+(boss?'jefe':'pelea'),theme:boss?'jefe':'pelea'}
+  const bosses=fight.fighters.filter(x=>x.side==='B'&&!x.dead&&!x.fled&&x.jefe)
+  const pizza=bosses.some(x=>x.jefe.pizza)
+  const theme=pizza?'pizza':bosses.length?'jefe':'pelea'
+  // Se respeta una pista de jefe puesta expresamente por el DM.
+  const t=bosses.length?(P.jefe||(!pizza&&P.pelea)):P.pelea
+  want=t?{key:'pista:'+t.url,url:t.url,vol:t.vol}:{key:'gen:'+theme,theme}
  }else if(page==='gacha'){
   want=P.gachas?{key:'pista:'+P.gachas.url,url:P.gachas.url,vol:P.gachas.vol}:{key:'gen:gachas',theme:'gachas'}
  }else{
