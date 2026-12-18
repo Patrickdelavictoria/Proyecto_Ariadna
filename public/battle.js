@@ -445,13 +445,14 @@ const arena = (() => {
   }
 
   // Una pelea que la máquina juega sola se para cada tantos pasos («sigue»): cuando acaban los golpes,
-  // la pide seguir el DM o, si no está, el jugador de plaza más baja, un poco después para no chocar.
+  // la pide seguir el DM y, si no lo hace, cualquier jugador de la pelea, cada uno un poco más tarde
+  // según su plaza para no chocar (si otro ya la pidió, la revisión cambia y este no la pide).
   let quieto = null;
   function reanudar(now) {
     if (!combat() || !fight.sigue || busy) { quieto = null; return; }
     if (quieto?.rev !== fight.rev) { quieto = { rev:fight.rev, t:now, pedido:false }; return; }
-    const primero = fight.fighters.filter(x => x.seat).map(x => x.seat).sort((a,b) => a-b)[0];
-    if (quieto.pedido || !director && primero !== seat || now-quieto.t < (director ? 800 : 3000)) return;
+    const orden = [...new Set(fight.fighters.filter(x => x.seat).map(x => x.seat))].sort((a,b) => a-b).indexOf(seat);
+    if (quieto.pedido || !director && orden < 0 || now-quieto.t < (director ? 800 : 2500 + 1500*orden)) return;
     quieto.pedido = true;
     send({ op:"seguir" });
   }
