@@ -278,5 +278,34 @@ test("la luz se detiene en las paredes y en lo que no se ha explorado", () => {
   const ray = (x,y,a) => +box.luz.ray(s,x,y,a,5).toFixed(2);
   assert.equal(ray(1.5,1.5,0),2.3,"la pared de la columna 3 la corta y solo se ilumina su cara");
   assert.equal(ray(1.5,.5,0),5,"sin obstáculos llega hasta su alcance");
-  assert.equal(ray(1.5,1.5,Math.PI/2),1.3,"una casilla sin explorar cuenta como pared");
+  assert.equal(ray(1.5,1.5,Math.PI/2),0.15,"la luz se desvanece antes de la zona sin terreno");
+});
+
+
+test("La exploración enciende la luz sin dibujar niebla por casillas en ambos motores",()=>{
+  const box={BIG_PROPS:{},arena:{combat:false,ground(){}},cine:{view:()=>null},world:{scale:()=>48,light(){}}};
+  vm.runInNewContext(fs.readFileSync(new URL("../public/stage.js",import.meta.url),"utf8")+"\nthis.M=MapScene",box);
+  const s=Object.create(box.M.prototype),ctx=new Proxy({},{get:()=>()=>{}});
+  let masks=0;
+  Object.assign(s,{immersive:true,dm:false,data:{tokens:[{mine:true}],cols:5,rows:5,sight:5,vision:true},
+    cam:{x:0,y:0},w:160,h:160,fogImg:()=>{masks++;return {}},open:()=>true});
+  for(const engine of [undefined,()=>{}])s.drawGround(ctx,48,1,engine);
+  assert.equal(masks,0);
+  for(const key of ["dm","bg"]){
+    s[key]=true;assert.equal(s.lightingOnly(),false);s[key]=false;
+  }
+  s.data.vision=false;s.drawGround(ctx,48,1);
+  s.data.vision=true;box.arena.combat=true;s.drawGround(ctx,48,1);
+  assert.equal(masks,2);
+});
+
+test("Phaser reduce la textura de iluminación sin reducir la resolución del personaje",t=>{
+  const {layer,surface,images,draw}=characters(t);
+  Object.assign(surface,{w:1920,h:1080,lightingOnly:()=>true});
+  draw([]);
+  assert.equal(layer.dpr,1);
+  assert.deepEqual([layer.canvas.width,layer.canvas.height],[480,270]);
+  assert.deepEqual([...images][0].size,[1920,1080]);
+  surface.lightingOnly=()=>false;draw([]);
+  assert.equal(layer.canvas.width,1920);
 });

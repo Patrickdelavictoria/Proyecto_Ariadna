@@ -719,9 +719,22 @@ const world = (() => {
   function air(s,c,now) {
     if (director) return;
     c.save();
-    const v=c.createRadialGradient(s.w/2,s.h/2,Math.min(s.w,s.h)*.26,s.w/2,s.h/2,Math.hypot(s.w,s.h)*.55);
-    v.addColorStop(0,"#08071500");v.addColorStop(1,"#120f24b3");
-    c.fillStyle=v;c.fillRect(0,0,s.w,s.h);
+    // Una sola caída de luz sobre el terreno, las partículas y las fichas.
+    // Sigue los pasos interpolados, incluso cuando la cámara se retrasa.
+    const me=s.lightingOnly()&&s.data.tokens.find(t=>t.mine)
+    const p=me&&s.pos[me.id]&&s.at(s.pos[me.id],now)
+    if(p){
+      const x=(p.x+.5)*s.cell-s.cam.x,y=(p.y+.55)*s.cell-s.cam.y
+      const r=Math.min(s.lightRadius?.r||s.data.sight,s.data.sight)*s.cell
+      const fade=c.createRadialGradient(x,y,r*.36,x,y,r*.98)
+      fade.addColorStop(0,"#09091100");fade.addColorStop(.45,"#0909113d")
+      fade.addColorStop(.84,"#090911e6");fade.addColorStop(1,"#090911")
+      c.fillStyle=fade;c.fillRect(0,0,s.w,s.h)
+    } else {
+      const v=c.createRadialGradient(s.w/2,s.h/2,Math.min(s.w,s.h)*.26,s.w/2,s.h/2,Math.hypot(s.w,s.h)*.55);
+      v.addColorStop(0,"#08071500");v.addColorStop(1,"#120f24b3");
+      c.fillStyle=v;c.fillRect(0,0,s.w,s.h);
+    }
     if (!reduced.matches && !s.fx) { // con Phaser, el polvo son partículas
       c.fillStyle="#fff0be";
       for(let i=0;i<60;i++){

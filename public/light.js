@@ -19,7 +19,12 @@ const luz=(()=>{
   for(;;){
    let t;if(tx<ty){t=tx;cx+=sx;tx+=ix}else{t=ty;cy+=sy;ty+=iy}
    if(t>=r)return r
-   if(opaque(s,cx,cy))return Math.min(r,t+INTO)
+   if(opaque(s,cx,cy)){
+    // Una pared tiene cara iluminable. Donde aún no hay terreno autorizado,
+    // terminar la penumbra antes del corte, incluso durante el paso interpolado.
+    if(!s.inside(cx,cy)||s.chr('tiles',cx,cy)==='?')return Math.max(0,t-.35)
+    return Math.min(r,t+INTO)
+   }
   }
  }
  // Traza el contorno iluminado en g, en unidades de casilla con el origen en la fuente.
@@ -96,13 +101,6 @@ const luz=(()=>{
   const ox=(pos.x+.5-x0)*Q,oy=(pos.y+.55-y0)*Q
   const spot=(g,rr,from,arc,color,stops,alpha)=>{g.save();g.globalAlpha=alpha;g.setTransform(Q,0,0,Q,ox,oy);outline(s,g,pos.x+.5,pos.y+.55,rr,from,arc);g.fillStyle=fade(g,rr,color,stops);g.fill();g.restore()}
   spot(D,r,0,Math.PI*2,'0,0,0',[[0,1],[.55,.94],[.8,.52],[1,0]],1)
-  // Atenuar la memoria explorada sin borrar el plano ni oscurecer el combate.
-  if(d.sight&&!arena.combat){
-   D.save();D.globalCompositeOperation='source-over';D.globalAlpha=1
-   const edge=D.createRadialGradient(ox,oy,r*Q*.55,ox,oy,r*Q*1.12)
-   edge.addColorStop(0,'#09081900');edge.addColorStop(1,'#09081988')
-   D.fillStyle=edge;D.fillRect(0,0,w,h);D.restore()
-  }
   if(globe){spot(D,globe+.5,0,Math.PI*2,'0,0,0',[[0,1],[.7,.85],[1,0]],1);spot(G,globe,0,Math.PI*2,'255,240,200',[[0,.3],[.5,.14],[1,0]],.8)}
   if(lit){
    const want=({arriba:-Math.PI/2,abajo:Math.PI/2,derecha:0,izquierda:Math.PI})[dir]??Math.PI/2
@@ -113,6 +111,20 @@ const luz=(()=>{
     spot(G,bruma?3.8:7.2,angle-half,half*2,'255,214,140',[[0,.34],[.5,.16],[1,0]],a)
    }
   }else angle=null
+  if(s.lightingOnly()){
+   // Fundir el límite de las sombras con la oscuridad. Se procesa el mapa de
+   // luz pequeño, nunca el lienzo a resolución de pantalla ni la malla de niebla.
+   D.save();D.setTransform(Q,0,0,Q,ox,oy)
+   outline(s,D,pos.x+.5,pos.y+.55,r,0,Math.PI*2)
+   D.rect(-ox/Q-2,-oy/Q-2,w/Q+4,h/Q+4)
+   D.globalCompositeOperation='source-over';D.globalAlpha=1
+   D.fillStyle='#090911';D.filter='blur(3px)';D.fill('evenodd');D.restore()
+  }else if(d.sight&&!arena.combat){
+   D.globalCompositeOperation='source-over';D.globalAlpha=1
+   const edge=D.createRadialGradient(ox,oy,r*Q*.55,ox,oy,r*Q*1.12)
+   edge.addColorStop(0,'#09081900');edge.addColorStop(1,'#09081988')
+   D.fillStyle=edge;D.fillRect(0,0,w,h)
+  }
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
   c.drawImage(dark.el,s.cam.x,s.cam.y,w*cell/Q,h*cell/Q)
   c.globalCompositeOperation='screen';c.drawImage(glow.el,s.cam.x,s.cam.y,w*cell/Q,h*cell/Q)

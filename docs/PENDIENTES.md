@@ -296,6 +296,8 @@ Aquí sigue el trabajo de razas. Todo lo que se podía programar sin la DM está
 
 ## 5. Técnico y publicación
 
+- [ ] Confirmar la fluidez en la laptop de Patrick. En Chromium local, la exploración automática de Vincere en el Lobby ya no dibuja la máscara por casillas en Phaser ni en Canvas. La prueba con WebGL por software aún muestra picos de tiempo entre cuadros.
+
 - [ ] Probar el acceso real con Discord y la imagen de Docker en el servidor. Ya se probó la instalación de producción (`npm ci --omit=dev`, arranque con la base nueva, `/healthz`), pero no la imagen: desde el entorno de Claude no se puede descargar la base `node:22-slim` de Docker Hub. Falta `docker compose up --build` en el servidor y entrar con una cuenta real de Discord.
 - [x] Datos de Cloudflare: la base D1 solo tenía pruebas (2 cuentas, una ficha vacía y un turno de prueba), así que no se migró y se eliminó el 15 de diciembre. La mesa nueva empieza con la base limpia.
 - [ ] Borrar el Worker viejo `ariadna-mesa-6b208e` desde el panel de Cloudflare (Workers & Pages → el Worker → Settings → Delete). Sin su base ya no funciona, pero sigue publicado. Revisar también en la aplicación de Discord que la URL de redirección apunte solo al servidor nuevo.

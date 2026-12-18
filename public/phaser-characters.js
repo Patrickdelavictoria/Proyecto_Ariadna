@@ -35,16 +35,19 @@ export class CharacterLayer {
       for (const key of [...this.parts.keys()]) if (key !== UNDER) this.drop(key);
       this.place = surface.data.place;
     }
-    const dpr = this.scene.cameras.main.zoom; // La densidad real de la escena (mountTerrain).
+    // La luz es suave. No hace falta subir una textura a resolución de pantalla
+    // en cada cuadro. Las fichas y el terreno conservan sus píxeles originales.
+    this.dpr = this.scene.cameras.main.zoom;
+    const dpr = surface.lightingOnly?.() ? Math.min(.5,480/Math.max(surface.w,surface.h)) : this.dpr;
     const width = Math.floor(surface.w*dpr), height = Math.floor(surface.h*dpr);
     if (this.canvas?.width !== width || this.canvas.height !== height) {
       this.drop(UNDER);
       this.canvas = document.createElement("canvas");
       this.canvas.width = width;
       this.canvas.height = height;
-      this.ctx = this.canvas.getContext("2d");
+      this.ctx = this.canvas.getContext("2d",{willReadFrequently:true});
     }
-    this.dpr = dpr;
+    this.viewWidth = surface.w; this.viewHeight = surface.h;
     this.ctx.setTransform(dpr,0,0,dpr,0,0);
     this.ctx.clearRect(0,0,surface.w+1,surface.h+1);
     return this.ctx;
@@ -55,7 +58,7 @@ export class CharacterLayer {
     const under = this.parts.get(UNDER);
     if (under) under.texture.refresh();
     else this.make(UNDER, this.canvas).image.setScrollFactor(0).setDepth(1);
-    this.parts.get(UNDER).image.setDisplaySize(this.canvas.width/this.dpr, this.canvas.height/this.dpr);
+    this.parts.get(UNDER).image.setDisplaySize(this.viewWidth, this.viewHeight);
 
     const keep = new Set([UNDER]);
     let depth = 2;

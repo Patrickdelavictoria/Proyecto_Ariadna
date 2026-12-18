@@ -1,6 +1,5 @@
 // Adaptador de presentación. Solo consume el mapa ya filtrado de MapScene.
 // No importa la red, la base de datos, el catálogo ni los planos oficiales.
-const CHUNK = 16; // Mismo tamaño que MapScene.chunk y drawCached.
 // Tope de la escena (2560 × 1440). Por encima baja la densidad, nunca por debajo de 1:
 // subir la niebla a resolución 4K en cada cuadro hacía perder fluidez.
 const MAX_PIXELS = 2560*1440;
@@ -63,6 +62,10 @@ export class TerrainLayer {
     } else this.backdrop = null;
 
     if (m.data.tiles || m.data.props) {
+      const CHUNK = m.chunkSize || 16;
+      const across = Math.floor(x1/CHUNK)-Math.floor(x0/CHUNK)+1;
+      const down = Math.floor(y1/CHUNK)-Math.floor(y0/CHUNK)+1;
+      m._chunkMax = Math.max(24, across*down+12);
       for (let cy=Math.floor(y0/CHUNK); cy<=Math.floor(y1/CHUNK); cy++) {
         for (let cx=Math.floor(x0/CHUNK); cx<=Math.floor(x1/CHUNK); cx++) {
           const key = "bloque-" + cx + "-" + cy;

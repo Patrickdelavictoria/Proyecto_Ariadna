@@ -165,7 +165,9 @@ class MapScene extends Stage{
    }
   }
   if(data.defs){this.walkT=Object.fromEntries(data.defs.tiles.map(d=>[d.k,d]));this.walkP=Object.fromEntries(data.defs.props.map(d=>[d.k,d]))}
-  this.data=data;this.dm=dm;this.bg=bg;this.applyEdits(data)
+  this.data=data;this.dm=dm
+  // Un nivel totalmente embaldosado no necesita cargar la ilustración de fondo.
+  this.bg=data.tiles&&!data.tiles.includes('.')?null:bg;this.applyEdits(data)
   if(!dm&&!this.sel)this.sel=data.tokens.find(t=>t.mine)?.id||null
   if(this.sel&&!data.tokens.some(t=>t.id===this.sel))this.sel=null
  }
@@ -385,19 +387,26 @@ class MapScene extends Stage{
   return out.join('/')
  }
  // Incluye un borde (paredes, sombras y luces vecinas) y cómo quedan armadas las piezas grandes.
+ // Cerca del jugador una revelación pequeña no debe subir 16 × 16 baldosas a la GPU.
+ get chunkSize(){return this.immersive&&!this.dm&&this.cell>=32?8:16}
  chunkSig(cx,cy){
-  const CH=16,d=this.data,x0=cx*CH-3,y0=cy*CH-3,x1=cx*CH+CH+2,y1=cy*CH+CH+2,sig=this.region(x0,y0,x1,y1)
+  const CH=this.chunkSize,d=this.data
+  // Las luces del jugador son dinámicas. El suelo solo depende de sus vecinos
+  // inmediatos, salvo los objetos grandes que pueden ocupar hasta 3 × 3.
+  const pad=this.immersive&&!this.dm?1:3
+  let x0=cx*CH-pad,y0=cy*CH-pad,x1=cx*CH+CH+pad-1,y1=cy*CH+CH+pad-1,sig=this.region(x0,y0,x1,y1)
   if(sig.search(BIG_RE)<0)return sig
+  if(pad===1){x0--;y0--;x1++;y1++;sig=this.region(x0,y0,x1,y1)}
   const big=this.bigBlocks();let s=sig+'#'
   for(let y=Math.max(0,y0);y<=Math.min(d.rows-1,y1);y++)for(let x=Math.max(0,x0);x<=Math.min(d.cols-1,x1);x++){const b=big.get(y*d.cols+x);if(b)s+=b.anchor?'A':'b'}
   return s
  }
  // ---------- caché del dibujo ----------
- // El suelo, las paredes, los objetos y sus luces se dibujan una vez en trozos de 16 × 16 casillas y se reutilizan
+ // El suelo, las paredes, los objetos y sus luces se dibujan una vez en trozos de 8 × 8 o 16 × 16 casillas y se reutilizan
  // hasta que cambia el plano o el zoom. Cada casilla del trozo mide como mucho 48 píxeles (la resolución del arte).
  chunk(cx,cy,s){
-  const d=this.data,CH=16,want=Math.round(s*(this.dpr||1)),cs=want<16?[4,6,8,12,16].find(n=>n>=want):Math.min(48,want)
-  const key=cs+'|'+d.place+'|'+d.cols+'x'+d.rows+(this.dm?'d':'j')
+  const d=this.data,CH=this.chunkSize,want=Math.round(s*(this.dpr||1)),cs=want<16?[4,6,8,12,16].find(n=>n>=want):Math.min(48,want)
+  const key=CH+'|'+cs+'|'+d.place+'|'+d.cols+'x'+d.rows+(this.dm?'d':'j')
   if(this._chunkKey!==key){this._chunks=new Map();this._chunkKey=key}
   const id=cx+','+cy;let ch=this._chunks.get(id)
   const reuse=ch
@@ -408,7 +417,7 @@ class MapScene extends Stage{
   // Al explorar se actualiza el lienzo existente y Phaser conserva la textura.
   ch=reuse||document.createElement('canvas')
   if(!reuse){ch.width=w*cs;ch.height=h*cs}
-  const g=ch.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,ch.width,ch.height)
+  const g=ch.getContext('2d',{willReadFrequently:true});g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,ch.width,ch.height)
   g.save();g.translate(-cx*CH*cs,-cy*CH*cs)
   this.drawLayers(g,cs,cx*CH,cy*CH,cx*CH+w-1,cy*CH+h-1,0,{static:true})
   g.restore();ch.version=(ch.version||0)+1
@@ -417,12 +426,12 @@ class MapScene extends Stage{
   return ch
  }
  drawCached(c,s,x0,y0,x1,y1){
-  const CH=16,X0=Math.floor(x0/CH),X1=Math.floor(x1/CH),Y0=Math.floor(y0/CH),Y1=Math.floor(y1/CH),n=(X1-X0+1)*(Y1-Y0+1),d=this.data;c.save();c.imageSmoothingEnabled=s*(this.dpr||1)<16
+  const CH=this.chunkSize,X0=Math.floor(x0/CH),X1=Math.floor(x1/CH),Y0=Math.floor(y0/CH),Y1=Math.floor(y1/CH),n=(X1-X0+1)*(Y1-Y0+1),d=this.data;c.save();c.imageSmoothingEnabled=s*(this.dpr||1)<16
   // De lejos caben cientos de trozos: se juntan en una sola imagen del nivel, que se completa en varios cuadros
   // y solo repinta los trozos en los que cambió algo.
   if(n>48){
    this._chunkMax=24
-   const cs=[4,6,8,12,16].find(k=>k>=Math.round(s*(this.dpr||1)))||16,key=cs+'|'+d.place+'|'+d.cols+'x'+d.rows+(this.dm?'d':'j')
+   const cs=[4,6,8,12,16].find(k=>k>=Math.round(s*(this.dpr||1)))||16,key=CH+'|'+cs+'|'+d.place+'|'+d.cols+'x'+d.rows+(this.dm?'d':'j')
    let o=this._ov;if(o?.key!==key){const cv=document.createElement('canvas');cv.width=d.cols*cs;cv.height=d.rows*cs;o=this._ov={key,cv,g:cv.getContext('2d'),cs,done:new Map()};o.g.fillStyle='#2a2519';o.g.fillRect(0,0,cv.width,cv.height)}
    const stop=performance.now()+10
    for(let cy=Y0;cy<=Y1;cy++)for(let cx=X0;cx<=X1;cx++){
@@ -568,6 +577,9 @@ class MapScene extends Stage{
  }
  // Los métodos de dibujo usan this.ctx: se cambia solo mientras dura fn.
  paintOn(c,fn){const own=this.ctx;this.ctx=c;try{fn(c)}finally{this.ctx=own}}
+ lightingOnly(){
+  return this.immersive&&!this.dm&&this.data.vision&&this.data.sight&&!this.bg&&!arena.combat&&!cine.view()&&this.data.tokens.some(t=>t.mine)
+ }
  drawGround(c,s,now,terrain){
   const d=this.data,img=loadImg(this.bg),W=this.worldW(),H=this.worldH()
   if(!terrain){c.fillStyle='#16140f';c.fillRect(0,0,this.w,this.h)}
@@ -595,15 +607,18 @@ class MapScene extends Stage{
   // casillas alcanzables
   const sel=d.tokens.find(t=>t.id===this.sel)
   if(sel&&!this.dm&&sel.mine&&!this.immersive){c.fillStyle='rgba(243,207,100,.16)';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(this.reachable(x,y))c.fillRect(x*s+1,y*s+1,s-2,s-2)}
-  // niebla
-  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
-  if(!this.dm){c.fillStyle='#07060b';c.fillRect(-s,-s,W+2*s,s);c.fillRect(-s,H,W+2*s,s);c.fillRect(-s,0,s,H);c.fillRect(W,0,s,H)}
-  // Solo la parte que se ve, con dos casillas de margen para que el borde difuminado no cambie.
-  const fx=Math.max(0,x0-2),fy=Math.max(0,y0-2),fw=Math.min(d.cols,x1+3)-fx,fh=Math.min(d.rows,y1+3)-fy
-  if(fw>0&&fh>0)c.drawImage(this.fogImg(),fx,fy,fw,fh,fx*s,fy*s,fw*s,fh*s)
-  // Las casillas ocultas quedan del todo tapadas para el jugador (el suavizado solo afecta al borde).
-  if(!this.dm){c.fillStyle='#07060b';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!this.open(x,y)&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>this.inside(x+a,y+b)&&this.open(x+a,y+b)))c.fillRect(x*s,y*s,s+.6,s+.6)}
-  c.restore()
+  // La exploración usa la luz continua. Conservar la máscara para el editor,
+  // los fondos de imagen, el combate y los niveles con revelado manual.
+  if(!this.lightingOnly()){
+   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
+   if(!this.dm){c.fillStyle='#07060b';c.fillRect(-s,-s,W+2*s,s);c.fillRect(-s,H,W+2*s,s);c.fillRect(-s,0,s,H);c.fillRect(W,0,s,H)}
+   // Solo la parte que se ve, con dos casillas de margen para que el borde difuminado no cambie.
+   const fx=Math.max(0,x0-2),fy=Math.max(0,y0-2),fw=Math.min(d.cols,x1+3)-fx,fh=Math.min(d.rows,y1+3)-fy
+   if(fw>0&&fh>0)c.drawImage(this.fogImg(),fx,fy,fw,fh,fx*s,fy*s,fw*s,fh*s)
+   // Las casillas ocultas quedan del todo tapadas para el jugador (el suavizado solo afecta al borde).
+   if(!this.dm){c.fillStyle='#07060b';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!this.open(x,y)&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>this.inside(x+a,y+b)&&this.open(x+a,y+b)))c.fillRect(x*s,y*s,s+.6,s+.6)}
+   c.restore()
+  }
   if(this.immersive)arena.ground(this,c,s,now)
   if(this.hand?.moved&&this.hand.token&&this.hover){const t=this.hand.token,ok=!this.tokenAt(this.hover);c.save();c.strokeStyle=ok?'#f3cf64':'#e05656';c.lineWidth=3;c.setLineDash([6,5]);c.beginPath();c.moveTo((t.x+.5)*s,(t.y+.5)*s);c.lineTo((this.hover.x+.5)*s,(this.hover.y+.5)*s);c.stroke();c.restore()}
   if(this.paint)for(const i of this.paint){const x=i%d.cols,y=Math.floor(i/d.cols);c.fillStyle=this.mode==='revelar'?'rgba(120,220,160,.35)':'rgba(10,8,14,.8)';c.fillRect(x*s,y*s,s,s)}
