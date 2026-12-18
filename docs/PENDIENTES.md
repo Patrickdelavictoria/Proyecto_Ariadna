@@ -174,7 +174,9 @@ Diana es la DM y quien decide las reglas.
 
 - [x] Usar consumibles normales (curitas, pociones) durante la pelea: aparecen como acción «Usar …», recuperan PV, maná o energía de quien los usa y se descuentan de la ficha al cerrar la pelea. Cuestan 1 PA con anillo dimensional equipado y 2 sin él; cualquier DM lo cambia en Catálogo → Reglas («consumoPA»).
 - [x] Las invocaciones se colocan en la casilla que elige quien las usa, y las torretas disparan desde su sitio.
-- [ ] **Arte de las invocaciones:** las dos plantas de la Ninfa tienen dibujo provisional; las otras ocho salen con su inicial. Guía en `docs/CHIBI.md`, sección 14.
+- [x] **Sakury (18/12/2026).** Patrick confirmó que sus plantas siguen luchando si ella cae. En reposo miran al jefe, después al semijefe y después al enemigo con más PV máximos. Desempata la cercanía. Solo cuentan fichas visibles y en pie.
+- [x] **Criterios visuales elegidos.** El casco de Esteroides se ve incluso con Agotamiento simultáneo. Daño final bajo 0–9 verde, medio 10–29 ámbar y alto desde 30 rojo. Velocidades de 12 y 8 casillas/s para guisante y col, con límite de 1250 ms. Sin cambios de daño, PV o alcance.
+- [ ] **Arte de las otras ocho invocaciones.** Todavía salen con su inicial. Guía en `docs/CHIBI.md`, sección 14.
 - [ ] Filas vanguardia / retaguardia (Maple las tenía en los datos pero las desactivó).
 - [ ] Efectos de los niveles del mundo en la pelea (oscuridad, gravedad rara…).
 - [ ] 21 de las 27 criaturas solo tienen el golpe básico: faltan sus habilidades.

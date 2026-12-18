@@ -1,4 +1,6 @@
 // Torretas de la Ninfa y demás invocaciones: elegir la casilla, disparo, límites, limpieza y arte reemplazable.
+import vm from "node:vm";
+import {engine} from "../src/motor.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -82,6 +84,11 @@ test("torretas: se colocan en la casilla elegida, disparan solas y se retiran al
 
   for (let i = 0; i < 30 && f.status === "combat"; i++) f = await g.act(f.pending ? { op: "dodge", esquivar: false } : { op: "end" });
   assert.equal(f.status, "loot", "las plantas ganan solas");
+  const disparo=f.fx.findIndex(e=>e.type==="attack" && f.fighters.some(x=>x.torreta && x.fid===e.from));
+  assert.ok(disparo>=0);
+  const secuencia=f.fx.slice(disparo,disparo+3);
+  assert.deepEqual(secuencia.map(e=>e.type),["attack","guard","hit"]);
+  assert.ok(secuencia.every(e=>e.from===secuencia[0].from && e.to===secuencia[0].to));
   assert.ok(f.log.some((l) => /Planta lanzaguisantes de Sakury usa Guisantes \(2 golpes\)/.test(l.text)));
   assert.deepEqual([tok.x, tok.y], (({ x, y }) => [x, y])((await g.state()).map.tokens.find((t) => t.id === plant.token)), "no se mueven");
   await g.act({ op: "close", xp: 0 }, g.dm);
@@ -182,4 +189,83 @@ test("arte de invocaciones: se sirve, se cuentan los cuadros y lo que falta o es
   assert.equal(res.status, 200); assert.equal(res.headers.get("content-type"), "image/png");
   assert.doesNotMatch(await (await g.app.fetch(new Request(origin + "/media/invocaciones/ajustes.json"))).text(), /_nota/, "los ajustes no se publican");
   g.done(); fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("Sakury ve los usos de Esteroides y necesita una planta viva", async t => {
+  const g = await setup();
+  t.after(g.done);
+  let f = await g.fight();
+  const buff = () => g.ab(f,"Esteroides Vegetales");
+  assert.equal(buff().blocked,"Sin plantas vivas");
+  assert.equal(buff().usable,false);
+  assert.equal(buff().usos,10);
+  f = await g.act({op:"use",ab:g.ab(f,"Planta Lanzaguisantes").i,target:g.me(f).fid});
+  const plant = f.fighters.find(x=>x.torreta);
+  assert.ok(buff().usable);
+  assert.ok(buff().targets.includes(plant.fid));
+  f = await g.act({op:"use",ab:buff().i,target:plant.fid});
+  assert.equal(buff().usos,9);
+  assert.ok(f.fighters.find(x=>x.torreta).st.includes("Esteroides"));
+});
+
+test("Sakury caída no termina la pelea mientras viva su torreta", async t => {
+  const g = await setup();
+  t.after(g.done);
+  let f = await g.fight();
+  f = await g.act({op:"use",ab:g.ab(f,"Planta Lanzaguisantes").i,target:g.me(f).fid});
+  const row = await g.DB.prepare("SELECT state FROM fights WHERE id=?").bind(f.id).first();
+  const state = JSON.parse(row.state), sakury=state.fighters.find(x=>x.seat===1);
+  sakury.e.dead=true;
+  sakury.e.cur.pv=0;
+  const fight={state,status:"combat"};
+  const eng=engine(fight,JSON.parse(fs.readFileSync(path.join(root,"lore/maple.json"))));
+  eng.checkEnd();
+  assert.equal(fight.status,"combat");
+  const plant=state.fighters.find(x=>x.e.torreta);
+  plant.e.dead=true;
+  plant.e.cur.pv=0;
+  eng.checkEnd();
+  assert.equal(fight.status,"loot");
+  assert.equal(state.defeat,true);
+});
+
+const plantas = vm.runInNewContext(fs.readFileSync(path.join(root,"public/battle.js"),"utf8")+"\nplantas",{matchMedia:()=>({matches:false})});
+test("las torretas se orientan por radio, vida y cercanía y giran para atacar", () => {
+  const t={x:0,y:0}, x={fid:0,side:"A",st:[]};
+  const tokens=[{id:1,x:0,y:1},{id:2,x:2,y:0},{id:3,x:-5,y:-5,radio:4}];
+  const foes=tokens.map(b=>({token:b.id,fid:b.id,side:"B",maxPv:10}));
+  const pose=e=>plantas.pose(t,x,foes,tokens,e);
+  assert.equal(pose().rumbo,3);
+  assert.equal(pose({type:"attack",from:0,to:2}).rumbo,6);
+  assert.equal(pose().rumbo,3);
+  foes[2].dead=true;
+  assert.equal(pose().rumbo,0);
+  foes[1].maxPv++;
+  assert.equal(pose().rumbo,6);
+  x.st=["Agotamiento"];
+  assert.equal(pose().estado,"marchita");
+  x.st.push("Esteroides");
+  assert.equal(pose().estado,"soldado");
+  for(let i=0;i<8;i++){
+    tokens[1].x=-Math.sin(i*Math.PI/4); tokens[1].y=Math.cos(i*Math.PI/4);
+    assert.equal(pose().rumbo,i);
+  }
+});
+test("ambas plantas tienen 3 hojas, tiros graduados, esquirlas y límite de vuelo", () => {
+  const art=loadInvocaciones(path.join(root,"media/invocaciones"));
+  for(const [slug,speed] of [["planta-lanzaguisantes",12],["lanzadora-de-coles",8]]) {
+    const {sprite,tiro}=art.get(slug);
+    for(const variante of ["normal","soldado","marchita"]){
+      const png=fs.readFileSync(path.join(root,"media/invocaciones",slug,variante+".png"));
+      assert.equal(sprite.vistas[variante].frames,4);
+      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[192,768]);
+    }
+    assert.ok(tiro.tonos);
+    const shot=(x,amount=0,y=0,radio=0)=>plantas.vuelo({x:0,y:0},{x,y,radio},tiro,amount);
+    assert.ok(shot(1,0,1).cerca && shot(5,0,5,4).cerca);
+    assert.equal(shot(2).cerca,false);
+    assert.equal(shot(4).dur,4000/speed);
+    assert.equal(shot(30).dur,1250);
+    assert.deepEqual([9,10,29,30].map(n=>shot(5,n).tono),[0,1,1,2]);
+  }
 });

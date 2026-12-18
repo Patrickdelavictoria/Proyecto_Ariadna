@@ -678,6 +678,11 @@ class MapScene extends Stage{
    }
    else if(t.sprite){
     const at=now+seed,big=s*Math.max(1,t.sprite.escala||1)+4,pose={fit:true,t:at,alpha,anim:down?'caer':B?.anim||'quieto',k:B?.k||0,gray:down&&!t.sprite.anims?.caer,flip:!!B&&P?.dir==='derecha'}
+    if(t.sprite.vistas){
+     pose.flip=false
+     pose.rumbo=B?.rumbo??0
+     pose.estado=B?.estado||'normal'
+    }
     if(t.sprite.filas){
      pose.flip=false
      pose.dir=P?.dir||'abajo'

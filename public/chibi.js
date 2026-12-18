@@ -129,7 +129,12 @@ function lookStamp(look,{anim,dir,t,k=0,gray}){
  return[chibiKitKey,anim==='reposo'?Math.floor(t/1000)%2:0,fr.row,fr.col,fr.flip,ready,fr.optional?gestureStamp({anim,dir,k,gray}):'',text].join('|')
 }
 // Una única selección de cuadro para el caché de Phaser y el dibujo de Canvas.
-function spriteFrame(sprite,{anim='quieto',dir='abajo',k=0,t=performance.now()}){
+function spriteFrame(sprite,{anim='quieto',dir='abajo',rumbo=0,estado='normal',k=0,t=performance.now()}){
+ if(sprite.vistas){
+  const a=[sprite.vistas[estado],sprite.vistas.normal].find(h=>h&&loadImg(h.url))
+  const ataque=['ataque','distancia','fuerte'].includes(anim)
+  if(a)return {a,rows:16,row:rumbo+(ataque?8:0),col:ataque?Math.min(3,Math.floor(k*4)):(anim==='caer'?0:Math.floor(t*a.fps/1000)%4)}
+ }
  if(['fuerte','distancia'].includes(anim)&&!sprite.anims[anim])anim='ataque'
  const a=sprite.anims[anim]||sprite.anims.quieto
  if(!a)return null
@@ -158,7 +163,7 @@ function drawSprite(ctx,sprite,x,y,h,pose={}){
  if(!frame)return false
  const {a,row,col}=frame,img=loadImg(a.url)
  if(!img)return true
- const fw=img.naturalWidth/a.frames,fh=img.naturalHeight/(sprite.filas||1)
+ const fw=img.naturalWidth/a.frames,fh=img.naturalHeight/(frame.rows||sprite.filas||1)
  // fit: que el cuadro quepa en h (una casilla del mapa) aunque la escala no sea entera.
  const sc=fit?h*(sprite.escala||1)/Math.max(fw,fh):Math.max(1,Math.round(h*(sprite.escala||1)/fh)),dw=fw*sc,dh=fh*sc
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;if(gray)ctx.filter='grayscale(1) brightness(.6)';ctx.translate(Math.round(x),Math.round(y));if(flip)ctx.scale(-1,1)

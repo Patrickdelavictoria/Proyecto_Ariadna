@@ -29,6 +29,19 @@ export function loadInvocaciones(dir) {
     const set = ajustes[slug] || {}, anims = {};
     for (const [key] of SPRITE_ANIMS) { const a = strip(dir, slug, key, set[key]); if (a) anims[key] = a; }
     const sprite = anims.quieto ? { escala: entre(set.escala, 0.3, 4, 1), anims } : null, tiro = strip(dir, slug, "tiro", set.tiro);
+    if (set.direcciones === 8 && sprite) {
+      // Una fila por dirección. Cada variante se puede retirar por separado.
+      sprite.vistas = {};
+      for (const estado of ["normal","soldado","marchita"]) {
+        const hoja = strip(dir,slug,estado,{cuadros:4,fps:anims.quieto.fps});
+        if (hoja) sprite.vistas[estado] = hoja;
+      }
+      if (tiro) {
+        tiro.velocidad = entre(set.tiro?.velocidad,1,60,12);
+        tiro.topeMs = entre(set.tiro?.topeMs,200,3000,1250);
+        tiro.tonos = strip(dir,slug,"tonos",{cuadros:3})?.url;
+      }
+    }
     if (sprite || tiro) out.set(slug, { sprite, tiro });
   }
   return out;

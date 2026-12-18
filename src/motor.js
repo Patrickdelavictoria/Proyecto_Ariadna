@@ -1081,8 +1081,10 @@ export function engine(f, lore, field = null) {
       if (o.heal != null) { const n = heal(o.t, o.heal, x.fid, visual(a)); if (te.cur.pv > 0) te.dead = false; parts.push(te.name + " +" + n + " PV"); }
       else if (o.miss) { fx("miss", { ...visual(a), from: x.fid, to: o.t.fid }); parts.push(te.name + ": " + o.miss); }
       else {
-        fx("attack", { ...visual(a), from: x.fid, to: o.t.fid, magic: F === "M", fuerte: !!(crit || a.fuerte), distancia: a.alcance > 1 && !a.cac });
-        S.pending.push({ atk: x.fid, tgt: o.t.fid, ab: a.name, uso, a: mini, bruto: o.bruto, lleno: o.lleno, final: o.final, crit, tipo, ef: (a.efectos || []).filter((y) => y.cuando === "al_golpear"), ...(a.empuja ? { empuja: a.empuja } : {}) });
+        const ataque = { ...visual(a), from: x.fid, to: o.t.fid, magic: F === "M", fuerte: !!(crit || a.fuerte), distancia: a.alcance > 1 && !a.cac };
+        // Las torretas presentan cada disparo al resolverlo, junto a su daño real tras defensas.
+        if (!x.e.torreta) fx("attack", ataque);
+        S.pending.push({ ...(x.e.torreta ? { disparo: ataque } : {}), atk: x.fid, tgt: o.t.fid, ab: a.name, uso, a: mini, bruto: o.bruto, lleno: o.lleno, final: o.final, crit, tipo, ef: (a.efectos || []).filter((y) => y.cuando === "al_golpear"), ...(a.empuja ? { empuja: a.empuja } : {}) });
         parts.push(te.name + ": " + o.lleno + " de daño bruto " + tipo + o.nota + " (" + o.final + " tras defensa)");
       }
     }
@@ -1329,6 +1331,7 @@ export function engine(f, lore, field = null) {
     if (esquivar && !agile(p, t)) te.esquivo = true; // gasta su esquiva de vida o muerte
     const met = te.atacado ||= {}, first = met[p.atk] === undefined || (p.uso && met[p.atk] === p.uso);
     met[p.atk] ??= p.uso || 0;
+    if (p.disparo && !te.dead) fx("attack", p.disparo);
     if (te.dead) log(te.name + " ya había caído");
     else if (!esquivar) {
       fx("guard", { to:t.fid, from:p.atk });

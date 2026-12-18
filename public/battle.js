@@ -1,5 +1,65 @@
 // La pelea dentro del mapa. Dibuja sobre la escena del mundo (casillas, barras, golpes) y maneja los turnos.
 // Las posiciones, el alcance y los pasos los decide el servidor (src/battlefield.js); aquí solo se muestran y se eligen.
+// Sólo usa fichas visibles y datos públicos. El blanco de la animación nunca decide el ataque.
+const plantas = (() => {
+  const colores = ["#abf852","#ffbd38","#ff4758"];
+  const aspecto = x => x.st.includes("Esteroides") ? "soldado" : x.st.includes("Agotamiento") ? "marchita" : "normal";
+  function pose(t,x,fighters,tokens,e) {
+    const estado = aspecto(x);
+    const atacando = e?.type==="attack" && e.from===x.fid;
+    let mejor, rango=-1, vida=-1, cerca=Infinity;
+    for (const f of fighters) {
+      if (f.side===x.side || f.fled || f.objeto) continue;
+      const blanco = atacando && e.to===f.fid;
+      if (f.dead && !blanco) continue;
+      const b = tokens.find(o=>o.id===f.token);
+      if (!b || b.hidden) continue;
+      const r=b.radio||0, distancia=Math.hypot(b.x-t.x,b.y-t.y);
+      if (blanco || r>rango || r===rango && (f.maxPv>vida || f.maxPv===vida && distancia<cerca)) {
+        mejor=b; rango=r; vida=f.maxPv; cerca=distancia;
+        if (blanco) break;
+      }
+    }
+    return {estado,rumbo:mejor ? (8+Math.round(Math.atan2(t.x-mejor.x,mejor.y-t.y)*4/Math.PI))%8 : 0};
+  }
+  function vuelo(a,b,tiro,amount) {
+    // Termina en la casilla más próxima de la huella del jefe.
+    const borde = d=>Math.sign(d)*Math.max(0,Math.abs(d)-(b.radio||0));
+    const dx=borde(b.x-a.x), dy=borde(b.y-a.y), distancia=Math.hypot(dx,dy);
+    const cerca=Math.max(Math.abs(dx),Math.abs(dy))<=1;
+    return {dx,dy,cerca,tiro,tono:amount>=30?2:amount>=10?1:0,
+      dur:cerca?150:Math.min(tiro.topeMs,1000*distancia/tiro.velocidad)};
+  }
+  function pintar(c,from,v,k,cell,reducir) {
+    const {dx,dy,cerca,tiro,tono}=v, color=colores[tono];
+    c.translate(from.x,from.y);
+    c.fillStyle=color;
+    if (cerca) {
+      c.translate(dx*cell*.48,dy*cell*.48);
+      c.globalAlpha=1-k;
+      c.beginPath(); c.arc(0,0,cell*.21,0,2*Math.PI); c.fill();
+      if (reducir) return;
+      c.rotate(Math.atan2(dy,dx));
+      for(let i=-4;i<=4;i++) {
+        c.save(); c.rotate(i*.42);
+        c.fillStyle=i%2?color:"#fff5db";
+        c.fillRect(cell*k*(i%2?.65:.42),-cell*.04,cell*.16,cell*.08);
+        c.restore();
+      }
+      return;
+    }
+    const altura=reducir?0:Math.min(1,Math.hypot(dx,dy)*.15);
+    c.translate(dx*cell*k,cell*(dy*k-Math.sin(k*Math.PI)*altura));
+    const img=tiro.tonos && loadImg(tiro.tonos);
+    if (img) {
+      const w=img.naturalWidth/3;
+      c.imageSmoothingEnabled=false;
+      c.drawImage(img,tono*w,0,w,img.naturalHeight,-cell*.26,-cell*.26,cell*.52,cell*.52);
+    } else { c.beginPath(); c.arc(0,0,cell*.16,0,2*Math.PI); c.fill(); }
+  }
+  return {pose,vuelo,pintar,aspecto};
+})();
+
 const arena = (() => {
   let assist = null; // el DM pidió actuar por este jugador durante su turno
   let fight = null, lastPlace = null, picked = {}, marked = [], queue = [], anim = null, floats = [], shown = {}, lastK = 0, lastTurn = null, lastStatus = null, lootTimer, closing = false;
@@ -81,7 +141,7 @@ const arena = (() => {
       closing = !director && !!me(); // la presentación del final espera al último golpe (tick)
       const show = () => {
         if (!world.active || fight?.id !== id || world.panel) return;
-        if (cine.active || closing && queue.length) { lootTimer = setTimeout(show, 400); return; }
+        if (cine.active || closing && (queue.length || anim)) { lootTimer = setTimeout(show, 400); return; }
         fightSel = id; world.open("fight");
       };
       lootTimer = setTimeout(show, 2200);
@@ -201,7 +261,7 @@ const arena = (() => {
   }
 
   // ---------- panel de turno ----------
-  const cost = a => [a.pa && a.pa+" PA", a.pm && a.pm+" de movimiento", a.mana && a.mana+" maná", a.en && a.en+" energía", a.vida && a.vida+" PV", a.tiros != null && "quedan "+a.tiros].filter(Boolean).join(" · ") || "Gratis";
+  const cost = a => [a.pa && a.pa+" PA", a.pm && a.pm+" de movimiento", a.mana && a.mana+" maná", a.en && a.en+" energía", a.vida && a.vida+" PV", a.usos != null && a.usos+(a.usos===1?" uso":" usos"), a.tiros != null && "quedan "+a.tiros].filter(Boolean).join(" · ") || "Gratis";
   const reachText = a => a.spots?.length ? "Elige casilla" : a.lado === "yo" ? "Sobre ti" : a.range > 1 ? "Alcance "+a.range : "Cuerpo a cuerpo";
   function tray(x) {
     const now = ability(x);
@@ -210,8 +270,10 @@ const arena = (() => {
   }
   // Miniatura de quien no tiene retrato: el primer cuadro de su dibujo o, si no hay, su inicial.
   function thumb(x) {
-    const sprite = worldMap.tokens.find(t => t.id === x.token)?.sprite, a = sprite?.anims?.quieto;
-    return a && loadImg(a.url) ? `<i class="afThumb" style="background-image:url('${esc(a.url)}');background-size:${a.frames*100}% ${(sprite.filas||1)*100}%"></i>` : `<i>${esc(x.name[0])}</i>`;
+    const sprite = worldMap.tokens.find(t => t.id === x.token)?.sprite;
+    const hoja = sprite?.vistas?.[plantas.aspecto(x)] || sprite?.vistas?.normal;
+    const a = hoja || sprite?.anims?.quieto;
+    return a && (hoja || loadImg(a.url)) ? `<i class="afThumb" style="background-image:url('${esc(a.url)}');background-size:${a.frames*100}% ${(hoja?16:sprite.filas||1)*100}%"></i>` : `<i>${esc(x.name[0])}</i>`;
   }
   function turnOrder() {
     const left = fight.order.map(fighter).filter(x => x && !x.dead && !x.fled);
@@ -288,6 +350,7 @@ const arena = (() => {
   function bossHud() {
     const el=$("wBoss");
     if (!el) return;
+    if (featuredBoss && queue.some(e=>e.type==="hit" && e.to===featuredBoss)) return;
     const foes=combat() && !director && me() ? fight.fighters.filter(x=>x.jefe && x.side!==me().side && !x.dead && !x.fled) : [];
     const boss=foes.find(x=>x.fid===fight.turn)||foes[0];
     featuredBoss=boss?.fid;
@@ -396,7 +459,17 @@ const arena = (() => {
     anim = { e, t0:now, dur:e.fuerte?500:TIME[e.type]||300 };
     const from = s.data.tokens.find(t => t.id === fighter(e.from)?.token), to = s.data.tokens.find(t => t.id === fighter(e.to)?.token);
     if (from && to && from !== to) for (const [a,b] of [[from,to],[to,from]]) { const p = s.pos[a.id]; if (p && b.x !== a.x && (a===from || e.type!=="heal")) p.dir = b.x<a.x ? "izquierda" : "derecha"; }
-    world.scene?.fx?.hit(e, from, to, anim.dur, now);
+    const tiro = fighter(e.from)?.tiro;
+    if (e.type==="attack" && tiro?.velocidad && from && to) {
+      const coincide = q=>q?.from===e.from && q.to===e.to;
+      // La defensa ocurre durante el vuelo. El siguiente tick presenta el impacto.
+      if (queue[0]?.type==="guard" && coincide(queue[0])) queue.shift();
+      const hit=queue[0];
+      anim.vuelo=plantas.vuelo(from,to,tiro,coincide(hit) && hit.type==="hit" ? hit.amount : 0);
+      anim.dur=anim.vuelo.dur;
+      if (tiro.tonos) loadImg(tiro.tonos);
+    } else world.scene?.fx?.hit(e, from, to, anim.dur, now);
+    if (e.type==="hit" && featuredBoss===e.to) bossHud();
     if (e.type === "hit") cine.shake(e.crit ? .11 : .035, e.crit ? 340 : 160);
     const say = { hit:[(e.crit?"¡−"+e.amount+"!":"−"+e.amount),e.crit?"#ffd25e":"#ff8a80",e.crit?22:18], miss:["Falla","#d9d4c8",15], dodge:["¡Esquiva!","#7fe0ff",16], heal:["+"+e.amount,"#7dffa8",18], fall:["Cae","#fff",15], flee:["Huye","#d9d4c8",15], rescue:["¡Rescate!","#ffd25e",17] }[e.type];
     if (say && (e.type!=="heal" || e.amount)) floats.push({ to:e.to, text:say[0], color:say[1], size:say[2], t0:now });
@@ -409,8 +482,9 @@ const arena = (() => {
     if (!x) return null;
     const out = { anim:"quieto", k:0, dx:0, dy:0, gray:false, turn:combat()&&fight.turn===x.fid, faded:x.fled };
     const e = anim?.e, k = anim ? Math.min(1,(now-anim.t0)/anim.dur) : 1, soon = queue.some(q => q.type==="fall" && q.to===x.fid);
-    if (x.dead && !soon) {
-      const falling = e?.type==="fall" && e.to===x.fid;
+    if (t.sprite?.vistas) Object.assign(out,plantas.pose(t,x,fight.fighters,worldMap.tokens,e));
+    if (x.dead && (!soon || fight.status==="loot")) {
+      const falling = fight.status!=="loot" && e?.type==="fall" && e.to===x.fid;
       return { ...out, anim:falling?"caer":"caido", k:falling?k:1, gray:!falling };
     }
     if (!e) return out;
@@ -422,6 +496,7 @@ const arena = (() => {
     }
     if (e.from === x.fid && ["cast","summon","heal"].includes(e.type)) return { ...out, anim:"magia", k };
     if (e.to !== x.fid) return out;
+    if (e.type === "attack" && anim.vuelo) return { ...out, anim:"defensa", k };
     if (e.type === "guard") return { ...out, anim:"defensa", k };
     if (e.type === "hit") return { ...out, anim:"golpe", k, dx:still.matches?0:Math.sin(k*40)*(1-k)*.08 };
     if (e.type === "dodge") return { ...out, anim:"esquiva", k, dx:(other&&other.x>t.x?-1:1)*.35*bump, dy:-.12*bump };
@@ -503,7 +578,8 @@ const arena = (() => {
       const y = p.radio ? p.top+cell*.18 : p.top-h-3;
       c.fillStyle = "#0a0810d9"; c.fillRect(p.x-w/2-1,y-1,w+2,h+2);
       c.fillStyle = v>.5?"#6cc98a":v>.25?"#e5b643":"#e05a52"; c.fillRect(p.x-w/2,y,w*Math.max(0,Math.min(1,v)),h);
-      if (x.st.length && cell>=34) s.text(x.st.slice(0,2).join(" · "),p.x,y-8,{size:10,color:"#d5bcff"});
+      const estados=x.torreta?x.st.filter(n=>n!=="Esteroides" && n!=="Agotamiento"):x.st;
+      if (estados.length && cell>=34) s.text(estados.slice(0,2).join(" · "),p.x,y-8,{size:10,color:"#d5bcff"});
     }
     // Flecha y nombre sobre quien tiene el turno.
     const w = !cine.active && fight.mode === "tactica" && whose(), up = w && where(fight.pending ? fight.pending.tgt : fight.turn);
@@ -516,8 +592,9 @@ const arena = (() => {
     if (e) {
       const k = Math.min(1,(now-anim.t0)/anim.dur), from = where(e.from), to = where(e.to);
       c.save();
-      sellos.pintar(c,e,from,to,k,cell,still.matches);
-      if (e.type==="attack" && shoots(e) && from && to) {
+      if (!anim.vuelo) sellos.pintar(c,e,from,to,k,cell,still.matches);
+      if (anim.vuelo && from) plantas.pintar(c,from,anim.vuelo,k,cell,still.matches);
+      else if (e.type==="attack" && shoots(e) && from && to) {
         const q = ease(k), x = lerp(from.x,to.x,q), y = lerp(from.y,to.y,q)-Math.sin(Math.PI*k)*cell*.35, tiro = fighter(e.from).tiro, img = tiro && loadImg(tiro.url);
         if (img) {
           const fw = img.naturalWidth/tiro.frames, fh = img.naturalHeight, w = cell*.4, h = w*fh/fw;

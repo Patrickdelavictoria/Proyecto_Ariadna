@@ -201,10 +201,20 @@ Cada invocación tiene su carpeta en `media/invocaciones/`, con su nombre en min
 - Mismas reglas que los jefes (sección 11): tira horizontal, PNG transparente, **mirando a la izquierda** y con los pies abajo. El juego la voltea si el objetivo está a la derecha.
 - Tamaño sugerido: **48 × 48** por cuadro (96 × 96 si tiene mucho detalle) y 16 × 16 para `tiro.png`.
 - Con cuadros cuadrados no hace falta nada más. Si no lo son, o para cambiar la velocidad o el tamaño, se anota en `media/invocaciones/ajustes.json` (`cuadros`, `fps` y `escala`).
-- **Al reemplazar los dibujos provisionales, revisa `ajustes.json`**: ahí dice cuántos cuadros tienen hoy las dos plantas.
+- Al sustituir las tiras, revisa los cuadros en `ajustes.json`.
 - Si falta un archivo o está dañado, el juego no falla: se ve un círculo con su inicial y el disparo como una esfera.
 
-Carpetas: `planta-lanzaguisantes` y `lanzadora-de-coles` (con dibujo provisional), y sin dibujo todavía `arbol-santuario`, `rosal-espinoso`, `monstruo-gastronomico`, `estructura-viviente`, `oveja-explosiva`, `oveja-chef`, `abeja-obrera` y `abeja-guerrera`.
+### Torretas de Sakury
+
+En `planta-lanzaguisantes` y `lanzadora-de-coles`, `direcciones: 8` activa estas hojas adicionales. Para regenerarlas desde la raíz usa `node scripts/plantas.mjs` con ImageMagick (`convert`). El servidor solo necesita los PNG.
+
+- `normal.png`, `soldado.png` (Esteroides) y `marchita.png` (Agotamiento) miden 192 × 768. Cada fila tiene 4 cuadros de 48 × 48. Las filas 1–8 son de reposo y las 9–16 de ataque. Ambas series siguen el orden S, SO, O, NO, N, NE, E y SE.
+- Si falta una variante se busca la normal y luego las tiras horizontales originales. El casco tiene prioridad si coinciden ambos estados. La miniatura usa el primer cuadro frontal.
+- `tonos.png` tiene tres cuadros de 16 × 16. Se elige por daño final del evento de impacto. Verde para 0–9, ámbar para 10–29 y rojo desde 30. Sin hoja se usa una esfera del mismo tono.
+- `tiro.velocidad` se mide en casillas por segundo (12 guisante, 8 col). `tiro.topeMs` limita a 1250 ms el vuelo hasta la casilla más cercana del blanco. A una casilla, incluidas diagonales, se ven esquirlas o un destello con movimiento reducido. Ambos motores usan el mismo dibujo en `arena.over`.
+- En reposo se priorizan radio, PV máximos y proximidad entre enemigos visibles vivos. Solo durante el ataque se mira al objetivo real. Esta orientación no elige a quién ataca la IA.
+
+Siguen sin dibujo `arbol-santuario`, `rosal-espinoso`, `monstruo-gastronomico`, `estructura-viviente`, `oveja-explosiva`, `oveja-chef`, `abeja-obrera` y `abeja-guerrera`.
 
 ## Taller visual
 

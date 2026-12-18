@@ -46,7 +46,7 @@ function renderFight(f){
  return head+`<div class="grid fightGrid"><section>${controls}<article><h2>Registro</h2><div class="flog">${f.log.slice().reverse().map(l=>'<p><span class="muted">R'+l.round+'</span> '+esc(l.text)+'</p>').join('')}</div></article>${dmTools}</section>
  <section><article><h2>${f.pvp?'Un bando':'Grupo'}</h2>${team.map(x=>fighterCard(f,x)).join('')}</article><article><h2>${f.pvp?'El otro bando':'Enemigos'}</h2>${foes.map(x=>fighterCard(f,x)).join('')}</article></section></div>`
 }
-const abilityOptions=(x,sel)=>x.abilities.map(a=>'<option value="'+a.i+'"'+(a.i===sel?' selected':'')+(a.usable?'':' disabled')+'>'+esc(a.name)+' · '+[a.pa+' PA',a.mana&&a.mana+' maná',a.en&&a.en+' energía',a.vida&&a.vida+' PV'].filter(Boolean).join(', ')+(a.usable?'':' (no disponible)')+'</option>').join('')
+const abilityOptions=(x,sel)=>x.abilities.map(a=>'<option value="'+a.i+'"'+(a.i===sel?' selected':'')+(a.usable?'':' disabled')+'>'+esc(a.name)+' · '+[a.pa+' PA',a.mana&&a.mana+' maná',a.en&&a.en+' energía',a.vida&&a.vida+' PV',a.usos!=null&&a.usos+' usos'].filter(Boolean).join(', ')+(a.usable?'':' ('+esc(a.blocked||'no disponible')+')')+'</option>').join('')
 function fillTargets(f,sel){
  const x=f.fighters.find(y=>y.fid===sel.dataset.ab),a=x?.abilities?.find(y=>y.i===+sel.value),t=$(sel.dataset.target)
  if(!a||!t)return
