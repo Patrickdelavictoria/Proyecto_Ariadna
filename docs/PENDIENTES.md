@@ -2,6 +2,12 @@
 
 Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lore), luego lo que falta construir.
 
+## Ariadna Core · 18 de diciembre de 2026
+
+- [x] Fase 0. Auditar las dependencias y probar cinco cortes de partida en memoria. Ver [Ariadna Core](ARIADNA-CORE.md).
+- [ ] Fase 1. Aislar los dados por evaluación sin cambiar resultados por defecto. Probar dos mesas con una misma fórmula compilada.
+- [ ] Simular un conflicto de revisión entre el guardado de mapa y pelea, y otro durante el reparto. Comprobar que no se repitan gastos ni premios.
+
 ## Jefes · 18 de diciembre de 2026
 
 - [x] Barra superior con grado, título, estela de daño y pasos graves. Papa Jhons usa un arreglo chiptune de «Funiculì, Funiculà» (Luigi Denza, 1880) salvo que dirección asigne una pista de jefe.
