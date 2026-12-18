@@ -250,6 +250,7 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       flow();
     } else if (b.op === "vote") {
       if (f.status !== "loot") fail("No hay botín que repartir.");
+      if (S.reparto) fail("El botín ya se está repartiendo.");
       const l = S.loot.find((x) => x.uid === b.loot) || fail("Ese objeto no está en el botín.");
       l.votes = l.votes.includes(seat) ? l.votes.filter((v) => v !== seat) : [...l.votes, seat];
     } else if (b.op === "finish") {
@@ -287,7 +288,8 @@ async function gear(sql, { b, x, lore, seat, email, dm, readSheet, writeSheet, l
   try { message = applyOp(sheet, { op: b.accion, uid: b.uid, slot: b.slot }, { dm, lore, inFight: false }); } catch (error) { if (error.status) fail(error.message); throw error; }
   if (!await writeSheet(sql, { p: x.seat, rev, sheet, message: message + " (en combate)", seat, email, dm })) fail("La ficha cambió en otro dispositivo. Vuelve a intentarlo.");
   const e = x.e, next = playerFighter(x.seat, sheet, lore).e, own = new Set(next.abilities.map((a) => a.id));
-  Object.assign(e, { look: next.look, bonos: next.bonos, pasivas: next.pasivas, abilities: [...next.abilities, ...e.abilities.filter((a) => String(a.id).startsWith("copia-") && !own.has(a.id))] });
+  // Lo ganado en esta pelea sigue: PV máximos perdidos para siempre, copias y pociones recién fabricadas.
+  Object.assign(e, { look: next.look, bonos: [...next.bonos, ...(e.permanentes || [])], pasivas: next.pasivas, abilities: [...next.abilities, ...e.abilities.filter((a) => /^(copia-|consumo-fab-)/.test(String(a.id)) && !own.has(a.id))] });
   e.cur.pa--;
   const d = D(e);
   for (const [k, v] of [["pv", "PV"], ["pma", "PMA"], ["pe", "PE"]]) e.cur[k] = Math.min(e.cur[k], d[v]);
@@ -475,26 +477,40 @@ function resolveRound(eng, f) {
 }
 
 // Reparte el botín (sorteo entre quienes lo marcaron), da experiencia y guarda las fichas.
+// Es repetible: el sorteo y la experiencia se fijan en el primer intento y cada ficha guardada queda apuntada,
+// así un reintento tras un fallo termina el reparto sin premiar dos veces a nadie.
 async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
   const S = f.state, eng = engine(f, lore);
   const players = S.fighters.filter((x) => x.seat);
-  const gains = new Map(players.map((x) => [x.seat, { items: [], money: 0 }]));
-  for (const l of S.loot || []) {
-    if (l.money) {
-      const each = Math.floor(l.money / Math.max(1, players.length));
-      for (const x of players) gains.get(x.seat).money += each;
-      eng.log(l.nombre + " ×" + l.cant + " → " + each + " C para cada uno");
+  if (!S.reparto) {
+    const gains = Object.fromEntries(players.map((x) => [x.seat, { items: [], money: 0 }]));
+    for (const l of S.loot || []) {
+      if (l.money) {
+        const each = Math.floor(l.money / Math.max(1, players.length));
+        for (const x of players) gains[x.seat].money += each;
+        eng.log(l.nombre + " ×" + l.cant + " → " + each + " C para cada uno");
+        continue;
+      }
+      const voters = l.votes.filter((v) => gains[v]);
+      if (!voters.length) { eng.log("Nadie quiso " + l.nombre); continue; }
+      const w = voters[crypto.randomInt(voters.length)];
+      gains[w].items.push(l);
+      const name = players.find((x) => x.seat === w).e.name;
+      eng.log(l.nombre + " ×" + l.cant + " → " + name + (voters.length > 1 ? " (sorteo entre " + voters.length + ")" : ""));
+    }
+    if (b.xp) eng.log("Cada participante recibe " + b.xp + " XP");
+    S.reparto = { gains, xp: b.xp, hechos: [] };
+    await saveFight(sql, f); f.rev++;
+  }
+  const { gains, hechos } = S.reparto, xp = S.reparto.xp;
+  for (const x of players) {
+    if (hechos.includes(x.seat)) continue;
+    // Una plaza que se liberó durante la pelea ya no tiene ficha que guardar: no debe bloquear al resto.
+    if (!(await sql("SELECT 1 FROM seats WHERE seat=?", x.seat).first())) {
+      eng.log(x.e.name + " ya no ocupa su plaza: su ficha no se toca");
+      hechos.push(x.seat);
       continue;
     }
-    const voters = l.votes.filter((v) => gains.has(v));
-    if (!voters.length) { eng.log("Nadie quiso " + l.nombre); continue; }
-    const w = voters[crypto.randomInt(voters.length)];
-    gains.get(w).items.push(l);
-    const name = players.find((x) => x.seat === w).e.name;
-    eng.log(l.nombre + " ×" + l.cant + " → " + name + (voters.length > 1 ? " (sorteo entre " + voters.length + ")" : ""));
-  }
-  if (b.xp) eng.log("Cada participante recibe " + b.xp + " XP");
-  for (const x of players) {
     for (let attempt = 0; ; attempt++) {
       const { rev, sheet } = await readSheet(sql, x.seat);
       present(sheet, lore, { dm: true });
@@ -525,7 +541,7 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
       // Pociones de Medicina de Emergencia que no se bebieron.
       for (const c of x.e.creados || []) { const left = c.cant - (x.e.used?.[c.uid] || 0), it = lore.items.get(c.item); if (left > 0 && it) addItem(sheet, it, left); }
       for (const [k, n] of Object.entries(x.e.used || {})) { const [u, tipo] = k.split("#"), r = sheet.inv.find((i) => i.uid === u); if (r) gastarItem(sheet, r, itemOf(lore, r), n, tipo); }
-      const g = gains.get(x.seat), got = [];
+      const g = gains[x.seat] || { items: [], money: 0 }, got = [];
       for (const l of g.items) {
         const it = l.item != null && lore.items.get(l.item);
         if (it) addItem(sheet, it, l.cant);
@@ -533,11 +549,15 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
         got.push(l.nombre + " ×" + l.cant);
       }
       sheet.dinero += g.money;
-      if (b.xp) {
-        ganarXp(sheet, b.xp);
+      if (xp) {
+        ganarXp(sheet, xp);
       }
-      const message = "Fin de «" + f.name + "» · PV " + sheet.cur.pv + (got.length ? " · Botín: " + got.join(", ") : "") + (g.money ? " · +" + g.money + " C" : "") + (b.xp ? " · +" + b.xp + " XP" : "") + (learned.length ? " · Aprende " + learned.map((a) => a.name).join(", ") : "");
-      if (await writeSheet(sql, { p: x.seat, rev, sheet, message, seat, email, dm: true })) break;
+      const message = "Fin de «" + f.name + "» · PV " + sheet.cur.pv + (got.length ? " · Botín: " + got.join(", ") : "") + (g.money ? " · +" + g.money + " C" : "") + (xp ? " · +" + xp + " XP" : "") + (learned.length ? " · Aprende " + learned.map((a) => a.name).join(", ") : "");
+      if (await writeSheet(sql, { p: x.seat, rev, sheet, message, seat, email, dm: true })) {
+        hechos.push(x.seat);
+        await saveFight(sql, f); f.rev++;
+        break;
+      }
       if (attempt >= 3) fail("No se pudo guardar la ficha de " + x.e.name + ". Vuelve a intentarlo.");
     }
   }

@@ -92,7 +92,8 @@ export function battlefield(m, S) {
   };
 
   // Casillas a las que puede ir con esos PM: Map índice → {x, y, n, prev}. Se pasa junto a aliados y caídos, pero no se acaba encima de nadie.
-  F.walk = (x, budget, { explored = !!x.seat } = {}) => {
+  // «hasta»: corta la búsqueda en la primera casilla de parada que lo cumpla (la más cercana, por orden de recorrido).
+  F.walk = (x, budget, { explored = !!x.seat, hasta = null } = {}) => {
     const t = tokenOf(x), out = new Map();
     if (!t) return out;
     const key = (cx, cy) => cy * m.cols + cx, start = { x: t.x, y: t.y, radio:t.radio, n: 0, prev: null, stop: true };
@@ -111,6 +112,7 @@ export function battlefield(m, S) {
         pass.set(key(o.x+i, o.y+j), !!w && (!w.standing || w.x.side === x.side));
     }
     out.set(key(t.x, t.y), start);
+    if (hasta && hasta(start)) return out;
     const queue = [start];
     for (let i = 0; i < queue.length; i++) {
       const c = queue[i];
@@ -121,6 +123,7 @@ export function battlefield(m, S) {
         if (ax && ay && (solid(c.x + ax, c.y) || solid(c.x, c.y + ay))) continue;
         const cell = { x: cx, y: cy, radio:t.radio, n: c.n + 1, prev: c, stop: !pass.has(k) && !propAt(m, cx, cy).hole };
         out.set(k, cell);
+        if (hasta && cell.stop && hasta(cell)) return out;
         queue.push(cell);
       }
     }
@@ -157,8 +160,12 @@ export function battlefield(m, S) {
   };
   // Si no llega a nadie: la casilla alcanzable que más lo acerca a un objetivo, rodeando paredes.
   F.towards = (x, targets, budget) => {
-    const all = F.walk(x, Infinity), goals = targets.map(tokenOf).filter(Boolean);
-    if (!all.size || !goals.length) return null;
+    const goals = targets.map(tokenOf).filter(Boolean);
+    if (!goals.length) return null;
+    // Sin límite de PM, pero se deja de buscar al dar con la primera casilla junto a un objetivo: en mapas de
+    // 300 × 300 recorrerlo entero costaba decenas de milisegundos por enemigo y por turno.
+    const all = F.walk(x, Infinity, { hasta: (p) => goals.some((t) => F.sees(p, t, 1)) });
+    if (!all.size) return null;
     const free = [...all.values()].filter((c) => c.stop);
     let c = free.find((p) => goals.some((t) => F.sees(p, t, 1)));
     if (!c) { // rodeado o sin paso: lo más cerca que se pueda en línea recta

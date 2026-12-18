@@ -335,7 +335,12 @@ const world = (() => {
         <div class="row"><button data-do="cinetest">Vista previa</button><button data-do="cinesend" ${worldMap?"":"disabled"}>Lanzar a los jugadores</button></div>`);
     } else if (panel === "doors") {
       const list = [];
-      if (worldMap) for (let y=0;y<worldMap.rows;y++) for (let x=0;x<worldMap.cols;x++) if (scene.chr("props",x,y)==="J" || scene.chr("tiles",x,y)==="e") list.push({x,y,...(worldMap.doors||[]).find(d=>d.x===x&&d.y===y)});
+      // Solo se buscan las letras de puerta: recorrer casilla por casilla un nivel de 500 × 500 en cada actualización pesa.
+      if (worldMap) {
+        const cols=scene.data?.cols||worldMap.cols, at=new Set();
+        for (const [layer,ch] of [["props","J"],["tiles","e"]]) { const str=scene.data?.[layer]||""; for (let i=str.indexOf(ch);i>=0;i=str.indexOf(ch,i+1)) at.add(i); }
+        for (const i of [...at].sort((a,b)=>a-b)) { const x=i%cols, y=Math.floor(i/cols); list.push({x,y,...(worldMap.doors||[]).find(d=>d.x===x&&d.y===y)}); }
+      }
       html("wCustom", `<p class="muted">Una puerta con destino deja pasar a los jugadores sin que los traslades. Sin destino, o con llave, te llegará su intento como acción. En el otro nivel aparecen junto a la puerta que traiga de vuelta, si la hay.</p>`+
         (list.map(d=>`<article><h3>Puerta en ${d.x+1}, ${d.y+1}</h3><label>Lleva a <select data-door="${d.x},${d.y}" data-k="to"><option value="">Sin destino</option>${places.filter(p=>p.id!==worldMap.place).map(p=>`<option value="${p.id}" ${p.id===d.to?"selected":""}>${esc(placeLabel(p))}</option>`).join("")}</select></label>
           <label class="inline"><input type="checkbox" data-door="${d.x},${d.y}" data-k="locked" ${d.locked?"checked":""}> Cerrada con llave</label> <button data-look="${d.x},${d.y}">Ver en el mapa</button></article>`).join("") ||
@@ -759,14 +764,15 @@ const world = (() => {
     // En pelea hay algo más de claridad: hace falta ver bien las casillas.
     luz.draw(s,c,cell,time,pt,pos.dir,{lit,globe:arena.glow(),ambient:arena.combat?.4:s.data.cols===300&&s.data.rows===300?.44:.56});
     c.save();
+    // El degradado de la sombra es igual para todas: se crea una vez por cuadro y cada ficha lo pinta ya trasladado.
+    const shadow=c.createRadialGradient(0,0,0,0,0,cell*.54);
+    shadow.addColorStop(0,"#08050dd9"); shadow.addColorStop(1,"#07051300");
     for (const t of s.data.tokens) {
       const p = t===me ? pt : t;
       if (!s.open(t.x,t.y) || s.pos[t.id]?.sink) continue;
       const ox=(p.x+.5)*cell, oy=(p.y+.93)*cell;
       c.save(); c.translate(ox,oy); c.rotate(Math.atan2(oy-y,ox-x)*.12);
       c.scale(1,.25);
-      const shadow=c.createRadialGradient(0,0,0,0,0,cell*.54);
-      shadow.addColorStop(0,"#08050dd9"); shadow.addColorStop(1,"#07051300");
       c.fillStyle=shadow; c.fillRect(-cell,-cell,cell*2,cell*2);c.restore();
     }
     c.restore();

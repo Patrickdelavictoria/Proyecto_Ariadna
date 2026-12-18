@@ -115,7 +115,7 @@ function panelSectores(){
  <p class="small">En violeta se marca la bruma y en negro los agujeros. El norte queda arriba.</p><button class="primary">Ampliar a 300 × 300</button></div></details>`
 }
 function remodelarPlaza(){
- if(confirm('Se reemplazarán el plano y la niebla de A0 B0. Las fichas del centro se reubicarán, se moverán las máquinas y se poblarán los nueve sectores con Virutas. Guarda un respaldo de la mesa antes de seguir. ¿Remodelar?'))mapAct({op:'campamento',rev:worldMap.rev})
+ if(confirm('Se reemplazarán el plano y la niebla de A0 B0. Las fichas del centro se reubicarán, se moverán las máquinas y se poblarán los nueve sectores con Virutas. Guarda un respaldo de la mesa antes de seguir. ¿Remodelar?'))mapAct({op:'campamento',rev:worldMap.rev,plano:worldMap.plano})
 }
 function irSector(i){
  const s=mapScene
@@ -136,7 +136,7 @@ async function preverLobby(){
    g.fillRect(i%300,Math.floor(i/300),1,1)
   }
   box.querySelector('button').onclick=()=>{
-   if(place===worldMap.place&&confirm('¿Ampliar este Lobby? El cambio se guarda para toda la mesa.'))mapAct({op:'sectores',seed,rev:p.rev})
+   if(place===worldMap.place&&confirm('¿Ampliar este Lobby? El cambio se guarda para toda la mesa.'))mapAct({op:'sectores',seed,rev:p.rev,plano:p.plano})
   }
   box.hidden=false
  }catch(e){$('notice').textContent=e.message}

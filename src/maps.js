@@ -38,12 +38,16 @@ function veil(src, fog) {
 }
 // Quienes miran el mismo nivel ven el mismo plano: se calcula una vez por cambio, no una por persona.
 const PLANOS = new Map();
+// Huella del plano (medidas, suelos y objetos). No cambia cuando solo se mueven fichas, así que sirve para
+// saber si el DM remodela sobre el mismo plano que vio aunque las Virutas sigan andando.
+export const huellaPlano = (m) => fnv(m.cols + "x" + m.rows + "|" + (m.tiles || "") + "|" + (m.props || ""));
 function planOf(m, dm) {
   const id = m.place + (dm ? "d" : "j"), was = PLANOS.get(id), tiles = m.tiles || "", props = m.props || "";
   if (was && was.src[0] === tiles && was.src[1] === props && was.src[2] === m.fog) return was;
   const shape = (s) => (/^\.*$/.test(s) ? "" : dm ? s : veil(s, m.fog));
   const plan = { src: [tiles, props, m.fog], tiles: shape(tiles), props: shape(props), fog: m.fog };
   plan.hash = fnv(plan.tiles + "|" + plan.props + "|" + plan.fog);
+  if (dm) plan.huella = huellaPlano(m);
   PLANOS.set(id, plan);
   return plan;
 }
@@ -292,7 +296,9 @@ export async function wanderAll(sql, isRoamer, rnd, lore) {
     }
     if(!wander(m,isRoamer,rnd,capacidades))continue;
     try {
-      await save(sql, m);
+      // Un paso de las criaturas solo mueve fichas: no hace falta reescribir el plano entero (90 000 casillas por capa en el Lobby).
+      const r = await sql("UPDATE maps SET tokens=?,rev=rev+1,updated=? WHERE place=? AND rev=?", JSON.stringify(m.tokens), Date.now(), m.place, m.rev).run();
+      if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
       changed.push(place);
     } catch (error) {
       if (error.status !== 409) throw error; // alguien movió algo a la vez: lo intentan en el siguiente paso
@@ -309,7 +315,8 @@ async function syncPlayers(sql, m) {
   const before = m.tokens.length;
   m.tokens = m.tokens.filter((t) => t.kind !== "player" || here.has(t.seat));
   if (m.tokens.length !== before) changed = true;
-  const anchor = m.tokens.find((t) => t.kind === "player") || m.spawn || { x: 1, y: Math.floor(m.rows / 2) };
+  const ref = m.tokens.find((t) => t.kind === "player") || m.spawn || { x: 1, y: Math.floor(m.rows / 2) };
+  const anchor = { x: Math.min(Math.max(ref.x, 0), m.cols - 1), y: Math.min(Math.max(ref.y, 0), m.rows - 1) };
   for (const [seat, s] of here) {
     let t = m.tokens.find((x) => x.kind === "player" && x.seat === seat);
     const sab = s.stats?.SAB ?? 10;
@@ -345,8 +352,11 @@ async function syncCompanions(sql, m) {
     // Se acabó el plazo: se queda donde está, pero nunca a media pelea.
     if (await sql("SELECT 1 FROM fights WHERE place=? AND status IN ('combat','loot') LIMIT 1", m.place).first()) continue;
     const t = m.tokens.find((k) => k.npc === c.npc);
-    if (t?.sigue) { delete t.sigue; changed = true; }
-    await sql("DELETE FROM npc_companions WHERE npc=? AND hasta=?", c.npc, c.hasta).run();
+    if (t?.sigue) delete t.sigue;
+    // La fila se borra después de guardar el mapa (readMap): si el guardado choca con otro, el reintento
+    // vuelve a encontrarla y el personaje no desaparece del mapa.
+    (m.vencidos ||= []).push(c);
+    changed = true;
     c.fin = true;
   }
   const by = new Map(all.filter((c) => !c.fin).map((c) => [c.npc, c])), seen = new Set(), before = m.tokens.length;
@@ -405,6 +415,7 @@ export async function readMap(sql, place) {
     if (!players && !friends && !machines && !m.fresh) return m;
     try {
       await save(sql, m);
+      for (const c of m.vencidos || []) await sql("DELETE FROM npc_companions WHERE npc=? AND hasta=?", c.npc, c.hasta).run();
       return await load(sql, place);
     } catch (error) {
       if (error.status !== 409) throw error;
@@ -439,7 +450,7 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
   // El jugador solo sabe si una puerta ya explorada se abre, no a dónde lleva.
   const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y }));
   const me = !dm && m.vision && m.tokens.find(t=>t.kind==="player"&&t.seat===seat);
-  return { sight:me ? radioVision(m,me) : undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
+  return { sight:me ? radioVision(m,me) : undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, plano: dm ? plan.huella : undefined, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
 }
 
 export async function mapAction(sql, ctx) {
@@ -678,7 +689,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
     }
     case "campamento": {
       if(!dm)fail("Solo el DM remodela el campamento.",403);
-      if(m.rev!==b.rev)fail("El mapa cambió. Revisa el plano y vuelve a intentarlo.");
+      if(b.plano?b.plano!==huellaPlano(m):m.rev!==b.rev)fail("El mapa cambió. Revisa el plano y vuelve a intentarlo.");
       if(await sql("SELECT 1 FROM fights WHERE place=? AND status IN ('combat','loot') LIMIT 1",m.place).first())fail("Termina la pelea y el reparto antes de remodelar.");
       if(m.tokens.some(t=>t.radio && t.x>=100-t.radio && t.x<200+t.radio && t.y>=100-t.radio && t.y<200+t.radio))fail("Retira las criaturas grandes del sector central antes de remodelar.");
       Object.assign(m,campamento(m));
@@ -690,7 +701,7 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
     }
     case "sectores": {
       if (!dm) fail("Solo el DM amplía el Lobby.",403);
-      if (m.rev!==b.rev) fail("El mapa cambió. Repite la vista previa.");
+      if (b.plano ? b.plano!==huellaPlano(m) : m.rev!==b.rev) fail("El mapa cambió. Repite la vista previa.");
       if (await sql("SELECT 1 FROM fights WHERE place=? AND status IN ('combat','loot') LIMIT 1",m.place).first()) fail("Termina la pelea y el reparto antes de ampliar.");
       Object.assign(m,expandirLobby(m,b.seed));
       m.rawDoors=JSON.stringify(m.doors);
@@ -758,6 +769,8 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
         m.cols = cols;
         m.rows = rows;
         for (const t of m.tokens) if (!inside(m, t.x, t.y)) Object.assign(t, freeCell(m, { x: Math.min(t.x, cols - 1), y: Math.min(t.y, rows - 1) }));
+        // Un punto de llegada que quedó fuera haría fallar la entrada al nivel: se olvida y se busca casilla libre.
+        if (m.spawn && !inside(m, m.spawn.x, m.spawn.y)) { m.spawn = null; m.rawSpawn = ""; }
       }
       break;
     }

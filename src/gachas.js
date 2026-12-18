@@ -113,6 +113,8 @@ export async function rollGacha(sql, s, b, lore) {
   if (!dice) fail("No tienes un Dado de la Segunda Jugada.");
   const prize = s.inv.find((r) => r.item === last.item && r.cant >= last.cant);
   if (!prize) fail("Ya usaste o moviste el premio anterior; no se puede repetir.");
+  // Si el premio fue otro Dado de la Segunda Jugada, hace falta uno más aparte del que se devuelve.
+  if (last.item === "dado_segunda" && s.inv.filter((r) => r.item === "dado_segunda").reduce((n, r) => n + r.cant, 0) <= last.cant) fail("El dado que ganaste se devuelve: necesitas otro Dado de la Segunda Jugada para repetir.");
   dropItem(s, prize, last.cant);
   dropItem(s, s.inv.find((r) => r.item === "dado_segunda"));
   const pull = draw(g, s, lore);

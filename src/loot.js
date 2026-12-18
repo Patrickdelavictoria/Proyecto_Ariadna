@@ -90,13 +90,17 @@ export async function openContainer(sql, ctx) {
   if ((cost.energia || 0) > sheet.cur.pe) fail("Te falta energía (" + cost.energia + ").");
   if ((cost.mana || 0) > sheet.cur.pma) fail("Te falta maná (" + cost.mana + ").");
   if ((cost.cobre || 0) > sheet.dinero) fail("Te faltan monedas (" + cost.cobre + " de cobre).");
-  sheet.cur.pe -= cost.energia || 0;
-  sheet.cur.pma -= cost.mana || 0;
-  sheet.dinero -= cost.cobre || 0;
+  // Lo que la tirada le hace a la ficha se apunta para poder repetirlo sobre una ficha releída:
+  // el mapa se guarda primero (nadie abre dos veces la misma caja) y la ficha después.
+  const cambios = [(sh) => {
+    sh.cur.pe = Math.max(0, sh.cur.pe - (cost.energia || 0));
+    sh.cur.pma = Math.max(0, sh.cur.pma - (cost.mana || 0));
+    sh.dinero = Math.max(0, sh.dinero - (cost.cobre || 0));
+  }];
 
   // Collar Heptaclípso: suma al dado, sin pasar de 100.
   const natural = 1 + crypto.randomInt(100), bono = sheet.suerte || 0, roll = Math.min(100, natural + bono);
-  delete sheet.suerte;
+  cambios.push((sh) => { delete sh.suerte; });
   const entry = type.entries.find((e) => e.n === roll), eff = entry.effect;
   let text = entry.premio, img = "", hurt = [];
   const consumed = () => { if (type.once) { box.opened = true; box.name = type.name + " (abierto)"; } };
@@ -107,7 +111,7 @@ export async function openContainer(sql, ctx) {
       break;
     case "coins": {
       const n = Math.max(1, Math.floor(evaluate(eff.dice)));
-      sheet.dinero += n * COIN[eff.coin];
+      cambios.push((sh) => { sh.dinero += n * COIN[eff.coin]; });
       text = n + " monedas de " + eff.coin + (eff.coin === "cobre" ? "" : " (" + n * COIN[eff.coin] + " C)");
       consumed();
       break;
@@ -116,11 +120,12 @@ export async function openContainer(sql, ctx) {
       const pool = candidates(lore, eff.cat, eff.rank);
       if (pool.length) {
         const it = pool[crypto.randomInt(pool.length)];
-        addItem(sheet, it, 1);
+        cambios.push((sh) => addItem(sh, it, 1));
         text = it.nombre + " (" + entry.premio + ")";
         img = it.img || "";
       } else {
-        sheet.inv.push({ uid: uid(), item: "custom", cant: 1, custom: { id: "custom", nombre: eff.label, descripcion: "Premio de " + type.name + ". Aún no hay un objeto de esta categoría y rareza en el catálogo: el DM decide cuál es.", tipo: "Por definir", rareza: RANKS[eff.rank] || "", slot: "", bonos: [], habilidades: [], pasivas: [] } });
+        const nuevo = { uid: uid(), item: "custom", cant: 1, custom: { id: "custom", nombre: eff.label, descripcion: "Premio de " + type.name + ". Aún no hay un objeto de esta categoría y rareza en el catálogo: el DM decide cuál es.", tipo: "Por definir", rareza: RANKS[eff.rank] || "", slot: "", bonos: [], habilidades: [], pasivas: [] } };
+        cambios.push((sh) => sh.inv.push({ ...nuevo, uid: uid() }));
         text = eff.label + " (por definir con el DM)";
       }
       consumed();
@@ -128,7 +133,8 @@ export async function openContainer(sql, ctx) {
     }
     case "mark": {
       const value = eff.dice ? Math.max(1, Math.floor(evaluate(eff.dice))) : null;
-      sheet.inv.push({ uid: uid(), item: "custom", cant: 1, custom: { id: "custom", nombre: eff.kind + (value ? " (" + value + ")" : ""), descripcion: eff.kind + " obtenida en " + type.name + (value ? ", con " + eff.dice + " = " + value : "") + ". Su efecto lo define el DM.", tipo: "Marca", rareza: "", slot: "", bonos: [], habilidades: [], pasivas: [] } });
+      const marca = { uid: uid(), item: "custom", cant: 1, custom: { id: "custom", nombre: eff.kind + (value ? " (" + value + ")" : ""), descripcion: eff.kind + " obtenida en " + type.name + (value ? ", con " + eff.dice + " = " + value : "") + ". Su efecto lo define el DM.", tipo: "Marca", rareza: "", slot: "", bonos: [], habilidades: [], pasivas: [] } };
+      cambios.push((sh) => sh.inv.push({ ...marca, uid: uid() }));
       text = eff.kind + (value ? " (" + eff.dice + " = " + value + ")" : "");
       consumed();
       break;
@@ -160,15 +166,21 @@ export async function openContainer(sql, ctx) {
   }
   await saveMap(sql, m);
   const result = { container: type.name, roll, ...(bono ? { natural, bono } : {}), premio: entry.premio, text, img, effect: eff.type, at: Date.now() };
-  sheet.lastLoot = result;
+  cambios.push((sh) => { sh.lastLoot = result; });
   const message = type.name + " · d100 = " + (bono ? natural + " + " + bono + " = " : "") + roll + " → " + text + (costText(cost) !== "gratis" ? " · coste: " + costText(cost) : "");
   // La explosión también daña a quien la provocó.
-  if (hurt.includes(seat)) {
+  if (hurt.includes(seat)) cambios.push((sh) => {
     const dmg = Math.max(1, Math.floor(d.PV * EXPLOSION.pct));
-    sheet.cur.pv = Math.max(0, sheet.cur.pv - dmg);
-    sheet.dead = sheet.cur.pv <= 0;
+    sh.cur.pv = Math.max(0, sh.cur.pv - dmg);
+    sh.dead = sh.cur.pv <= 0;
+  });
+  let ficha = { rev, sheet };
+  for (let attempt = 0; ; attempt++) {
+    for (const c of cambios) c(ficha.sheet);
+    if (await writeSheet(sql, { p: seat, rev: ficha.rev, sheet: ficha.sheet, message, seat, email, dm: false })) break;
+    if (attempt >= 4) fail("No se pudo guardar tu ficha. Avisa a tu DM: el contenedor ya se abrió.", 409);
+    ficha = await readSheet(sql, seat);
   }
-  if (!await writeSheet(sql, { p: seat, rev, sheet, message, seat, email, dm: false })) fail("Tu ficha cambió justo ahora. Vuelve a intentarlo.", 409);
   for (const other of hurt.filter((s) => s !== seat)) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const o = await readSheet(sql, other);
