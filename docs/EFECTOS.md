@@ -28,7 +28,7 @@ Ejemplo (Pistolagrapadora Six + Seven):
 
 Lo que hacen los objetos con mecánica propia está en `src/objetos.js`, por id. Manda sobre el catálogo, también sobre lo que edite un DM.
 
-Esto es todo lo que entiende el motor (`src/motor.js`). Las razas (`src/razas/`) lo usan entero y sirven de ejemplo. Donde se pide una cantidad vale un número o una fórmula: `A` es quien actúa y `B` quien recibe (`A.INT`, `B.PV`…). Los porcentajes se escriben como número: `100` = +100 %.
+Esto es todo lo que entiende el motor (`src/motor.js` y sus piezas en `src/motor/`; los efectos están en `src/motor/efectos.js`). Las razas (`src/razas/`) lo usan entero y sirven de ejemplo. Donde se pide una cantidad vale un número o una fórmula: `A` es quien actúa y `B` quien recibe (`A.INT`, `B.PV`…). Los porcentajes se escriben como número: `100` = +100 %.
 
 ## Campos de la habilidad
 

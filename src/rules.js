@@ -317,7 +317,7 @@ export const derived = (s, lore) => derive(sheetEntity(s, lore), lore.formulas);
 export const DIA = 864e5;
 // El día de la mesa (en la hora de Ciudad de México): lo que dura «hasta el final del día» o se produce «al día».
 export const hoy = (t = Date.now()) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-// Estados que siguen vigentes fuera del combate (los que duran días: ver «caduca» en src/motor.js).
+// Estados que siguen vigentes fuera del combate (los que duran días: ver «caduca» en src/motor/comun.js).
 export const vigentes = (l) => (l || []).filter((x) => x.caduca > Date.now()).map(({ de, nuevo, ...x }) => x);
 
 // Lo que la raza da con el paso del tiempo: las colas de la Kitsune (una cada 7 días) y el Polvo de Hada (100 g al día).

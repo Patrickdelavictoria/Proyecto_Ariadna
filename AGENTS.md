@@ -6,7 +6,7 @@ Mesa de rol web en los Backrooms para 18 jugadores y 3 DM. Servidor Node + SQLit
 
 ## Estado actual
 
-Actualizado el 18 de diciembre de 2026. Ramas: `desarrollo` y `main` quedaron iguales ese día y deben seguir así.
+Actualizado el 21 de diciembre de 2026. Ramas: `desarrollo` y `main` quedaron iguales ese día y deben seguir así.
 
 - **Jefes** · Barra superior de amenaza y PV para los jugadores en pelea, pisadas según radio. El tema de Papa Jhons se sintetiza con Web Audio y respeta una pista de jefe elegida por el DM.
 - **Interfaz** · Portada común, mochila con orden y mosaico, aviso de proximidad en lugar de la acción fija, pilares y luz cenital. Las barras del mundo se animan y suenan al cambiar. Pruebas en Chromium con ventanas de escritorio y móvil.
@@ -33,6 +33,7 @@ Actualizado el 18 de diciembre de 2026. Ramas: `desarrollo` y `main` quedaron ig
 - **Inventario y combate**. Ficha y mochila comparten filtros, detalle público por pulsación prolongada o cursor y arte para los 66 objetos. El panel permite despejar el tablero y atacar por nombre. Movimiento resaltado sobre la iluminación en Phaser y Canvas. Tauruzoku valida la energía de embestida por distancia.
 - **Exploración**. La vista previa se queda dentro del constructor. Los pasos suenan según el suelo. Las Virutas avanzan cada 1,4 s. La visión automática usa SAB base con borde gradual y memoria compartida. El jugador explora los niveles embaldosados con luz continua sin pintar niebla por casillas. Se conserva la máscara en el editor, planos de imagen, combate, cámaras de cinemáticas y visión manual. Phaser reutiliza bloques y reduce solo la resolución de los efectos de suelo al explorar. Probado en Chromium con Vincere y la semilla 660850 del constructor del Faro.
 - **Sakury (18/12)**. Las dos plantas miran en ocho direcciones, con casco al recibir Esteroides y marchitas durante Agotamiento. El color y el vuelo acompañan al impacto. Se ven los usos y si faltan plantas. Siguen peleando si cae Sakury. Ver `docs/CHIBI.md` §14. Una pelea que juega sola la máquina ya no se traba a los 300 pasos: se para con sus golpes resueltos y la pantalla pide seguir (op `seguir`, en `src/combat.js`).
+- **Motor partido (21/12)**. `src/motor.js` quedó como índice y arma `engine()` con 11 piezas en `src/motor/` (base, modificadores, habilidades, vida, efectos, invocar, zonas, turnos, decisiones, usar, recibir) más `comun.js`. Solo se movió código: mismas reglas y mismo resultado que antes con azar fijo. Para un cambio, lee el índice y abre solo la pieza; lo que una pieza usa de otras está en su línea `enlaces(M)`. Rumbo acordado con Patrick: Godot sería solo la pantalla y hablaría con este servidor; el motor no se reescribe en GDScript.
 - **Pruebas**. Pasan 197 con `npm test` y 50 razas sin fallos con `npm run razas`.
 - **Revisión del 18/12**. El cierre de pelea es repetible (no premia dos veces ni se traba por una plaza liberada), abrir un contenedor reintenta la ficha, la segunda jugada ya no lanza error con el dado como premio, los compañeros vencidos no desaparecen si choca un guardado, remodelar o ampliar el Lobby compara la huella del plano (`plano`) y no el rev. Las Virutas guardan solo fichas y sus pasos no se solapan. Los enemigos lejanos ya no recorren todo el mapa para acercarse. En el cliente: tope de 4096 px para la imagen de conjunto, sin repintar Virutas al saltar y una sola sombra por cuadro. Lo que quedó sin tocar está en `docs/PENDIENTES.md` (Revisión del 18 de diciembre).
 - **Agujeros**. A1 B-1 usa tamaños de 1 a 7 casillas conectadas por lado y reproducibles por semilla. La herramienta Agujero · 1–7 del DM usa azar del servidor. Ver `src/agujeros.js`. La pieza 6 dibuja el contorno compartido en el juego.
@@ -61,7 +62,7 @@ Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo últim
 | Fichas, niveles, equipo, objetos | `src/rules.js` | `public/sheet.js` |
 | Mecánica propia de cada objeto | `src/objetos.js` | `public/battle.js`, `public/sheet.js` |
 | Creación y supervivencia | `src/creacion.js` | `public/creacion.js` |
-| Motor de combate (sin base de datos) | `src/motor.js` | — |
+| Motor de combate (sin base de datos) | `src/motor.js` (índice) y sus piezas en `src/motor/` | — |
 | Pelea: guardado y operaciones | `src/combat.js` | `public/battle.js` (mapa), `public/fight.js` (crear, botín) |
 | Casillas, alcance, línea de visión | `src/battlefield.js` | `public/battle.js` |
 | Invocaciones y su arte | `src/invocaciones.js`, `media/invocaciones/` | `public/battle.js`, `public/stage.js` |

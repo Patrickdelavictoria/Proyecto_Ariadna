@@ -205,7 +205,7 @@ El sistema de juego viene de [maplehugs/backrooms-rpg](https://github.com/mapleh
   - Al terminar se reparte el botín (sorteo entre quienes lo marcan), se da experiencia y se guardan en las fichas los PV, maná y energía finales.
   - Cada ataque o cura de un luchador tira 1d20 (regla «tirada»): con 1 falla y gasta la acción, con 20 duplica el resultado. Los consumibles no tiran.
   - **Habilidades raciales** (`src/raciales.js`, `src/razas/`): las del documento de la DM. Se reciben todas con la raza; cada una se reconoce por su identificador oficial (`RAC-TORA-ACT-001`). Lo que el motor no puede aplicar aparece como nota para el DM.
-  - El motor está en `src/motor.js`, sin base de datos. `src/combat.js` guarda la pelea y comprueba permisos.
+  - El motor está en `src/motor.js` (índice) y `src/motor/` (sus piezas), sin base de datos. `src/combat.js` guarda la pelea y comprueba permisos.
   - El DM pone el **ambiente** (luna, sol, agua, tormenta…) durante la pelea: varias razas dependen de él. Al crearla puede marcar una emboscada.
   - Cambiar de equipo en el turno propio cuesta 1 PA. Si una habilidad da varios golpes, se pueden recibir o esquivar juntos.
 - **Creación de personaje** (`src/creacion.js`, `public/creacion.js`): solo para fichas nuevas. Datos, raíz espiritual, cinco razas para preseleccionar una y siete 3d6 para repartir. El servidor tira y guarda cada paso, y el jugador solo ve porcentajes. Empieza humano, de nivel 0 y con una mochila; toma su raza al comer la Manzana de las Esencias Raciales. El DM puede dar por terminada la creación.
