@@ -1,6 +1,7 @@
 // Servidor HTTP de Ariadna · Mesa de rol (Node.js + SQLite).
 import { portal } from "./src/privada.js";
 import { validarCuentas } from "./src/cuentas.js";
+import { validarHttps } from "./src/https.js";
 import http from "node:http";
 import { attachLive } from "./src/live.js";
 import fs from "node:fs";
@@ -25,9 +26,9 @@ const cuentas = privada && validarCuentas(JSON.parse(fs.readFileSync(env.PRIVATE
 const port = Number(env.PORT || 3000);
 const host = env.HOST || "127.0.0.1";
 const publicUrl = new URL(env.PUBLIC_URL || `http://localhost:${port}`);
+// Los dos modos exigen HTTPS salvo en la propia máquina (src/https.js); se comprueba antes de abrir nada.
+validarHttps(publicUrl, host, privada ? "privado" : "discord");
 // Modo demostración (npm run dev): solo en localhost y nunca en producción.
-if (privada && publicUrl.protocol !== "https:" && !(publicUrl.protocol === "http:" && [host,publicUrl.hostname].every(h=>["localhost","127.0.0.1"].includes(h))))
-  throw Error("Usa PUBLIC_URL con HTTPS para publicar la mesa privada.");
 const demo = !privada && demoAllowed(env, host, publicUrl);
 if (demo) env.ADMIN_EMAIL ||= "admin@demo.local";
 const dbFile = path.resolve(root, privada ? env.PRIVATE_DATABASE_FILE || "data/privada/mesa.db" : env.DATABASE_FILE || (demo ? "data/demo.db" : "data/mesa.db"));
