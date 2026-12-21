@@ -206,7 +206,9 @@ Cada invocación tiene su carpeta en `media/invocaciones/`, con su nombre en min
 
 ### Torretas de Sakury
 
-En `planta-lanzaguisantes` y `lanzadora-de-coles`, `direcciones: 8` activa estas hojas adicionales. Para regenerarlas desde la raíz usa `node scripts/plantas.mjs` con ImageMagick (`convert`). El servidor solo necesita los PNG.
+En `planta-lanzaguisantes` y `lanzadora-de-coles`, `direcciones: 8` activa estas hojas adicionales. El servidor solo necesita los PNG.
+
+El arte se dibujó a mano en Pixelwright, por piezas y en cinco vistas (S, SO, O, NO y N). Las piezas están en `scripts/plantas/`: hojas de la base, tallo, cabeza, ojos, ojos cansados, casco y destello del lanzaguisantes; collar, cabeza de col y ojos de la lanzadora; y los disparos con la cuchara. La lanzadora usa la base, el tallo y el casco del lanzaguisantes con sus colores. `python scripts/plantas.py`, con Pillow, arma desde ahí todas las hojas, los tonos, el tiro y las tiras de respaldo: NE, E y SE salen en espejo, el reposo mueve la cabeza un píxel y el ataque la carga hacia atrás antes de disparar (el brazo de la catapulta en la lanzadora). Para retocar una pieza, edita su PNG y vuelve a ejecutarlo.
 
 - `normal.png`, `soldado.png` (Esteroides) y `marchita.png` (Agotamiento) miden 192 × 768. Cada fila tiene 4 cuadros de 48 × 48. Las filas 1–8 son de reposo y las 9–16 de ataque. Ambas series siguen el orden S, SO, O, NO, N, NE, E y SE.
 - Si falta una variante se busca la normal y luego las tiras horizontales originales. El casco tiene prioridad si coinciden ambos estados. La miniatura usa el primer cuadro frontal.
