@@ -807,3 +807,97 @@ test("una habilidad que gasta los PM reserva los que necesita al acercarse", () 
   x.e.cur.pm = 7;
   assert.ok(eng.reachPlan(x, ab(/Picada/), foes[0].fid));
 });
+
+// Ariadna Core · fase 0. Mismo corte JSON que saveFight, junto con el mapa
+// que en producción se guarda por separado. Solo se fijan las reglas del ensayo.
+function reanudarMesa(g, cambios = {}) {
+  const { f, m } = JSON.parse(JSON.stringify({ f: g.f, m: g.m }));
+  const S = f.state, field = battlefield(m, S);
+  const rules = { ...lore.rules, tirada: "10", esquiva: "0", rescate: "0" };
+  const eng = engine(f, { ...lore, rules, ...cambios }, field);
+  return { f, m, S, eng, x: eng.byId(g.x.fid) };
+}
+
+test("Core: al reanudar un golpe pendiente, el escudo absorbe parte del daño una sola vez", () => {
+  const g = mesa(["Kuma"], [[5, 4]]), [rival] = g.foes;
+  g.x.e.st = [{ nombre: "Escudo", turnos: 2, escudo: 3 }];
+  rival.e.abilities = [{ id: "prueba", name: "Prueba", tipo: "verdadero", base: "8", lado: "enemigo", objetivo: "uno" }];
+  const pv = g.x.e.cur.pv;
+  g.eng.use(rival, 0, g.x.fid);
+  assert.equal(g.S.pending.length, 1);
+  const h = reanudarMesa(g);
+  assert.equal(h.eng.canDodge(h.S.pending[0]), false);
+  h.eng.settle(() => assert.fail("golpe no mortal"));
+  assert.equal(h.x.e.cur.pv, pv - 5);
+  assert.equal(h.S.pending.length, 0);
+  const fin = reanudarMesa(h);
+  fin.eng.settle(() => assert.fail("sin reacciones pendientes"));
+  assert.equal(fin.x.e.cur.pv, pv - 5);
+  assert.equal(g.x.e.cur.pv, pv);
+});
+
+test("Core: el muro impide un paso sin gastar PM y la posición válida se conserva", () => {
+  const g = mesa(["Kuma"], [[8, 4]]);
+  const i = 4 * g.m.cols + 5;
+  g.m.tiles = g.m.tiles.slice(0, i) + "w" + g.m.tiles.slice(i + 1);
+  const h = reanudarMesa(g), pm = h.x.e.cur.pm;
+  assert.throws(() => h.eng.walk(h.x, { x: 5, y: 4 }), /No llegas/);
+  assert.equal(h.x.e.cur.pm, pm);
+  assert.equal(h.eng.walk(h.x, { x: 4, y: 3 }), 1);
+  const fin = reanudarMesa(h), token = fin.m.tokens.find(t => t.seat === 1);
+  assert.deepEqual([token.x, token.y, fin.x.e.cur.pm], [4, 3, pm - 1]);
+});
+
+test("Core: se conserva el orden de iniciativa y la planta sigue ligada a su Ninfa", () => {
+  const g = mesa(["Ninfa"], [[8, 4]]);
+  g.go(/^Planta Lanza/, g.x);
+  g.foes[0].e.stats = { ...g.foes[0].e.stats, AGI: 400 };
+  g.eng.newRound();
+  const h = reanudarMesa(g);
+  assert.equal(h.S.order[0], g.foes[0].fid);
+  assert.deepEqual(h.S.order, g.S.order);
+  const plantas = h.S.fighters.filter(y => y.summon);
+  assert.equal(plantas.length, 1);
+  assert.equal(plantas[0].dueno, h.x.fid);
+  assert.ok(h.eng.alive(plantas[0]));
+});
+
+test("Core: una victoria reanudada conserva el botín sin volver a sortearlo", () => {
+  const g = mesa(["Kuma"], [[5, 4], [8, 4]]);
+  const creatures = new Map(lore.creatures);
+  creatures.set(pud.id, { ...pud, loot: [
+    { objeto: "Monedas de plata", cantidad: 2, max: 2, probabilidad: 100 },
+    { objeto: "Monedas de oro", cantidad: 1, max: 1, probabilidad: 0 }
+  ] });
+  g.foes[0].e.dead = true;
+  g.foes[0].e.cur.pv = 0;
+  g.foes[1].fled = true;
+  const h = reanudarMesa(g, { creatures });
+  h.eng.checkEnd();
+  assert.equal(h.f.status, "loot");
+  assert.deepEqual(h.S.loot.map(l => [l.cant, l.money]), [[2, 200]]);
+  const fin = reanudarMesa(h, { creatures });
+  fin.eng.checkEnd();
+  assert.deepEqual(fin.S.loot, h.S.loot);
+});
+
+test("Core: guardar antes de un impacto mortal permite comparar defensa y esquiva sin mezclar estados", () => {
+  const g = mesa(["Kuma"], [[5, 4]]), [rival] = g.foes;
+  g.x.e.cur.pv = 1;
+  rival.e.abilities = [{ id: "golpe", name: "Golpe", tipo: "fisico", base: "100", lado: "enemigo", objetivo: "uno" }];
+  g.eng.use(rival, 0, g.x.fid);
+  const rules = { ...lore.rules, tirada: "10", esquiva: "100", esquivaMeta: "50", rescate: "0" };
+  const defensa = reanudarMesa(g, { rules }), esquiva = reanudarMesa(g, { rules });
+  const [p] = defensa.S.pending;
+  assert.ok(p.final > 0 && p.final < p.lleno, "la defensa física reduce el daño");
+  assert.equal(defensa.eng.canDodge(p), true);
+  defensa.eng.react(false);
+  assert.equal(defensa.S.defeat, true);
+  assert.deepEqual(defensa.S.loot, []);
+  esquiva.eng.react(true);
+  assert.equal(esquiva.x.e.cur.pv, 1);
+  assert.equal(esquiva.f.status, "combat");
+  assert.equal(esquiva.S.pending.length, 0);
+  assert.equal(reanudarMesa(esquiva).x.e.esquivo, true);
+  assert.equal(g.S.pending.length, 1);
+});
