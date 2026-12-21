@@ -6,23 +6,29 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { tiendas } from "./campamento.js";
-import { addItem, newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems, CAIDO, itemOf, current, hoy } from "./rules.js";
+import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems, CAIDO, itemOf, current } from "./rules.js";
 import { PORCENTAJES } from "./creacion.js";
-import { activeFightOf, fightAdmin, fightsFor } from "./combat.js";
-import { ensureGachas, listGachas, gachaAdmin, rollGacha, rollDice, rollAction, recentDice, pendingDice, logPull, gachaLog } from "./gachas.js";
-import { expandirLobby } from "./sectores.js";
-import { describeInteraction, readMap, saveMap, mapView, huellaPlano, mapAction, fightFromMap, requireMachine, listModules, crossDoor, roams, wanderAll } from "./maps.js";
+import { activeFightOf, fightsFor } from "./combat.js";
+import { ensureGachas, listGachas, rollGacha, recentDice, pendingDice, logPull } from "./gachas.js";
+import { readMap, mapView, requireMachine, listModules, roams, wanderAll } from "./maps.js";
 import { PRUEBA, RIVAL } from "./dev.js";
-import { talk, CARAS } from "./dialogos.js";
-import { readLoot, buildLoot, lootSummary, openContainer } from "./loot.js";
+import { CARAS } from "./dialogos.js";
+import { readLoot, buildLoot, lootSummary } from "./loot.js";
 import { audioStore, soundFor, MAX_AUDIO_BYTES, SOUND_SLOTS } from "./sound.js";
 import { loadInvocaciones } from "./invocaciones.js";
 import { subidaVisible, criaturaVisual, loadKit, lookOf, kitForClient, spriteForClient, SPRITE_ANIMS } from "./chibi.js";
-import { effective, contentAction, editState, tableText, SLOT_TYPES, RAREZAS, RANGOS, RULE_HELP } from "./content.js";
+import { effective, editState, tableText, SLOT_TYPES, RAREZAS, RANGOS, RULE_HELP } from "./content.js";
 import { ITEM_PROMPT, CREATURE_PROMPT, RECIPE_PROMPT, LOOT_PROMPT } from "./prompts.js";
-import { listNpcs, npcAction, ensureNpcs, npcImage, RELATIONS } from "./npcs.js";
-import { companionAction, attackAction, attacksFor } from "./companeros.js";
-import { MAX_IMAGE_BYTES, imageStore, allPlaces, findPlace, publicPlace, placeAdmin } from "./places.js";
+import { listNpcs, ensureNpcs, npcImage, RELATIONS } from "./npcs.js";
+import { attacksFor } from "./companeros.js";
+import { MAX_IMAGE_BYTES, imageStore, allPlaces, findPlace, publicPlace } from "./places.js";
+import { headers, json, fail } from "./api/respuestas.js";
+import * as fichas from "./api/fichas.js";
+import * as mapa from "./api/mapa.js";
+import * as pelea from "./api/pelea.js";
+import * as catalogo from "./api/catalogo.js";
+import * as npc from "./api/npc.js";
+import * as turnos from "./api/turnos.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = JSON.parse(fs.readFileSync(path.join(here, "catalog.json"), "utf8"));
@@ -491,9 +497,6 @@ async function generate(env, sql, seq) {
   }
 }
 
-const headers = { "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" };
-const json = (data, status = 200) => Response.json(data, { headers, status });
-const fail = (error, status = 400) => json({ error }, status);
 const valid = (n) => Number.isInteger(n) && n >= 1 && n <= 21;
 
 // El administrador de la mesa es la cuenta de Discord cuyo correo verificado coincide con ADMIN_EMAIL.
@@ -668,6 +671,35 @@ function phaserModule() {
   }
 }
 
+// Piezas de /api (src/api/): qué función atiende cada tipo de petición.
+const API = new Map([
+  ["sheet", fichas.sheet], ["comprar", fichas.comprar], ["loot", fichas.loot],
+  ["map", mapa.map], ["place", mapa.place],
+  ["fight", pelea.fight], ["companion", pelea.companion], ["attack", pelea.companion],
+  ["content", catalogo.content], ["gacha", catalogo.gacha], ["gachaLog", catalogo.gachaLog],
+  ["npc", npc.npc], ["talk", npc.talk],
+  ["dice", turnos.dice]
+]);
+
+// Lo que las piezas de /api usan de este archivo.
+const piezas = { readSheet, writeSheet, updateSheet, visibleMap, ofertas, contentData, interpret, routeSQL, applyDamage, enabled, generate };
+
+// Catálogo y almacenes de esta mesa. Se leen al usarlos, como las variables de arriba, porque una petición puede recargarlos.
+const mundoActual = {
+  get lore() { return lore; },
+  get lootTypes() { return lootTypes; },
+  get contentEntry() { return contentEntry; },
+  get baseLore() { return baseLore; },
+  get baseLoot() { return baseLoot; },
+  get images() { return images; },
+  get audio() { return audio; },
+  async recargar(DB) {
+    contentEntry = await effective(DB, baseLore, baseLoot);
+    lore = contentEntry.lore;
+    lootTypes = contentEntry.lootTypes;
+  }
+};
+
 async function handle(req, env, ctx) {
   const { DB } = env;
   const url = new URL(req.url), path = url.pathname === "/" ? "/index.html" : url.pathname;
@@ -717,170 +749,11 @@ async function handle(req, env, ctx) {
   const dm = seat > 18, now = Date.now();
   if (!["state", "assign", "route"].includes(b.kind) && b.activeSeat !== void 0 && b.activeSeat !== seat) return fail("Tu plaza cambió. Actualiza la mesa.", 409);
   if (["audit", "take", "return"].includes(b.kind)) return direction(sql, email, seat, b);
-  if (b.kind === "sheet") {
-    if (dm && !await sql("SELECT seat FROM seats WHERE seat=?", b.player ?? 0).first()) return fail("Espera a que se registre el jugador.", 409);
-    if (!group.includes(b.player)) return fail("Ficha fuera de tu grupo.", 403);
-    const error = await updateSheet(sql, seat, b, email);
-    if (error) return error;
-  } else if (b.kind === "gachaLog") {
-    const names = {};
-    if (dm) for (const p of group) names[p] = (await readSheet(sql, p)).sheet.name || "Plaza " + p;
-    return json(await gachaLog(sql, { players: group, dm, gacha: b.gacha, names }));
-  } else if (b.kind === "gacha") {
-    try {
-      await gachaAdmin(sql, { dm, b, lore, images });
-    } catch (error) {
-      return fail(error.message, error.status || 400);
-    }
-  } else if (b.kind === "map") {
-    try {
-      if(b.op==="previewSectores"){
-        if(!dm)return fail("Solo el DM puede ver el plano completo.",403);
-        const actual=await readMap(sql,b.place),plano=actual&&huellaPlano(actual);
-        const plan=expandirLobby(actual,b.seed);
-        return json({tiles:plan.tiles,props:plan.props,rev:plan.rev,plano});
-      }
-      if (b.op === "fight") {
-        if (!dm) return fail("Solo el DM empieza peleas.", 403);
-        const error = await fightAdmin(sql, { seat, dm, group, email, b: await fightFromMap(sql, { b, group }), lore, readSheet, writeSheet });
-        if (error) return error;
-      } else if (b.op === "cross") {
-        if (dm) return fail("Las puertas las cruzan los jugadores.", 403);
-        if (await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
-        await crossDoor(sql, { seat, b, email, readSheet, writeSheet });
-      } else {
-        await mapAction(sql, { seat, dm, b, lore, types: lootTypes });
-        if (b.op === "move") {
-          ctx.change = { place: b.place };
-          if (b.mapOnly === true) return json({ map: await visibleMap(sql, seat, b.place, b.mapShape) });
-        }
-      }
-    } catch (error) {
-      if (!error.status) throw error;
-      return fail(error.message, error.status);
-    }
-  } else if (b.kind === "comprar") {
-    if(dm||await activeFightOf(sql,seat))return fail("No puedes comprar ahora.",403);
-    const {rev,sheet}=await readSheet(sql,seat);
-    current(sheet,lore);
-    if(!sheet.place||sheet.dead||sheet.cur.pv<=0)return fail("No puedes comprar en este estado.",403);
-    if(rev!==b.rev)return fail("La ficha cambió. Actualiza antes de comprar.",409);
-    const m=await readMap(sql,sheet.place);
-    const oferta=m&&ofertas(m,seat).find(o=>o.item===b.item&&o.x===b.x&&o.y===b.y);
-    if(!oferta)return fail("Acércate al mostrador de la tienda.",403);
-    if(sheet.dinero<oferta.precio)return fail("No tienes suficiente cobre.");
-    sheet.dinero-=oferta.precio;
-    addItem(sheet,lore.items.get(oferta.item),1);
-    const message=oferta.name+" · −"+oferta.precio+" C";
-    if(!await writeSheet(sql,{p:seat,rev,sheet,message,seat,email,dm}))return fail("La ficha cambió durante la compra.",409);
-  } else if (b.kind === "loot") {
-    if (dm || b.op !== "open") return fail("Solo los jugadores abren contenedores.", 403);
-    try {
-      await openContainer(sql, { seat, b, lore, types: lootTypes, readMap, saveMap, readSheet, writeSheet, email, inFight: !!(await activeFightOf(sql, seat)) });
-    } catch (error) {
-      if (!error.status) throw error;
-      return fail(error.message, error.status);
-    }
-  } else if (b.kind === "content") {
-    if (b.op === "get") {
-      if (!dm) return fail("Solo los DM editan el catálogo.", 403);
-      const data = contentData(b.type, String(b.id ?? ""));
-      return data ? json({ data }) : fail("Eso ya no existe.", 404);
-    }
-    let saved;
-    try {
-      saved = await contentAction(sql, { dm, seat, b, base: baseLore, baseLoot, entry: contentEntry, images, audio, placeIds: new Set((await allPlaces(sql)).map((p) => p.id)) });
-    } catch (error) {
-      if (!error.status) throw error;
-      return fail(error.message, error.status);
-    }
-    contentEntry = await effective(DB, baseLore, baseLoot);
-    lore = contentEntry.lore;
-    lootTypes = contentEntry.lootTypes;
-    b.catalogVersion = undefined;
-    b.saved = saved;
-  } else if (b.kind === "npc") {
-    try {
-      const got = await npcAction(sql, { dm, group, b, images });
-      if (got) return json(got);
-    } catch (error) {
-      if (!error.status) throw error;
-      return fail(error.message, error.status);
-    }
-  } else if (b.kind === "companion" || b.kind === "attack") {
-    try {
-      const here = async () => visibleMap(sql, seat, (await readSheet(sql, seat)).sheet.place);
-      if (b.kind === "attack") {
-        const error = await attackAction(sql, { seat, dm, group: dm ? group : Object.keys(routes).map(Number).filter((p) => routes[p] === routes[seat]), b, map: dm ? null : await here(), busy: (p) => activeFightOf(sql, p), startFight: (order) => fightAdmin(sql, { seat, dm, group, email, b: order, lore, readSheet, writeSheet }) });
-        if (error) return error;
-      } else {
-        if (!dm && await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
-        const got = await companionAction(sql, { seat, dm, group, email, b, lore, today: hoy(), map: dm ? null : await here(), readSheet, writeSheet, rollD20: (mod, label) => rollAction(sql, { seat, director: routes[seat], mod, label }) });
-        if (got) return json(got);
-      }
-    } catch (error) {
-      if (!error.status) throw error;
-      return fail(error.message, error.status);
-    }
-  } else if (b.kind === "talk") {
-    if (dm) return fail("Las conversaciones son de los jugadores.", 403);
-    if (await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
-    try {
-      const { sheet } = await readSheet(sql, seat);
-      if (sheet.dead && b.op !== "end") return fail(CAIDO);
-      const got = await talk(sql, { seat, b, map: b.op === "end" ? null : await visibleMap(sql, seat, sheet.place), name: sheet.name });
-      if (got.changed) ctx.change = {};
-      return json(got);
-    } catch (error) {
-      if (!error.status) throw error;
-      return fail(error.message, error.status);
-    }
-  } else if (b.kind === "dice") {
-    try {
-      await rollDice(sql, { seat, dm, director: dm ? seat : routes[seat], group, b });
-    } catch (error) {
-      return fail(error.message, error.status || 400);
-    }
-  } else if (b.kind === "fight") {
-    const error = await fightAdmin(sql, { seat, dm, group, email, b, lore, readSheet, writeSheet });
-    if (error) return error;
-  } else if (b.kind === "place") {
-    const error = await placeAdmin(sql, images, seat, b);
-    if (error) return error;
-  } else if (!["state", "assign", "route"].includes(b.kind)) {
-    let stmt;
-    if (!dm && b.kind === "act") {
-      let action = typeof b.action === "string" ? b.action.trim() : "";
-      if (b.interact) {
-        if (await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
-        try {
-          const view = await visibleMap(sql, seat, b.interact.place);
-          action = describeInteraction(view, b.interact);
-        } catch (error) {
-          if (!error.status) throw error;
-          return fail(error.message, error.status);
-        }
-      }
-      if (!action || action.length > 600) return fail("Escribe entre 1 y 600 caracteres.");
-      const { skill } = interpret(action);
-      stmt = sql("INSERT OR IGNORE INTO turns(id,action,skill) SELECT ?,?,? WHERE (SELECT coalesce(max(seq),0) FROM turns WHERE id=?)=? AND EXISTS(SELECT 1 FROM seats WHERE seat=? AND email=?)", seat, action, skill, seat, b.last ?? 0, seat, email);
-    } else if (!dm && b.kind === "roll") {
-      let n;
-      do {
-        n = crypto.getRandomValues(new Uint8Array(1))[0];
-      } while (n >= 240);
-      stmt = sql("UPDATE turns SET roll=? WHERE seq=? AND id=? AND roll IS NULL AND EXISTS(SELECT 1 FROM seats WHERE seat=? AND email=?)", n % 20 + 1, b.seq ?? 0, seat, seat, email);
-    } else if (dm && b.kind === "resolve") {
-      const final = typeof b.final === "string" ? b.final.trim() : "";
-      if (!final || final.length > 1500 || !Number.isInteger(b.damage) || b.damage < 0 || b.damage > 100) return fail("Revisa el texto y el daño.");
-      stmt = sql("UPDATE turns SET final=?,damage=?,dm=? WHERE seq=? AND roll IS NOT NULL AND final IS NULL AND " + routeSQL("turns.id") + "=? AND EXISTS(SELECT 1 FROM seats WHERE seat=? AND email=?)", final, b.damage, seat - 18, b.seq ?? 0, seat, seat, email);
-    } else return fail("Tu plaza no permite esta acción.", 403);
-    if (!(await stmt.run()).meta.changes) return fail("El turno ya cambió en otro dispositivo.", 409);
-    if (b.kind === "resolve" && b.damage > 0) {
-      const turn = await sql("SELECT id FROM turns WHERE seq=?", b.seq).first();
-      if (turn) await applyDamage(sql, turn.id, b.damage, seat, email);
-    }
-    if (b.kind === "roll" && enabled(env)) ctx.waitUntil(generate(env, sql, b.seq).catch(() => {}));
+  // Cada tipo de petición vive en su pieza de src/api/. Devuelve una respuesta para terminar, o nada para seguir con el estado.
+  const accion = API.get(b.kind) || (!["state", "assign", "route"].includes(b.kind) ? turnos.turno : null);
+  if (accion) {
+    const respuesta = await accion({ ...piezas, DB, env, ctx, sql, b, email, admin, seat, group, routes, dm, mundo: mundoActual });
+    if (respuesta) return respuesta;
   }
   const ids = group.join(",") || "0";
   const visible = dm ? [...group, seat] : [seat, routes[seat]];
