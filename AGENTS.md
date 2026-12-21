@@ -6,7 +6,7 @@ Mesa de rol web en los Backrooms para 18 jugadores y 3 DM. Servidor Node + SQLit
 
 ## Estado actual
 
-Actualizado el 21 de diciembre de 2026. Ramas: `desarrollo` y `main` quedaron iguales ese día y deben seguir así.
+Actualizado el 21 de diciembre de 2026. Ramas: `desarrollo` es la rama activa donde se integra el trabajo. `main` es la rama estable: recibe merges desde `desarrollo` vía Pull Request cuando el trabajo está verificado (CI en verde). No se hace push directo a `main`. Todo cambio en `main` entra por PR y debe pasar el CI (`.github/workflows/ci.yml`).
 
 - **Jefes** · Barra superior de amenaza y PV para los jugadores en pelea, pisadas según radio. El tema de Papa Jhons se sintetiza con Web Audio y respeta una pista de jefe elegida por el DM.
 - **Interfaz** · Portada común, mochila con orden y mosaico, aviso de proximidad en lugar de la acción fija, pilares y luz cenital. Las barras del mundo se animan y suenan al cambiar. Pruebas en Chromium con ventanas de escritorio y móvil.
@@ -48,7 +48,7 @@ Todo lo pendiente y los supuestos por confirmar: `docs/PENDIENTES.md`. Lo últim
 
 ## Reglas de trabajo
 
-1. Trabaja en `desarrollo` y deja `main` igual. Patrick autorizó (17/12/2026) hacer commit y push a las dos ramas, también merge entre ellas, siempre que `npm test` y `npm run razas` pasen y no se rompa nada de lo hecho. Despliegues al servidor real, solo cuando él lo pida.
+1. Trabaja en `desarrollo`. Patrick autorizó (17/12/2026) hacer commit y push a `desarrollo` siempre que `npm test` y `npm run razas` pasen y no se rompa nada de lo hecho. A `main` solo se llega por PR desde `desarrollo` con el CI en verde. Despliegues al servidor real, solo cuando él lo pida.
 2. Conserva los cambios sin guardar que encuentres. Nada de `pull`, `reset`, `clean` ni cambios de rama para resolver diferencias.
 3. No uses `npm run dev:reset`. No leas ni copies `.env` ni `data/` (credenciales y partidas). El repositorio es público: nada privado en commits.
 4. No vuelvas a tirar ni reescribas fichas existentes; sí aplican las mismas reglas que a todos (raciales y raíz espiritual).
