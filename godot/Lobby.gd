@@ -202,6 +202,8 @@ func recibir():
    if not estado.has("x") or confirmado.distance_to(nuevo)>100 or estado.get("nivel","")!=v.get("nivel",""):
     visual=nuevo
     cam=nuevo
+    posiciones.clear()
+    rumbos.clear()
     audio.sonar("puerta")
    elif nuevo!=confirmado:
     audio.paso(v.zona[14*ANCHO+20][0])
@@ -407,15 +409,15 @@ func figura(k,p,fila=0,paso=1,tam=64,tinte=Color.WHITE):
 # Un jefe llena su huella de 2 × radio + 1 casillas, como en la web. Un semijefe (1,5) mide 1,5 veces lo que un personaje.
 func enemigo(t,p):
  if not arte.has(t.tipo):
-  figura("combate/enemigo_21_hoja",p,0,1,T*(2*t.radio+1),Color("ff9180"))
+  figura("cuerpo-humano/cuerpo",p,0,1,T*(2*t.radio+1),Color("ff9180"))
   return
- var lado=192 if t.tipo=="enemigo_1013" else 48
- var tam=68.0 if not t.radio else maxf(102,T*(2*t.radio+1))
+ var lado=arte[t.tipo].get_width()/3
+ var tam=T*(2*t.radio+1) if t.radio>=1 else 68.*(2*t.radio+1)
  # Vencido queda aplastado en el suelo, como en la web.
  if t.get("caido"):
   escenario.sprite(arte[t.tipo],p,Vector2(tam,tam*.3),Rect2(0,0,lado,lado),Color(.75,.7,.75))
   return
- escenario.sprite(arte[t.tipo],p,Vector2.ONE*tam,Rect2(int(reloj*5)%3*lado,0,lado,lado))
+ escenario.sprite(arte[t.tipo],p,Vector2.ONE*tam,Rect2(int(reloj*5)%3*lado,rumbos.get(t.id,0)*lado if t.tipo=="enemigo_1013" else 0,lado,lado))
 
 func persona(p,fila,cuadro):
  for hoja in ["cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
@@ -426,10 +428,10 @@ func representar():
  etiquetas.clear()
  for t in estado.actores:
   var p=posiciones.get(t.id,Vector2(t.x,t.y)*T)
-  escenario.sprite(sombra,p,Vector2(38,14)*maxf(.5,1+2*t.get("radio",0)))
+  escenario.huella(sombra,p,.48 if t.tipo=="viruta" else .8*(1+2*t.get("radio",0)))
   if t.get("enEscena"):etiquetas.append([p,"▶ En escena"])
   if t.get("especial"):
-   etiquetas.append([p,t.nombre])
+   if cercano(p):etiquetas.append([p,t.nombre])
    if t.clase=="object":
     escenario.sprite(arte.bolsa,p,Vector2(34,34))
     continue
@@ -442,13 +444,21 @@ func representar():
      figura("combate/enemigo_21_hoja",p,0,1,27)
      continue
     var fila=mira if delta.length()<1 else (1 if delta.x<0 else 2) if abs(delta.x)>abs(delta.y) else (3 if delta.y<0 else 0)
-    figura("combate/enemigo_21_hoja",p-Vector2(0,abs(sin(reloj*5))*5 if t.danza else 0),fila,int(reloj*6)%3,31)
+    var salto=abs(sin(reloj*5))*.14 if t.danza and not cine.reducir else 0.
+    var paso=int(reloj*6)%3 if t.danza or delta.length()>1 else 1
+    var b=escenario.sprite(arte["combate/enemigo_21_hoja"],p,Vector2(33,33),Rect2(paso*48,fila*48,48,48))
+    b.position.y+=salto
    "jugador":
     var anda=posiciones.get(t.id,Vector2(t.x,t.y)*T).distance_to(Vector2(t.x,t.y)*T)>1
     var hoja_t=t.get("aspecto","")
-    figura(hoja_t if arte.has(hoja_t) else "vincere/cuerpo",p,rumbos.get(t.id,0),[0,1,2,1][int(reloj*10)%4] if anda else 1,68)
+    var paso=[0,1,2,1][int(reloj*10)%4] if anda else 1
+    if arte.has(hoja_t):figura(hoja_t,p,rumbos.get(t.id,0),paso,68)
+    else:persona(p,rumbos.get(t.id,0),paso)
     if t.get("nombre") and p.distance_to(visual)<T*3.5:etiquetas.append([p,t.nombre])
-   "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":pieza(t.tipo,p)
+   "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":
+    pieza(t.tipo,p)
+    if not t.get("especial") and cercano(p):
+     etiquetas.append([p,{"caja":"Caja","archivo":"Archivo","maquina":"Máquina"}.get(t.tipo,"Gacha")])
    "patrulla":
     for i in 3:
      figura(["combate/raza_13","combate/raza_24","combate/raza_01"][i],p+Vector2(42*(i-1),-28+5*sin(reloj*3) if i==1 else 0),0,1,[82,44,66][i])
@@ -459,7 +469,7 @@ func representar():
     elif t.get("clase")=="npc":persona(p,0,1)
     else:escenario.sprite(arte.bolsa,p,Vector2(24,24))
  var pj=visual
- escenario.sprite(sombra,pj,Vector2(46,18))
+ escenario.huella(sombra,pj,.92)
  var clave_actor=estado.get("aspecto",estado.nombre.to_lower()+"/cuerpo")
  var cuadro=1 if correr<=0 else [0,1,2,1][int(reloj*10)%4]
  if arte.has(clave_actor):figura(clave_actor,pj,estado.direccion,cuadro,68)
@@ -483,6 +493,7 @@ func dibujar_hud(h):
   return
  for par in etiquetas:
   var pos=escenario.pantalla(par[0]/T)-Vector2(100,74)
+  h.draw_string_outline(ThemeDB.fallback_font,pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,4,NOCHE)
   h.draw_string(ThemeDB.fallback_font,pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,ORO)
  if rendimiento:rotulo(h,"%d FPS  ·  %.1f MiB (Godot)"%[Engine.get_frames_per_second(),OS.get_static_memory_usage()/1048576.],22,245,16)
  h.draw_rect(Rect2(20,18,235,154),NOCHE)
@@ -567,3 +578,6 @@ func abrir_diario():
 
 func proyectar(d):
  return (escenario.pantalla(visual/T+d)-escenario.pantalla(visual/T)).normalized()
+
+func cercano(p):
+ return p.distance_to(visual)<T*2.2 or (escenario.pantalla(p/T)-Vector2(0,25)).distance_to(get_viewport().get_mouse_position())<27
