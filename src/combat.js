@@ -486,7 +486,8 @@ function resolveRound(eng, f) {
 
 // Reparte el botín (sorteo entre quienes lo marcaron), da experiencia y guarda las fichas.
 // Es repetible: el sorteo y la experiencia se fijan en el primer intento y cada ficha guardada queda apuntada,
-// así un reintento tras un fallo termina el reparto sin premiar dos veces a nadie.
+// así un reintento tras un fallo termina el reparto sin premiar dos veces a nadie. La ficha también lleva la
+// marca (sheet.cierres): si se guardó pero la pelea no llegó a apuntarlo (conflicto o caída en medio), no se repite.
 async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
   const S = f.state, eng = engine(f, lore);
   const players = S.fighters.filter((x) => x.seat);
@@ -521,6 +522,7 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
     }
     for (let attempt = 0; ; attempt++) {
       const { rev, sheet } = await readSheet(sql, x.seat);
+      if ((sheet.cierres || []).includes(f.id)) { hechos.push(x.seat); break; } // ya recibió este reparto
       present(sheet, lore, { dm: true });
       const learned = (x.e.aprendido || []).map((a) => ({ ...a, id: uid() }));
       sheet.abilities.push(...learned);
@@ -560,6 +562,7 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
       if (xp) {
         ganarXp(sheet, xp);
       }
+      sheet.cierres = [...(sheet.cierres || []).filter((k) => k !== f.id), f.id].slice(-20);
       const message = "Fin de «" + f.name + "» · PV " + sheet.cur.pv + (got.length ? " · Botín: " + got.join(", ") : "") + (g.money ? " · +" + g.money + " C" : "") + (xp ? " · +" + xp + " XP" : "") + (learned.length ? " · Aprende " + learned.map((a) => a.name).join(", ") : "");
       if (await writeSheet(sql, { p: x.seat, rev, sheet, message, seat, email, dm: true })) {
         hechos.push(x.seat);

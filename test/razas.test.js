@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { engine, playerFighter } from "../src/combat.js";
 import { battlefield } from "../src/battlefield.js";
-import { compile } from "../src/formula.js";
+import { compile, azarDeLista, azarDeSemilla } from "../src/formula.js";
 import { RACIALES, racialesDe } from "../src/raciales.js";
 import { loadLore, newSheet, addItem, gastarItem, abilitiesOf, current, applyOp, basico, upgradeSheet, sheetFromTemplate, hoy, DIA, derive } from "../src/rules.js";
 
@@ -810,11 +810,11 @@ test("una habilidad que gasta los PM reserva los que necesita al acercarse", () 
 
 // Ariadna Core · fase 0. Mismo corte JSON que saveFight, junto con el mapa
 // que en producción se guarda por separado. Solo se fijan las reglas del ensayo.
-function reanudarMesa(g, cambios = {}) {
+function reanudarMesa(g, cambios = {}, azar) {
   const { f, m } = JSON.parse(JSON.stringify({ f: g.f, m: g.m }));
   const S = f.state, field = battlefield(m, S);
   const rules = { ...lore.rules, tirada: "10", esquiva: "0", rescate: "0" };
-  const eng = engine(f, { ...lore, rules, ...cambios }, field);
+  const eng = engine(f, { ...lore, rules, ...cambios }, field, { azar });
   return { f, m, S, eng, x: eng.byId(g.x.fid) };
 }
 
@@ -900,4 +900,52 @@ test("Core: guardar antes de un impacto mortal permite comparar defensa y esquiv
   assert.equal(esquiva.S.pending.length, 0);
   assert.equal(reanudarMesa(esquiva).x.e.esquivo, true);
   assert.equal(g.S.pending.length, 1);
+});
+
+// Ariadna Core · fase 1. Cada pelea tira de su propia fuente (engine(..., { azar })).
+// anotada() envuelve una fuente y apunta cada dado pedido (n) con su resultado.
+const anotada = (fuente) => { const vistos = []; const azar = (n) => { const v = fuente(n); vistos.push([n, v]); return v; }; azar.vistos = vistos; return azar; };
+
+function golpeDeDados(base) {
+  const g = mesa(["Kuma"], [[5, 4]]), [rival] = g.foes;
+  rival.e.abilities = [{ id: "dados", name: "Dados", tipo: "verdadero", base, lado: "enemigo", objetivo: "uno" }];
+  return g;
+}
+const golpear = (h) => { const rival = h.S.fighters.find((y) => y.e.abilities?.[0]?.id === "dados"); h.eng.use(rival, 0, h.x.fid); h.eng.settle(() => {}); return h; };
+const textoDe = (h) => h.S.log.map((l) => l.text).join("\n");
+
+test("Core fase 1: dos mesas con la misma semilla dan la misma pelea aunque otra tire en medio", () => {
+  const g = golpeDeDados("3d6"), pv = g.x.e.cur.pv;
+  const sa = anotada(azarDeSemilla(7)), sb = anotada(azarDeSemilla(7)), sc = anotada(azarDeSemilla(99));
+  const a = reanudarMesa(g, {}, sa), b = reanudarMesa(g, {}, sb), c = reanudarMesa(g, {}, sc);
+  golpear(a); golpear(c); golpear(b);
+  assert.deepEqual(sb.vistos, sa.vistos);
+  assert.deepEqual(b.S.log, a.S.log);
+  assert.equal(b.x.e.cur.pv, a.x.e.cur.pv);
+  assert.ok(a.x.e.cur.pv < pv, "el golpe hizo daño");
+  assert.equal(g.x.e.cur.pv, pv, "la mesa original no cambia");
+});
+
+test("Core fase 1: cada mesa consume solo sus dados y el registro muestra los que eligió", () => {
+  const g = golpeDeDados("3d6"), mira = anotada(azarDeSemilla(1));
+  golpear(reanudarMesa(g, {}, mira));
+  assert.deepEqual(mira.vistos.map(([n]) => n), [6, 6, 6], "con estas reglas el golpe solo pide su 3d6");
+  const baja = azarDeLista([1, 1, 1]), alta = azarDeLista([6, 6, 6]);
+  const x = reanudarMesa(g, {}, baja), y = reanudarMesa(g, {}, alta), pv = x.x.e.cur.pv;
+  golpear(y); golpear(x);
+  assert.deepEqual([baja.quedan(), alta.quedan()], [0, 0]);
+  assert.equal(pv - x.x.e.cur.pv, 3);
+  assert.equal(pv - y.x.e.cur.pv, 18);
+  assert.match(textoDe(x), /3d6=1\+1\+1/);
+  assert.match(textoDe(y), /3d6=6\+6\+6/);
+});
+
+test("Core fase 1: un dado de más se nota aunque el daño coincida", () => {
+  const justo = azarDeLista([]);
+  const a = golpear(reanudarMesa(golpeDeDados("2"), {}, justo)), pv = a.x.e.cur.pv;
+  assert.equal(justo.consumidas(), 0);
+  // Mismo daño, pero la fórmula pide un d4 que no cuenta: la lista preparada se queda corta.
+  assert.throws(() => golpear(reanudarMesa(golpeDeDados("2 + 0 * d4"), {}, azarDeLista([]))), /d4 de más/);
+  const sobra = golpear(reanudarMesa(golpeDeDados("2 + 0 * d4"), {}, azarDeLista([3])));
+  assert.equal(sobra.x.e.cur.pv, pv);
 });
