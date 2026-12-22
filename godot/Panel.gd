@@ -266,7 +266,7 @@ func pelea(d):
 
 func diario(d):
  var lista=d.expediciones
- if not d.junto:texto("Visita el tablón del campamento para aceptar encargos y cobrar.",16)
+ texto("Tablón cercano   ·   Puedes aceptar y cobrar." if d.junto else "Visita el tablón del campamento para aceptar encargos y cobrar.",16,ORO if d.junto else MARFIL)
  for grupo in ["mias","ofertas"]:
   var entradas=lista.get(grupo,[])
   texto("EN CAMINO" if grupo=="mias" else "EN EL TABLÓN",15,ORO)

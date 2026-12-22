@@ -2,6 +2,14 @@
 
 Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lore), luego lo que falta construir.
 
+## Godot 2.5D · 22 de diciembre de 2026
+
+- [x] Un solo escenario en el cliente. Llegada por el mapa de Node, F2, cámara 3D, zoom, puertas, actores, combate y diario. DM en navegador.
+- [x] Prueba táctica con dos Pudercerdos. Los 112 centros de casilla volvieron a su coordenada al proyectarlos con el panel abierto.
+- [ ] Recorrer las puertas de los niveles 4 y 6 en ambos sentidos en pantalla. Revisar dobles hojas, paredes interpuestas, portales, agujeros y todos los jefes.
+- [ ] Validar F9, omisión por ratón y teclado, mezcla de eventos, opciones simultáneas y esquiva con dos personas. Comprobar cámara al borde del mapa y en peleas extensas.
+- [ ] Medir F3 en Windows y Android. La memoria estática de Godot excluye Node, Chromium y VRAM. Compatibility conserva el renderizador, exportar a móvil o web exige resolver el puente local Node/Chromium y los recursos externos.
+
 ## Mundo vivo · 22 de diciembre de 2026
 
 Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUNDO.md). Un PR por fase.
@@ -94,7 +102,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [ ] Comprobar volumen, fluidez a 60 FPS y controles de Godot en una laptop Windows con GPU real.
 
 - [x] Godot reproduce siete escenas y el destello opcional de la caja. Recorrido completo en 140 acciones y 220 pruebas verdes.
-- [ ] Verificar sonido físico, 60 fps en Windows y aviso de objetos vivos al cerrar la prueba acelerada.
+- [ ] Verificar sonido físico y 60 fps en Windows. El ensayo detiene las pistas antes de salir.
 
 - [x] Web integrada. Chromium reprodujo ocho guiones con omisión mantenida, sin excepciones y sin dejar la cámara ocupada. Falta comprobar paridad visual en móvil y con varios jugadores.
 
