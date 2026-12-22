@@ -880,7 +880,7 @@ Respuesta 409:
 - `rumbo` sirve para el balance entre altavoces. `x` e `y` llegan solo si la casilla está descubierta.
 - Un sonido personal lo oye una sola persona. No se anuncia a las demás.
 
-Faltan los audios. El servidor manda estas seis claves y ningún cliente las reproduce todavía. Una clave desconocida se ignora sin error.
+Los clientes comparten las seis recetas de public/sound.js. Godot prepara el audio al iniciar la sesión. Una clave desconocida se ignora sin error.
 
 | Clave | Evento | Cómo suena |
 | --- | --- | --- |
@@ -913,7 +913,7 @@ La gente y los objetos de un encargo son fichas de `tokens` con el campo `expedi
 | --- | --- |
 | `{kind:"mundo", op:"interactuar", id, opcion}` | Al lado del objeto de un evento. |
 | `{kind:"talk", op:"open", token}` y `{kind:"talk", op:"choose", token, node, i}` | Al lado de una patrulla, del tablón o de la gente de un encargo. Igual que con un NPC. |
-| `{kind:"act", interact:{token, place}}` | «Examinar» de la web. En un evento toma la primera opción. |
+| `{kind:"act", interact:{token, place}}` | Compatibilidad con clientes antiguos. Para elegir una opción usa mundo/interactuar. |
 | `{kind:"expedicion", op:"ver"}` | Junto al tablón. Devuelve `ofertas`, `mias`, `cobrar` y si llegaste al `tope` del día. |
 | `{kind:"expedicion", op:"aceptar", id}` y `op:"cobrar"` | Junto al tablón. |
 | `{kind:"expedicion", op:"abandonar", id}` | Desde cualquier sitio. |
@@ -936,26 +936,15 @@ La fase del ritmo y su tensión, la zona y el centro de un evento, cuánto le qu
 
 La prueba revisa cada mapa entero, no solo los recortes de arriba.
 
-## Qué falta en cada cliente
+## Presentación en los clientes
 
-En estas fases no se tocó ninguno de los dos.
+En la mesa compartida de Godot pulsa J para ver el diario. La web lo ofrece en el menú y con J. El servidor indica qué objetivos puedes ver. El diario muestra el último plazo recibido. Si estás junto al tablón puedes aceptar encargos o cobrar. Cierra y vuelve a abrir para refrescar.
 
-**Web.** Ya dibuja lámparas, rastros, salas, puertas, fichas, Virutas y escenas, y se puede examinar, hablar, aceptar y cobrar. Le falta:
+En Godot, E muestra las opciones de los objetos cercanos. En web elige Examinar. Cada botón envía el identificador de la opción. El servidor resuelve la tirada y confirma si obtuviste algo. Los avisos de cine compartidos aparecen en Godot como texto temporal, sin la cámara del tutorial.
 
-- Reproducir los sonidos y hacer parpadear `luces`.
-- Dejar elegir entre varias opciones. Hoy «Examinar» toma la primera.
-- Un panel con `expediciones.mias`: rumbo, avance y plazo.
-- Decir que respondió el mundo cuando el historial trae `dm: 0`. Hoy pone «DM 0».
+En la web del DM, abre Mundo vivo en Mapa o desde el menú. Elige un nivel y, para eventos personales, un jugador. Puedes pausar el director, lanzar o cancelar eventos y publicar encargos de recuperación. Se puede retirar un encargo o darlo por cumplido. El resto de las plantillas personalizadas se crean por API.
 
-**Godot.** Recibe todo en la mesa compartida, porque usa los mismos canales. `accion` en `godot/remota.mjs` arma lo que ve la escena, y ahí se queda lo nuevo:
-
-1. Pasar `mundo`, `expediciones` y `cine`, y añadir `animo` y el nombre de las fichas `mundo-…` y `exp-…` en `actores`. Son datos ya filtrados, se copian tal cual.
-2. Enseñar `cine` una vez por `id`.
-3. Mandar `interactuar` con la opción elegida cuando haya `interaccion`.
-4. Reproducir los sonidos y animar `luces` y `animo`.
-5. Panel de encargos con `mias`, `ofertas` y sus tres botones.
-
-Las lámparas, puertas, patrullas y Virutas le llegan por los campos de siempre, y la charla de `godot/paneles.mjs` usa las mismas peticiones. Está probado por la red, con su puente y dos jugadores: las fichas llegan solas y el tablón contesta. **No se ha abierto Godot para verlo.** Según su código, un objeto de un evento se dibuja como un punto dorado y la gente con su ropa.
+Falta el balance estéreo en Godot, validar la mezcla en altavoces, representar todos los ánimos de Virutas y ofrecer abandono desde el diario. La web usa el rumbo del sonido y ambos clientes conservan el radio de visión servido por Node.
 
 La misión de llegada (`Jugar Godot.bat`) corre aparte y sin el reloj del mundo. Ahí no empieza ningún evento y el tablón sale vacío.
 

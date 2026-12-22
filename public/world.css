@@ -468,3 +468,11 @@ body.inWorld:has(#wRoot.cinema) :is(#tray,#notice){visibility:hidden}
  #wHud .afSkills button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #wFight .afBody>.afRow{flex:1 1 100%;bottom:-6px;margin:0 -8px -6px;padding:4px 8px 6px}
 }
+dialog.editor.mundoVivo{width:min(490px,93vw);max-height:84dvh;box-sizing:border-box;padding:24px;background:#181420;color:#f8efdf;border:1px solid #ab8552;border-radius:12px;box-shadow:0 24px 75px #000b}
+.mundoVivo :is(h2,h3,strong){color:#ffda90}
+.mundoVivo h3{border-top:1px solid #665339;padding-top:14px}
+.mundoVivo strong{display:block;margin-top:20px}
+.mundoVivo button:not(.cerrarVivo),.mundoVivo select{display:block;width:100%;margin:8px 0;min-height:42px;text-align:left}
+.mundoVivo .cerrarVivo{float:right}
+.mundoVivo label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.mundoVivo input{width:55%;min-width:0}

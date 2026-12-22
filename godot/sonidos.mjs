@@ -25,6 +25,7 @@ export async function banco(ctx){
     for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192))
     muestras[nombre]=btoa(s)
    }
+   for(const [clave,fn] of Object.entries(timbresMundo))await generar(clave,1,()=>fn(SND.sfx))
    for(const k of 'ambsrnthic.')await generar(k,.24,()=>pisada(k))
    for(const k of ['click','golpe','esquiva','magia','cura','aviso','puerta','victoria','dado','falla','objeto'])
     await generar(k,k==='victoria'?1.6:.85,()=>sfx(k))

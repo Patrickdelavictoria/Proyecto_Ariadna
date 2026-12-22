@@ -137,6 +137,7 @@ const world = (() => {
     updateSound({});
   }
   function leave() {
+    vidaLobby.actualizar(null)
     lastMeters = null;
     if (!active) return;
     stopPilot();
@@ -348,6 +349,7 @@ const world = (() => {
     } else if (panel === "menu") {
       const list = director ? [["mesa","Revisar acciones"],["sheet","Mis jugadores"],["places","Niveles"],["map","Constructor del mapa"],["audit","Registro y relevos"],["fight","Peleas"],["catalog","Catálogo"],["npcs","Relaciones"],["gacha","Máquinas de gacha"],["cine","Lanzar cinemática"],["doors","Puertas del nivel"]] :
         [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["npcs","Relaciones"],["cineauto","Cinemáticas: "+(cine.auto()?"sí":"no")],["motor",pilot ? "Gráficos: Phaser · usar los sencillos" : "Gráficos: sencillos · usar Phaser"]];
+      list.unshift(["vida",director?"Mundo vivo":"Expediciones · J"])
       if($("labBar"))list.unshift(["laboratorio","Laboratorio · Cambiar de raza"]);
       const lado=$("labBar")?.querySelector(".labGo");
       if(lado)list.unshift(["lado",lado.textContent]);
@@ -392,6 +394,7 @@ const world = (() => {
     sync({kind:"map",op:"fight",place:worldMap.place,mode:"tactica",tokens:foes.map(t=>t.id),name:"Encuentro en "+(placeOf(worldMap.place)?.name||"el mapa")});
   }
   function update() {
+    vidaLobby.actualizar(active&&!director?worldMap?.mundo:null)
     if (!active) return;
     const sh = sheets[seat];
     if (!director && (!worldMap || !sh)) { leave(); page = "mesa"; return; }
@@ -589,12 +592,14 @@ const world = (() => {
   }
   // Lo que el juego no resuelve solo: una acción para que conteste el DM.
   function askDM(t) {
+    if(vidaLobby.examinar(t))return
     const last = turns.at(-1);
     if (last && !last.final) { open("mesa"); return; }
     sync({kind:"act",last:last?.seq||0,interact:{place:worldMap.place,token:t.id,x:t.x,y:t.y}});
     open("mesa");
   }
   function command(k) {
+    if(k==="vida"){close();return director?vidaLobby.dirigir():vidaLobby.diario()}
     switch (k) {
       case "mapalibre":
         const overview=bossView(scene);
@@ -662,6 +667,7 @@ const world = (() => {
   function key(e) {
     if (active && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest?.("input,textarea,select,[contenteditable]") && !document.querySelector("dialog[open],#diceFx:not([hidden])") && steer(e)) return;
     if (!active || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.repeat || document.querySelector("dialog[open],#diceFx:not([hidden])")) return;
+    if(!director&&e.key.toLowerCase()==="j"&&!panel&&!e.target.closest?.("input,textarea,select,[contenteditable]"))return vidaLobby.diario()
     if (e.key==="Escape") {
       for (const id of ["sndPanel","trayPanel"]) if ($(id) && !$(id).hidden) { $(id).hidden=true; return; }
       return panel ? close() : open("menu");

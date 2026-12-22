@@ -1,3 +1,4 @@
+import {entorno} from './mundo.mjs'
 // Une Godot a una mesa compartida por la misma vía que la web: POST /api para actuar y /live para enterarse.
 // Solo maneja lo que el servidor ya filtró para este jugador. No abre la base de datos ni decide reglas.
 import {WebSocket} from 'ws'
@@ -149,11 +150,11 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
   const puerta=m.doors.find(d=>dist(p,d)<=1&&abierta(d))
   const lugar=mesa.place?.id===m.place?mesa.place:null
   return {
-   peleaRev:pelea?.rev,pelea:pelea?.id,cols:m.cols,nivel:lugar?.code||'',puerta:puerta?{x:puerta.x,y:puerta.y}:null,
+   ...entorno(m,p),peleaRev:pelea?.rev,pelea:pelea?.id,cols:m.cols,nivel:lugar?.code||'',puerta:puerta?{x:puerta.x,y:puerta.y}:null,
    npc:cerca.find(t=>t.kind==='npc'&&dist(p,t)<=1)?.id,confirmacion:b.op==='andar',compartida:true,
    titulo:lugar?.name||'Exploración',linea:'',opciones:[],
    actores:cerca.map(t=>({id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:!!t.enEscena,tipo:tipo(t),danza:!!t.danza,caido:caidos.has(t.id),
-    nombre:t.kind==='player'?t.name:undefined,look:t.look})),
+    animo:t.animo,especial:!!(t.suceso||t.expedicion||t.id==="tablon"),nombre:t.kind==="player"||t.suceso||t.expedicion||t.id==="tablon"?t.name:undefined,look:t.look})),
    look:p.look,x:p.x,y:p.y,dx:0,dy:0,rev:revision,alcance,total,direccion,aviso:aviso||(enVivo?'':CORTE),
    nombre:ficha.name,cur:ficha.cur,max:[ficha.max.pv,ficha.max.pma,ficha.max.pe],fin:false,zona
   }

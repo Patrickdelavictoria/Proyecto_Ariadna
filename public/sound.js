@@ -335,3 +335,13 @@ async function sndSave(){
  if(!r.ok){$('sndState').textContent=d.error;return}
  SND.cfg=d.sound;SND.playing=null;updateSound(d);bookKey='';$('notice').textContent='Sonido guardado.'
 }
+
+// Las seis recetas se comparten con el banco PCM de Godot.
+const timbresMundo={
+ 'pasos-moqueta':d=>{for(const when of [0,.39])noise(.24,{freq:460,to:100,when,dest:d,vol:.45})},
+ 'fluorescente-corte':d=>{tone(120,.65,{to:42,type:'sawtooth',dest:d});noise(.18,{freq:4400,dest:d})},
+ 'virutas-trote':d=>{for(let i=0;i<9;i++)noise(.08,{freq:1200+i%3*370,when:.08*i,dest:d})},
+ 'radio-estatica':d=>{for(let i=0;i<8;i++)noise(.38,{freq:i%2?1900:1050,when:.125*i,dest:d,vol:.19})},
+ 'puerta-zumbido':d=>{for(const f of [76,79,152])tone(f,1,{type:'sine',vol:.14,attack:.24,dest:d})},
+ 'telefono-timbre':d=>{for(const when of [0,.35])for(const f of [440,480])tone(f,.29,{type:'sine',vol:.32,attack:.05,when,dest:d})}
+}

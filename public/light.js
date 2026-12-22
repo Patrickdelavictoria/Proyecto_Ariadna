@@ -49,6 +49,7 @@ const luz=(()=>{
  const flicker=(x,y,k,now)=>{
   if(still.matches)return 1
   const h=cellHash(x,y)
+  if(typeof vidaLobby!=="undefined"&&vidaLobby.focos.has(x+","+y))return .55+.4*Math.sin(now/140+h)
   if(k==='L')return h%7===0&&Math.sin(now/67+h)+Math.sin(now/211+h*3)>1.25?.2:1 // solo algunas fluorescentes fallan
   if('y9gF'.includes(k))return .88+.08*Math.sin(now/130+h)+.05*Math.sin(now/71+h*2)
   if('aqJe'.includes(k))return .8+.2*Math.sin(now/620+h)
