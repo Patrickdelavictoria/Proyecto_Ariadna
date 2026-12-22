@@ -173,6 +173,7 @@ export async function portal({DB,core,origin,cuentas}){
     liveSeat(req){const s=actual(req);return s?.token?core.liveSeat(interna(req,s.token)):null;},
     liveMap(req,w){const s=actual(req);return s?.token?core.liveMap(interna(req,s.token),w):null;},
     wander:()=>core.wander(),
+    latido:o=>core.latido(o),
     close(){clearInterval(reloj);for(const s of sesiones.values())salir(s);}
   };
 }
