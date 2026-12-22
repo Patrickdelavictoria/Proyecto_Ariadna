@@ -8,8 +8,9 @@ import { MAX_LOG, arr, norm } from "./comun.js";
 export function base(M) {
   const { S, f, field } = M;
   const tag = () => (M.rolls.length ? "  [" + M.rolls.join(", ") + "]" : "");
-  const ev = (expr, ctx) => evaluate(String(expr), ctx, M.rolls);
-  const ev0 = (expr, ctx) => { try { return evaluate(String(expr), ctx); } catch { return 0; } };
+  // M.azar: fuente de dados de esta pelea (engine(..., { azar })); sin ella, la del sistema.
+  const ev = (expr, ctx) => evaluate(String(expr), ctx, M.rolls, M.azar);
+  const ev0 = (expr, ctx) => { try { return evaluate(String(expr), ctx, undefined, M.azar); } catch { return 0; } };
   const int = (expr, ctx) => Math.floor(Number(ev(expr, ctx)));
   const byId = (fid) => S.fighters.find((x) => x.fid === fid);
   const of = (e) => S.fighters.find((x) => x.e === e);

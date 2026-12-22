@@ -36,8 +36,10 @@ Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUND
 ## Ariadna Core · 18 de diciembre de 2026
 
 - [x] Fase 0. Auditar las dependencias y probar cinco cortes de partida en memoria. Ver [Ariadna Core](ARIADNA-CORE.md).
-- [ ] Fase 1. Aislar los dados por evaluación sin cambiar resultados por defecto. Probar dos mesas con una misma fórmula compilada.
-- [ ] Simular un conflicto de revisión entre el guardado de mapa y pelea, y otro durante el reparto. Comprobar que no se repitan gastos ni premios.
+- [x] Fase 1 (22/12). `evaluate` y `engine` aceptan una fuente de dados por evaluación o por pelea; sin ella todo sigue con `crypto.randomInt`. Dos mesas con la misma fórmula compilada no se roban tiradas (`test/formula-azar.test.js`, «Core fase 1» en `test/razas.test.js`).
+- [x] Conflictos de revisión simulados (22/12, `test/conflictos.test.js`). Un cambio de mapa ajeno repite la jugada entera y cobra los PM una vez. Un cambio de ficha durante el reparto conserva el cambio y premia una vez. Fallaba un caso: si la pelea no llegaba a apuntar una ficha ya premiada (conflicto o caída entre los dos guardados), volver a cerrar la premiaba otra vez. Ahora la ficha lleva la marca `cierres` y no se repite.
+- [ ] Riesgo que queda: una jugada en el mapa guarda primero el mapa y luego la pelea. Si la pelea falla en medio (otro proceso escribiendo peleas o una caída del servidor), el paso queda en el mapa sin cobrar PM. Con un solo proceso no pasa, porque `fightAdmin` hace las jugadas de una en una. Hace falta un guardado conjunto (transacción) antes de usar varios procesos.
+- [ ] Fase 2. Pasar la fuente al azar directo del motor (`crypto.randomInt` directo en `comun.js`, `recibir.js`, `turnos.js` y `usar.js` de `src/motor/`), al reloj y a los identificadores, y localizar la primera divergencia entre dos ejecuciones.
 
 ## Jefes · 18 de diciembre de 2026
 
