@@ -40,6 +40,7 @@ var esperando_paso:=false
 var velocidad:=330.0
 var radio:=180.0
 var total:=0.0
+var puertas:={}
 var captura:="--capturas" in OS.get_cmdline_user_args()
 var guardadas:={}
 var correr:=0.0
@@ -100,6 +101,7 @@ func _ready():
   enviar(b))
  add_child(cine)
  cine.instalar(audio,captura)
+ panel.quieto=func():return cine.reducir
  cine.libre.connect(func():
   enviar({"op":"finCine"})
   if prueba:avanzar_prueba(estado))
@@ -353,6 +355,65 @@ func pj_dir(p):
 func pieza(k,pos):
  if piezas.has(k):draw_texture_rect_region(atlas,Rect2(pos,Vector2(T,T)),piezas[k])
 
+func suelo_en(i):
+ return estado.zona[i][0] if i>=0 and i<estado.zona.size() else " "
+
+func firme(i):
+ return suelo_en(i) in "dwklqgyNOP"
+
+# Puerta interior de pie: gira sobre su bisagra al acercarse alguien. Mismas medidas que doorLeaf en public/tiles.js.
+func puerta(i,base):
+ var x=int(estado.x)+i%ANCHO-20
+ var y=int(estado.y)+int(i/ANCHO)-9
+ var centro=Vector2(x,y)*T
+ var cerca=visual.distance_to(centro)<T*1.3
+ for t in estado.actores:
+  if t.get("clase") in ["npc","player","enemy","ally"] and posiciones.get(t.id,Vector2(t.x,t.y)*T).distance_to(centro)<T*1.3:cerca=true
+ var id=str(estado.nivel)+":"+str(x)+","+str(y)
+ if not puertas.has(id):puertas[id]=1.0 if cerca else 0.0
+ elif cerca and puertas[id]==0.0:audio.sonar("puerta")
+ puertas[id]=move_toward(puertas[id],1.0 if cerca else 0.0,get_process_delta_time()*4)
+ var a=smoothstep(0.0,1.0,puertas[id])*1.48
+ var p=base+centro-Vector2(24,24)
+ var marco=Color("4a2e18")
+ var luz_marco=Color("a77a4a")
+ var vertical=not(firme(i-1) and firme(i+1)) and firme(i-ANCHO) and firme(i+ANCHO)
+ var piso="a"
+ for j in ([i+1,i-1] if vertical else [i+ANCHO,i-ANCHO]):
+  if not firme(j) and suelo_en(j)!=" ":
+   piso=suelo_en(j)
+   break
+ pieza("t"+piso+str((x*73+y*17+x*y)%4),p)
+ if vertical:
+  draw_rect(Rect2(p+Vector2(13,0),Vector2(22,48)),Color(0,0,0,.16))
+  for alto in [0,44]:draw_rect(Rect2(p+Vector2(15,alto),Vector2(18,4)),marco)
+  if suelo_en(i-ANCHO)=="d" and suelo_en(i+ANCHO)!="d":hoja(p+Vector2(24,46),p+Vector2(24+26*sin(a),46-38*cos(a)),27)
+  else:hoja(p+Vector2(24,8),p+Vector2(24+26*sin(a),8+38*cos(a)),27)
+  return
+ draw_rect(Rect2(p+Vector2(10,6),Vector2(28,42)),Color(0,0,0,.2))
+ # En una puerta doble cada hoja se sujeta de su propia pared.
+ if suelo_en(i-1)=="d" and suelo_en(i+1)!="d":hoja(p+Vector2(38,46),p+Vector2(38-28*cos(a),46-13*sin(a)),40-13*sin(a))
+ else:hoja(p+Vector2(10,46),p+Vector2(10+28*cos(a),46-13*sin(a)),40-13*sin(a))
+ for borde in [0,38]:draw_rect(Rect2(p+Vector2(borde,0),Vector2(10,48)),marco)
+ for borde in [8,38]:draw_rect(Rect2(p+Vector2(borde,4),Vector2(2,44)),luz_marco)
+ draw_rect(Rect2(p,Vector2(48,6)),marco)
+ draw_rect(Rect2(p+Vector2(0,5),Vector2(48,1)),luz_marco)
+
+func hoja(h,f,alto):
+ var cara=func(p0,q0,p1,q1,color):
+  var puntos=PackedVector2Array()
+  for v in [Vector2(p0,q0),Vector2(p1,q0),Vector2(p1,q1),Vector2(p0,q1)]:puntos.append(h.lerp(f,v.x)-Vector2(0,alto*(1-v.y)))
+  # De perfil no queda superficie que rellenar.
+  if absf((puntos[1]-puntos[0]).cross(puntos[3]-puntos[0]))>1.0:draw_colored_polygon(puntos,color)
+ var lado=-1.0 if f.x<h.x else 1.0
+ draw_colored_polygon(PackedVector2Array([h+Vector2(-1.5*lado,-alto),f+Vector2(2.5*lado,-alto),f+Vector2(2.5*lado,0),h+Vector2(-1.5*lado,0)]),Color("c0925c"))
+ cara.call(0.0,0.0,1.0,1.0,Color("86603a"))
+ for q in [[.06,.46],[.54,.94]]:
+  cara.call(.14,q[0],.86,q[1],Color("5a3a20"))
+  cara.call(.2,q[0]+.04,.86,q[1],Color("a77a4a"))
+  cara.call(.24,q[0]+.07,.82,q[1]-.03,Color("86603a"))
+ cara.call(.8,.48,.93,.56,Color("e1c36b"))
+
 func figura(k,p,fila=0,paso=1,tam=64,tinte=Color.WHITE):
  if arte.has(k):draw_texture_rect_region(arte[k],Rect2(p-Vector2(tam/2.0,tam*0.68),Vector2(tam,tam)),Rect2(paso*48,fila*48,48,48),tinte)
 
@@ -388,6 +449,8 @@ func _draw():
    var brillo=.055+.025*sin(reloj*4+x*y)
    for radio_luz in [32,52,76]:draw_circle(pos+Vector2(24,24),radio_luz,Color(1,.92,.61,brillo))
   if k[1]!="." and k[1]!="L":pieza("p"+k[1],pos)
+ for i in estado.zona.size():
+  if estado.zona[i][0]=="d":puerta(i,base)
  if panel.visible and panel.datos.tipo=="Pelea":
   for id in panel.celdas:
    var col=int(estado.cols)

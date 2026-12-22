@@ -137,6 +137,71 @@ func turno(d,op,extra={}):
  b.merge(extra)
  pedido.emit(b)
 
+# Letra de rango de un jefe, de E a S. Cuanto más alto, más halo y más chispas. F9 la deja quieta.
+const RANGOS={"S":["ffe680","ff2438",1.0],"A":["ffe0b0","ee7a1c",.75],"B":["f1d3ff","9a4be0",.55],"C":["cfe9ff","3f86d8",.4],"D":["d5f5d0","4fa05a",.25],"E":["eeeeee","8d8d96",.12]}
+var quieto=func():return false
+func rango(letra,fila):
+ var r=RANGOS.get(letra,RANGOS.E)
+ var mueve=0.0 if quieto.call() else 1.0
+ var caja=Control.new()
+ caja.custom_minimum_size=Vector2(62,58)
+ caja.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ caja.tooltip_text="Rango "+letra
+ fila.add_child(caja)
+ var color=Color(r[1])
+ var luz=GradientTexture2D.new()
+ luz.fill=GradientTexture2D.FILL_RADIAL
+ luz.fill_from=Vector2(.5,.5)
+ luz.fill_to=Vector2(1,.5)
+ luz.gradient=Gradient.new()
+ luz.gradient.set_color(0,Color(color,.25+.55*r[2]))
+ luz.gradient.set_color(1,Color(color,0))
+ var halo=TextureRect.new()
+ halo.texture=luz
+ halo.size=Vector2(78,78)
+ halo.position=Vector2(-8,-10)
+ halo.pivot_offset=halo.size/2
+ halo.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ caja.add_child(halo)
+ if mueve:
+  var t=halo.create_tween().set_loops()
+  t.tween_property(halo,"scale",Vector2.ONE*(1+.22*r[2]),.7).set_trans(Tween.TRANS_SINE)
+  t.tween_property(halo,"scale",Vector2.ONE*.92,.7).set_trans(Tween.TRANS_SINE)
+  if r[2]>.5:
+   var chispas=CPUParticles2D.new()
+   chispas.position=Vector2(31,46)
+   chispas.amount=int(18*r[2])
+   chispas.lifetime=1.1
+   chispas.preprocess=1.1
+   chispas.emission_shape=CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+   chispas.emission_rect_extents=Vector2(20,4)
+   chispas.direction=Vector2.UP
+   chispas.gravity=Vector2(0,-18)
+   chispas.initial_velocity_min=14
+   chispas.initial_velocity_max=34
+   chispas.scale_amount_min=1.5
+   chispas.scale_amount_max=3
+   var apaga=Gradient.new()
+   apaga.set_color(0,Color(r[0]))
+   apaga.set_color(1,Color(color,0))
+   chispas.color_ramp=apaga
+   caja.add_child(chispas)
+ var l=Label.new()
+ l.text=letra
+ l.size=Vector2(62,58)
+ l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ l.add_theme_font_size_override("font_size",46)
+ l.add_theme_color_override("font_outline_color",Color("1a0a10"))
+ l.add_theme_constant_override("outline_size",10)
+ l.material=ShaderMaterial.new()
+ l.material.shader=preload("res://Rango.gdshader")
+ l.material.set_shader_parameter("arriba",Color(r[0]))
+ l.material.set_shader_parameter("abajo",color)
+ l.material.set_shader_parameter("fuerza",r[2])
+ l.material.set_shader_parameter("movimiento",mueve)
+ caja.add_child(l)
+
 func pelea(d):
  celdas=[]
  if d.fighters.is_empty():
@@ -157,9 +222,16 @@ func pelea(d):
  if d.log.size():texto(d.log.back().text,16)
  for a in d.fighters:
   var nombre=("▶  " if a.fid==d.turn else "")+a.name+"     %d / %d PV"%[a.pv,a.maxPv]
+  var lista=cuerpo
+  if a.get("jefe") and not a.dead and not a.fled:
+   cuerpo=HBoxContainer.new()
+   lista.add_child(cuerpo)
+   rango(str(a.jefe.grado),cuerpo)
   if not a.dead and not a.fled:
    boton(("◆   " if objetivo==a.fid else "")+nombre,func():objetivo=a.fid;mostrar(d),a.get("img"))
   else:texto(nombre,15)
+  if cuerpo!=lista:cuerpo.get_child(-1).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  cuerpo=lista
  if d.status!="combat" or d.mode!="tactica":
   texto("Continúa en F2 para el reparto o la declaración.")
  elif d.pending:

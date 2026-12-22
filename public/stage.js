@@ -543,8 +543,18 @@ class MapScene extends Stage{
    const near=free&&d.tokens.some(t=>{if(t.kind==='object')return false;const p=this.pos[t.id],q=p?this.at(p,now):t;return Math.max(Math.abs(q.x-x),Math.abs(q.y-y))<1.3})
    const was=D.get(i)??+near,k=Math.max(0,Math.min(1,was+(near?1:-1)*dt/260));D.set(i,k)
    if(near&&!was&&dt&&!this.dm)sfx('puerta')
-   if(inner&&k)doorLeaf(c,'d',x*s,y*s,s,ease(k));else if(gate)doorLeaf(c,'J',x*s,y*s,s,ease(k))
+   if(inner)doorLeaf(c,'d',x*s,y*s,s,ease(k),this.vano(x,y));else if(gate)doorLeaf(c,'J',x*s,y*s,s,ease(k))
   }
+ }
+ // Hacia dónde mira una puerta interior, según las paredes que la sostienen, y qué piso se ve al abrirla.
+ vano(x,y){
+  const firme=(a,b)=>{const k=this.chr('tiles',a,b);return k==='d'||!!this.walkT?.[k]?.wall}
+  const eje=!(firme(x-1,y)&&firme(x+1,y))&&firme(x,y-1)&&firme(x,y+1)?'v':'h'
+  const lados=eje==='v'?[[1,0],[-1,0]]:[[0,1],[0,-1]]
+  const [a,b]=lados.map(([i,j])=>[x+i,y+j]).find(([i,j])=>this.inside(i,j)&&this.open(i,j)&&!firme(i,j)&&this.walkable(i,j))||[]
+  const k=a===undefined?'a':this.chr('tiles',a,b)
+  const igual=(i,j)=>this.chr('tiles',x+i,y+j)==='d',otra=eje==='v'?igual(0,-1)&&!igual(0,1):igual(-1,0)&&!igual(1,0)
+  return{eje,otra,piso:tileImg(k==='j'?'a':k,x,y)}
  }
  drawGhost(c,s){
   const h=this.hover;if(!h||!this.dm)return

@@ -101,15 +101,39 @@ const pieceArt=(()=>{
  return own
 })()
 function tileImg(k,x,y){if(pieceArt['t'+k])return pieceArt['t'+k];const v=cellHash(x,y)%4,key=k+v;return tileArt[key]||(tileArt[key]=paintTile(k,v))}
-// Hoja de una puerta sobre su casilla: «d» (interior) descubre el hueco; «J» (otro nivel) tapa el portal. open: 0 a 1.
-function doorLeaf(c,k,x,y,s,open){
- const u=s/48,[a,b,w,h]=k==='d'?[10,6,28,37]:[12,4,24,39],box=(px,py,pw,ph,col)=>{c.fillStyle=col;c.fillRect(x+px*u,y+py*u,pw*u,ph*u)}
+// Puerta de pie sobre su casilla, con bisagra: la hoja gira hacia dentro del vano y deja ver el piso. open: 0 a 1.
+// «d» es interior y «J» tapa el portal a otro nivel. eje: «h» si la pared va a lo ancho y «v» si va a lo alto.
+// otra: la bisagra va en el lado contrario (la segunda hoja de una puerta doble).
+function doorLeaf(c,k,x,y,s,open,{eje='h',piso=null,otra=false}={}){
+ const u=s/48,d=k==='d',a=open*1.48,co=Math.cos(a),si=Math.sin(a)
+ const col=d?{marco:'#4a2e18',luz:'#a77a4a',hoja:'#86603a',hondo:'#5a3a20',canto:'#c0925c',pomo:'#e1c36b'}:{marco:'#24163e',luz:'#7d5ee0',hoja:'#3f2a68',hondo:'#1d1233',canto:'#8f78d8',pomo:'#d4af37'}
+ const box=(px,py,w,h,f)=>{c.fillStyle=f;c.fillRect(x+px*u,y+py*u,w*u,h*u)}
+ // La hoja va de la bisagra (hx, hy) a su borde libre (fx, fy), con H de alto. Se dibuja de frente o de lado según gire.
+ const hoja=(hx,hy,fx,fy,H)=>{
+  const punto=(p,q)=>[x+(hx+(fx-hx)*p)*u,y+(hy+(fy-hy)*p-H*(1-q))*u]
+  const cara=(p0,q0,p1,q1,f)=>{c.fillStyle=f;c.beginPath();for(const [n,[p,q]] of [[p0,q0],[p1,q0],[p1,q1],[p0,q1]].entries())c[n?'lineTo':'moveTo'](...punto(p,q));c.closePath();c.fill()}
+  // Canto: el grosor de la hoja, que es lo único que se ve cuando queda de perfil.
+  c.fillStyle=col.canto;c.beginPath();for(const [n,[px,py]] of [punto(0,0),punto(1,0),punto(1,1),punto(0,1)].entries())c[n?'lineTo':'moveTo'](px+(n===0||n===3?-1.5:2.5)*(fx<hx?-1:1)*u,py);c.closePath();c.fill()
+  cara(0,0,1,1,col.hoja)
+  for(const[q0,q1]of[[.06,.46],[.54,.94]]){cara(.14,q0,.86,q1,col.hondo);cara(.2,q0+.04,.86,q1,col.luz);cara(.24,q0+.07,.82,q1-.03,col.hoja)}
+  cara(.8,.48,.93,.56,col.pomo)
+ }
  c.save();c.imageSmoothingEnabled=false
- if(k==='d'){box(a,b,w,h,'#0d0a06');box(a,b+h-9,w,9,'#5d4f24');box(a,b+h-3,w,3,'#8c7a3c')}
- const lw=Math.max(4,w*(1-open)+4*open),dark=k==='d'?['#5a3a20','#86603a','#a77a4a']:['#1d1233','#3f2a68','#5f439a']
- if(k==='d')c.drawImage(tileImg('d',0,0),a,b,w,h,x+a*u,y+b*u,lw*u,h*u)
- else{box(a,b,lw,h,dark[1]);for(const py of[b+4,b+21]){box(a+lw*.16,py,lw*.68,14,dark[0]);box(a+lw*.2,py+1,lw*.64,13,dark[2])}box(a+lw*.8,b+18,Math.max(1,lw*.12),4,'#d4af37')}
- if(open>.05){box(a+lw-1.5,b,1.5,h,dark[2]);box(a+lw,b,3*open,h,'rgba(0,0,0,.35)')}
+ if(d&&piso)c.drawImage(piso,Math.floor(x),Math.floor(y),Math.ceil(s)+1,Math.ceil(s)+1)
+ if(eje==='v'){
+  // Se ve de canto al estar cerrada. Al abrirse queda de frente, pegada a la pared de arriba.
+  box(13,0,22,48,'rgba(0,0,0,.16)');box(15,0,18,4,col.marco);box(15,44,18,4,col.marco)
+  if(otra)hoja(24,46,24+26*si,46-38*co,27);else hoja(24,8,24+26*si,8+38*co,27)
+ }else{
+  if(d){
+   box(0,0,10,48,col.marco);box(38,0,10,48,col.marco);box(8,4,2,44,col.luz);box(38,4,2,44,col.luz)
+   box(10,6,28,42,'rgba(0,0,0,.2)');box(10,6,28,9,'rgba(0,0,0,.28)')
+  }
+  const[l,t,w,h]=d?[10,6,28,40]:[12,4,24,40]
+  c.save();c.beginPath();c.rect(x+l*u,y+t*u,w*u,h*u);c.clip()
+  if(otra)hoja(l+w,t+h,l+w-w*co,t+h-13*si,h);else hoja(l,t+h,l+w*co,t+h-13*si,h);c.restore()
+  if(d){box(0,0,48,6,col.marco);box(0,5,48,1,col.luz)}
+ }
  c.restore()
 }
 // ---------- paredes ----------

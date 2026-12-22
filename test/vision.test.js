@@ -80,3 +80,15 @@ test('Letreros · los rótulos del mapa solo los ve quien dirige',()=>{
   assert.deepEqual(textos,dm?['Comedor']:[])
  }
 })
+
+test('Puertas · se orientan según la pared y cada hoja doble se sujeta de su lado',()=>{
+ const box={BIG_PROPS:{},tileImg:k=>k}
+ vm.runInNewContext(readFileSync(new URL('../public/stage.js',import.meta.url),'utf8')+'\nthis.M=MapScene',box)
+ const filas=['aaaaaaa','awddwaa','aaaaaaa','aaawaaa','aaadaaa','aaadaaa','aaawaaa'],s=Object.create(box.M.prototype)
+ Object.assign(s,{data:{cols:7,rows:7,tiles:filas.join(''),props:'.'.repeat(49),fog:'1'.repeat(49)},walkT:{a:{walk:true},d:{walk:true},w:{walk:false,wall:true}},walkP:{}})
+ const v=(x,y)=>{const {eje,otra,piso}=s.vano(x,y);return [eje,otra,piso]}
+ assert.deepEqual(v(2,1),['h',false,'a'])
+ assert.deepEqual(v(3,1),['h',true,'a'])
+ assert.deepEqual(v(3,4),['v',false,'a'])
+ assert.deepEqual(v(3,5),['v',true,'a'])
+})
