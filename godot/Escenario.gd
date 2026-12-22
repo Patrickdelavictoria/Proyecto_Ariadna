@@ -46,6 +46,10 @@ func _ready():
   add_child(l)
   luces.append(l)
 
+func sacudir(duracion,fuerza):
+ var t=create_tween()
+ t.tween_method(func(x):temblor=Vector2(sin(x*50),cos(x*59))*fuerza*(1-x),0.,1.,duracion)
+
 func punto(p,y=0.):
  return Vector3(p.x,y,p.y)
 
@@ -71,6 +75,14 @@ func material(k):
   if k is Color:
    a.albedo_color=k
    if k.a<1:a.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+  elif k[0]=="W":
+   var j=get_parent()
+   a=ShaderMaterial.new()
+   a.shader=preload("res://Pared.gdshader")
+   a.set_shader_parameter("atlas",j.atlas)
+   var r=j.piezas["t"+k.substr(1)]
+   var tam=j.atlas.get_size()
+   a.set_shader_parameter("region",Vector4(r.position.x/tam.x,r.position.y/tam.y,r.size.x/tam.x,r.size.y/tam.y))
   else:
    var j=get_parent()
    if j.piezas.has(k):
@@ -133,9 +145,11 @@ func construir(v):
    var color=Color({"w":"c6a463","q":"925957","l":"91aeb3","N":"e154ac","O":"40c5dd","P":"8556cc"}.get(t,"888197"))
    if tapa or t=="g":color.a=.22
    pieza("ta"+variante if not columna else "t"+t+variante,punto(p),Vector3.ONE,true)
-   pieza(color,punto(p,1.1),Vector3(ancho,2.2,ancho))
-   pieza(Color("493035"),punto(p,.09),Vector3(ancho+.01,.18,ancho+.01))
-   if not tapa:
+   # Las paredes enteras llevan su arte. El vidrio y las que tapan al personaje siguen translúcidas.
+   var con_arte=not columna and not tapa and t!="g" and get_parent().piezas.has("t"+t+variante)
+   pieza("W"+t+variante if con_arte else color,punto(p,1.1),Vector3(ancho,2.2,ancho))
+   if not con_arte:pieza(Color("493035"),punto(p,.09),Vector3(ancho+.01,.18,ancho+.01))
+   if not tapa and not con_arte:
     pieza(Color("382439"),punto(p,2.22),Vector3(ancho+.005,.08,ancho+.005))
     for n in [-.25,.25]:
      pieza(Color("a58357"),punto(p,1.18)+Vector3(n,0,0),Vector3(.024,2,ancho+.004))
@@ -164,14 +178,25 @@ func inicio(j):
    var p=Vector2i(l.position.x,l.position.z)
    l.light_energy=.95 if j.cine.reducir else (.58+.45*sin(j.reloj*9+p.x+p.y) if j.luces_mundo.has(p) else .96+.035*sin(j.reloj*4+p.x))
 
+# Lo que Lobby.gd marca en la figura que va a dibujar: destello de golpe y contorno del objetivo.
+var efecto={}
+var figura_shader=preload("res://Figura.gdshader")
 func sprite(tex,p,tam,rect=Rect2(),tinte=Color.WHITE):
  if usados==sprites.size():
   var a=Sprite3D.new()
   a.billboard=BaseMaterial3D.BILLBOARD_ENABLED
   a.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+  var m=ShaderMaterial.new()
+  m.shader=figura_shader
+  a.set_meta("figura",m)
   add_child(a)
   sprites.append(a)
  var s=sprites[usados]
+ var m=s.get_meta("figura")
+ s.material_override=m
+ m.set_shader_parameter("textura",tex)
+ m.set_shader_parameter("destello",efecto.get("destello",0.0))
+ m.set_shader_parameter("contorno",efecto.get("contorno",0.0))
  s.billboard=BaseMaterial3D.BILLBOARD_ENABLED
  s.rotation=Vector3.ZERO
  usados+=1
@@ -244,6 +269,7 @@ func girar(j):
 # Sombras de contacto horizontales, independientes del billboard y del fotograma.
 func huella(textura,p,diametro):
  var s=sprite(textura,p,Vector2(48,34)*diametro)
+ s.material_override=null
  s.billboard=BaseMaterial3D.BILLBOARD_DISABLED
  s.rotation.x=-PI/2.
  s.position=punto(p/48.,.028)
