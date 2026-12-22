@@ -64,7 +64,11 @@ function activa(raza,i,tirada){
   x.e.reservas={cinetica:100,tormenta:100,pesadillas:1,colas:9};
   if(a.requiere) x.e.st.push({nombre:a.requiere==="Armadura de"?"Armadura de Luz":a.requiere,turnos:9,cupo:{pv:5,pma:5,pe:5},con:S.fighters[1].fid,forma_arma:a.requiere==="Forma de arma"});
   if(a.objetivo_con) for(const y of S.fighters.slice(2)) y.e.st.push({nombre:"Miedo",turnos:9});
-  if(a.solo_con) S.fighters[1].e.name="Planta";
+  if(a.solo_con==="planta|lanzadora"){
+    const sembrar=x.e.abilities.findIndex(h=>h.crea?.fija);
+    if(sembrar<0)return [];
+    hit(x,sembrar,x);
+  }
   for(const y of S.fighters){
     const d=eng.D(y.e);
     y.e.cur.pma=Math.floor(d.PMA*.55);

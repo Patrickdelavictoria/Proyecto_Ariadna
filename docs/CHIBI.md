@@ -209,9 +209,9 @@ Cada invocación tiene su carpeta en `media/invocaciones/`, con su nombre en min
 En `planta-lanzaguisantes` y `lanzadora-de-coles`, `direcciones: 8` activa estas hojas adicionales. Para regenerarlas desde la raíz usa `node scripts/plantas.mjs` con ImageMagick (`convert`). El servidor solo necesita los PNG.
 
 - `normal.png`, `soldado.png` (Esteroides) y `marchita.png` (Agotamiento) miden 192 × 768. Cada fila tiene 4 cuadros de 48 × 48. Las filas 1–8 son de reposo y las 9–16 de ataque. Ambas series siguen el orden S, SO, O, NO, N, NE, E y SE.
-- Si falta una variante se busca la normal y luego las tiras horizontales originales. El casco tiene prioridad si coinciden ambos estados. La miniatura usa el primer cuadro frontal.
+- Las tres variantes se precargan y el estado elige una única hoja. Si falta la variante se usa la normal. El generador extrae de esta misma hoja las tiras horizontales de respaldo para que mantengan el mismo estilo. El casco tiene prioridad si coinciden ambos estados. La miniatura usa el primer cuadro frontal.
 - `tonos.png` tiene tres cuadros de 16 × 16. Se elige por daño final del evento de impacto. Verde para 0–9, ámbar para 10–29 y rojo desde 30. Sin hoja se usa una esfera del mismo tono.
-- `tiro.velocidad` se mide en casillas por segundo (12 guisante, 8 col). `tiro.topeMs` limita a 1250 ms el vuelo hasta la casilla más cercana del blanco. A una casilla, incluidas diagonales, se ven esquirlas o un destello con movimiento reducido. Ambos motores usan el mismo dibujo en `arena.over`.
+- `tiro.velocidad` se mide en casillas por segundo (12 guisante, 8 col). `tiro.topeMs` limita a 1250 ms el vuelo hasta la casilla más cercana del blanco. A una casilla, incluidas diagonales, se ven esquirlas o un destello con movimiento reducido. Ambos motores usan el mismo dibujo en `arena.over`. La preparación dura 140 ms y el proyectil sale al tercer cuadro. Con movimiento reducido sale de inmediato.
 - En reposo se priorizan radio, PV máximos y proximidad entre enemigos visibles vivos. Solo durante el ataque se mira al objetivo real. Esta orientación no elige a quién ataca la IA.
 
 Siguen sin dibujo `arbol-santuario`, `rosal-espinoso`, `monstruo-gastronomico`, `estructura-viviente`, `oveja-explosiva`, `oveja-chef`, `abeja-obrera` y `abeja-guerrera`.

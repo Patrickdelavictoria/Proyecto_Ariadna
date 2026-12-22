@@ -190,6 +190,8 @@ Diana es la DM y quien decide las reglas.
 - [x] Usar consumibles normales (curitas, pociones) durante la pelea: aparecen como acción «Usar …», recuperan PV, maná o energía de quien los usa y se descuentan de la ficha al cerrar la pelea. Cuestan 1 PA con anillo dimensional equipado y 2 sin él; cualquier DM lo cambia en Catálogo → Reglas («consumoPA»).
 - [x] Las invocaciones se colocan en la casilla que elige quien las usa, y las torretas disparan desde su sitio.
 - [x] **Sakury (18/12/2026).** Patrick confirmó que sus plantas siguen luchando si ella cae. En reposo miran al jefe, después al semijefe y después al enemigo con más PV máximos. Desempata la cercanía. Solo cuentan fichas visibles y en pie.
+- [x] **Laboratorio (21/12).** Una prueba nueva en la cripta retira las fichas de combate anteriores, incluido Papa Jhons si sobrevivió. El resto de mapas conserva su comportamiento.
+- [x] **Esteroides Vegetales (21/12).** Patrick confirmó una dosis por planta invocada. Una nueva, aunque sea de la misma especie, puede recibirla. Se conservan diez usos por combate, cinco turnos de efecto y el agotamiento posterior. La prueba del catálogo invoca una torreta real.
 - [x] **Criterios visuales elegidos.** El casco de Esteroides se ve incluso con Agotamiento simultáneo. Daño final bajo 0–9 verde, medio 10–29 ámbar y alto desde 30 rojo. Velocidades de 12 y 8 casillas/s para guisante y col, con límite de 1250 ms. Sin cambios de daño, PV o alcance.
 - [ ] **Arte de las otras ocho invocaciones.** Todavía salen con su inicial. Guía en `docs/CHIBI.md`, sección 14.
 - [ ] Filas vanguardia / retaguardia (Maple las tenía en los datos pero las desactivó).

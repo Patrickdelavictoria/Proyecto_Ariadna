@@ -8,7 +8,7 @@ import { portada } from "./inicio.js";
 import crypto from "node:crypto";
 import { racialesDe } from "./raciales.js";
 import { cripta } from "./cripta.js";
-import { radioDe, habilitarPruebas } from "./maps.js";
+import { radioDe, habilitarPruebas, loadMap, saveMap } from "./maps.js";
 import resultados from "./efectos-lab.json" with { type: "json" };
 
 const escLab = s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll('"',"&quot;");
@@ -197,6 +197,10 @@ export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false }
     const place = (await sql("SELECT id FROM places WHERE code='PRUEBAS'").first())?.id ?? (await sql("INSERT INTO places(code,name,updated) VALUES('PRUEBAS','Cripta de los cuatro fosos',1)").run()).meta.last_row_id;
     const boss = await sql("SELECT email FROM seats WHERE seat=19").first(), dm = await startSession({ ...Object.values(people).find((p) => p.email === boss?.email) }, 1);
     for (const f of (await sql("SELECT DISTINCT f.id FROM fights f, json_each(f.state,'$.seats') s WHERE f.status<>'end' AND s.value IN (?,?)", seat, rival.seat).all()).results) await call(dm, { kind: "fight", op: "cancel", fight: f.id });
+    // Solo en PRUEBAS. Una derrota cerrada conserva los enemigos supervivientes en mapas normales.
+    const sala = await loadMap(sql, place);
+    const fijas = sala.tokens.filter(t => !t.made && !t.summon);
+    if (fijas.length !== sala.tokens.length) await saveMap(sql, { ...sala, tokens: fijas });
     const poner = async (p, sheet) => {
       const { rev } = await sql("SELECT coalesce(max(rev),0) rev FROM character_events WHERE player=?", p).first();
       await sql("INSERT INTO character_events(player,rev,sheet,message,actor,created) VALUES(?,?,?,?,19,?)", p, rev + 1, JSON.stringify({ ...sheet, place }), "Ficha de pruebas · " + sheet.name, Date.now()).run();
@@ -204,7 +208,7 @@ export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false }
     await poner(seat, personaje ? { ...sheetFromTemplate(personaje), cur: null, dead: false } : fichaDePrueba(raza, nivel, lore));
     const otra = contra === "criaturas" || contra === "nadie" ? null : lore.raceByName.get(norm(contra));
     if (otra) await poner(rival.seat, fichaDePrueba(otra.name, nivel, lore));
-    else if (soloLab) {
+    else {
       // Una prueba en solitario no debe conservar al oponente de la anterior.
       const prev=await sql("SELECT rev,sheet FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1",rival.seat).first();
       if(prev && JSON.parse(prev.sheet).place===place)
