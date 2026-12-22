@@ -12,6 +12,7 @@
     "test": "node --test",
     "razas": "node scripts/probar-razas.js",
     "mundo": "node scripts/simular-mundo.js",
+    "contrato": "node scripts/contrato-mundo.js",
     "efectos": "node scripts/efectos.js",
     "privada": "node server.js --privada",
     "cuentas": "node scripts/cuentas.js",

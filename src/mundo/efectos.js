@@ -48,9 +48,9 @@ export const EFECTOS = {
   },
   // Algo que se oye. Si el origen está sin explorar, el cliente solo sabe por dónde viene y si suena cerca.
   sonido: {
-    limpiar: (e) => ({ clave: /^[a-z0-9-]{1,40}$/.test(e.clave || "") ? e.clave : fail("clave de sonido inválida"), volumen: numero(e.volumen, 0, 1, .6), distancia: rango(e.distancia, 0, 60, [0, 0]), cada_s: rango(e.cada_s, 1, 600, null), junto: junto(e), virutas: !e.virutas ? "" : ["susto", "curiosidad"].includes(e.virutas) ? e.virutas : fail("virutas: susto o curiosidad") }),
+    limpiar: (e) => ({ clave: /^[a-z0-9-]{1,40}$/.test(e.clave || "") ? e.clave : fail("clave de sonido inválida"), volumen: numero(e.volumen, 0, 1, .6), distancia: rango(e.distancia, 0, 60, [0, 0]), cada_s: rango(e.cada_s, 1, 600, null), continuo: !e.continuo ? false : e.cada_s ? fail("un sonido es continuo o se repite con cada_s, no las dos cosas") : true, junto: junto(e), virutas: !e.virutas ? "" : ["susto", "curiosidad"].includes(e.virutas) ? e.virutas : fail("virutas: susto o curiosidad") }),
     colocar(e, { m, centro, rnd, previos }) {
-      const de = ancla(previos, e.junto), datos = { clave: e.clave, volumen: e.volumen, cada_s: e.cada_s, ...(e.virutas ? { virutas: e.virutas } : {}) };
+      const de = ancla(previos, e.junto), datos = { clave: e.clave, volumen: e.volumen, cada_s: e.cada_s, ...(e.continuo ? { continuo: true } : {}), ...(e.virutas ? { virutas: e.virutas } : {}) };
       if (e.junto) return de && { ...datos, x: de.x, y: de.y };
       if (!e.distancia[1]) return { ...datos, x: centro.x, y: centro.y };
       // El origen puede quedar tras una pared: se oye igual.
@@ -63,7 +63,7 @@ export const EFECTOS = {
     capa() {},
     presentar(d, m, yo) {
       const n = lejos(d, yo);
-      return { clave: d.clave, volumen: d.volumen, cada_s: d.cada_s || undefined, rumbo: rumbo(yo, d), distancia: n <= 5 ? "cerca" : n <= 16 ? "media" : "lejos", ...(abierta(m, d.x, d.y) ? { x: d.x, y: d.y } : {}) };
+      return { clave: d.clave, volumen: d.volumen, cada_s: d.cada_s || undefined, continuo: d.continuo || undefined, rumbo: rumbo(yo, d), distancia: n <= 5 ? "cerca" : n <= 16 ? "media" : "lejos", ...(abierta(m, d.x, d.y) ? { x: d.x, y: d.y } : {}) };
     }
   },
   // Marcas en el suelo que forman un camino. Solo piezas que se pisan, sobre casillas vacías.
