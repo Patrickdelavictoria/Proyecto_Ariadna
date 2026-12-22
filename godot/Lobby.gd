@@ -3,6 +3,7 @@ var escenario=preload("res://Escenario.gd").new()
 var rendimiento=false
 var sombra=GradientTexture2D.new()
 var etiquetas=[]
+var gestos=[]
 var radio_mundo=ImageTexture.new()
 var interfaz_hud
 const ORO=Color("ffd785")
@@ -476,7 +477,8 @@ func _process(dt):
    var vieja=posiciones.get(t.id,pos)
    var tramo=pos-vieja
    if tramo.length()>1 and tramo.length()<90:rumbos[t.id]=(1 if tramo.x<0 else 2) if abs(tramo.x)>=abs(tramo.y) else (3 if tramo.y<0 else 0)
-   presentes[t.id]=vieja.move_toward(pos,dt*64) if vieja.distance_to(pos)<90 else pos
+   var ritmo=RITMOS.get(t.get("animo"),64) if t.tipo=="viruta" else 64
+   presentes[t.id]=vieja.move_toward(pos,dt*ritmo) if vieja.distance_to(pos)<90 else pos
   posiciones=presentes
   if pausa<=0 and not estado.get("pelea") and not panel.visible and not cine.ocupado and not prueba and estado.opciones.is_empty():
    var dx=int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
@@ -581,6 +583,7 @@ func representar():
  escenario.inicio(self)
  escenario.marcar(panel.celdas if panel.visible and panel.datos.tipo=="Pelea" and estado.get("pelea") else [],int(estado.cols))
  etiquetas.clear()
+ gestos.clear()
  for t in estado.actores:
   var p=posiciones.get(t.id,Vector2(t.x,t.y)*T)
   escenario.efecto={}
@@ -601,17 +604,7 @@ func representar():
     continue
   match t.tipo:
    "viruta":
-    var delta=Vector2(t.x,t.y)*T-posiciones.get(t.id,Vector2(t.x,t.y)*T)
-    var mira=pj_dir(p)
-    if t.get("animo")=="huye":mira=[3,2,1,0][mira]
-    if t.get("animo")=="descansa":
-     figura("combate/enemigo_21_hoja",p,0,1,27)
-     continue
-    var fila=mira if delta.length()<1 else (1 if delta.x<0 else 2) if abs(delta.x)>abs(delta.y) else (3 if delta.y<0 else 0)
-    var salto=abs(sin(reloj*5))*.14 if t.danza and not cine.reducir else 0.
-    var paso=int(reloj*6)%3 if t.danza or delta.length()>1 else 1
-    var b=escenario.sprite(arte["combate/enemigo_21_hoja"],p,Vector2(33,33),Rect2(paso*48,fila*48,48,48))
-    b.position.y+=salto
+    viruta(t,p)
    "jugador":
     var anda=posiciones.get(t.id,Vector2(t.x,t.y)*T).distance_to(Vector2(t.x,t.y)*T)>1
     var hoja_t=t.get("aspecto","")
@@ -705,6 +698,10 @@ func dibujar_hud(h):
   # Tres puntos que laten mientras se abre la mesa.
   for i in 3:h.draw_circle(Vector2(626+i*14,430),3.5,Color(Tema.ORO,.35+.65*absf(sin(reloj*3-i*.6))))
   return
+ for g in gestos:
+  var punto=escenario.pantalla(g[0]/T)-Vector2(18,g[1])
+  h.draw_string_outline(Tema.negrita(),punto,g[2],HORIZONTAL_ALIGNMENT_CENTER,36,16,4,Tema.NOCHE)
+  h.draw_string(Tema.negrita(),punto,g[2],HORIZONTAL_ALIGNMENT_CENTER,36,16,g[3])
  for par in etiquetas:
   var pos=escenario.pantalla(par[0]/T)-Vector2(100,74)
   h.draw_string_outline(Tema.negrita(),pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,5,Color("100b18"))
@@ -837,3 +834,48 @@ func verificar_turno():
    return
  print("Casillas proyectadas y verificadas: ",panel.celdas.size())
  foto("Turno")
+
+# Solo interpola hacia la posición confirmada. Node elige ánimo, destino y grupo.
+const RITMOS={"huye":125,"sigue":82,"curiosa":48,"migra":94}
+const GESTOS={
+ "descansa":["z",Color("a9c8ff")],"curiosa":["?",Tema.ORO],
+ "sigue":["+",Color("91ebba")],"huye":["!",Tema.PELIGRO],"migra":[">>",Color("bbadff")]}
+func viruta(t,p):
+ var animo=t.get("animo")
+ var delta=Vector2(t.x,t.y)*T-posiciones.get(t.id,p)
+ var anda=delta.length()>1
+ var mira=pj_dir(p)
+ if animo=="huye":mira=[3,2,1,0][mira]
+ var fila=mira if not anda else (1 if delta.x<0 else 2) if abs(delta.x)>abs(delta.y) else (3 if delta.y<0 else 0)
+ var fase=reloj+(0. if animo=="migra" else abs(hash(t.id)%13)*.13)
+ var velocidad=6.
+ var tam=Vector2(33,33)
+ var salto=0.
+ match animo:
+  "descansa":
+   tam=Vector2(34,21 if cine.reducir else 21+sin(fase*2))
+   fila=0
+   anda=false
+  "curiosa":
+   fila=mira
+   tam=Vector2(30,37)
+   salto=.14*pow(maxf(0,sin(fase*4)),4)
+  "sigue":
+   velocidad=8.
+   salto=.09*absf(sin(fase*7))
+  "huye":
+   velocidad=13.
+   tam=Vector2(37,28)
+   salto=.075*absf(sin(fase*13))
+  "migra":
+   velocidad=9.
+   fila=rumbos.get(t.id,fila)
+   salto=.13*absf(sin(fase*6))
+ if t.danza:salto=.14*absf(sin(fase*5))
+ if cine.reducir:salto=0.
+ var paso=int(fase*velocidad)%3 if anda or t.danza else 1
+ var b=escenario.sprite(arte["combate/enemigo_21_hoja"],p,tam,Rect2(paso*48,fila*48,48,48))
+ b.position.y+=salto
+ if GESTOS.has(animo) and not estado.get("pelea"):
+  var marca=GESTOS[animo]
+  gestos.append([p,(tam.y/48.+salto)*720./escenario.lente.size,marca[0],marca[1]])
