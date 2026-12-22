@@ -438,3 +438,33 @@ body.inWorld:has(#wRoot.cinema) :is(#tray,#notice){visibility:hidden}
  #wRoot.soloMapa #wBoss{left:5px;right:120px}
  #wRoot.soloMapa #wHud #wMapaLibre{right:8px;top:6px}
 }
+
+/* Teléfono: botones que se aciertan con el dedo y acciones de pelea siempre a la vista. */
+@media(max-width:600px){
+ #wTools button,#wZoom button{width:44px;height:44px;padding:9px}
+ #wTools{top:10px}#wZoom{top:58px}
+ #wIdentity{width:min(246px,calc(100vw - 164px))}
+ #wHud #wMapaLibre{top:108px}
+ #wEvent{left:146px;right:12px;bottom:86px;width:auto;max-width:none;transform:none}
+ #wEvent button{max-width:100%}
+}
+@media(max-width:600px),(max-height:560px){
+ .fichaSaltos{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
+ #wScroll .fichaSaltos button{width:100%;min-height:44px;margin:0;padding:6px 4px;font-size:13px;border:1px solid #7d654b88;border-radius:8px}
+ #wFight .afBlancos{order:1}
+ #wFight .afBody>.afRow{order:2;position:sticky;bottom:-10px;z-index:2;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px -10px;padding:6px 10px 10px;background:#14121b}
+ #wHud #wFight .afBody>.afRow button{flex:none;min-height:44px;max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(max-width:600px) and (min-height:561px){
+ #wRoot.fighting #wHud #wFight{max-height:46dvh}
+ #wFight .afBody{display:flex;flex-direction:column;align-items:stretch}
+}
+@media(max-height:560px){
+ /* En horizontal el alto es para el tablero: cada habilidad muestra nombre y coste. */
+ #wRoot.fighting #wHud #wFight{max-height:52dvh}
+ #wFight .afSkills,#wFight .afBlancos{flex:1 1 100%}
+ #wHud .afSkills button>span:last-of-type:not(:first-of-type){display:none}
+ #wHud .afSkills b{-webkit-line-clamp:1}
+ #wHud .afSkills button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #wFight .afBody>.afRow{flex:1 1 100%;bottom:-6px;margin:0 -8px -6px;padding:4px 8px 6px}
+}
