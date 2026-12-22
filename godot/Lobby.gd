@@ -170,6 +170,7 @@ func recibir():
   if d.panel and d.panel.tipo=="Pelea" and d.panel.get("rev",0)>panel.revision and panel.visible:
    audio.sonar("golpe")
   panel.mostrar(d.panel)
+  if captura and panel.visible and panel.datos.tipo=="Pelea":verificar_turno()
   return
  if d.has("error"):
   soltar_paso()
@@ -346,6 +347,8 @@ func _input(e):
  if panel.visible:
   if panel.datos.tipo=="Pelea" and e is InputEventMouseButton and e.pressed and e.button_index==1 and e.position.x<680:
    var pos=escenario.mapa(e.position).round()
+   if pos.x<0 or pos.x>=estado.cols or pos.y<0:return
+   if not estado.get("pelea"):return
    if int(pos.y*estado.cols+pos.x) in panel.celdas:
     panel.turno(panel.datos,"move",{"x":pos.x,"y":pos.y})
   if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:panel.cerrar()
@@ -428,13 +431,14 @@ func persona(p,fila,cuadro):
 
 func representar():
  escenario.inicio(self)
+ escenario.marcar(panel.celdas if panel.visible and panel.datos.tipo=="Pelea" and estado.get("pelea") else [],int(estado.cols))
  etiquetas.clear()
  for t in estado.actores:
   var p=posiciones.get(t.id,Vector2(t.x,t.y)*T)
   escenario.huella(sombra,p,.48 if t.tipo=="viruta" else .8*(1+2*t.get("radio",0)))
   if t.get("enEscena"):etiquetas.append([p,"▶ En escena"])
   if t.get("especial"):
-   if cercano(p):etiquetas.append([p,t.nombre])
+   if not estado.get("pelea") and cercano(p):etiquetas.append([p,t.nombre])
    if t.clase=="object":
     escenario.sprite(arte.bolsa,p,Vector2(34,34))
     continue
@@ -460,7 +464,7 @@ func representar():
     if t.get("nombre") and p.distance_to(visual)<T*3.5:etiquetas.append([p,t.nombre])
    "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":
     pieza(t.tipo,p)
-    if not t.get("especial") and cercano(p):
+    if not estado.get("pelea") and not t.get("especial") and cercano(p):
      etiquetas.append([p,{"caja":"Caja","archivo":"Archivo","maquina":"Máquina"}.get(t.tipo,"Gacha")])
    "patrulla":
     for i in 3:
@@ -592,3 +596,16 @@ func proyectar(d):
 
 func cercano(p):
  return p.distance_to(visual)<T*2.2 or (escenario.pantalla(p/T)-Vector2(0,25)).distance_to(get_viewport().get_mouse_position())<27
+
+
+func verificar_turno():
+ await get_tree().create_timer(.75).timeout
+ if not panel.visible or panel.datos.tipo!="Pelea":return
+ for id in panel.celdas:
+  var col=int(estado.cols)
+  var p=Vector2(id%col,int(id/col))
+  if escenario.mapa(escenario.pantalla(p)).round()!=p:
+   push_error("La selección no coincide con la casilla "+str(p))
+   return
+ print("Casillas proyectadas y verificadas: ",panel.celdas.size())
+ foto("Turno")
