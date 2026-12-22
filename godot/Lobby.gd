@@ -1,4 +1,9 @@
-extends Node2D
+extends Node3D
+var escenario=preload("res://Escenario.gd").new()
+var rendimiento=false
+var sombra=GradientTexture2D.new()
+var etiquetas=[]
+var interfaz_hud
 const ORO=Color("ffd785")
 const NOCHE=Color("141120f5")
 const CENTRO=Vector2(640,330)
@@ -87,7 +92,12 @@ func iluminar(v):
 
 var panel=preload("res://Panel.gd").new()
 func _ready():
- texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+ add_child(escenario)
+ sombra.fill=GradientTexture2D.FILL_RADIAL
+ sombra.fill_from=Vector2(.5,.5)
+ sombra.fill_to=Vector2(1,.5)
+ sombra.gradient=Gradient.new()
+ sombra.gradient.colors=PackedColorArray([Color("110722bb"),Color("11072200")])
  for dato in OS.get_cmdline_user_args():
   if dato.begins_with("--mesa="):mesa=dato.trim_prefix("--mesa=")
   if dato.begins_with("--como="):como=dato.trim_prefix("--como=")
@@ -117,11 +127,14 @@ func _ready():
  luz.mouse_filter=Control.MOUSE_FILTER_IGNORE
  luz.material=ShaderMaterial.new()
  luz.material.shader=preload("res://Luz.gdshader")
- add_child(luz)
+ var interfaz=CanvasLayer.new()
+ add_child(interfaz)
+ interfaz.add_child(luz)
  var hud=Node2D.new()
- add_child(hud)
+ interfaz.add_child(hud)
  hud.draw.connect(dibujar_hud.bind(hud))
  hud.name="HUD"
+ interfaz_hud=hud
  var node="node.exe" if OS.get_name()=="Windows" else "node"
  proceso=OS.create_process(node,[ProjectSettings.globalize_path("res://servidor.mjs"),str(puerto),clave,"prueba" if prueba else "normal"]+([mesa,como] if mesa else []))
  if proceso<0: mensaje="Falta Node.js en PATH. Revisa los requisitos del README."
@@ -201,6 +214,7 @@ func recibir():
     esperando_paso=false
    confirmado=nuevo
    iluminar(v)
+   escenario.construir(v)
    if v.fin and not estado.get("fin",false) and not v.get("escenas",[]):audio.sonar("victoria")
    mensaje=v.aviso
   else:soltar_paso()
@@ -265,6 +279,7 @@ func _process(dt):
    enviar({"op":"presente"})
    latido=reloj+10
   while ws.get_available_packet_count(): recibir()
+ escenario.visible=modo=="mapa" and estado.has("x")
  luz.visible=modo=="mapa" and estado.has("x")
  if prueba and reloj>145:
   push_error("Tiempo agotado "+mensaje)
@@ -276,13 +291,17 @@ func _process(dt):
  elif estado.has("x"):
   correr-=dt
   visual=visual.move_toward(lugar,dt*velocidad)
-  cam=cam.lerp(visual+Vector2(288 if panel.visible else 0,0)+visual.direction_to(lugar)*minf(22,visual.distance_to(lugar)),1-exp(-10*dt))
+  cam=cam.lerp(visual+visual.direction_to(lugar)*minf(22,visual.distance_to(lugar)),1-exp(-10*dt))
   radio=lerpf(radio,estado.alcance*T,1-exp(-8*dt))
   luz.material.set_shader_parameter("radio",radio)
   total=move_toward(total,1.0 if estado.get("total") else 0.0,dt*2.5)
   luz.material.set_shader_parameter("total",total)
-  luz.material.set_shader_parameter("centro",CENTRO+confirmado-cam)
-  luz.material.set_shader_parameter("foco",CENTRO+visual-cam)
+  escenario.mirar(cam/T,dt,panel.visible)
+  var cero=escenario.mapa(Vector2.ZERO)
+  luz.material.set_shader_parameter("inicio",cero-confirmado/T)
+  luz.material.set_shader_parameter("horizontal",escenario.mapa(Vector2(1280,0))-cero)
+  luz.material.set_shader_parameter("vertical",escenario.mapa(Vector2(0,720))-cero)
+  luz.material.set_shader_parameter("foco",(visual-confirmado)/T)
   var presentes={}
   for t in estado.actores:
    var pos=Vector2(t.x,t.y)*T
@@ -297,8 +316,8 @@ func _process(dt):
    if dx or dy:
     caminar(dx,dy)
     pausa=maxf(-dt,pausa)+.145 # conserva el resto del cuadro: sin él hay un parón en cada casilla
- queue_redraw()
- $HUD.queue_redraw()
+  representar()
+ interfaz_hud.queue_redraw()
 
 func elegir(n):
  audio.sonar("click")
@@ -310,6 +329,10 @@ func _input(e):
   cine.cambiar()
   return
  if cine.ocupado:return
+ if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F3:rendimiento=not rendimiento
+ if modo=="mapa" and e is InputEventMouseButton and e.pressed and e.button_index in [4,5] and not panel.visible:
+  escenario.zoom=clampf(escenario.zoom+(-.8 if e.button_index==4 else .8),6.,10.)
+  return
  if e is InputEventKey and e.pressed and e.keycode in [KEY_F6,KEY_F7,KEY_F8]:
   if e.keycode==KEY_F6:audio.silencio=not audio.silencio
   audio.ajustar(0 if e.keycode==KEY_F6 else -5 if e.keycode==KEY_F7 else 5)
@@ -318,7 +341,7 @@ func _input(e):
  if panel.visible and e is InputEventKey and e.pressed and e.keycode==KEY_F2:panel.cerrar()
  if panel.visible:
   if panel.datos.tipo=="Pelea" and e is InputEventMouseButton and e.pressed and e.button_index==1 and e.position.x<680:
-   var pos=((e.position-CENTRO+cam)/T).round()
+   var pos=escenario.mapa(e.position).round()
    if int(pos.y*estado.cols+pos.x) in panel.celdas:
     panel.turno(panel.datos,"move",{"x":pos.x,"y":pos.y})
   if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:panel.cerrar()
@@ -348,7 +371,7 @@ func _input(e):
     enviar({"op":"entrada","tipo":"tecla","key":OS.get_keycode_string(e.keycode).to_lower()})
     enviar({"op":"entrada","tipo":"soltar","key":OS.get_keycode_string(e.keycode).to_lower()})
   if e is InputEventMouseButton and e.pressed and e.button_index==1:
-   if estado.has("dx") and e.position.distance_to(CENTRO+Vector2(estado.dx,estado.dy)*74)<32 and not estado.fin:
+   if estado.has("dx") and e.position.distance_to(escenario.pantalla(visual/T)+proyectar(Vector2(estado.dx,estado.dy))*74)<32 and not estado.fin:
     caminar(estado.dx,estado.dy)
    elif e.position.y>645 and e.position.x>=160 and e.position.x<1120: elegir(int((e.position.x-160)/480))
    elif e.position.y<65 and e.position.x>910: enviar({"op":"modo","valor":"mesa"})
@@ -373,137 +396,44 @@ func _input(e):
    enviar({"op":"entrada","tipo":"tecla" if e.pressed else "soltar","key":k})
 
 func pj_dir(p):
- var d=CENTRO+visual-cam-p
+ var d=visual-p
  return (1 if d.x<0 else 2) if abs(d.x)>abs(d.y) else (3 if d.y<0 else 0)
 
-func pieza(k,pos):
- if piezas.has(k):draw_texture_rect_region(atlas,Rect2(pos,Vector2(T,T)),piezas[k])
-
-func suelo_en(i):
- return estado.zona[i][0] if i>=0 and i<estado.zona.size() else " "
-
-func firme(i):
- return suelo_en(i) in "dwklqgyNOP"
-
-# Puerta interior de pie: gira sobre su bisagra al acercarse alguien. Mismas medidas que doorLeaf en public/tiles.js.
-func puerta(i,base):
- var x=int(estado.x)+i%ANCHO-20
- var y=int(estado.y)+int(i/ANCHO)-9
- var centro=Vector2(x,y)*T
- var cerca=visual.distance_to(centro)<T*1.3
- for t in estado.actores:
-  if t.get("clase") in ["npc","player","enemy","ally"] and posiciones.get(t.id,Vector2(t.x,t.y)*T).distance_to(centro)<T*1.3:cerca=true
- var id=str(estado.nivel)+":"+str(x)+","+str(y)
- if not puertas.has(id):puertas[id]=1.0 if cerca else 0.0
- elif cerca and puertas[id]==0.0:audio.sonar("puerta")
- puertas[id]=move_toward(puertas[id],1.0 if cerca else 0.0,get_process_delta_time()*4)
- var a=smoothstep(0.0,1.0,puertas[id])*1.48
- var p=base+centro-Vector2(24,24)
- var marco=Color("4a2e18")
- var luz_marco=Color("a77a4a")
- var vertical=not(firme(i-1) and firme(i+1)) and firme(i-ANCHO) and firme(i+ANCHO)
- var piso="a"
- for j in ([i+1,i-1] if vertical else [i+ANCHO,i-ANCHO]):
-  if not firme(j) and suelo_en(j)!=" ":
-   piso=suelo_en(j)
-   break
- pieza("t"+piso+str((x*73+y*17+x*y)%4),p)
- if vertical:
-  draw_rect(Rect2(p+Vector2(13,0),Vector2(22,48)),Color(0,0,0,.16))
-  for alto in [0,44]:draw_rect(Rect2(p+Vector2(15,alto),Vector2(18,4)),marco)
-  if suelo_en(i-ANCHO)=="d" and suelo_en(i+ANCHO)!="d":hoja(p+Vector2(24,46),p+Vector2(24+26*sin(a),46-38*cos(a)),27)
-  else:hoja(p+Vector2(24,8),p+Vector2(24+26*sin(a),8+38*cos(a)),27)
-  return
- draw_rect(Rect2(p+Vector2(10,6),Vector2(28,42)),Color(0,0,0,.2))
- # En una puerta doble cada hoja se sujeta de su propia pared.
- if suelo_en(i-1)=="d" and suelo_en(i+1)!="d":hoja(p+Vector2(38,46),p+Vector2(38-28*cos(a),46-13*sin(a)),40-13*sin(a))
- else:hoja(p+Vector2(10,46),p+Vector2(10+28*cos(a),46-13*sin(a)),40-13*sin(a))
- for borde in [0,38]:draw_rect(Rect2(p+Vector2(borde,0),Vector2(10,48)),marco)
- for borde in [8,38]:draw_rect(Rect2(p+Vector2(borde,4),Vector2(2,44)),luz_marco)
- draw_rect(Rect2(p,Vector2(48,6)),marco)
- draw_rect(Rect2(p+Vector2(0,5),Vector2(48,1)),luz_marco)
-
-func hoja(h,f,alto):
- var cara=func(p0,q0,p1,q1,color):
-  var puntos=PackedVector2Array()
-  for v in [Vector2(p0,q0),Vector2(p1,q0),Vector2(p1,q1),Vector2(p0,q1)]:puntos.append(h.lerp(f,v.x)-Vector2(0,alto*(1-v.y)))
-  # De perfil no queda superficie que rellenar.
-  if absf((puntos[1]-puntos[0]).cross(puntos[3]-puntos[0]))>1.0:draw_colored_polygon(puntos,color)
- var lado=-1.0 if f.x<h.x else 1.0
- draw_colored_polygon(PackedVector2Array([h+Vector2(-1.5*lado,-alto),f+Vector2(2.5*lado,-alto),f+Vector2(2.5*lado,0),h+Vector2(-1.5*lado,0)]),Color("c0925c"))
- cara.call(0.0,0.0,1.0,1.0,Color("86603a"))
- for q in [[.06,.46],[.54,.94]]:
-  cara.call(.14,q[0],.86,q[1],Color("5a3a20"))
-  cara.call(.2,q[0]+.04,.86,q[1],Color("a77a4a"))
-  cara.call(.24,q[0]+.07,.82,q[1]-.03,Color("86603a"))
- cara.call(.8,.48,.93,.56,Color("e1c36b"))
+func pieza(k,p):
+ if piezas.has(k):escenario.sprite(atlas,p,Vector2.ONE*T,piezas[k])
 
 func figura(k,p,fila=0,paso=1,tam=64,tinte=Color.WHITE):
- if arte.has(k):draw_texture_rect_region(arte[k],Rect2(p-Vector2(tam/2.0,tam*0.68),Vector2(tam,tam)),Rect2(paso*48,fila*48,48,48),tinte)
+ if arte.has(k):escenario.sprite(arte[k],p,Vector2.ONE*tam,Rect2(paso*48,fila*48,48,48),tinte)
 
 # Un jefe llena su huella de 2 × radio + 1 casillas, como en la web. Un semijefe (1,5) mide 1,5 veces lo que un personaje.
 func enemigo(t,p):
  if not arte.has(t.tipo):
-  draw_circle(p,20+T*t.radio,Color("8f3540"))
+  figura("combate/enemigo_21_hoja",p,0,1,T*(2*t.radio+1),Color("ff9180"))
   return
  var lado=192 if t.tipo=="enemigo_1013" else 48
  var tam=68.0 if not t.radio else maxf(102,T*(2*t.radio+1))
- var alto=tam*(.5 if t.radio>=1 else .68)
  # Vencido queda aplastado en el suelo, como en la web.
  if t.get("caido"):
-  draw_texture_rect_region(arte[t.tipo],Rect2(p-Vector2(tam/2.0,0),Vector2(tam,tam*.3)),Rect2(0,0,lado,lado),Color(.75,.7,.75))
+  escenario.sprite(arte[t.tipo],p,Vector2(tam,tam*.3),Rect2(0,0,lado,lado),Color(.75,.7,.75))
   return
- draw_texture_rect_region(arte[t.tipo],Rect2(p-Vector2(tam/2.0,alto),Vector2(tam,tam)),Rect2(int(reloj*5)%3*lado,0,lado,lado))
+ escenario.sprite(arte[t.tipo],p,Vector2.ONE*tam,Rect2(int(reloj*5)%3*lado,0,lado,lado))
 
 func persona(p,fila,cuadro):
  for hoja in ["cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
   figura(hoja,p,fila,cuadro,68)
 
-func _draw():
- draw_rect(Rect2(0,0,1280,720),Color("090813"))
- if modo!="mapa":
-  if pantalla:draw_texture(pantalla,Vector2.ZERO)
-  return
- if not estado.has("x") or not atlas:return
- var base=CENTRO-cam.round()
- for i in estado.zona.size():
-  var k=estado.zona[i]
-  if k=="  ":continue
-  var x=int(estado.x)+i%ANCHO-20
-  var y=int(estado.y)+int(i/ANCHO)-9
-  var pos=base+Vector2(x*T-24,y*T-24)
-  pieza("t"+k[0]+str((x*73+y*17+x*y)%4),pos)
-  if k[1]=="L":
-   var brillo=.055+.025*sin(reloj*4+x*y)
-   if luces_mundo.has(Vector2i(x,y)) and not cine.reducir:brillo*=.5+.45*sin(reloj*9+x+y)
-   for radio_luz in [32,52,76]:draw_circle(pos+Vector2(24,24),radio_luz,Color(1,.92,.61,brillo))
-  if k[1]!="." and k[1]!="L":pieza("p"+k[1],pos)
- for i in estado.zona.size():
-  if estado.zona[i][0]=="d":puerta(i,base)
- if panel.visible and panel.datos.tipo=="Pelea":
-  for id in panel.celdas:
-   var col=int(estado.cols)
-   var rect=Rect2(base+Vector2(int(id)%col,int(id)/col)*T-Vector2(23,23),Vector2(46,46))
-   draw_rect(rect,Color("30a5ff66"))
-   draw_rect(rect,Color("99ebff"),false,2)
+func representar():
+ escenario.inicio(self)
+ etiquetas.clear()
  for t in estado.actores:
-  var p=base+posiciones.get(t.id,Vector2(t.x,t.y)*T).round()
-  draw_circle(p+Vector2(0,11),11,Color("100e2344"))
-  if t.get("enEscena"):draw_string(ThemeDB.fallback_font,p-Vector2(34,53),"▶ En escena",HORIZONTAL_ALIGNMENT_LEFT,-1,13,ORO)
-  if t.get("especial") and t.clase=="object":
-   draw_rect(Rect2(p-Vector2(18,16),Vector2(36,32)),NOCHE)
-   if t.nombre.to_lower().contains("radio"):
-    draw_line(p+Vector2(10,-12),p+Vector2(16,-29),ORO,2)
-    draw_rect(Rect2(p-Vector2(14,11),Vector2(28,21)),Color("966847"))
-    draw_rect(Rect2(p-Vector2(11,8),Vector2(21,4)),Color("ffd988"))
-    for j in 4:draw_line(p+Vector2(-10+j*3,-1),p+Vector2(-10+j*3,7),NOCHE,2)
-    draw_circle(p+Vector2(7,3),4,NOCHE)
-   else:draw_texture_rect(arte.bolsa,Rect2(p-Vector2(16,16),Vector2(32,32)),false)
-   draw_rect(Rect2(p-Vector2(18,16),Vector2(36,32)),ORO,false,1)
-   draw_string(ThemeDB.fallback_font,p-Vector2(94,31),t.nombre,HORIZONTAL_ALIGNMENT_CENTER,188,14,ORO)
-   continue
+  var p=posiciones.get(t.id,Vector2(t.x,t.y)*T)
+  escenario.sprite(sombra,p,Vector2(38,14)*maxf(.5,1+2*t.get("radio",0)))
+  if t.get("enEscena"):etiquetas.append([p,"▶ En escena"])
   if t.get("especial"):
-   draw_string(ThemeDB.fallback_font,p-Vector2(95,51),t.nombre,HORIZONTAL_ALIGNMENT_CENTER,190,14,ORO)
+   etiquetas.append([p,t.nombre])
+   if t.clase=="object":
+    escenario.sprite(arte.bolsa,p,Vector2(34,34))
+    continue
   match t.tipo:
    "viruta":
     var delta=Vector2(t.x,t.y)*T-posiciones.get(t.id,Vector2(t.x,t.y)*T)
@@ -518,27 +448,25 @@ func _draw():
     var anda=posiciones.get(t.id,Vector2(t.x,t.y)*T).distance_to(Vector2(t.x,t.y)*T)>1
     var hoja_t=t.get("aspecto","")
     figura(hoja_t if arte.has(hoja_t) else "vincere/cuerpo",p,rumbos.get(t.id,0),[0,1,2,1][int(reloj*10)%4] if anda else 1,68)
-    if t.get("nombre") and p.distance_to(base+visual)<T*3.5:draw_string(ThemeDB.fallback_font,p+Vector2(-60,32),t.nombre,HORIZONTAL_ALIGNMENT_CENTER,120,13,ORO)
-   "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":pieza(t.tipo,p-Vector2(24,24))
+    if t.get("nombre") and p.distance_to(visual)<T*3.5:etiquetas.append([p,t.nombre])
+   "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":pieza(t.tipo,p)
    "patrulla":
     for i in 3:
      figura(["combate/raza_13","combate/raza_24","combate/raza_01"][i],p+Vector2(42*(i-1),-28+5*sin(reloj*3) if i==1 else 0),0,1,[82,44,66][i])
    _:
     if t.get("clase")=="enemy" or t.tipo.begins_with("enemigo_"):enemigo(t,p)
-    elif arte.has(t.tipo):draw_texture_rect(arte[t.tipo],Rect2(p-Vector2(34,51),Vector2(68,68)),false)
+    elif arte.has(t.tipo):escenario.sprite(arte[t.tipo],p,Vector2(68,68))
     elif t.get("aspecto","") in arte:figura(t.aspecto,p,rumbos.get(t.id,0),1,68)
     elif t.get("clase")=="npc":persona(p,0,1)
-    else:draw_circle(p,7,ORO)
- for i in 36:
-  var mota=Vector2(sin(i*31.4+reloj*.24)*178,cos(i*1.61+reloj*.15)*166)
-  draw_circle(CENTRO+mota,1.0,Color(1,.93,.67,.24+.16*sin(i+reloj)))
- var pj=base+visual
- draw_circle(pj+Vector2(0,14),16,Color("18112080"))
- draw_arc(pj+Vector2(0,13),15,0,TAU,32,ORO,1)
+    else:escenario.sprite(arte.bolsa,p,Vector2(24,24))
+ var pj=visual
+ escenario.sprite(sombra,pj,Vector2(46,18))
  var clave_actor=estado.get("aspecto",estado.nombre.to_lower()+"/cuerpo")
  var cuadro=1 if correr<=0 else [0,1,2,1][int(reloj*10)%4]
  if arte.has(clave_actor):figura(clave_actor,pj,estado.direccion,cuadro,68)
  else:persona(pj,estado.direccion,cuadro)
+
+ escenario.fin()
 
 func rotulo(h,s,x,y,n=16,color=Color.WHITE):
  h.draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,color)
@@ -546,12 +474,18 @@ func rotulo(h,s,x,y,n=16,color=Color.WHITE):
 func dibujar_hud(h):
  if cine.ocupado:return
  if modo!="mapa":
+  h.draw_rect(Rect2(0,0,1280,720),NOCHE)
+  if pantalla:h.draw_texture(pantalla,Vector2.ZERO)
   if not pantalla:rotulo(h,"Abriendo la mesa…    F1 para volver",470,360)
   return
  if not estado.has("x"):
   rotulo(h,"ARIADNA     /     EL LOBBY",490,300,22,ORO)
   h.draw_multiline_string(ThemeDB.fallback_font,Vector2(160,350),"Regresa al Nivel 0 desde F2" if estado.has("fuera") else mensaje,HORIZONTAL_ALIGNMENT_CENTER,960,16,6)
   return
+ for par in etiquetas:
+  var pos=escenario.pantalla(par[0]/T)-Vector2(100,74)
+  h.draw_string(ThemeDB.fallback_font,pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,ORO)
+ if rendimiento:rotulo(h,"%d FPS  ·  %.1f MiB (Godot)"%[Engine.get_frames_per_second(),OS.get_static_memory_usage()/1048576.],22,245,16)
  h.draw_rect(Rect2(20,18,235,154),NOCHE)
  rotulo(h,"F6   ♪  %d%%    F7 −   F8 +"%(0 if audio.silencio else audio.volumen),30,164,14,ORO)
  rotulo(h,estado.nombre,38,46,20,ORO)
@@ -582,7 +516,8 @@ func dibujar_hud(h):
  if estado.opciones.is_empty() and not estado.fin:
   var rumbo=Vector2(estado.dx,estado.dy)
   if rumbo!=Vector2.ZERO:
-   var p=CENTRO+visual-cam+rumbo*(74+4*sin(reloj*3))
+   rumbo=proyectar(rumbo)
+   var p=escenario.pantalla(visual/T)+rumbo*(74+4*sin(reloj*3))
    var n=rumbo.orthogonal()
    h.draw_colored_polygon(PackedVector2Array([p+rumbo*12,p-rumbo*5+n*8,p-rumbo*5-n*8]),ORO)
  # Sin misión en marcha basta una línea: el mapa queda libre.
@@ -630,3 +565,6 @@ func mundo_vivo(v):
 
 func abrir_diario():
  panel.mostrar({"tipo":"Encargos","name":"Alianza","expediciones":estado.expediciones,"junto":estado.junto})
+
+func proyectar(d):
+ return (escenario.pantalla(visual/T+d)-escenario.pantalla(visual/T)).normalized()
