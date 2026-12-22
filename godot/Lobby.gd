@@ -3,6 +3,7 @@ var escenario=preload("res://Escenario.gd").new()
 var rendimiento=false
 var sombra=GradientTexture2D.new()
 var etiquetas=[]
+var radio_mundo=ImageTexture.new()
 var interfaz_hud
 const ORO=Color("ffd785")
 const NOCHE=Color("141120f5")
@@ -92,6 +93,16 @@ func iluminar(v):
 var panel=preload("res://Panel.gd").new()
 func _ready():
  add_child(escenario)
+ # El mismo aparato de la interacción web, en una textura de 36 píxeles.
+ var img=Image.create(36,38,false,Image.FORMAT_RGBA8)
+ for i in 15:img.fill_rect(Rect2i(25+i/2,14-i,2,2),ORO)
+ img.fill_rect(Rect2i(0,12,36,26),ORO)
+ img.fill_rect(Rect2i(1,13,34,24),NOCHE)
+ img.fill_rect(Rect2i(4,16,28,18),Color("966847"))
+ img.fill_rect(Rect2i(6,18,23,4),Color("ffd988"))
+ for i in 4:img.fill_rect(Rect2i(6+i*3,25,2,7),NOCHE)
+ img.fill_rect(Rect2i(23,25,6,6),NOCHE)
+ radio_mundo=ImageTexture.create_from_image(img)
  sombra.fill=GradientTexture2D.FILL_RADIAL
  sombra.fill_from=Vector2(.5,.5)
  sombra.fill_to=Vector2(1,.5)
@@ -226,7 +237,12 @@ func recibir():
   if panel.visible and panel.datos.get("tipo")=="Pelea" and v.get("peleaRev",-1)!=panel.revision and v.get("pelea"):
    enviar({"op":"panel","accion":"pelea"})
   estado=v
-  if v.get("compartida"):mundo_vivo(v)
+  if v.get("compartida"):
+   mundo_vivo(v)
+   if panel.visible and panel.datos.tipo=="Explorar" and panel.datos.acciones!=v.get("acciones",[]):
+    panel.cerrar()
+   if panel.visible and panel.datos.tipo=="Encargos" and panel.datos.junto!=v.get("junto",false):
+    panel.cerrar()
 
   if v.get("escenas",[]).size()>0:cine.agregar(v.escenas)
   if prueba and not cine.ocupado:avanzar_prueba(v)
@@ -363,7 +379,9 @@ func _input(e):
      abrir_diario()
      return
     if e.keycode==KEY_E and not estado.acciones.is_empty():
+     audio.sonar("click")
      panel.mostrar({"tipo":"Explorar","name":"Nivel "+str(estado.nivel),"acciones":estado.acciones})
+     foto("Opciones")
      return
    if e.keycode==KEY_P:enviar({"op":"panel","accion":"pelea"})
    if e.keycode in [KEY_C,KEY_I]:enviar({"op":"panel","accion":"ficha" if e.keycode==KEY_C else "mochila"})
@@ -437,10 +455,12 @@ func representar():
   var p=posiciones.get(t.id,Vector2(t.x,t.y)*T)
   escenario.huella(sombra,p,.48 if t.tipo=="viruta" else .8*(1+2*t.get("radio",0)))
   if t.get("enEscena"):etiquetas.append([p,"▶ En escena"])
+  if t.id=="tablon" and piezas.has("pt"):
+   escenario.sprite(atlas,p-Vector2(12,6),Vector2(65,65),piezas.pt)
   if t.get("especial"):
    if not estado.get("pelea") and cercano(p):etiquetas.append([p,t.nombre])
    if t.clase=="object":
-    escenario.sprite(arte.bolsa,p,Vector2(34,34))
+    escenario.sprite(radio_mundo if "radio" in t.nombre.to_lower() else arte.bolsa,p,Vector2(36,38))
     continue
   match t.tipo:
    "viruta":
@@ -536,6 +556,7 @@ func dibujar_hud(h):
   h.draw_multiline_string(ThemeDB.fallback_font,Vector2(300,110),noticia,HORIZONTAL_ALIGNMENT_CENTER,680,16,2,ORO)
  if (not estado.get("acciones",[]).is_empty() or estado.get("puerta") or estado.get("npc")) and estado.opciones.is_empty():h.draw_rect(Rect2(540,402,210,34),NOCHE)
  if not estado.get("acciones",[]).is_empty():rotulo(h,"E    Examinar",575,425,17,ORO)
+ elif estado.get("junto") and not estado.get("puerta"):rotulo(h,"J    Ver encargos",568,425,17,ORO)
  elif estado.get("puerta") and estado.opciones.is_empty():rotulo(h,"E    Cruzar puerta",565,425,17,ORO)
  elif estado.get("npc") and estado.opciones.is_empty():rotulo(h,"E    Hablar",585,425,17,ORO)
  if estado.opciones.is_empty() and not estado.fin:
@@ -589,7 +610,11 @@ func mundo_vivo(v):
   hasta=reloj+6
 
 func abrir_diario():
+ audio.sonar("click")
  panel.mostrar({"tipo":"Encargos","name":"Alianza","expediciones":estado.expediciones,"junto":estado.junto})
+ if captura:
+  await get_tree().create_timer(.65).timeout
+  foto("Encargos")
 
 func proyectar(d):
  return (escenario.pantalla(visual/T+d)-escenario.pantalla(visual/T)).normalized()
