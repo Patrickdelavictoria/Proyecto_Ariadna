@@ -1,0 +1,72 @@
+import {WebSocketServer} from 'ws'
+import {mesa} from './mesa.mjs'
+import {llegada} from './llegada.mjs'
+import {navegador} from './vista.mjs'
+import {WANDER_MS} from '../src/maps.js'
+const [puerto,clave]=process.argv.slice(2)
+if(!clave||!Number.isInteger(+puerto))throw Error('Inicia el proyecto desde Godot')
+const wss=new WebSocketServer({host:'127.0.0.1',port:+puerto,maxPayload:4096})
+let cliente,a,web,modo='mapa',cerrando=false
+const salir=async()=>{
+ if(cerrando)return
+ cerrando=true
+ await web?.browser.close().catch(()=>{})
+ a?.close()
+ process.exit()
+}
+const limite=setTimeout(salir,30000)
+process.on('SIGTERM',salir)
+wss.on('connection',(ws,req)=>{
+ if(cliente||req.headers.origin||req.headers.authorization!=='Bearer '+clave)return ws.close()
+ cliente=ws
+ clearTimeout(limite)
+ ws.on('close',salir)
+ const enviar=o=>{if(ws.readyState===1)ws.send(JSON.stringify(o))}
+ let perfiles=false,q,cola=Promise.resolve(),imagen=false,ultimo=Date.now(),teclas=new Set()
+ function serie(fn){
+  cola=cola.then(fn).catch(e=>{console.error(e.message);enviar({error:e.message})})
+ }
+ const actualizar=async b=>enviar({estado:await q.accion(b)})
+ async function cambiar(v){
+  if(!['mapa','mesa','perfiles'].includes(v))return
+  for(const key of teclas)await web.page.keyboard.up(key)
+  teclas.clear()
+  await web.page.mouse.up()
+  if(v==='perfiles'){await web.page.goto(a.origin+'/dev');perfiles=true}
+  else if(v==='mesa'&&perfiles){await web.page.goto(a.origin+'/dev/login?as=kael');perfiles=false}
+  modo=v
+  enviar({modo})
+  if(v==='mapa')await actualizar({})
+ }
+ ws.on('message',raw=>serie(async()=>{
+  const b=JSON.parse(raw)
+  ultimo=Date.now()
+  if(b.op==='salir')return salir()
+  if(!q||!web)return
+  if(b.op==='modo')return cambiar(b.valor)
+  if(modo==='mapa'){
+   if(['andar','elegir','ver'].includes(b.op))await actualizar(b)
+  }else if(b.op==='entrada'){
+   if(b.tipo==='tecla')teclas.add(b.key)
+   if(b.tipo==='soltar')teclas.delete(b.key)
+   await web.entrada(b)
+  }else if(b.op==='cuadro'&&!imagen){
+   imagen=true
+   web.page.screenshot({type:'jpeg',quality:82,timeout:4000}).then(bytes=>{
+    if(modo!=='mapa'&&ws.readyState===1)ws.send(bytes)
+   }).catch(()=>enviar({reintentar:true})).finally(()=>{imagen=false})
+  }
+ }))
+ serie(async()=>{
+  a=await mesa()
+  q=await llegada(a)
+  web=await navegador(a.origin)
+  enviar({atlas:web.atlas})
+  await actualizar({})
+  setInterval(()=>serie(async()=>{
+   if(Date.now()-ultimo>60000)return salir()
+   await a.app.wander()
+   if(modo==='mapa')await actualizar({})
+  }),WANDER_MS)
+ })
+})

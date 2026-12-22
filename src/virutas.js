@@ -48,6 +48,8 @@ export function rondar(m,herd,capacidades,rnd,visible){
   for(const t of herd){
     if(!grupos.has(t.bandada))grupos.set(t.bandada,[]);
     grupos.get(t.bandada).push(t);
+    // Una bandada que presenta la caja del tutorial termina su ronda antes de seguir a alguien.
+    if(t.rondaInicial&&cajas.some(c=>c.id===t.rondaInicial&&cerca(t,c,6)))continue;
     for(const p of jugadores)if(cerca(t,p,10))pares.push({t,p,d:dist(t,p)});
   }
   for(const {t,p} of pares.sort((a,b)=>a.d-b.d)){

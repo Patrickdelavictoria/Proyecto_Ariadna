@@ -60,7 +60,7 @@ export function fichaDePrueba(raza, nivel, lore) {
 }
 
 export const PRUEBA = "discord:900000000000000005", RIVAL = "discord:900000000000000006";
-export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false }) {
+export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false, tutorial = false }) {
   habilitarPruebas(cripta());
   const people = {
     patrick: { email: adminEmail, id: "900000000000000001", username: "Patrick", label: "Patrick" },
@@ -158,6 +158,7 @@ export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false }
       }
       await call(admin, { kind: "sheet", player: seat, rev: (await call(admin, { kind: "state" })).sheets[seat].rev, op: "give", item: "dado_segunda", cant: 1 });
     }
+    if (tutorial) return;
     // El DM pide iniciativa a Lyra (que ya tiró) y a Mira (que la tiene pendiente).
     const asked = await call(admin, { kind: "dice", op: "request", players: [1, 3], count: 1, sides: 20, label: "Iniciativa" });
     await call(tokens.lyra, { kind: "dice", request: asked.diceRequests.find((r) => r.player === 1).id });

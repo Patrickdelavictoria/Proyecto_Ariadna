@@ -221,7 +221,7 @@ Diana es la DM y quien decide las reglas.
   - Qué hay dentro de cada distrito del campamento (sobre todo Evolución y Adaptación e Investigación y Anomalías): hoy solo hay carpas, mesas y objetos genéricos; faltan NPCs a cargo y servicios.
   - Los habitantes del campamento (multitudes, criaturas correteando) son decorado: solo los NPCs del catálogo aparecen como fichas.
   - Arte propio para suelos y paredes, si se quiere reemplazar el pixel art generado.
-  - **Quest tutorial introductoria** para jugadores nuevos (pedida por Patrick): ahí irá el lore para los jugadores. En ella la Alianza entrega el Libro de Magia Básica (id 84). Sin diseñar.
+  - **Quest tutorial introductoria** para jugadores nuevos (pedida por Patrick): ahí irá el lore para los jugadores. La prueba en Godot usa Dranx, el anillo 78 y el Libro de Magia Básica 84. Falta guardar el avance y garantizar una sola entrega por ficha en la mesa persistente, enlazar la creación y confirmar con Diana el descanso y el desbloqueo de apariencia. La misión de prueba no modifica estadísticas al descansar.
 
 - [x] Taller por capas y validación de hojas, paleta y fotogramas de muestra.
 - [ ] Reemplazar los sprites y vistas de ejemplo de Dranx, Vincere, Sakury y Shiro Lin (generados con IA y reducidos) por los definitivos, y hacer los de las otras 8 fichas: Maple, Blue the Star, Richard, Mirec, tapsy, Wallers, Yanj y Kitzuri Devil.

@@ -5,6 +5,33 @@ Incluye fichas con inventario, catálogo de 50 razas, tiradas de D20, cola de re
 que el DM apruebe cada narración, relevo de partidas entre DM y un registro general de auditoría.
 El acceso estándar usa Discord. El modo privado permite usar cuentas locales.
 
+## Prueba de Godot · Bajo los fluorescentes
+
+En Windows instala Node.js 22 o 24 y ten a mano Godot 4.8 estándar y Microsoft Edge. Abre **Jugar Godot.bat** en la raíz de la copia de desarrollo. La primera ejecución instala las dependencias que falten. Si el lanzador no encuentra Godot selecciona su ejecutable. También puedes arrastrarlo sobre el BAT. El lanzador web anterior sigue disponible.
+
+| Control | Acción |
+| --- | --- |
+| F1 | Exploración nativa del Lobby y misión de llegada |
+| WASD o flechas | Andar en ocho direcciones. También puedes pulsar la flecha dorada para dar un paso |
+| E o 1, 2 | Elegir una respuesta o usar los botones con el ratón |
+| F2 | Mesa web interactiva de Dranx dentro de la ventana |
+| I, C, T, N | Accesos a inventario, ficha, narración y relaciones desde el mapa |
+| F3 | Selector web con dirección, laboratorio y demás perfiles |
+
+Es una partida de demostración en memoria. El progreso se pierde al cerrar. Usa una copia de Dranx, sin Discord, claves ni acceso a partidas guardadas. El nivel, movimiento, objetos y virutas usan las reglas de Node. F1 y F2 comparten la posición. En F1 avanza la misión. Para combatir, usar puertas, comprar o jugar en otros niveles usa F2. Vuelve al Lobby antes de retomar la misión. El escenario de la misión presupone el trazado original del campamento.
+
+El mapa de F1 se dibuja en Godot con los recursos del proyecto. Los integrantes de la patrulla usan figuras provisionales. F2 y F3 usan Chromium local mediante Playwright y envían imágenes e interacción a Godot. Este puente de prueba puede tener latencia y no transmite audio, archivos ni ventanas emergentes. Los controles web siguen dependiendo del navegador. No se incluye un ejecutable exportado.
+
+Para arrancar desde el editor, conserva la carpeta completa del repositorio. Ejecuta desde la raíz con Node instalado y Godot en PATH.
+
+```sh
+npm ci
+npm install --prefix godot --no-package-lock --ignore-scripts
+godot --path godot
+```
+
+También puedes importar `godot/project.godot` y usar F5. En Linux se busca Chromium en `/usr/bin/chromium`, en macOS se usa Chrome. La variable `ARIADNA_CHROMIUM` admite la ruta de un ejecutable de Chromium alternativo. Para probar el recorrido automáticamente ejecuta `godot --headless --path godot -- --prueba`.
+
 ## Inicio privado sin Discord
 
 Instala Node 22 o 24 y ejecuta `npm ci` en la raíz del proyecto. Coloca únicamente `accesos.privados.json` junto a `package.json`, o apunta `PRIVATE_ACCOUNTS_FILE` al archivo fuera del repositorio. El proceso de Node debe poder leerlo. Mantén los TXT y el ZIP fuera de la carpeta del proyecto.

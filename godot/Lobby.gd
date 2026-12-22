@@ -1,0 +1,309 @@
+extends Node2D
+const ORO=Color("ffd785")
+const NOCHE=Color("141120f5")
+const CENTRO=Vector2(640,330)
+const T=48
+var ws:=WebSocketPeer.new()
+var puerto:=randi_range(32000,51000)
+var clave:=Crypto.new().generate_random_bytes(24).hex_encode()
+var proceso:=-1
+var reloj:=0.0
+var intento:=0.5
+var pausa:=0.0
+var latido:=0.0
+var conectado:=false
+var modo:="mapa"
+var mensaje:="Preparando el Lobby…"
+var estado:={}
+var atlas:Texture2D
+var piezas:={}
+var arte:={}
+var pantalla:ImageTexture
+var esperando:=0.0
+var cam:=Vector2.ZERO
+var lugar:=Vector2.ZERO
+var posiciones:={}
+var prueba:="--prueba" in OS.get_cmdline_user_args()
+var fase_test:=0
+var pasos_test:=0
+var luz:=Sprite2D.new()
+
+func _ready():
+ texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+ for k in ["dranx/cuerpo","vincere/cuerpo","combate/enemigo_21_hoja","cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
+  cargar(k,"chibi/"+k+".png")
+ for k in ["alice","jojaro","brando","edwin","kairo","lycoris","noire","raegar"]:
+  cargar(k,"npcs/"+k+"-retro.png")
+ var grad=Gradient.new()
+ grad.offsets=PackedFloat32Array([0,0.46,0.75,1])
+ grad.colors=PackedColorArray([Color("ffce6908"),Color("ffd18004"),Color("130f245c"),Color("080711fd")])
+ var tex=GradientTexture2D.new()
+ tex.gradient=grad
+ tex.width=512
+ tex.height=512
+ tex.fill=GradientTexture2D.FILL_RADIAL
+ tex.fill_from=Vector2(0.5,0.5)
+ tex.fill_to=Vector2(1,0.5)
+ luz.texture=tex
+ luz.position=CENTRO
+ luz.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+ add_child(luz)
+ var hud=Node2D.new()
+ add_child(hud)
+ hud.draw.connect(dibujar_hud.bind(hud))
+ hud.name="HUD"
+ var node="node.exe" if OS.get_name()=="Windows" else "node"
+ proceso=OS.create_process(node,[ProjectSettings.globalize_path("res://servidor.mjs"),str(puerto),clave])
+ if proceso<0: mensaje="Falta Node.js en PATH. Revisa los requisitos del README."
+
+func cargar(k,ruta):
+ var img=Image.load_from_file(ProjectSettings.globalize_path("res://").path_join("../media/"+ruta).simplify_path())
+ if img: arte[k]=ImageTexture.create_from_image(img)
+
+func enviar(datos):
+ if ws.get_ready_state()==WebSocketPeer.STATE_OPEN:
+  ws.send_text(JSON.stringify(datos))
+
+func _exit_tree():
+ enviar({"op":"salir"})
+ ws.poll()
+ ws.close()
+ if not conectado and proceso>0 and OS.is_process_running(proceso): OS.kill(proceso)
+
+func recibir():
+ var bytes=ws.get_packet()
+ if not ws.was_string_packet():
+  esperando=0
+  if modo=="mapa": return
+  var img=Image.new()
+  if img.load_jpg_from_buffer(bytes)==OK:
+   if pantalla: pantalla.update(img)
+   else: pantalla=ImageTexture.create_from_image(img)
+   if prueba and fase_test==1:
+    fase_test=2
+    enviar({"op":"modo","valor":"mapa"})
+  return
+ var d=JSON.parse_string(bytes.get_string_from_utf8())
+ if d.has("error"):
+  mensaje=d.error
+  push_error(mensaje)
+ if d.has("atlas"):
+  var img=Image.new()
+  img.load_png_from_buffer(Marshalls.base64_to_raw(d.atlas.png))
+  atlas=ImageTexture.create_from_image(img)
+  for i in d.atlas["keys"].size(): piezas[d.atlas["keys"][i]]=Rect2(i%16*T,int(i/16)*T,T,T)
+ if d.has("modo"):
+  modo=d.modo
+  esperando=0
+  pantalla=null
+ if d.has("estado"):
+  var v=d.estado
+  if not v.has("fuera"):
+   if v.zona.is_empty(): v.zona=estado.zona
+   lugar=Vector2(v.x,v.y)*T
+   if not estado.has("x") or cam.distance_to(lugar)>100: cam=lugar
+   mensaje=v.aviso
+  estado=v
+
+  if prueba and fase_test==0:
+   print("Motor ",v.nombre," ",v.x," ",v.y," atlas ",piezas.size())
+   fase_test=1
+   enviar({"op":"modo","valor":"mesa"})
+  elif prueba and fase_test>=2:
+   if fase_test==2:
+    print("Interfaz web recibida y vuelta al mapa")
+    fase_test=3
+   if v.fin:
+    fase_test=-1
+    print("Llegada completada en ",pasos_test," acciones")
+    get_tree().quit(0)
+   elif pasos_test>500:
+    push_error("Ruta interrumpida en "+v.titulo)
+    get_tree().quit(1)
+   elif not v.opciones.is_empty():
+    elegir(0)
+    pasos_test+=1
+   elif v.dx or v.dy:
+    enviar({"op":"andar","rev":v.rev,"dx":v.dx,"dy":v.dy})
+    pasos_test+=1
+
+func _process(dt):
+ reloj+=dt
+ intento-=dt
+ pausa-=dt
+ esperando-=dt
+ ws.poll()
+ var status=ws.get_ready_state()
+ if status==WebSocketPeer.STATE_CLOSED:
+  if conectado: mensaje="Se cerró la partida. Pulsa F5 para reiniciar."
+  elif intento<=0 and reloj<15:
+   ws=WebSocketPeer.new()
+   ws.inbound_buffer_size=4194304
+   ws.handshake_headers=PackedStringArray(["Authorization: Bearer "+clave])
+   ws.connect_to_url("ws://127.0.0.1:%d"%puerto)
+   intento=0.45
+  elif reloj>15: mensaje="No se pudo iniciar Node. Instala las dependencias en la raíz y en godot."
+ elif status==WebSocketPeer.STATE_OPEN:
+  conectado=true
+  if reloj>latido:
+   enviar({"op":"presente"})
+   latido=reloj+10
+  while ws.get_available_packet_count(): recibir()
+ luz.visible=modo=="mapa" and estado.has("x")
+ if prueba and reloj>75:
+  push_error("Tiempo agotado "+mensaje)
+  get_tree().quit(1)
+ if modo!="mapa":
+  if esperando<=0:
+   enviar({"op":"cuadro"})
+   esperando=1
+ elif estado.has("x"):
+  luz.scale=Vector2.ONE*(estado.alcance+1.7)*T/256
+  cam=cam.move_toward(lugar,dt*420)
+  var presentes={}
+  for t in estado.actores:
+   var pos=Vector2(t.x,t.y)*T
+   var vieja=posiciones.get(t.id,pos)
+   presentes[t.id]=vieja.move_toward(pos,dt*64) if vieja.distance_to(pos)<90 else pos
+  posiciones=presentes
+  if pausa<=0 and not prueba and estado.opciones.is_empty():
+   var dx=int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+   var dy=int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
+   if dx or dy:
+    enviar({"op":"andar","rev":estado.rev,"dx":dx,"dy":dy})
+    pausa=0.145
+ queue_redraw()
+ $HUD.queue_redraw()
+
+func elegir(n):
+ if estado.has("opciones") and estado.opciones.size()>n: enviar({"op":"elegir","rev":estado.rev,"n":n})
+
+func _input(e):
+ if prueba:return
+ if e is InputEventKey and e.keycode in [KEY_F1,KEY_F2,KEY_F3]:
+  if e.pressed and not e.echo: enviar({"op":"modo","valor":{KEY_F1:"mapa",KEY_F2:"mesa",KEY_F3:"perfiles"}[e.keycode]})
+  return
+ if modo=="mapa":
+  if e is InputEventKey and e.pressed and not e.echo:
+   if e.keycode in [KEY_E,KEY_1,KEY_ENTER]: elegir(0)
+   if e.keycode==KEY_2: elegir(1)
+   if e.keycode in [KEY_C,KEY_I,KEY_N,KEY_T]:
+    enviar({"op":"modo","valor":"mesa"})
+    enviar({"op":"entrada","tipo":"tecla","key":OS.get_keycode_string(e.keycode).to_lower()})
+    enviar({"op":"entrada","tipo":"soltar","key":OS.get_keycode_string(e.keycode).to_lower()})
+  if e is InputEventMouseButton and e.pressed and e.button_index==1:
+   if estado.has("dx") and e.position.distance_to(CENTRO+Vector2(estado.dx,estado.dy)*74)<32 and not estado.fin:
+    enviar({"op":"andar","rev":estado.rev,"dx":estado.dx,"dy":estado.dy})
+   elif e.position.y>645 and e.position.x>=160 and e.position.x<1120: elegir(int((e.position.x-160)/480))
+   elif e.position.y<65 and e.position.x>910: enviar({"op":"modo","valor":"mesa" if e.position.x<1090 else "perfiles"})
+  return
+ if e is InputEventMouse:
+  var info={"op":"entrada","tipo":"mover","x":e.position.x,"y":e.position.y}
+  if e is InputEventMouseButton:
+   if e.button_index in [4,5]:
+    if not e.pressed:return
+    info.tipo="rueda"
+    info.delta=-125 if e.button_index==4 else 125
+   elif e.button_index==1: info.tipo="bajar" if e.pressed else "subir"
+   else:return
+  enviar(info)
+ if e is InputEventKey:
+  var k=OS.get_keycode_string(e.keycode)
+  k={"Left":"ArrowLeft","Right":"ArrowRight","Down":"ArrowDown","Up":"ArrowUp","Ctrl":"Control","Space":"Space"}.get(k,k)
+  if k.length()==1:k=k.to_lower()
+  if e.unicode>127 and e.pressed:
+   enviar({"op":"entrada","tipo":"texto","key":String.chr(e.unicode)})
+  elif k.length()==1 or k in ["ArrowUp","ArrowLeft","ArrowDown","ArrowRight","Shift","Control","Escape","Tab","Enter","Space","Backspace","Delete","Alt","Home","End"]:
+   enviar({"op":"entrada","tipo":"tecla" if e.pressed else "soltar","key":k})
+
+func pieza(k,pos):
+ if piezas.has(k):draw_texture_rect_region(atlas,Rect2(pos,Vector2(T,T)),piezas[k])
+
+func figura(k,p,fila=0,paso=1,tam=64,tinte=Color.WHITE):
+ if arte.has(k):draw_texture_rect_region(arte[k],Rect2(p-Vector2(tam/2.0,tam*0.68),Vector2(tam,tam)),Rect2(paso*48,fila*48,48,48),tinte)
+
+func _draw():
+ draw_rect(Rect2(0,0,1280,720),Color("090813"))
+ if modo!="mapa":
+  if pantalla:draw_texture(pantalla,Vector2.ZERO)
+  return
+ if not estado.has("x") or not atlas:return
+ var base=CENTRO-cam.round()
+ for i in estado.zona.size():
+  var k=estado.zona[i]
+  if k=="  ":continue
+  var x=int(estado.x)+i%29-14
+  var y=int(estado.y)+int(i/29)-9
+  var pos=base+Vector2(x*T-24,y*T-24)
+  pieza("t"+k[0]+str((x*73+y*17+x*y)%4),pos)
+  if k[1]!="." and k[1]!="L":pieza("p"+k[1],pos)
+ for t in estado.actores:
+  var p=base+posiciones.get(t.id,Vector2(t.x,t.y)*T).round()
+  draw_circle(p+Vector2(0,11),11,Color("100e2344"))
+  match t.tipo:
+   "viruta":
+    var delta=Vector2(t.x,t.y)*T-posiciones.get(t.id,Vector2(t.x,t.y)*T)
+    var fila=0 if delta.length()<1 else (1 if delta.x<0 else 2) if abs(delta.x)>abs(delta.y) else (3 if delta.y<0 else 0)
+    figura("combate/enemigo_21_hoja",p-Vector2(0,abs(sin(reloj*5))*5 if t.danza else 0),fila,int(reloj*6)%3,31)
+   "jugador":figura("vincere/cuerpo",p)
+   "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":pieza(t.tipo,p-Vector2(24,24))
+   "patrulla":
+    for i in 3:
+     for hoja in ["cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
+      figura(hoja,p+Vector2(34*(i-1),-28+4*sin(reloj*3) if i==1 else 0),0,1,[76,34,56][i],[Color("e7b484"),Color("afffff"),Color("efabff")][i])
+   _:
+    if arte.has(t.tipo):draw_texture_rect(arte[t.tipo],Rect2(p-Vector2(34,51),Vector2(68,68)),false)
+ var pj=base+lugar
+ draw_circle(pj+Vector2(0,14),16,Color("18112080"))
+ draw_arc(pj+Vector2(0,13),15,0,TAU,32,ORO,1)
+ var clave_actor=estado.nombre.to_lower()+"/cuerpo"
+ var cuadro=1 if cam==lugar else [0,1,2,1][int(reloj*10)%4]
+ if arte.has(clave_actor):figura(clave_actor,pj,estado.direccion,cuadro,68)
+ else:
+  for hoja in ["cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
+   figura(hoja,pj,estado.direccion,cuadro,68)
+
+func rotulo(h,s,x,y,n=16,color=Color.WHITE):
+ h.draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,color)
+
+func dibujar_hud(h):
+ if modo!="mapa":
+  if not pantalla:rotulo(h,"Abriendo la mesa…    F1 para volver",470,360)
+  elif modo=="perfiles":
+   h.draw_rect(Rect2(910,683,370,37),NOCHE)
+   rotulo(h,"F1   Volver al Lobby         F2   Dranx",936,708,15,ORO)
+  return
+ if not estado.has("x"):
+  rotulo(h,"ARIADNA     /     EL LOBBY",490,300,22,ORO)
+  h.draw_multiline_string(ThemeDB.fallback_font,Vector2(160,350),"Regresa al Nivel 0 desde F2" if estado.has("fuera") else mensaje,HORIZONTAL_ALIGNMENT_CENTER,960,16,6)
+  return
+ h.draw_rect(Rect2(20,18,235,123),NOCHE)
+ rotulo(h,estado.nombre,38,46,20,ORO)
+ for i in 3:
+  var v=int(estado.cur[["pv","pma","pe"][i]])
+  var m=int(estado.max[i])
+  var y=66+i*25
+  rotulo(h,["PV","PM","PE"][i],38,y+4,13)
+  h.draw_rect(Rect2(68,y-6,100,9),Color("37303f"))
+  h.draw_rect(Rect2(68,y-6,100*clampf(float(v)/max(1,m),0,1),9),[Color("e65c65"),Color("75c1fc"),Color("6bcd96")][i])
+  rotulo(h,"%d / %d"%[v,m],178,y+4,13)
+ h.draw_rect(Rect2(912,18,348,46),NOCHE)
+ rotulo(h,"F2   Mesa completa       F3   Perfiles",934,47,17,ORO)
+ h.draw_rect(Rect2(495,18,290,46),NOCHE)
+ rotulo(h,"NIVEL 0    /    EL LOBBY    ·    %d, %d"%[estado.x,estado.y],511,47,15,ORO)
+ if estado.opciones.is_empty() and not estado.fin:
+  var rumbo=Vector2(estado.dx,estado.dy)
+  if rumbo!=Vector2.ZERO:
+   var p=CENTRO+rumbo*(74+4*sin(reloj*3))
+   var n=rumbo.orthogonal()
+   h.draw_colored_polygon(PackedVector2Array([p+rumbo*12,p-rumbo*5+n*8,p-rumbo*5-n*8]),ORO)
+ h.draw_rect(Rect2(146,548,988,160),NOCHE)
+ h.draw_rect(Rect2(146,548,988,2),ORO)
+ rotulo(h,estado.titulo,170,580,19,ORO)
+ h.draw_multiline_string(ThemeDB.fallback_font,Vector2(170,607),estado.linea,HORIZONTAL_ALIGNMENT_LEFT,938,16,2)
+ if estado.opciones.is_empty():
+  rotulo(h,mensaje if mensaje else "WASD   Caminar       I   Inventario       C   Ficha       F1   Regresar desde la mesa",170,679,15,Color("cebfdc"))
+ for i in estado.opciones.size():
+  var x=160+i*480
+  h.draw_rect(Rect2(x,646,466,47),ORO if i==0 else Color("473654"))
+  rotulo(h,("E   " if i==0 else "2   ")+estado.opciones[i],x+18,676,17,NOCHE if i==0 else Color.WHITE)
