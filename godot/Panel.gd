@@ -1,0 +1,114 @@
+extends CanvasLayer
+signal pedido(datos)
+const ORO=Color("ffd581")
+const MARFIL=Color("f7eedf")
+var cuerpo
+var aviso
+var datos={}
+var indice=0
+
+func _ready():
+ layer=7
+ hide()
+
+func estilo(color):
+ var s=StyleBoxFlat.new()
+ s.bg_color=color
+ s.set_corner_radius_all(7)
+ s.set_content_margin_all(12)
+ return s
+
+func texto(valor,n=18,color=MARFIL):
+ var l=Label.new()
+ l.text=str(valor)
+ l.add_theme_font_size_override("font_size",n)
+ l.add_theme_color_override("font_color",color)
+ l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ cuerpo.add_child(l)
+ return l
+
+func boton(label,fn):
+ var b=Button.new()
+ b.text=label
+ b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ b.add_theme_stylebox_override("normal",estilo(Color("322738")))
+ b.add_theme_stylebox_override("hover",estilo(Color("64423d")))
+ b.add_theme_font_size_override("font_size",17)
+ b.pressed.connect(fn)
+ cuerpo.add_child(b)
+
+func cerrar():
+ if datos.get("tipo")=="Charla":pedido.emit({"accion":"end","token":datos.token})
+ hide()
+
+func mostrar(d):
+ for c in get_children():
+  remove_child(c)
+  c.queue_free()
+ visible=d!=null
+ if not visible:return
+ datos=d
+ var base=PanelContainer.new()
+ base.position=Vector2(684,85)
+ base.size=Vector2(560,590)
+ var fondo=estilo(Color("14101ff9"))
+ fondo.border_color=Color("a88956")
+ fondo.set_border_width_all(2)
+ fondo.shadow_size=12
+ base.add_theme_stylebox_override("panel",fondo)
+ add_child(base)
+ var col=VBoxContainer.new()
+ base.add_child(col)
+ cuerpo=col
+ texto("✦   "+d.tipo.to_upper()+"    /    "+str(d.get("name","")),23,ORO)
+ aviso=texto("",15,Color("ff9886"))
+ var sc=ScrollContainer.new()
+ sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+ sc.size_flags_vertical=Control.SIZE_EXPAND_FILL
+ col.add_child(sc)
+ cuerpo=VBoxContainer.new()
+ cuerpo.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ cuerpo.add_theme_constant_override("separation",9)
+ sc.add_child(cuerpo)
+ match d.tipo:
+  "Charla":
+   texto(d.text,21)
+   for o in d.get("options",[]):
+    boton(o.text,func():pedido.emit({"accion":"choose","token":d.token,"node":d.node,"i":o.i}))
+  "Ficha":
+   texto("%s   ·   %s    /    Nivel %s"%[d.raza,d.raiz,d.nivel],20)
+   texto("Experiencia   %s / %s     ·     Monedas   %s"%[d.xp,d.xpMax,d.dinero],17,ORO)
+   for grupo in [d.stats,d.derived]:
+    var linea=""
+    for k in grupo:
+     if k in d.stats and grupo==d.derived:continue
+     linea+=k+"   "+str(grupo[k])+"      "
+    texto(linea)
+   texto("HABILIDADES",16,ORO)
+   for item in d.usable:texto(item,16)
+  "Mochila":
+   if d.inv.is_empty():texto("La mochila está vacía.")
+   else:
+    indice=clampi(indice,0,d.inv.size()-1)
+    var it=d.inv[indice]
+    var ruta=ProjectSettings.globalize_path("res://../lore/img/")+str(it.get("img","")).get_file()
+    if FileAccess.file_exists(ruta):
+     var icon=TextureRect.new()
+     icon.texture=ImageTexture.create_from_image(Image.load_from_file(ruta))
+     icon.custom_minimum_size.y=82
+     icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+     icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+     cuerpo.add_child(icon)
+    texto(it.nombre,21,ORO)
+    for k in ["rareza","descripcion","efecto_base","efectos_secundarios","propiedades"]:
+     if it.get(k):texto(it[k],16)
+    var slot=d.equip.find_key(it.uid)
+    if it.get("slot"):
+     boton("Quitar" if slot else "Equipar",func():pedido.emit({"accion":"unequip" if slot else "equip","slot":slot,"uid":it.uid,"rev":d.rev}))
+    if it.get("consumible"):boton("Usar",func():pedido.emit({"accion":"use","uid":it.uid,"rev":d.rev}))
+    texto("OBJETOS   /   "+str(d.inv.size()),16,ORO)
+    for j in d.inv.size():
+     var r=d.inv[j]
+     boton(("◆  " if d.equip.values().has(r.uid) else "")+r.nombre+"   × "+str(r.cant),func():indice=j;mostrar(d))
+ cuerpo=col
+ boton("Cerrar    ·    Esc",cerrar)

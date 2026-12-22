@@ -1,3 +1,5 @@
+import {panel} from "./paneles.mjs"
+import {writeFileSync,readFileSync,unlinkSync} from "node:fs"
 import Database from 'better-sqlite3'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
@@ -16,6 +18,7 @@ let cliente,a,web,vistas,modo='mapa',cerrando=false
 const salir=async()=>{
  if(cerrando)return
  cerrando=true
+ try{const f=join(homedir(),'.ariadna','mesa-local');if(ensayo!=='prueba'&&readFileSync(f,'utf8')===a?.origin)unlinkSync(f)}catch{}
  await web?.browser.close().catch(()=>{})
  vistas?.close()
  a?.close()
@@ -29,18 +32,16 @@ wss.on('connection',(ws,req)=>{
  clearTimeout(limite)
  ws.on('close',salir)
  const enviar=o=>{if(ws.readyState===1)ws.send(JSON.stringify(o))}
- let perfiles=false,q,cola=Promise.resolve(),imagen=false,ultimo=Date.now(),teclas=new Set()
+ let q,cola=Promise.resolve(),imagen=false,ultimo=Date.now(),teclas=new Set()
  function serie(fn){
   cola=cola.then(fn).catch(e=>{console.error(e.message);enviar({error:e.message})})
  }
  const actualizar=async b=>enviar({estado:await q.accion(b)})
  async function cambiar(v){
-  if(!['mapa','mesa','perfiles'].includes(v))return
+  if(!['mapa','mesa'].includes(v))return
   for(const key of teclas)await web.page.keyboard.up(key)
   teclas.clear()
   await web.page.mouse.up()
-  if(v==='perfiles'){await web.page.goto(a.origin+'/dev');perfiles=true}
-  else if(v==='mesa'&&perfiles){await web.page.goto(a.origin+'/dev/login?as=kael');perfiles=false}
   modo=v
   enviar({modo})
   if(v==='mapa')await actualizar({})
@@ -52,6 +53,7 @@ wss.on('connection',(ws,req)=>{
   if(!q||!web)return
   if(b.op==='modo')return cambiar(b.valor)
   if(modo==='mapa'){
+   if(b.op==='panel')return enviar({panel:await panel(a,b)})
    if(['andar','elegir','ver','finCine'].includes(b.op))await actualizar(b)
   }else if(b.op==='entrada'){
    if(b.tipo==='tecla')teclas.add(b.key)
@@ -69,6 +71,7 @@ wss.on('connection',(ws,req)=>{
   if(ensayo!=="prueba"){
    const dir=join(homedir(),".ariadna")
    mkdirSync(dir,{recursive:true})
+   writeFileSync(join(dir,'mesa-local'),a.origin,{mode:0o600})
    vistas=new Database(join(dir,"escenas.db"))
   }
   a.estrenos=registro(vistas||a.base,"demo:"+a.seat+":"+a.ficha().template)

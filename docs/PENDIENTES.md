@@ -80,6 +80,9 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 - [x] Web integrada. Chromium reprodujo ocho guiones con omisión mantenida, sin excepciones y sin dejar la cámara ocupada. Falta comprobar paridad visual en móvil y con varios jugadores.
 
+- [x] Conversación con Jojaro y presentación, mochila y atributos en Godot. 220 pruebas y recorrido en 140 acciones.
+- [ ] Verificar lanzador de DM en Windows, comercio y opciones especiales de objetos por F2.
+
 ## Para la junta con Diana
 
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.

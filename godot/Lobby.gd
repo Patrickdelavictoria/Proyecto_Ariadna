@@ -66,6 +66,7 @@ func iluminar(v):
  else:campo.update(mascara)
 
 
+var panel=preload("res://Panel.gd").new()
 func _ready():
  texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
  for k in ["combate/raza_13","combate/raza_24","combate/raza_01","dranx/cuerpo","vincere/cuerpo","combate/enemigo_21_hoja","cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
@@ -75,6 +76,11 @@ func _ready():
  for k in ["alice","jojaro","brando","edwin","kairo","lycoris","noire","raegar"]:
   cargar(k,"npcs/"+k+"-retro.png")
  add_child(audio)
+ add_child(panel)
+ panel.pedido.connect(func(b):
+  audio.sonar("click")
+  b.op="panel"
+  enviar(b))
  add_child(cine)
  cine.instalar(audio,captura)
  cine.libre.connect(func():
@@ -121,8 +127,12 @@ func recibir():
     enviar({"op":"modo","valor":"mapa"})
   return
  var d=JSON.parse_string(bytes.get_string_from_utf8())
+ if d.has("panel"):
+  panel.mostrar(d.panel)
+  return
  if d.has("error"):
   mensaje=d.error
+  if panel.visible:panel.aviso.text=mensaje
   push_error(mensaje)
  if d.has("audio"):
   audio.cargar(d.audio)
@@ -231,7 +241,7 @@ func _process(dt):
    var vieja=posiciones.get(t.id,pos)
    presentes[t.id]=vieja.move_toward(pos,dt*64) if vieja.distance_to(pos)<90 else pos
   posiciones=presentes
-  if pausa<=0 and not cine.ocupado and not prueba and estado.opciones.is_empty():
+  if pausa<=0 and not panel.visible and not cine.ocupado and not prueba and estado.opciones.is_empty():
    var dx=int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
    var dy=int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
    if dx or dy:
@@ -255,14 +265,19 @@ func _input(e):
   audio.ajustar(0 if e.keycode==KEY_F6 else -5 if e.keycode==KEY_F7 else 5)
   audio.sonar("click")
   return
- if e is InputEventKey and e.keycode in [KEY_F1,KEY_F2,KEY_F3]:
-  if e.pressed and not e.echo: enviar({"op":"modo","valor":{KEY_F1:"mapa",KEY_F2:"mesa",KEY_F3:"perfiles"}[e.keycode]})
+ if panel.visible:
+  if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:panel.cerrar()
+  return
+ if e is InputEventKey and e.keycode in [KEY_F1,KEY_F2]:
+  if e.pressed and not e.echo: enviar({"op":"modo","valor":{KEY_F1:"mapa",KEY_F2:"mesa"}[e.keycode]})
   return
  if modo=="mapa":
   if e is InputEventKey and e.pressed and not e.echo:
+   if e.keycode in [KEY_C,KEY_I]:enviar({"op":"panel","accion":"ficha" if e.keycode==KEY_C else "mochila"})
+   if e.keycode==KEY_E and estado.get("npc") and estado.opciones.is_empty():enviar({"op":"panel","accion":"open","token":estado.npc})
    if e.keycode in [KEY_E,KEY_1,KEY_ENTER]: elegir(0)
    if e.keycode==KEY_2: elegir(1)
-   if e.keycode in [KEY_C,KEY_I,KEY_N,KEY_T]:
+   if e.keycode in [KEY_N,KEY_T]:
     enviar({"op":"modo","valor":"mesa"})
     enviar({"op":"entrada","tipo":"tecla","key":OS.get_keycode_string(e.keycode).to_lower()})
     enviar({"op":"entrada","tipo":"soltar","key":OS.get_keycode_string(e.keycode).to_lower()})
@@ -270,7 +285,7 @@ func _input(e):
    if estado.has("dx") and e.position.distance_to(CENTRO+Vector2(estado.dx,estado.dy)*74)<32 and not estado.fin:
     caminar(estado.dx,estado.dy)
    elif e.position.y>645 and e.position.x>=160 and e.position.x<1120: elegir(int((e.position.x-160)/480))
-   elif e.position.y<65 and e.position.x>910: enviar({"op":"modo","valor":"mesa" if e.position.x<1090 else "perfiles"})
+   elif e.position.y<65 and e.position.x>910: enviar({"op":"modo","valor":"mesa"})
   return
  if e is InputEventMouse:
   var info={"op":"entrada","tipo":"mover","x":e.position.x,"y":e.position.y}
@@ -355,9 +370,6 @@ func dibujar_hud(h):
  if cine.ocupado:return
  if modo!="mapa":
   if not pantalla:rotulo(h,"Abriendo la mesa…    F1 para volver",470,360)
-  elif modo=="perfiles":
-   h.draw_rect(Rect2(910,683,370,37),NOCHE)
-   rotulo(h,"F1   Volver al Lobby         F2   Dranx",936,708,15,ORO)
   return
  if not estado.has("x"):
   rotulo(h,"ARIADNA     /     EL LOBBY",490,300,22,ORO)
@@ -375,9 +387,10 @@ func dibujar_hud(h):
   h.draw_rect(Rect2(68,y-6,100*clampf(float(v)/max(1,m),0,1),9),[Color("e65c65"),Color("75c1fc"),Color("6bcd96")][i])
   rotulo(h,"%d / %d"%[v,m],178,y+4,13)
  h.draw_rect(Rect2(912,18,348,46),NOCHE)
- rotulo(h,"F2   Mesa completa       F3   Perfiles",934,47,17,ORO)
+ rotulo(h,"F2   Mesa      I   Mochila      C   Ficha",934,47,17,ORO)
  h.draw_rect(Rect2(495,18,290,46),NOCHE)
  rotulo(h,"NIVEL 0    /    EL LOBBY    ·    %d, %d"%[estado.x,estado.y],511,47,15,ORO)
+ if estado.get("npc") and estado.opciones.is_empty():rotulo(h,"E    Hablar",585,425,17,ORO)
  if estado.opciones.is_empty() and not estado.fin:
   var rumbo=Vector2(estado.dx,estado.dy)
   if rumbo!=Vector2.ZERO:

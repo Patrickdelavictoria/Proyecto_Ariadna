@@ -11,6 +11,7 @@ export async function navegador(origin){
  page.on('popup',p=>p.close())
  // Se reutilizan las rutinas de dibujo de la mesa para construir un atlas nativo.
  await page.goto(origin+'/dev/login?as=kael')
+ await page.route(/\/dev(\/|$|\?)/,route=>route.abort())
  const atlas=await page.evaluate(({t,p})=>{
   const keys=[...t.flatMap(k=>[0,1,2,3].map(v=>'t'+k+v)),...p.map(k=>'p'+k),'caja','archivo','maquina','gacha0','gacha1','gacha2','gacha3','gacha4']
   const [c,g]=canvas(16*48,Math.ceil(keys.length/16)*48)
