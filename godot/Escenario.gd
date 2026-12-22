@@ -113,20 +113,24 @@ func construir(v):
  zona=v.zona
  if not imagen:imagen=get_parent().atlas.get_image()
  var lamparas=[]
+ var actuales={}
  for i in zona.size():
   var k=zona[i]
   if k=="  ":continue
-  var p=centro+Vector2(i%41-20,int(i/41)-9)
+  var p=centro+Vector2(i%41-20,int(i/41)-14)
   var t=k[0]
   var prop=k[1]
   var variante=str(posmod(int(p.x*73+p.y*17+p.x*p.y),4))
+  if t=="d" or prop=="J":
+   umbral(p,i,prop=="J",actuales)
+   if t=="d":t="a"
   if t in "wklqgyNOP" or prop in ["C","R"]:
    var columna=prop in ["C","R"]
    var ancho=.68 if columna else 1.
    var d=p-centro
    var delante=d.dot(Vector2(.407,.914))
    var tapa=delante>0 and delante<2.7 and absf(d.dot(Vector2(.914,-.407)))<1.22
-   var color=Color("c6a463") if t=="w" or columna else Color("888197")
+   var color=Color({"w":"c6a463","q":"925957","l":"91aeb3","N":"e154ac","O":"40c5dd","P":"8556cc"}.get(t,"888197"))
    if tapa or t=="g":color.a=.22
    pieza("ta"+variante if not columna else "t"+t+variante,punto(p),Vector3.ONE,true)
    pieza(color,punto(p,1.1),Vector3(ancho,2.2,ancho))
@@ -138,8 +142,14 @@ func construir(v):
      pieza(Color("a58357"),punto(p,1.18)+Vector3(0,0,n),Vector3(ancho+.004,2,.024))
   else:
    pieza("t"+t+variante,punto(p),Vector3.ONE,true)
-  if prop=="L":lamparas.append(p)
+  if prop=="6":
+   hueco(p,i)
+  elif prop=="J":pass
+  elif prop=="L":lamparas.append(p)
   elif prop not in [".","C","R"]:pieza("p"+prop,punto(p,.015),Vector3.ONE,true)
+ for pos in hojas:
+  if not actuales.has(pos):hojas[pos].nodo.queue_free()
+ hojas=actuales
  aplicar()
  lamparas.sort_custom(func(a,b):return a.distance_squared_to(centro)<b.distance_squared_to(centro))
  for i in luces.size():
@@ -147,6 +157,7 @@ func construir(v):
   if luces[i].visible:luces[i].position=punto(lamparas[i],2.45)
 
 func inicio(j):
+ girar(j)
  usados=0
  for l in luces:
   if l.visible:
@@ -175,3 +186,55 @@ func sprite(tex,p,tam,rect=Rect2(),tinte=Color.WHITE):
 
 func fin():
  for i in range(usados,sprites.size()):sprites[i].hide()
+
+# Se conectan únicamente los bordes visibles de agujeros vecinos.
+func vecino(i,d):
+ var n=i+d
+ if n<0 or n>=zona.size() or abs(i%41-n%41)>1:return "  "
+ return zona[n]
+
+func hueco(p,i):
+ pieza("p6",punto(p,.012),Vector3.ONE,true)
+ for d in [-1,1,-41,41]:
+  if vecino(i,d)[1]!="6":continue
+  var eje=Vector2(sign(d),0) if abs(d)==1 else Vector2(0,sign(d))
+  pieza(Color("090713"),punto(p+eje*.27,.02),Vector3(.56,1,.56),true)
+
+var hojas={}
+func umbral(p,i,portal,actuales):
+ var firmes="dwklqgyNOP"
+ var vertical=vecino(i,-41)[0] in firmes and vecino(i,41)[0] in firmes and not (vecino(i,-1)[0] in firmes and vecino(i,1)[0] in firmes)
+ var d=41 if vertical else 1
+ var otra=vecino(i,-d)[0]=="d" and vecino(i,d)[0]!="d"
+ var signo=-1 if otra else 1
+ var ancho=38 if vertical else 24 if portal else 28
+ var alto=27 if vertical else 40
+ var marco=Color("392154") if portal else Color("502e1e")
+ for lado in [-1,1]:
+  var borde=Vector2(0,lado*22) if vertical else Vector2(lado*(24+ancho*.5)/2,0)
+  var medidas=Vector3(18,alto,4) if vertical else Vector3((48-ancho)/2,alto,11)
+  pieza(marco,punto(p+borde/48.,alto/96.),medidas/48.)
+ var nodo
+ if hojas.has(p):nodo=hojas[p].nodo
+ else:
+  nodo=MeshInstance3D.new()
+  nodo.mesh=cubo
+  add_child(nodo)
+ nodo.material_override=material(Color("7852aa") if portal else Color("a9673c"))
+ var ancla=Vector2(0,22 if otra else -16) if vertical else Vector2(-signo*ancho*.5,20 if portal else 22)
+ actuales[p]={"nodo":nodo,"vertical":vertical,"ancla":p+ancla/48.,"signo":signo,"ancho":ancho,"alto":alto,"giro":hojas[p].giro if hojas.has(p) else 0.}
+
+func girar(j):
+ for p in hojas:
+  var h=hojas[p]
+  var cerca=j.visual.distance_to(p*48)<62.4
+  for t in j.estado.actores:
+   if t.get("clase") in ["npc","player","enemy","ally"] and j.posiciones.get(t.id,Vector2(t.x,t.y)*48).distance_to(p*48)<62.4:cerca=true
+  if cerca and h.giro==0:j.audio.sonar("puerta")
+  h.giro=move_toward(h.giro,1. if cerca else 0.,get_process_delta_time()*4)
+  var a=smoothstep(0.,1.,h.giro)*1.48
+  # doorLeaf de public/tiles.js, extremos en el plano XZ a 48 px por metro.
+  var eje=Vector2(26*sin(a),h.signo*38*cos(a)) if h.vertical else Vector2(h.signo*h.ancho*cos(a),-13*sin(a))
+  h.nodo.position=punto(h.ancla+eje/96.,h.alto/96.)
+  h.nodo.rotation.y=-eje.angle()
+  h.nodo.scale=Vector3(eje.length(),h.alto,4)/48.
