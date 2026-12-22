@@ -178,7 +178,7 @@ Condiciones disponibles: `niveles`, `sectores`, `fases`, `campamento`, `explorad
 | Efecto | Datos | Notas |
 | --- | --- | --- |
 | `luces` | `radio`, `parte`, `vision`, `parpadeo` | Sin `radio` abarca el sector entero. |
-| `sonido` | `clave`, `volumen`, `distancia`, `cada_s`, `virutas` | `virutas` dice si las asusta o las atrae. |
+| `sonido` | `clave`, `volumen`, `distancia`, `cada_s`, `continuo`, `virutas` | Se oye una vez, cada tantos segundos (`cada_s`) o sin parar (`continuo: true`). `virutas` dice si las asusta o las atrae. |
 | `rastro` | `pieza`, `largo`, `cada` | Solo piezas que se pisan. |
 | `ficha` | `nombre`, `distancia` | Un objeto que examinar. |
 | `puerta` | `distancia` | Elige entre los destinos de las puertas abiertas del nivel. Sin ninguna, el evento no empieza. |
@@ -218,80 +218,7 @@ El tablón, también solo por `/api`:
 
 ## Contrato con los clientes
 
-Todo llega en `map.mundo`, tanto en la respuesta de `/api` como en el mensaje `map` de `/live`. Si no pasa nada, el campo no existe. Un cliente que no lo conozca funciona igual, porque las lámparas, los rastros y los objetos ya vienen puestos en `props` y `tokens`, y la escena en `map.cine`.
-
-```json
-{
-  "ahora": 1797936163165,
-  "eventos": [{
-    "id": 12,
-    "evento": "apagon-parcial",
-    "tipo": "ambiental",
-    "alcance": "compartido",
-    "intensidad": 2,
-    "empezo": 1797936160001,
-    "titulo": "Se van las luces",
-    "texto": "El zumbido se corta por tramos. Quedan unas pocas lámparas encendidas.",
-    "efectos": [
-      { "tipo": "luces", "parpadeo": 0.4, "vision": -2, "luces": [[212, 118], [218, 118]] },
-      { "tipo": "sonido", "clave": "fluorescente-corte", "volumen": 0.6, "rumbo": "aquí", "distancia": "cerca", "x": 214, "y": 119 }
-    ]
-  }],
-  "terminados": []
-}
-```
-
-- Un evento **empieza** cuando aparece un `id` nuevo en `eventos`, y **termina** cuando sale de ahí. Durante 20 segundos se repite en `terminados` con su `estado` (`terminado` o `cancelado`) y el `texto` de cierre.
-- `luces` son las casillas apagadas ya descubiertas a 24 casillas o menos. Sirven para dibujar el parpadeo.
-- En `sonido`, `rumbo` y `distancia` (`cerca`, `media`, `lejos`) siempre llegan. `x` e `y` solo si la casilla está descubierta. `cada_s` es el tramo de segundos entre repeticiones.
-- `rastro` trae `celdas: [[x, y, pieza]]`. `ficha` trae el id de la ficha que está en `tokens`.
-- `puerta` trae `x` e `y`, y la misma casilla está en `doors` y en `props` como `J`. Se cruza con la petición de siempre: `{kind:"map", op:"cross", place, x, y}`. El destino no se dice.
-- `patrulla` trae `fichas`, los ids que están en `tokens` con `kind: "npc"` y su `look`. Cada paso llega como un cambio más del mapa.
-- `migracion` trae `bandadas` (cuántas) y `hacia` (rumbo). Las Virutas son fichas normales.
-- Cada Viruta de `tokens` puede traer `animo`: `curiosa`, `descansa`, `juega`, `huye`, `sigue` o `migra`. Si no viene, deambula. `danza: true` sigue siendo el saltito y también llega cuando juegan. La confianza no se envía al jugador.
-- `alterar` trae `casillas`, las que cambiaron y ya están descubiertas.
-- `interaccion` aparece solo junto al objeto: `{ "ficha": "mundo-12", "opciones": [{ "id": "mirar", "texto": "Mirar dentro", "tirada": false }] }`.
-- El jugador nunca recibe su fase, su tensión, la zona del evento ni cuándo acabará. El DM sí.
-
-Para decidir, el cliente manda `{kind:"mundo", op:"interactuar", id, opcion}` y recibe `{mundo: {id, opcion, tirada, texto, premio}}`. El botón «Examinar» de la web ya funciona: elige la primera opción, así que esa debe ser siempre la más natural. La respuesta queda en el historial de la mesa con `dm: 0`, que significa que contestó el mundo.
-
-Con la patrulla se habla como con cualquier NPC, `{kind:"talk", op:"open", token}` y `{kind:"talk", op:"choose", node, i}`, y la respuesta tiene la misma forma. No se la puede atacar.
-
-### Encargos
-
-Llegan en `map.expediciones`, al lado de `map.mundo`. El tablón y lo que hay que buscar son fichas normales de `tokens`, así que un cliente que no conozca este campo ya permite jugarlos hablando y examinando.
-
-```json
-{
-  "ahora": 1797934595614,
-  "tablon": { "ficha": "tablon", "x": 147, "y": 157 },
-  "mias": [{
-    "id": 1, "tipo": "recuperacion", "titulo": "Herramientas perdidas",
-    "texto": "Una cuadrilla salió deprisa y dejó atrás su caja de herramientas.",
-    "sector": "Oficinas vacías", "paga": "6 de cobre", "cupo": 2, "van": 1, "estado": "en_curso",
-    "objetivos": [{ "tipo": "recuperar", "texto": "Recupera: Caja de herramientas", "hecho": 0, "total": 1, "listo": false, "rumbo": "este", "distancia": "lejos" }]
-  }],
-  "ofertas": []
-}
-```
-
-- `tablon` viene cuando su casilla está descubierta. `ofertas` solo viene a 8 casillas o menos del tablón. `cobrar: true` marca un encargo cumplido y sin cobrar. `quedan_s` viene solo si tiene plazo.
-- `rumbo` y `distancia` (`cerca`, `media`, `lejos`) son lo único que se dice de lo que falta por encontrar. La ficha aparece en `tokens` cuando se descubre su casilla, con `expedicion` y un id como `exp-1-0-0`. Los demás jugadores no la reciben.
-- `aviso` (`n`, `titulo`, `texto`) llega 20 segundos cuando algo avanza o termina. `n` sube con cada aviso. Al terminar llega también una escena en `map.cine`, salvo que se termine hablando.
-- Cada paso de quien se escolta llega como un cambio más del mapa.
-
-| Petición del jugador | Efecto |
-| --- | --- |
-| `{kind:"expedicion", op:"ver"}` | `ofertas`, `mias`, `cobrar` y si llegó al `tope` del día. Junto al tablón. |
-| `{kind:"expedicion", op:"aceptar", id}` y `op:"cobrar"` | Junto al tablón. |
-| `{kind:"expedicion", op:"abandonar", id}` | Desde cualquier sitio. |
-| `{kind:"expedicion", op:"interactuar", ficha}` | Examina un objeto `exp-…`. Es lo mismo que «Examinar» en la web. |
-
-Con el tablón y con la gente de un encargo se habla con `{kind:"talk", op:"open"|"choose"}`, igual que con un NPC. Si la lista cambió mientras tanto, elegir responde 409 y hay que volver a abrir.
-
-## Sonidos que faltan
-
-El servidor ya manda estas claves y ningún cliente las reproduce todavía: `pasos-moqueta`, `fluorescente-corte`, `virutas-trote`, `radio-estatica`, `puerta-zumbido` y `telefono-timbre`.
+Qué recibe la web o Godot, qué puede pedir, los sonidos que faltan y ejemplos reales de cada caso: [Contrato del mundo vivo](CONTRATO-MUNDO.md). Un cliente solo dibuja y pregunta. Quien añada un efecto tiene que escribir también su `presentar`, sin casillas que tape la niebla, y ejecutar `npm run contrato`.
 
 ## Probar
 

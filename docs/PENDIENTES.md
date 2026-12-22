@@ -4,18 +4,18 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 ## Mundo vivo · 22 de diciembre de 2026
 
-Guía y contrato en [Mundo vivo](MUNDO-VIVO.md). Un PR por fase.
+Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUNDO.md). Un PR por fase.
 
 - [x] Fase 1. Director de eventos: ritmo por jugador, eventos como datos en `lore/eventos.json`, alcances, enfriamientos, exclusiones, persistencia, cancelación, semilla y dirección del DM por `/api`. Con dos eventos de muestra, pasos y apagón.
 - [x] Fase 2. Los diez eventos, con sus efectos nuevos: puerta temporal, patrulla que anda y conversa, migración de Virutas y sala alterada. Vistos en la web real sin tocarla.
 - [x] Fase 3. Ecología de Virutas: ocho estados por bandada, zona propia, confianza con cada jugador que se guarda, reacción a sonidos y peleas, y movimiento por turnos lejos de la gente. Vista en la web real sin tocarla. Arregla el temblor ante las cajas y las rezagadas que se quedaban tras una pared.
 - [ ] Virutas en Godot: les llega `animo` a la mesa, pero `godot/remota.mjs` no lo pasa y el cliente no lo dibuja. Sí se ven los saltos y el movimiento. Sin probar.
 - [x] Fase 4. Tablón de expediciones: siete tipos de encargo, diez plantillas en `lore/expediciones.json`, encargos escritos por un DM, avance y plazo que se guardan, grupos con cupo y una sola paga por persona. Visto en la web real sin tocarla, del tablón al cobro.
-- [ ] Encargos en Godot: el tablón, la gente y los objetos le llegan como fichas, pero no se ha probado hablarles ni examinarlos.
+- [ ] Encargos en Godot: el tablón, la gente y los objetos le llegan como fichas. Hablar con el tablón está probado por la red, sin abrir Godot. Los objetos no se pueden examinar desde ahí.
 - [ ] Interfaz de encargos: ningún cliente enseña todavía `map.expediciones` (rumbo, avance y plazo). Hoy se consulta hablando con el tablón. El DM los crea solo por `/api`.
-- [ ] Fase 5. Contrato de comunicación completo con ejemplos JSON reales.
+- [x] Fase 5. Contrato de comunicación con los diez casos pedidos. Los ejemplos JSON salen de una mesa real (`npm run contrato`) y una prueba falla si el servidor deja de mandar esa forma o si a un jugador le llega algo secreto o bajo la niebla. Al final del contrato está lo que le falta a cada cliente.
 - [ ] Interfaz, fuera de estas fases: botones del DM (hoy solo peticiones a `/api`), elegir entre varias opciones de un objeto (hoy «Examinar» toma la primera) y quitar el «DM 0» y el «D20 pendiente» con que la web enseña esas respuestas en el historial. La ventana de «Examinar» dice que contesta el DM, y aquí contesta el servidor.
-- [ ] Sonidos: el servidor manda clave, rumbo y volumen, pero las seis claves (lista en la guía) aún no tienen audio y ningún cliente las reproduce.
+- [ ] Sonidos: el servidor manda clave, rumbo y volumen, pero las seis claves (lista en el contrato) aún no tienen audio y ningún cliente las reproduce.
 - [ ] Godot recibe la vista, las lámparas, las puertas y la patrulla por los campos de siempre, pero no se ha probado y no dibuja las escenas ni deja examinar los objetos de un evento.
 - [ ] El historial de `mundo_eventos` y `mundo_vividos` crece sin límite. Decidir cuándo borrar lo viejo.
 - [ ] Probar en teléfono real y en el servidor real.

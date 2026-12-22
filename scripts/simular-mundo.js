@@ -70,7 +70,9 @@ export async function mesaViva({ jugadores = 1, dms = 1, semilla = 1701, eventos
     }
     await sql("UPDATE maps SET tokens=?,fog=?,rev=rev+1 WHERE place=?", JSON.stringify(m.tokens), fog.join(""), place).run();
   };
-  return { DB, app, sql, api, mapa, colocar, cerrar: () => DB.close() };
+  // Lo que /live entrega a esa plaza si ya tiene el plano «shape».
+  const envivo = async (seat, shape = "", place = LOBBY) => ({ type: "map", seat, map: await app.liveMap(new Request(origin + "/live", { headers: { Cookie: galletas.get(seat) } }), { seat, place, shape }) });
+  return { DB, app, sql, api, envivo, mapa, colocar, cerrar: () => DB.close() };
 }
 
 // Lo que hace cada jugador con los encargos. mover() devuelve a quiénes mandó a algún sitio: esos no pasean.
