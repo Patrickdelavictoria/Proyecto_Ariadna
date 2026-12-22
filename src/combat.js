@@ -99,8 +99,10 @@ function view(f, lore, { seat, dm, field }) {
     const usos = a.usos ? Math.max(0,a.usos-(x.e.usos?.[claveDe(a)]||0)) : undefined;
     let blocked = eng.blocked(x.e,a);
     if (!blocked && a.solo_con==="planta|lanzadora") {
-      if (!eng.targetsFor(x,a,{anywhere:true}).some(y=>y.e.torreta)) blocked="Sin plantas vivas";
-      else if (acting(x) && !eng.postsFor(x,a,eng.targetsFor(x,a,{anywhere:true})).size) blocked="Plantas fuera de alcance";
+      const plantas = eng.targetsFor(x,a,{anywhere:true});
+      if (!plantas.length) blocked = S.fighters.some(y=>y.dueno===x.fid && y.e.torreta && eng.alive(y))
+        ? "Cada planta admite una sola dosis" : "Sin plantas vivas";
+      else if (acting(x) && !eng.postsFor(x,a,plantas).size) blocked="Plantas fuera de alcance";
     }
     return { usos, blocked, usable: !a.pasiva && !blocked && eng.canPay(x.e,a) && !(a.item && (x.e.used[a.item] || 0) >= (a.cant ?? Infinity)) };
   }

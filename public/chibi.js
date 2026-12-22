@@ -131,7 +131,8 @@ function lookStamp(look,{anim,dir,t,k=0,gray}){
 // Una única selección de cuadro para el caché de Phaser y el dibujo de Canvas.
 function spriteFrame(sprite,{anim='quieto',dir='abajo',rumbo=0,estado='normal',k=0,t=performance.now()}){
  if(sprite.vistas){
-  const a=[sprite.vistas[estado],sprite.vistas.normal].find(h=>h&&loadImg(h.url))
+  // Elegir la fase por el estado, nunca por el orden en que descargan los PNG.
+  const a=sprite.vistas[estado]||sprite.vistas.normal
   const ataque=['ataque','distancia','fuerte'].includes(anim)
   if(a)return {a,rows:16,row:rumbo+(ataque?8:0),col:ataque?Math.min(3,Math.floor(k*4)):(anim==='caer'?0:Math.floor(t*a.fps/1000)%4)}
  }

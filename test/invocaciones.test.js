@@ -206,6 +206,25 @@ test("Sakury ve los usos de Esteroides y necesita una planta viva", async t => {
   f = await g.act({op:"use",ab:buff().i,target:plant.fid});
   assert.equal(buff().usos,9);
   assert.ok(f.fighters.find(x=>x.torreta).st.includes("Esteroides"));
+  assert.equal(buff().usable,false);
+  assert.match(buff().blocked,/una sola dosis/);
+  await g.act({op:"use",ab:buff().i,target:plant.fid},g.p1,400);
+  f = await g.act({op:"use",ab:g.ab(f,"Planta Lanzaguisantes").i,target:g.me(f).fid});
+  const segunda = f.fighters.find(x=>x.torreta && x.fid!==plant.fid);
+  assert.deepEqual(buff().targets,[segunda.fid]);
+  assert.equal(buff().usos,9);
+  f = await g.act({op:"use",ab:buff().i,target:segunda.fid});
+  assert.equal(buff().usos,8);
+  const row = await g.DB.prepare("SELECT state FROM fights WHERE id=?").bind(f.id).first();
+  const state = JSON.parse(row.state), planta=state.fighters.find(x=>x.fid===plant.fid);
+  assert.equal(planta.e.dosisVegetal,true);
+  const eng=engine({state,status:"combat"},JSON.parse(fs.readFileSync(path.join(root,"lore/maple.json"))));
+  const ninfa=state.fighters.find(x=>x.seat===1), ab=ninfa.e.abilities[buff().i];
+  planta.e.st=[];
+  assert.equal(eng.targetsFor(ninfa,ab).length,0);
+  delete planta.e.dosisVegetal;
+  planta.e.st=[{nombre:"Agotamiento"}];
+  assert.equal(eng.targetsFor(ninfa,ab).length,0);
 });
 
 test("Sakury caída no termina la pelea mientras viva su torreta", async t => {
@@ -268,4 +287,46 @@ test("ambas plantas tienen 3 hojas, tiros graduados, esquirlas y límite de vuel
     assert.equal(shot(30).dur,1250);
     assert.deepEqual([9,10,29,30].map(n=>shot(5,n).tono),[0,1,1,2]);
   }
+});
+
+test("cada fase conserva su hoja mientras carga y usa una única fila por acción", () => {
+  const js=fs.readFileSync(path.join(root,"public/chibi.js"),"utf8");
+  const frame=vm.runInNewContext(js+"\nspriteFrame",{loadImg:()=>null,requestAnimationFrame:()=>{}});
+  for(const {sprite} of loadInvocaciones(path.join(root,"media/invocaciones")).values()){
+    if(!sprite?.vistas) continue;
+    for(const estado of ["normal","soldado","marchita"])for(let rumbo=0;rumbo<8;rumbo++){
+      for(const anim of ["quieto","distancia","fuerte"]){
+        const f=frame(sprite,{estado,rumbo,anim,t:0,k:.5});
+        assert.equal(f.a,sprite.vistas[estado]);
+        assert.equal(f.row,rumbo+(anim==="quieto"?0:8));
+        assert.equal(f.col,anim==="quieto"?0:2);
+      }
+    }
+    delete sprite.vistas.soldado;
+    assert.equal(frame(sprite,{estado:"soldado",t:0}).a,sprite.vistas.normal);
+  }
+});
+
+test("al morir una planta, su reemplazo de la misma especie recibe su propia dosis", async t => {
+  const g=await setup();
+  t.after(g.done);
+  let f=await g.fight();
+  const plantar=()=>g.act({op:"use",ab:g.ab(f,"Planta Lanzaguisantes").i,target:g.me(f).fid});
+  const dosis=()=>g.ab(f,"Esteroides Vegetales");
+  f=await plantar();
+  const anterior=f.fighters.find(x=>x.torreta);
+  f=await g.act({op:"use",ab:dosis().i,target:anterior.fid});
+  const row=await g.DB.prepare("SELECT state FROM fights WHERE id=?").bind(f.id).first();
+  const state=JSON.parse(row.state), vieja=state.fighters.find(x=>x.fid===anterior.fid);
+  vieja.e.dead=true;
+  vieja.e.cur.pv=0;
+  await g.DB.prepare("UPDATE fights SET state=?, rev=rev+1 WHERE id=?").bind(JSON.stringify(state),f.id).run();
+  f=await plantar();
+  const nueva=f.fighters.find(x=>x.torreta && !x.dead);
+  assert.notEqual(nueva.fid,anterior.fid);
+  assert.deepEqual(dosis().targets,[nueva.fid]);
+  f=await g.act({op:"use",ab:dosis().i,target:nueva.fid});
+  assert.ok(f.fighters.find(x=>x.fid===nueva.fid).st.includes("Esteroides"));
+  assert.equal(dosis().usos,8);
+  assert.equal(dosis().usable,false);
 });

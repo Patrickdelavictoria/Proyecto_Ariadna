@@ -480,9 +480,14 @@ const arena = (() => {
       if (queue[0]?.type==="guard" && coincide(queue[0])) queue.shift();
       const hit=queue[0];
       anim.vuelo=plantas.vuelo(from,to,tiro,coincide(hit) && hit.type==="hit" ? hit.amount : 0);
-      anim.dur=anim.vuelo.dur;
+      // Los dos primeros cuadros cargan la catapulta o retraen el cañón.
+      // Al abrir el tercero sale el único proyectil compartido por ambos motores.
+      anim.carga=still.matches?0:140;
+      anim.dur=anim.carga+anim.vuelo.dur;
       if (tiro.tonos) loadImg(tiro.tonos);
-    } else world.scene?.fx?.hit(e, from, to, anim.dur, now);
+    } else if (!(to?.sprite?.vistas && ["cast","summon"].includes(e.type))) {
+      world.scene?.fx?.hit(e, from, to, anim.dur, now);
+    }
     if (e.type==="hit" && featuredBoss===e.to) bossHud();
     if (e.type === "hit") cine.shake(e.crit ? .11 : .035, e.crit ? 340 : 160);
     const say = { hit:[(e.crit?"¡−"+e.amount+"!":"−"+e.amount),e.crit?"#ffd25e":"#ff8a80",e.crit?22:18], miss:["Falla","#d9d4c8",15], dodge:["¡Esquiva!","#7fe0ff",16], heal:["+"+e.amount,"#7dffa8",18], fall:["Cae","#fff",15], flee:["Huye","#d9d4c8",15], rescue:["¡Rescate!","#ffd25e",17] }[e.type];
@@ -505,6 +510,11 @@ const arena = (() => {
     const other = worldMap.tokens.find(o => o.id === fighter(e.from===x.fid?e.to:e.from)?.token);
     const bump = still.matches ? 0 : Math.sin(Math.PI*k);
     if (e.from === x.fid && e.type === "attack") {
+      if (anim.vuelo) {
+        const ms=now-anim.t0;
+        const fase=ms<anim.carga ? ms/(2*anim.carga) : .5+.5*Math.min(1,(ms-anim.carga)/150);
+        return { ...out, anim:"distancia", k:fase };
+      }
       const n = other && Math.max(1,Math.hypot(other.x-t.x,other.y-t.y));
       return { ...out, anim:e.fuerte?"fuerte":shoots(e)?"distancia":e.magic?"magia":"ataque", k, ...(!e.magic&&!shoots(e)&&other?{dx:(other.x-t.x)/n*.45*bump,dy:(other.y-t.y)/n*.45*bump}:{}) };
     }
@@ -607,7 +617,10 @@ const arena = (() => {
       const k = Math.min(1,(now-anim.t0)/anim.dur), from = where(e.from), to = where(e.to);
       c.save();
       if (!anim.vuelo) sellos.pintar(c,e,from,to,k,cell,still.matches);
-      if (anim.vuelo && from) plantas.pintar(c,from,anim.vuelo,k,cell,still.matches);
+      if (anim.vuelo) {
+        const vueloMs=now-anim.t0-anim.carga;
+        if (from && vueloMs>=0) plantas.pintar(c,from,anim.vuelo,Math.min(1,vueloMs/anim.vuelo.dur),cell,still.matches);
+      }
       else if (e.type==="attack" && shoots(e) && from && to) {
         const q = ease(k), x = lerp(from.x,to.x,q), y = lerp(from.y,to.y,q)-Math.sin(Math.PI*k)*cell*.35, tiro = fighter(e.from).tiro, img = tiro && loadImg(tiro.url);
         if (img) {

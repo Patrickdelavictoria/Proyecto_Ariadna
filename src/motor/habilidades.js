@@ -90,6 +90,9 @@ export function habilidades(M) {
       const ally = y.side === x.side;
       if (!alive(y) || (a.lado === "aliado" ? !ally : a.lado !== "cualquiera" && ally) || (a.otro && y === x)) return false;
       if (a.lado === "enemigo" && (flag(y.e, "invisible") && !sees || (x.e.st || []).some((s) => s.no_ataca_a === y.fid))) return false;
+      // Las partidas anteriores también pueden traer plantas ya potenciadas o agotadas.
+      if (a.solo_con === "planta|lanzadora" && (!y.e.torreta || y.dueno !== x.fid ||
+          y.e.dosisVegetal || y.e.st?.some(s => ["Esteroides", "Agotamiento"].includes(s.nombre)))) return false;
       if (a.solo_con && !new RegExp(a.solo_con).test(norm(y.e.name)) || a.objetivo_con && !like(y.e, a.objetivo_con)) return false;
       return anywhere || !field || (a.sin_linea ? near(x, y, r) : field.reaches(x, y, r));
     });

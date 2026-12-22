@@ -142,6 +142,8 @@ export function vida(M) {
       if (old && !est.acumula) { const keep = old.escudo; delete old.propio; delete old.nuevo; Object.assign(old, s); if (keep > s.escudo) old.escudo = keep; }
       else if (e.st.length < MAX_ESTADOS) e.st.push(s);
     });
+    // La dosis pertenece a la invocación incluso si otra habilidad limpia sus estados.
+    if (e.torreta && s.nombre === "Esteroides" && e.st.some(k => k.nombre === s.nombre)) e.dosisVegetal = true;
     if (s.golpe_turno) pulse(x, e.st.find((k) => norm(k.nombre) === n));
     return e.name + " queda con " + est.nombre + (s.escudo ? " de " + s.escudo : "") + turnsText(est.turnos) + (src !== x ? anomaly(src, x) : "");
   }

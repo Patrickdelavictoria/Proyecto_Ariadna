@@ -79,7 +79,7 @@ test("todas las activas de todas las razas se pueden usar sin errores, incluidos
       g.x.e.reservas = { cinetica: 100, tormenta: 100, pesadillas: 1, colas: 9 };
       if (a.requiere) g.x.e.st.push({ nombre: a.requiere === "Armadura de" ? "Armadura de Luz" : a.requiere, turnos: 9, cupo: { pv: 5, pma: 5, pe: 5 }, con: g.S.fighters[1].fid, forma_arma: a.requiere === "Forma de arma" || undefined });
       if (a.objetivo_con) g.foes.forEach((y) => y.e.st.push({ nombre: "Miedo", turnos: 9 }));
-      if (a.solo_con) g.S.fighters[1].e.name = "Planta";
+      if (a.solo_con === "planta|lanzadora") g.go(/^Planta Lanza/, g.x);
       const list = g.eng.targetsFor(g.x, a), why = g.eng.blocked(g.x.e, a);
       assert.equal(why, "", r.name + " · " + a.name);
       assert.ok(list.length, r.name + " · " + a.name + " no llega a nadie");
