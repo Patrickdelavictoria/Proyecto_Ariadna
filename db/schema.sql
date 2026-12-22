@@ -320,3 +320,48 @@ CREATE TABLE IF NOT EXISTS content (
  by INTEGER,
  PRIMARY KEY(type, key)
 );
+
+-- Mundo vivo (src/mundo/). Cada vez que ocurre un acontecimiento de lore/eventos.json. «datos» guarda dónde está cada
+-- efecto: el mapa no se modifica. jugador: dueño de uno personal. termina NULL = en pausa porque su dueño se fue.
+CREATE TABLE IF NOT EXISTS mundo_eventos (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ evento TEXT NOT NULL,
+ place INTEGER NOT NULL,
+ sector TEXT NOT NULL,
+ alcance TEXT NOT NULL,
+ jugador INTEGER,
+ causa TEXT NOT NULL,
+ estado TEXT NOT NULL,
+ datos TEXT NOT NULL,
+ empezo INTEGER NOT NULL,
+ termina INTEGER,
+ acabo INTEGER,
+ resultado TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS mundo_activos ON mundo_eventos(estado,place);
+CREATE INDEX IF NOT EXISTS mundo_acabados ON mundo_eventos(place,acabo);
+CREATE INDEX IF NOT EXISTS mundo_lugar ON mundo_eventos(place,empezo);
+-- Quién vivió cada uno, qué decidió y qué cobró. La clave impide decidir o cobrar dos veces.
+CREATE TABLE IF NOT EXISTS mundo_vividos (
+ suceso INTEGER NOT NULL,
+ jugador INTEGER NOT NULL,
+ evento TEXT NOT NULL,
+ visto INTEGER NOT NULL,
+ decision TEXT,
+ premio TEXT,
+ PRIMARY KEY(suceso,jugador)
+);
+CREATE INDEX IF NOT EXISTS mundo_vividos_jugador ON mundo_vividos(jugador,evento);
+-- Ritmo que lleva el director con cada jugador (calma, tensión, peligro, recuperación) y marcas de lo que decidió.
+CREATE TABLE IF NOT EXISTS mundo_ritmo (
+ jugador INTEGER PRIMARY KEY,
+ datos TEXT NOT NULL,
+ visto INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mundo_marcas (
+ jugador INTEGER NOT NULL,
+ marca TEXT NOT NULL,
+ valor TEXT NOT NULL,
+ creado INTEGER NOT NULL,
+ PRIMARY KEY(jugador,marca)
+);

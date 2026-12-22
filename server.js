@@ -92,7 +92,8 @@ let paseando = false;
 const roaming = setInterval(() => {
   if (paseando) return;
   paseando = true;
-  app.wander().catch((error) => console.error(error)).finally(() => { paseando = false; });
+  // Después, el mundo vivo (src/mundo/): acontecimientos sin que nadie los dirija. ARIADNA_MUNDO=0 lo apaga.
+  app.wander().then(() => app.latido({ conectados: live.seats() })).catch((error) => console.error(error)).finally(() => { paseando = false; });
 }, WANDER_MS);
 roaming.unref();
 server.listen(port, host, () => {

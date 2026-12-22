@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "nota": "Acontecimientos del mundo vivo. Aquí solo hay datos: quien los ejecuta es src/mundo/. Las duraciones van en segundos. Los textos y los niveles de peligro son propuestas por confirmar con Diana (docs/PENDIENTES.md).",
+  "ritmo": {
+    "pulso_s": 7,
+    "quieto_s": 40,
+    "descanso_min": 10,
+    "sube_min": 10,
+    "baja_quieto_min": 6,
+    "baja_campamento_min": 40,
+    "umbral_tension": 35,
+    "umbral_peligro": 70,
+    "herido": 0.35,
+    "novedad": 0.75,
+    "novedad_minima": 0.3,
+    "respiro_s": 60,
+    "por_nivel": 4,
+    "fases": {
+      "calma": { "dura_s": [120, 240], "espera_s": [90, 240], "intensidad": [0, 1] },
+      "tension": { "dura_s": [120, 240], "espera_s": [70, 180], "intensidad": [0, 2] },
+      "peligro": { "dura_s": [90, 180], "espera_s": [40, 110], "intensidad": [1, 3] },
+      "recuperacion": { "dura_s": [120, 240], "espera_s": null, "intensidad": [0, 0] }
+    }
+  },
+  "lugares": {
+    "0": {
+      "peligro": 1,
+      "sectores": {
+        "pasillos-anomalos": 3, "galeria-de-columnas": 1, "archivo-sin-tinta": 1,
+        "salas-de-espera": 1, "campamento-central": 0, "oficinas-vacias": 1,
+        "depositos": 2, "cruces-de-moqueta": 1, "garaje-interior": 2
+      }
+    },
+    "4": { "peligro": 2 },
+    "6": { "peligro": 2 }
+  },
+  "eventos": [
+    {
+      "id": "pasos-desconocidos",
+      "nombre": "Pasos de origen desconocido",
+      "nota": "Alguien anda cerca y no se ve a nadie. Solo lo oye un jugador.",
+      "tipo": "ambiental",
+      "alcance": "personal",
+      "intensidad": 1,
+      "prioridad": 10,
+      "probabilidad": 0.6,
+      "duracion_s": [25, 45],
+      "enfriamiento_s": 900,
+      "condiciones": { "niveles": ["0"], "campamento": [8, null], "explorado_s": [60, null], "sin_pelea_s": 120, "enemigos_cerca": [0, 0] },
+      "efectos": [{ "tipo": "sonido", "clave": "pasos-moqueta", "volumen": 0.5, "distancia": [6, 14], "cada_s": [2, 5] }],
+      "presentacion": { "cine": "revelacion", "titulo": "Pasos", "texto": "Alguien camina cerca. Cuando te detienes, tarda un segundo de más en detenerse." },
+      "termina_si": ["campamento"],
+      "al_desconectar": "pausar"
+    },
+    {
+      "id": "apagon-parcial",
+      "nombre": "Apagón parcial de fluorescentes",
+      "nota": "Se apaga buena parte de las lámparas de alrededor y se ve menos lejos. Lo ven todos los que estén cerca.",
+      "tipo": "ambiental",
+      "alcance": "compartido",
+      "radio": 16,
+      "intensidad": 2,
+      "prioridad": 20,
+      "probabilidad": 0.45,
+      "duracion_s": [60, 110],
+      "enfriamiento_s": 1500,
+      "enfriamiento_lugar_s": 600,
+      "grupo": "luz",
+      "condiciones": { "niveles": ["0"], "fases": ["tension", "peligro"], "campamento": [18, null], "luz": true, "sin_pelea_s": 180 },
+      "efectos": [
+        { "tipo": "luces", "radio": 16, "parte": 0.85, "vision": -2, "parpadeo": 0.4 },
+        { "tipo": "sonido", "clave": "fluorescente-corte", "volumen": 0.6 }
+      ],
+      "presentacion": { "cine": "apagon", "titulo": "Se van las luces", "texto": "El zumbido se corta por tramos. Quedan unas pocas lámparas encendidas.", "fin": "Los fluorescentes vuelven a encenderse, uno detrás de otro." },
+      "al_desconectar": "seguir"
+    }
+  ]
+}

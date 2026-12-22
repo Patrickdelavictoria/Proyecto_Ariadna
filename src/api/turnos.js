@@ -4,6 +4,8 @@
 import { activeFightOf } from "../combat.js";
 import { rollDice } from "../gachas.js";
 import { describeInteraction } from "../maps.js";
+import { sucesoDe } from "../mundo/efectos.js";
+import { interactuar } from "./mundo.js";
 import { fail } from "./respuestas.js";
 
 export async function dice({ sql, b, seat, dm, group, routes }) {
@@ -15,10 +17,21 @@ export async function dice({ sql, b, seat, dm, group, routes }) {
 }
 
 // Recibe cualquier tipo que no tenga pieza propia (salvo state, assign y route): act, roll y resolve, o rechazo.
-export async function turno({ env, ctx, sql, b, seat, dm, email, visibleMap, interpret, routeSQL, applyDamage, enabled, generate }) {
+export async function turno(p) {
+  const { env, ctx, sql, b, seat, dm, email, visibleMap, interpret, routeSQL, applyDamage, enabled, generate } = p;
   let stmt;
   if (!dm && b.kind === "act") {
     let action = typeof b.action === "string" ? b.action.trim() : "";
+    // Examinar algo del mundo vivo lo resuelve el servidor en el acto, con su primera opción. No espera a un DM.
+    const suceso = sucesoDe(b.interact?.token);
+    if (suceso) {
+      if ((await sql("SELECT coalesce(max(seq),0) n FROM turns WHERE id=?", seat).first()).n !== (b.last ?? 0)) return fail("El turno ya cambió en otro dispositivo.", 409);
+      try { await interactuar({ ...p, id: suceso, place: b.interact.place }); } catch (error) {
+        if (!error.status) throw error;
+        return fail(error.message, error.status);
+      }
+      return;
+    }
     if (b.interact) {
       if (await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
       try {

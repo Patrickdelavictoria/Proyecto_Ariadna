@@ -12,6 +12,7 @@ import { CAIDO, upgradeSheet } from "./rules.js";
 import fs from "node:fs";
 import { openGachas } from "./gachas.js";
 import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt } from "./tiles.js";
+import { capaDe, penumbra, sucesosDe } from "./mundo/vista.js";
 
 export const MOVE = 6;      // casillas por movimiento de un jugador
 export const VISION = 2;    // radio que se revela alrededor de los jugadores (si la visión automática está activa)
@@ -37,18 +38,21 @@ function veil(src, fog) {
   return out.join("");
 }
 // Quienes miran el mismo nivel ven el mismo plano: se calcula una vez por cambio, no una por persona.
-const PLANOS = new Map();
+// «firma» separa a quien tiene encima algo del mundo vivo (un apagón, un rastro que solo ve su dueño).
+const PLANOS = new Map(), PLANOS_MAX = 40;
 // Huella del plano (medidas, suelos y objetos). No cambia cuando solo se mueven fichas, así que sirve para
 // saber si el DM remodela sobre el mismo plano que vio aunque las Virutas sigan andando.
 export const huellaPlano = (m) => fnv(m.cols + "x" + m.rows + "|" + (m.tiles || "") + "|" + (m.props || ""));
-function planOf(m, dm) {
-  const id = m.place + (dm ? "d" : "j"), was = PLANOS.get(id), tiles = m.tiles || "", props = m.props || "";
+function planOf(m, dm, firma = "") {
+  const id = m.place + (dm ? "d" : "j") + firma, was = PLANOS.get(id), tiles = m.tiles || "", props = m.props || "";
   if (was && was.src[0] === tiles && was.src[1] === props && was.src[2] === m.fog) return was;
   const shape = (s) => (/^\.*$/.test(s) ? "" : dm ? s : veil(s, m.fog));
   const plan = { src: [tiles, props, m.fog], tiles: shape(tiles), props: shape(props), fog: m.fog };
   plan.hash = fnv(plan.tiles + "|" + plan.props + "|" + plan.fog);
   if (dm) plan.huella = huellaPlano(m);
+  PLANOS.delete(id);
   PLANOS.set(id, plan);
+  if (PLANOS.size > PLANOS_MAX) PLANOS.delete(PLANOS.keys().next().value);
   return plan;
 }
 // Últimos planos entregados, para mandar al siguiente solo la diferencia.
@@ -110,7 +114,7 @@ async function load(sql, place) {
   // spawn: dónde aparecen los recién llegados al nivel (si el plano oficial lo indica).
   const doors = await doorsOf(sql, t, row);
   const spawn = row?.spawn ? JSON.parse(row.spawn) : t?.spawn && row && t.cols === row.cols && t.rows === row.rows ? t.spawn : !row ? t?.spawn : null;
-  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), doors, rawDoors: row.doors || "", rawSpawn: row.spawn || "", spawn, code, fresh: false };
+  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), doors, rawDoors: row.doors || "", rawSpawn: row.spawn || "", spawn, code, fresh: false, sucesos: await sucesosDe(sql, place) };
   if (t) {
     const m = { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], doors, rawDoors: "", spawn, code, locked: 0, vision: 1, rev: 0, fresh: true };
     await templateTokens(sql, m, t);
@@ -157,7 +161,8 @@ export const revealed = (m, x, y) => m.fog[y * m.cols + x] === "1";
 export function radioVision(m,t) {
   const base = Number.isFinite(t.sab) ? Math.max(3,Math.min(8,3+Math.floor(t.sab/5)))
     : m.code==="0" && m.cols>=300 && m.rows>=300 ? 5 : VISION;
-  return base + (propAt(m,t.x,t.y).light ? 2 : 0);
+  const { menos, apagada } = penumbra(m,t); // un apagón del mundo vivo acorta la vista, sin dejar a nadie a ciegas
+  return Math.max(Math.min(base,VISION), base + menos) + (propAt(m,t.x,t.y).light && !apagada ? 2 : 0);
 }
 // La vista limitada es solo para explorar (Patrick, 22 de diciembre de 2026). En la Alianza se ve todo el
 // campamento y en una pelea, todo lo que rodea a cada jugador.
@@ -461,9 +466,12 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
     .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, danza:t.danza||undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, enEscena:t.seat!==seat&&t.enEscenaHasta>Date.now()||undefined, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
+  // Mundo vivo (src/mundo/): lo que pasa ahora se pinta encima de esta vista. El mapa guardado no cambia.
+  const capa = capaDe(m, { dm, seat });
+  for (const t of capa?.tokens || []) if (dm || revealed(m, t.x, t.y)) tokens.push({ ...t, seat: null, img: "", mine: false, container: null });
   // El plano (niebla, suelos, objetos, rótulos y módulos) solo viaja cuando cambió, y entonces solo lo que cambió.
   // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
-  const plan = planOf(m, dm), labels = (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), template = dm ? !!levelTemplate(code) : undefined;
+  const plan = planOf(capa?.plano === undefined ? m : { ...m, props: capa.plano }, dm, capa?.firma), labels = (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), template = dm ? !!levelTemplate(code) : undefined;
   const mods = modules ? fnv(JSON.stringify(modules)) : "", base = m.place + ":" + m.cols + "x" + m.rows + ":" + (dm ? "d" : "j");
   const key = base + ":" + plan.hash + fnv(JSON.stringify(labels) + "|" + mods + "|" + template), old = SENT.get(shapeKnown);
   SENT.delete(key);
@@ -481,7 +489,7 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
   const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y }));
   const me = !dm && m.vision && m.tokens.find(t=>t.kind==="player"&&t.seat===seat);
   const total = !!me && vistaTotal(m,me);
-  return { sight:me && !total ? radioVision(m,me) : undefined, total:total || undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, plano: dm ? plan.huella : undefined, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
+  return { sight:me && !total ? radioVision(m,me) : undefined, total:total || undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, plano: dm ? plan.huella : undefined, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) || capa?.cine, mundo: capa?.mundo };
 }
 
 export async function mapAction(sql, ctx) {

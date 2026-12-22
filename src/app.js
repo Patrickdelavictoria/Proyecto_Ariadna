@@ -29,6 +29,8 @@ import * as pelea from "./api/pelea.js";
 import * as catalogo from "./api/catalogo.js";
 import * as npc from "./api/npc.js";
 import * as turnos from "./api/turnos.js";
+import { mundo as apiMundo } from "./api/mundo.js";
+import { mundoVivo } from "./mundo/mundo.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = JSON.parse(fs.readFileSync(path.join(here, "catalog.json"), "utf8"));
@@ -57,7 +59,7 @@ function loadAssets(dir) {
   return loaded;
 }
 
-export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json"), invocacionesDir = path.join(here, "..", "media", "invocaciones") }) {
+export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json"), eventosFile = path.join(here, "..", "lore", "eventos.json"), invocacionesDir = path.join(here, "..", "media", "invocaciones") }) {
   adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   assets = loadAssets(assetsDir);
   lore = baseLore = loadLore(loreFile, catalog);
@@ -68,7 +70,10 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
   images = imageStore({ mediaDir, uploadsDir: uploadsDir || path.join(here, "..", "data", "niveles") });
   audio = audioStore(path.join(path.dirname(uploadsDir || path.join(here, "..", "data", "niveles")), "sonidos"));
 
-  const config = { ...env, DB };
+  // Las reglas y objetos originales se leen al usarlos: otra mesa del mismo proceso puede recargarlos.
+  const miLore = baseLore, miLoot = baseLoot;
+  const vivo = mundoVivo({ DB, file: eventosFile, base: () => miLore, baseLoot: () => miLoot, encendido: env.ARIADNA_MUNDO !== "0" });
+  const config = { ...env, DB, vivo };
   const sql = (q, ...args) => DB.prepare(q).bind(...args);
   async function liveSeat(req) {
     const email = await authenticate(req, config);
@@ -87,6 +92,12 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
       const mundo = (await effective(DB, baseLore, baseLoot)).lore;
       const { creatures } = mundo;
       const places = await wanderAll(sql, (t) => roams(creatures.get(t.creature)), rnd, mundo);
+      for (const place of places) notify({ place });
+      return places;
+    },
+    // Mundo vivo (src/mundo/): cierra lo que venció y deja que el director piense en unos pocos jugadores.
+    async latido(opciones) {
+      const places = await vivo.latido(opciones);
       for (const place of places) notify({ place });
       return places;
     },
@@ -678,7 +689,7 @@ const API = new Map([
   ["fight", pelea.fight], ["companion", pelea.companion], ["attack", pelea.companion],
   ["content", catalogo.content], ["gacha", catalogo.gacha], ["gachaLog", catalogo.gachaLog],
   ["npc", npc.npc], ["talk", npc.talk],
-  ["dice", turnos.dice]
+  ["dice", turnos.dice], ["mundo", apiMundo]
 ]);
 
 // Lo que las piezas de /api usan de este archivo.
@@ -752,7 +763,7 @@ async function handle(req, env, ctx) {
   // Cada tipo de petición vive en su pieza de src/api/. Devuelve una respuesta para terminar, o nada para seguir con el estado.
   const accion = API.get(b.kind) || (!["state", "assign", "route"].includes(b.kind) ? turnos.turno : null);
   if (accion) {
-    const respuesta = await accion({ ...piezas, DB, env, ctx, sql, b, email, admin, seat, group, routes, dm, mundo: mundoActual });
+    const respuesta = await accion({ ...piezas, DB, env, ctx, sql, b, email, admin, seat, group, routes, dm, mundo: mundoActual, vivo: env.vivo });
     if (respuesta) return respuesta;
   }
   const ids = group.join(",") || "0";

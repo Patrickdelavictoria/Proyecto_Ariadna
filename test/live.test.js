@@ -81,6 +81,7 @@ test("en vivo: sesiones, origen, filtros por nivel, pasos, revisión de DM y rev
     return ws;
   };
   const reader=await connect(player), master=await connect(dm);
+  assert.deepEqual(live.seats().sort((a,b)=>a-b),[1,19]); // presencia para el mundo vivo, aunque el cliente no mande pulso
   const receive = (ws, type) => new Promise(resolve => {
     const listen = raw => {
       const msg = JSON.parse(raw);
