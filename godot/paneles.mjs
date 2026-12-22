@@ -8,6 +8,7 @@ export async function panel(a,b){
  if(["pelea","use","end","move","dodge","flee"].includes(op)&&(op==="pelea"||b.fight))return combate(a,b)
  if(['open','choose','end'].includes(op)){
   const {talk}=await jugador({kind:'talk',op,token:b.token,node:b.node,i:b.i})
+  if(op!=='end'&&talk?.known&&talk.img&&a.retrato)talk.retrato=await a.retrato(talk.img).catch(()=>'')
   return op!=='end'&&talk?{tipo:'Charla',...talk}:null
  }
  if(['equip','unequip','use'].includes(op))
