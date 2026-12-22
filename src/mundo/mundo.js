@@ -8,7 +8,8 @@ import { current, upgradeSheet, vigentes as estadosVigentes } from "../rules.js"
 import { ajuste, AJUSTES, FASES, leerDefiniciones, peligroDe, vigentes } from "./definiciones.js";
 import { pulso, ritmoNuevo, vivir } from "./director.js";
 import { ambienteEn, campamentoA, enZona, lejos, sectorDe, SECTORES } from "./lugar.js";
-import { cerrar, decidir, empezar, incompatibles, pausar, preparar, reanudar, sumar } from "./sucesos.js";
+import { EFECTOS } from "./efectos.js";
+import { alLado, avisar, cerrar, cruzar, decidir, empezar, guardarDatos, incompatibles, pausar, preparar, reanudar, sumar } from "./sucesos.js";
 import { activosTodos, existePara, paraDM, penumbra } from "./vista.js";
 
 const POR_LATIDO = 5;            // jugadores que piensa el director en cada latido
@@ -94,8 +95,23 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     return quedan;
   }
 
-  async function arrancar(def, { m, centro, jugador, presentes, causa, now, turno, activos, sirve = () => true }) {
-    const listo = preparar(def, { m, centro, jugador, presentes, now, semilla: await semilla(), turno });
+  // Un paso de lo que se mueve. Al llegar al final de su ruta, el suceso termina.
+  async function avanzar(activos, now, mapaDe, tocados) {
+    for (const s of activos) {
+      const d = s.pausa === null && s.efectos.find((e) => EFECTOS[e.tipo].andar);
+      if (!d) continue;
+      const m = await mapaDe(s.place);
+      if (!m || m.locked) continue;
+      const paso = EFECTOS[d.tipo].andar(d, m);
+      if (paso === "fin") await cerrar(DB, sql, s, { now, resultado: "llegó" });
+      else await DB.batch([guardarDatos(sql, s), ...(paso === "anda" ? [avisar(sql, s.place, now)] : [])]);
+      if (paso !== "espera") tocados.add(s.place);
+    }
+    return activos.filter((s) => s.estado === "activo");
+  }
+
+  async function arrancar(def, { m, centro, jugador, presentes, causa, now, turno, activos, veces, sirve = () => true }) {
+    const listo = preparar(def, { m, centro, jugador, presentes, now, semilla: await semilla(), turno, veces });
     const s = listo && sirve(listo) && await empezar(DB, sql, listo, { causa, now });
     if (s) { activos.push(s); m.sucesos = [...(m.sucesos || []), s]; }
     return s;
@@ -106,17 +122,18 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     const tocados = new Set(), presentes = fijos ? new Set(fijos) : await presentesDe(conectados, now);
     let activos = await cuidar(await activosTodos(sql), presentes, now, tocados);
     if (!presentes.size) return [...tocados];
+    const mapas = new Map(), mapaDe = async (place) => { if (!mapas.has(place)) mapas.set(place, await readMap(sql, place)); return mapas.get(place); };
+    activos = await avanzar(activos, now, mapaDe, tocados);
     const ritmos = await ritmosDe([...presentes]);
     const turno = [...presentes].map((p) => [p, ritmos.get(p)?.visto ?? 0]).filter(([, v]) => now - v >= cfg.pulso_s * 1000).sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, POR_LATIDO).map(([p]) => p);
     if (!turno.length) return [...tocados];
 
     const entry = await catalogo(), defs = vigentes(definiciones, entry), raiz = await semilla(), quietos = await enPausa(), pelea = await peleasDe(now);
-    const fichas = new Map((await fichasDe(turno)).map((r) => [r.player, JSON.parse(r.sheet)])), mapas = new Map();
+    const fichas = new Map((await fichasDe(turno)).map((r) => [r.player, JSON.parse(r.sheet)]));
     for (const p of turno) {
       const hoja = fichas.get(p), place = hoja?.place;
       let nuevo = ritmos.get(p) || ritmoNuevo(now, raiz, p, cfg);
-      if (place && !mapas.has(place)) mapas.set(place, await readMap(sql, place));
-      const m = place && mapas.get(place), t = m?.tokens.find((k) => k.kind === "player" && k.seat === p);
+      const m = place && await mapaDe(place), t = m?.tokens.find((k) => k.kind === "player" && k.seat === p);
       // Un suceso personal no sigue a su dueño a otro nivel.
       for (const s of activos.filter((s) => s.alcance === "personal" && s.jugador === p && s.place !== place)) { await cerrar(DB, sql, s, { now, resultado: "otro nivel" }); tocados.add(s.place); }
       activos = activos.filter((s) => s.estado === "activo");
@@ -124,7 +141,7 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
       if (!t || m.locked || !m.vision || quietos.has(place)) { await guardarRitmo(p, { ...nuevo, visto: now, ultimo: Math.max(nuevo.ultimo, now - 30e3) }).run(); continue; }
       const ctx = contexto(m, t, hoja, pelea, presentes, entry.lore);
       for (const s of activos.filter((s) => s.place === place && s.pausa === null)) {
-        if (s.alcance !== "personal" && !s.jugadores.includes(p) && enZona(s.zona, t)) { await sumar(DB, sql, s, p, now); nuevo = vivir(nuevo, { id: s.evento, intensidad: s.intensidad }, now); }
+        if (s.alcance !== "personal" && !s.jugadores.includes(p) && enZona(s.zona, t)) { await sumar(DB, sql, s, p, now); nuevo = vivir(nuevo, { id: s.evento, intensidad: s.intensidad, tension: s.tension }, now); }
         const mio = s.alcance === "personal" ? s.jugador === p : false;
         if (mio && (s.termina_si.includes("campamento") && ctx.campamento === 0 || s.termina_si.includes("salir_zona") && !enZona(s.zona, t) || ctx.muerto)) { await cerrar(DB, sql, s, { now, resultado: ctx.muerto ? "caído" : "se alejó" }); tocados.add(place); }
       }
@@ -134,7 +151,7 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
       // Uno compartido alcanza a quien esté cerca. Si a alguien le acaba de pasar otra cosa, se deja para más tarde.
       const sirve = (s) => s.jugadores.every((o) => o === p || now - (ritmos.get(o)?.ultimo ?? 0) >= cfg.respiro_s * 1000);
       for (const def of salen) {
-        const s = await arrancar(def, { m, centro: t, jugador: p, presentes, causa: "director", now, turno: ritmo.n, activos, sirve });
+        const s = await arrancar(def, { m, centro: t, jugador: p, presentes, causa: "director", now, turno: ritmo.n, activos, veces: historial.jugador.get(def.id)?.veces || 0, sirve });
         if (!s) continue; // no cabía aquí o no tocaba: se prueba con el siguiente
         tocados.add(place);
         ritmo = vivir(ritmo, def, now);
@@ -210,11 +227,18 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     semillaFija = valor;
   }
   // El jugador elige qué hacer ante un objeto del mundo. Todo lo demás lo decide el servidor.
-  async function interactuar({ seat, email, id, opcion, place, lore, readSheet, writeSheet, d20, now }) {
-    const m = await readMap(sql, place);
-    if (m?.locked) fail("El DM bloqueó el mapa por ahora.");
-    const s = m?.sucesos?.find((x) => x.id === id && existePara(x, seat));
-    return decidir({ DB, sql, seat, email, m: m || fail("No estás en ese nivel.", 403), s, opcion, lore, readSheet, writeSheet, d20, now });
+  async function suceso(seat, place, id) {
+    const m = await readMap(sql, place) || fail("No estás en ese nivel.", 403);
+    if (m.locked) fail("El DM bloqueó el mapa por ahora.");
+    return { m, s: m.sucesos?.find((x) => x.id === id && existePara(x, seat)) };
   }
-  return { latido, estado, lanzar, cancelar, pausa, configurar, sembrar, interactuar, semilla, definiciones };
+  async function interactuar({ seat, email, id, opcion, place, lore, readSheet, writeSheet, d20, now }) {
+    return decidir({ DB, sql, seat, email, ...await suceso(seat, place, id), opcion, lore, readSheet, writeSheet, d20, now });
+  }
+  // Lo que se puede hablar con quien pasa: su saludo y las opciones que a ese jugador le quedan.
+  async function mirar({ seat, id, place }) {
+    const { m, s } = await suceso(seat, place, id), f = alLado(m, s, seat);
+    return { id: s.id, nombre: f.nombre, npc: f.npc, titulo: s.titulo, saludo: s.saludo || s.texto, opciones: (s.opciones || []).filter((o) => o.libre || !s.decidieron.includes(seat)) };
+  }
+  return { latido, estado, lanzar, cancelar, pausa, configurar, sembrar, interactuar, mirar, cruzar: (seat, id) => cruzar(sql, seat, id, Date.now()), semilla, definiciones };
 }

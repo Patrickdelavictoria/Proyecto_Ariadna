@@ -146,6 +146,8 @@ export async function attackAction(sql, { seat, dm, group, b, map, busy, startFi
     if (b.op !== "ask") fail("Eso lo decide el DM.", 403);
     if (await busy(seat)) fail("Termina primero la pelea.", 409);
     const me = map?.tokens.find((t) => t.mine), t = map?.tokens.find((k) => k.id === b.token && !k.mine && ["player", "npc"].includes(k.kind));
+    // La gente del mundo vivo (src/mundo/) no tiene ficha con la que pelear.
+    if (t?.kind === "npc" && t.npc == null) fail("Va de paso y no se queda a pelear. Si quieres intentarlo, descríbelo en «Narrar» y decide tu DM.");
     if (!me || !t || dist(me, t) > 1) fail("Acércate a tu objetivo.", 409);
     if (t.kind === "player") {
       if (!group.includes(t.seat)) fail("Ese jugador lleva otro DM: cuéntaselo al tuyo.");

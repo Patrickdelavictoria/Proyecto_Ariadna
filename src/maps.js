@@ -12,7 +12,8 @@ import { CAIDO, upgradeSheet } from "./rules.js";
 import fs from "node:fs";
 import { openGachas } from "./gachas.js";
 import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt } from "./tiles.js";
-import { capaDe, penumbra, sucesosDe } from "./mundo/vista.js";
+import { destinosDe } from "./mundo/efectos.js";
+import { capaDe, penumbra, puertaDe, rutasDe, sucesosDe } from "./mundo/vista.js";
 
 export const MOVE = 6;      // casillas por movimiento de un jugador
 export const VISION = 2;    // radio que se revela alrededor de los jugadores (si la visión automática está activa)
@@ -287,7 +288,7 @@ export function wander(m, isRoamer, rnd = Math.random, capacidades=new Map()) {
       libres.sort((a,b)=>dist(a,primera)-dist(b,primera));
       for(const t of libres.splice(0,4))t.bandada=primera.id;
     }
-    return rondar(m,grupo,capacidades,rnd,lineOfSight);
+    return rondar(m,grupo,capacidades,rnd,lineOfSight,rutasDe(m));
   }
   const herd = m.tokens.filter((t) => t.kind === "enemy" && isRoamer(t));
   let moved = false;
@@ -469,9 +470,10 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
   // Mundo vivo (src/mundo/): lo que pasa ahora se pinta encima de esta vista. El mapa guardado no cambia.
   const capa = capaDe(m, { dm, seat });
   for (const t of capa?.tokens || []) if (dm || revealed(m, t.x, t.y)) tokens.push({ ...t, seat: null, img: "", mine: false, container: null });
+  const pintado = capa?.suelo === undefined && capa?.plano === undefined ? m : { ...m, tiles: capa.suelo ?? m.tiles, props: capa.plano ?? m.props };
   // El plano (niebla, suelos, objetos, rótulos y módulos) solo viaja cuando cambió, y entonces solo lo que cambió.
   // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
-  const plan = planOf(capa?.plano === undefined ? m : { ...m, props: capa.plano }, dm, capa?.firma), labels = (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), template = dm ? !!levelTemplate(code) : undefined;
+  const plan = planOf(pintado, dm, capa?.firma), labels = (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), template = dm ? !!levelTemplate(code) : undefined;
   const mods = modules ? fnv(JSON.stringify(modules)) : "", base = m.place + ":" + m.cols + "x" + m.rows + ":" + (dm ? "d" : "j");
   const key = base + ":" + plan.hash + fnv(JSON.stringify(labels) + "|" + mods + "|" + template), old = SENT.get(shapeKnown);
   SENT.delete(key);
@@ -486,7 +488,7 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
     if (small) Object.assign(body, { packed: true, fog: pack(plan.fog), tiles: pack(plan.tiles), props: pack(plan.props) });
   }
   // El jugador solo sabe si una puerta ya explorada se abre, no a dónde lleva.
-  const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y }));
+  const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y })).concat((capa?.doors || []).filter((d) => revealed(m, d.x, d.y)));
   const me = !dm && m.vision && m.tokens.find(t=>t.kind==="player"&&t.seat===seat);
   const total = !!me && vistaTotal(m,me);
   return { sight:me && !total ? radioVision(m,me) : undefined, total:total || undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, plano: dm ? plan.huella : undefined, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) || capa?.cine, mundo: capa?.mundo };
@@ -822,10 +824,11 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
 }
 
 // Cruzar una puerta abierta: el jugador pasa solo al otro nivel. Aparece junto a la puerta de vuelta, si la hay.
+// Si es una del mundo vivo devuelve su suceso. Esas solo llevan a donde el nivel ya tiene una puerta abierta.
 export async function crossDoor(sql, { seat, b, email, readSheet, writeSheet }) {
   const m = await readMap(sql, b.place);
   const me = m?.tokens.find((t) => t.kind === "player" && t.seat === seat) || fail("No estás en ese nivel.", 403);
-  const door = m.doors.find((d) => d.x === b.x && d.y === b.y && d.to && !d.locked);
+  const rara = puertaDe(m, seat, b), door = m.doors.find((d) => d.x === b.x && d.y === b.y && d.to && !d.locked) || (rara && destinosDe(m).includes(rara.to) ? rara : null);
   if (dist(me, b) > 1 || !revealed(m, b.x, b.y)) fail("Acércate primero a la puerta.");
   if (!door) fail("La puerta no se abre.", 409);
   if (m.locked) fail("El DM bloqueó el mapa por ahora.");
@@ -838,7 +841,7 @@ export async function crossDoor(sql, { seat, b, email, readSheet, writeSheet }) 
   if (!(await writeSheet(sql, { p: seat, rev, sheet, message: "Cruzó una puerta · " + (await name(m.place)) + " → " + target, seat, email, dm: false }))) fail("La ficha cambió. Vuelve a intentarlo.", 409);
   for (let attempt = 0; attempt < 5; attempt++) {
     const d = await readMap(sql, door.to), t = d.tokens.find((x) => x.kind === "player" && x.seat === seat), back = d.doors.find((x) => x.to === m.place);
-    if (!t || !back) return;
+    if (!t || !back) return door.suceso;
     t.x = t.y = -9;
     const side = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([x, y]) => ({ x: back.x + x, y: back.y + y })).find((c) => inside(d, c.x, c.y) && walkable(d, c.x, c.y) && !occupied(d, c.x, c.y));
     const friends = d.tokens.filter((k) => k.sigue === seat);
@@ -846,8 +849,9 @@ export async function crossDoor(sql, { seat, b, email, readSheet, writeSheet }) 
     Object.assign(t, side || freeCell(d, back));
     for (const k of friends) Object.assign(k, beside(d, t, t));
     if (d.vision) explorar(d, t.x, t.y);
-    try { return await save(sql, d); } catch (error) { if (error.status !== 409) throw error; }
+    try { await save(sql, d); break; } catch (error) { if (error.status !== 409) throw error; }
   }
+  return door.suceso;
 }
 
 // Una interacción inicia el turno habitual. Solo el DM puede resolverla o trasladar al personaje.

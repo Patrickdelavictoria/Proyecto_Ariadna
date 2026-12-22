@@ -61,6 +61,17 @@ export function alcanzables(m, p, n) {
   }
   return cola;
 }
+// Camino desde «c» hasta el origen de alcanzables(), bajando un paso cada vez. Incluye las dos puntas.
+export function camino(m, mapa, c, rnd) {
+  const paso = new Map(mapa.map((q) => [q.y * m.cols + q.x, q])), via = [c];
+  while (c.d > 0) {
+    const cercanas = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => paso.get((c.y + y) * m.cols + c.x + x))
+      .filter((q) => q && q.d === c.d - 1 && lejos(q, c) === 1 && (q.x === c.x || q.y === c.y || pisable(m, q.x, c.y) && pisable(m, c.x, q.y)));
+    if (!cercanas.length) break;
+    via.push(c = cercanas[Math.floor(rnd() * cercanas.length)]);
+  }
+  return via;
+}
 export const ocupada = (m, x, y) => m.tokens.some((t) => Math.max(Math.abs(t.x - x), Math.abs(t.y - y)) <= (t.radio || 0));
 
 const RUMBOS = ["este", "sureste", "sur", "suroeste", "oeste", "noroeste", "norte", "noreste"];
