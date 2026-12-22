@@ -274,6 +274,9 @@ func _input(e):
  if modo=="mapa":
   if e is InputEventKey and e.pressed and not e.echo:
    if e.keycode in [KEY_C,KEY_I]:enviar({"op":"panel","accion":"ficha" if e.keycode==KEY_C else "mochila"})
+   if e.keycode==KEY_E and estado.get("puerta") and estado.opciones.is_empty():
+    enviar({"op":"cruzar","x":estado.puerta.x,"y":estado.puerta.y,"rev":estado.rev})
+    return
    if e.keycode==KEY_E and estado.get("npc") and estado.opciones.is_empty():enviar({"op":"panel","accion":"open","token":estado.npc})
    if e.keycode in [KEY_E,KEY_1,KEY_ENTER]: elegir(0)
    if e.keycode==KEY_2: elegir(1)
@@ -389,8 +392,9 @@ func dibujar_hud(h):
  h.draw_rect(Rect2(912,18,348,46),NOCHE)
  rotulo(h,"F2   Mesa      I   Mochila      C   Ficha",934,47,17,ORO)
  h.draw_rect(Rect2(495,18,290,46),NOCHE)
- rotulo(h,"NIVEL 0    /    EL LOBBY    ·    %d, %d"%[estado.x,estado.y],511,47,15,ORO)
- if estado.get("npc") and estado.opciones.is_empty():rotulo(h,"E    Hablar",585,425,17,ORO)
+ rotulo(h,"NIVEL %s      ·      %d, %d"%[estado.nivel,estado.x,estado.y],511,47,15,ORO)
+ if estado.get("puerta") and estado.opciones.is_empty():rotulo(h,"E    Cruzar puerta",565,425,17,ORO)
+ elif estado.get("npc") and estado.opciones.is_empty():rotulo(h,"E    Hablar",585,425,17,ORO)
  if estado.opciones.is_empty() and not estado.fin:
   var rumbo=Vector2(estado.dx,estado.dy)
   if rumbo!=Vector2.ZERO:

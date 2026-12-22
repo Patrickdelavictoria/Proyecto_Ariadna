@@ -83,6 +83,8 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [x] Conversación con Jojaro y presentación, mochila y atributos en Godot. 220 pruebas y recorrido en 140 acciones.
 - [ ] Verificar lanzador de DM en Windows, comercio y opciones especiales de objetos por F2.
 
+- [x] Puertas a 4 y 6 verificadas con Dranx. 222 pruebas verdes. Falta revisar todas las texturas de otros niveles y puertas de mapas personalizados.
+
 ## Para la junta con Diana
 
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.

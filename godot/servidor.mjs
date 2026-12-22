@@ -54,7 +54,7 @@ wss.on('connection',(ws,req)=>{
   if(b.op==='modo')return cambiar(b.valor)
   if(modo==='mapa'){
    if(b.op==='panel')return enviar({panel:await panel(a,b)})
-   if(['andar','elegir','ver','finCine'].includes(b.op))await actualizar(b)
+   if(['andar','cruzar','elegir','ver','finCine'].includes(b.op))await actualizar(b)
   }else if(b.op==='entrada'){
    if(b.tipo==='tecla')teclas.add(b.key)
    if(b.tipo==='soltar')teclas.delete(b.key)

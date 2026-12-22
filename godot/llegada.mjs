@@ -66,7 +66,7 @@ export async function llegada(a,azar){
  grupo.forEach((t,i)=>Object.assign(t,r.alrededor[i],{bandada:grupo[0].id,rondaInicial:id}))
  m.tokens.push({id,kind:'object',container:'caja-carton',name:'Caja de cartón',...r.caja})
  await saveMap(sql,m)
- const f={pasos:0},registro=()=>loadMap(sql,1)
+ const f={pasos:0},registro=()=>loadMap(sql,a.ficha().place)
  let aviso='',direccion=0,revision=0
  const texto=()=>{
   if(f.fin)return ['Bajo los fluorescentes  ·  Completada','El libro está en tu anillo. Alice te espera para la práctica. Puedes seguir explorando.']
@@ -122,49 +122,58 @@ export async function llegada(a,azar){
  }
  async function accion(b={}){
   let m=await registro(),p=yo(m)
-  if(!p||a.ficha().place!==1||m.cols!==300||m.rows!==300)return {fuera:true}
+  if(!p)return {fuera:true}
   aviso=''
-  activar(m,p)
+  let lobby=m.place===1
+  if(lobby)activar(m,p)
   if(b.rev===revision){
-   if(b.op==='elegir'&&Number.isInteger(b.n)&&(texto()[2]?.[b.n]||b.n===0&&f.catre&&!f.descanso)){await elegir(m,b.n);revision++}
-   if(b.op==='andar'&&!texto()[2]&&!(f.catre&&!f.descanso)){
+   if(b.op==='cruzar'&&(!lobby||!texto()[2])){
+    try{
+     await a.jugador({kind:'map',op:'cross',place:m.place,x:b.x,y:b.y})
+     revision++
+    }catch(e){aviso=e.message}
+   }
+   if(lobby&&b.op==='elegir'&&Number.isInteger(b.n)&&(texto()[2]?.[b.n]||b.n===0&&f.catre&&!f.descanso)){await elegir(m,b.n);revision++}
+   if(b.op==='andar'&&(!lobby||(!texto()[2]&&!(f.catre&&!f.descanso)))){
     const {dx,dy}=b
     if([-1,0,1].includes(dx)&&[-1,0,1].includes(dy)&&(dx||dy)){
      try{
-      await mapAction(sql,{seat,dm:false,b:{op:'move',token:p.id,path:[[p.x+dx,p.y+dy]],place:1},lore:app.lore})
+      await mapAction(sql,{seat,dm:false,b:{op:'move',token:p.id,path:[[p.x+dx,p.y+dy]],place:m.place},lore:app.lore})
       direccion=dx<0?1:dx>0?2:dy<0?3:0;f.pasos++;revision++
      }catch(e){if(!e.status)throw e;aviso=e.message}
     }
    }
    m=await registro();p=yo(m)
-   a.notificar()
+   a.notificar(m.place)
   }
-  activar(m,p)
-  const [titulo,linea,opciones=[]]=texto(),dest=meta()
-  if(f.catre&&!f.descanso)opciones.push('Descansar')
+  lobby=m.place===1
+  if(lobby)activar(m,p)
+  const [titulo,linea,opciones=[]]=lobby?texto():['Exploración','Encuentra una puerta para cambiar de nivel.'],dest=lobby?meta():null
+  if(lobby&&f.catre&&!f.descanso)opciones.push('Descansar')
   const paso=dest?guia(m,p,dest):p
   const alcance=radioVision(m,p)
   const visible=t=>dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
   const actores=m.tokens.filter(t=>t!==p&&!t.hidden&&visible(t)).map(t=>({
    id:t.id,x:t.x,y:t.y,tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?t.name.toLowerCase():t.kind==='player'?'jugador':'otro',danza:!!t.danza
   }))
-  if(f.caja&&!f.escolta&&visible(r.patrulla))actores.push({...r.patrulla,id:'patrulla',tipo:'patrulla'})
-  if(f.descanso&&visible(alice))actores.push({...alice,id:'alice',tipo:'alice'})
+  if(lobby&&f.caja&&!f.escolta&&visible(r.patrulla))actores.push({...r.patrulla,id:'patrulla',tipo:'patrulla'})
+  if(lobby&&f.descanso&&visible(alice))actores.push({...alice,id:'alice',tipo:'alice'})
   const ficha=a.ficha(),datos=upgradeSheet(ficha,app.lore,0)
   const max=current(datos,app.lore),zona=[]
   for(let y=p.y-9;y<=p.y+9;y++)for(let x=p.x-14;x<=p.x+14;x++){
    const i=y*m.cols+x
    zona.push(x>=0&&y>=0&&x<m.cols&&y<m.rows&&m.fog[i]==='1'?m.tiles[i]+m.props[i]:'  ')
   }
-  const clave=p.x+','+p.y+':'+revision
+  const clave=m.place+':'+p.x+','+p.y+':'+revision
   const npc=m.tokens.find(t=>t.kind==='npc'&&!t.hidden&&visible(t)&&dist(p,t)<=1)
-  const vista={npc:npc?.id,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,direccion,aviso,
+  const puerta=m.doors.find(d=>d.to&&!d.locked&&dist(p,d)<=1&&m.fog[indice(m,d)]==='1')
+  const vista={nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npc?.id,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,direccion,aviso,
    nombre:ficha.name,cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,zona:b.clave===clave?[]:zona,clave}
-  if(a.estrenos)vista.escenas=a.estrenos(guiones(f,p,r))
+  if(lobby&&a.estrenos)vista.escenas=a.estrenos(guiones(f,p,r))
   if(vista.escenas?.length||b.op==='finCine'){
    p.enEscenaHasta=b.op==='finCine'?0:Date.now()+1000*vista.escenas.reduce((d,e)=>d+e.duracion,1)
    await saveMap(sql,m)
-   a.notificar()
+   a.notificar(m.place)
   }
   return vista
  }
