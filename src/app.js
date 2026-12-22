@@ -31,7 +31,9 @@ import * as catalogo from "./api/catalogo.js";
 import * as npc from "./api/npc.js";
 import * as turnos from "./api/turnos.js";
 import { mundo as apiMundo } from "./api/mundo.js";
+import { expedicion } from "./api/expediciones.js";
 import { mundoVivo } from "./mundo/mundo.js";
+import { tablonDeExpediciones } from "./expediciones/tablon.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = JSON.parse(fs.readFileSync(path.join(here, "catalog.json"), "utf8"));
@@ -48,6 +50,7 @@ let lootTypes;
 let baseLore;
 let baseLoot;
 let contentEntry;
+let tablonVisible; // quien atiende el tablón de expediciones. Vacío con el mundo vivo apagado.
 
 const mimeTypes = { ".html": "text/html;charset=utf-8", ".css": "text/css;charset=utf-8", ".js": "text/javascript;charset=utf-8" };
 
@@ -60,7 +63,7 @@ function loadAssets(dir) {
   return loaded;
 }
 
-export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json"), eventosFile = path.join(here, "..", "lore", "eventos.json"), invocacionesDir = path.join(here, "..", "media", "invocaciones") }) {
+export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json"), eventosFile = path.join(here, "..", "lore", "eventos.json"), expedicionesFile = path.join(here, "..", "lore", "expediciones.json"), invocacionesDir = path.join(here, "..", "media", "invocaciones") }) {
   adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   assets = loadAssets(assetsDir);
   lore = baseLore = loadLore(loreFile, catalog);
@@ -74,8 +77,10 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
   // Las reglas y objetos originales se leen al usarlos: otra mesa del mismo proceso puede recargarlos.
   const miLore = baseLore, miLoot = baseLoot;
   const vivo = mundoVivo({ DB, file: eventosFile, base: () => miLore, baseLoot: () => miLoot, encendido: env.ARIADNA_MUNDO !== "0" });
+  const tablon = tablonDeExpediciones({ DB, file: expedicionesFile, base: () => miLore, baseLoot: () => miLoot, vivo, encendido: env.ARIADNA_MUNDO !== "0" });
+  tablonVisible = tablon.encendido ? tablon.cfg : undefined;
   const virutas = env.ARIADNA_MUNDO === "0" ? undefined : ecologia();
-  const config = { ...env, DB, vivo };
+  const config = { ...env, DB, vivo, tablon };
   const sql = (q, ...args) => DB.prepare(q).bind(...args);
   async function liveSeat(req) {
     const email = await authenticate(req, config);
@@ -100,8 +105,10 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
       return places;
     },
     // Mundo vivo (src/mundo/): cierra lo que venció y deja que el director piense en unos pocos jugadores.
+    // Después, el tablón (src/expediciones/) sigue los encargos en marcha.
     async latido(opciones) {
-      const places = await vivo.latido(opciones);
+      const pedido = { ...opciones, mapas: new Map() }; // los dos miran los mismos mapas: se leen una vez
+      const places = [...new Set([...await vivo.latido(pedido), ...await tablon.latido(pedido)])];
       for (const place of places) notify({ place });
       return places;
     },
@@ -561,7 +568,7 @@ async function visibleMap(sql, seat, mapPlace, shape) {
   }
   const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
   const knownNpcs = !dm && mapRow?.tokens.some((t) => t.kind === "npc") ? new Set((await sql("SELECT npc FROM npc_links WHERE player=?", seat).all()).results.map((r) => r.npc)) : void 0;
-  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0, code: dm ? (await sql("SELECT code FROM places WHERE id=?", mapRow.place).first())?.code : void 0, shapeKnown: typeof shape === "string" ? shape : void 0 }) : null;
+  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0, code: dm ? (await sql("SELECT code FROM places WHERE id=?", mapRow.place).first())?.code : void 0, shapeKnown: typeof shape === "string" ? shape : void 0, tablon: tablonVisible }) : null;
   if(map&&!dm)map.compras=ofertas(mapRow,seat);
   if (map) await dressTokens(sql, map, mapRow);
   return map;
@@ -695,7 +702,7 @@ const API = new Map([
   ["fight", pelea.fight], ["companion", pelea.companion], ["attack", pelea.companion],
   ["content", catalogo.content], ["gacha", catalogo.gacha], ["gachaLog", catalogo.gachaLog],
   ["npc", npc.npc], ["talk", npc.talk],
-  ["dice", turnos.dice], ["mundo", apiMundo]
+  ["dice", turnos.dice], ["mundo", apiMundo], ["expedicion", expedicion]
 ]);
 
 // Lo que las piezas de /api usan de este archivo.
@@ -769,7 +776,7 @@ async function handle(req, env, ctx) {
   // Cada tipo de petición vive en su pieza de src/api/. Devuelve una respuesta para terminar, o nada para seguir con el estado.
   const accion = API.get(b.kind) || (!["state", "assign", "route"].includes(b.kind) ? turnos.turno : null);
   if (accion) {
-    const respuesta = await accion({ ...piezas, DB, env, ctx, sql, b, email, admin, seat, group, routes, dm, mundo: mundoActual, vivo: env.vivo });
+    const respuesta = await accion({ ...piezas, DB, env, ctx, sql, b, email, admin, seat, group, routes, dm, mundo: mundoActual, vivo: env.vivo, tablon: env.tablon });
     if (respuesta) return respuesta;
   }
   const ids = group.join(",") || "0";

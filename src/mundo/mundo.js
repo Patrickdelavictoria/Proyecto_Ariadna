@@ -118,12 +118,12 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     return s;
   }
 
-  async function latido({ now = Date.now(), conectados = [], presentes: fijos } = {}) {
+  async function latido({ now = Date.now(), conectados = [], presentes: fijos, mapas = new Map() } = {}) {
     if (!encendido) return [];
     const tocados = new Set(), presentes = fijos ? new Set(fijos) : await presentesDe(conectados, now);
     let activos = await cuidar(await activosTodos(sql), presentes, now, tocados);
     if (!presentes.size) return [...tocados];
-    const mapas = new Map(), mapaDe = async (place) => { if (!mapas.has(place)) mapas.set(place, await readMap(sql, place)); return mapas.get(place); };
+    const mapaDe = async (place) => { if (!mapas.has(place)) mapas.set(place, await readMap(sql, place)); return mapas.get(place); };
     activos = await avanzar(activos, now, mapaDe, tocados);
     const ritmos = await ritmosDe([...presentes]);
     const turno = [...presentes].map((p) => [p, ritmos.get(p)?.visto ?? 0]).filter(([, v]) => now - v >= cfg.pulso_s * 1000).sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, POR_LATIDO).map(([p]) => p);

@@ -6,6 +6,7 @@ import { rollDice } from "../gachas.js";
 import { describeInteraction } from "../maps.js";
 import { sucesoDe } from "../mundo/efectos.js";
 import { interactuar } from "./mundo.js";
+import { esEncargo, examinarEncargo } from "./expediciones.js";
 import { fail } from "./respuestas.js";
 
 export async function dice({ sql, b, seat, dm, group, routes }) {
@@ -23,10 +24,11 @@ export async function turno(p) {
   if (!dm && b.kind === "act") {
     let action = typeof b.action === "string" ? b.action.trim() : "";
     // Examinar algo del mundo vivo lo resuelve el servidor en el acto, con su primera opción. No espera a un DM.
-    const suceso = sucesoDe(b.interact?.token);
-    if (suceso) {
+    // Lo mismo con lo que hay que recoger en un encargo.
+    const suceso = sucesoDe(b.interact?.token), encargo = !suceso && esEncargo(b.interact?.token);
+    if (suceso || encargo) {
       if ((await sql("SELECT coalesce(max(seq),0) n FROM turns WHERE id=?", seat).first()).n !== (b.last ?? 0)) return fail("El turno ya cambió en otro dispositivo.", 409);
-      try { await interactuar({ ...p, id: suceso, place: b.interact.place }); } catch (error) {
+      try { await (encargo ? examinarEncargo(p, b.interact) : interactuar({ ...p, id: suceso, place: b.interact.place })); } catch (error) {
         if (!error.status) throw error;
         return fail(error.message, error.status);
       }

@@ -8,6 +8,7 @@ import { talk as conversar } from "../dialogos.js";
 import { npcAction } from "../npcs.js";
 import { sucesoDe } from "../mundo/efectos.js";
 import { charla } from "./mundo.js";
+import { charlaEncargos, esEncargo } from "./expediciones.js";
 import { json, fail } from "./respuestas.js";
 
 export async function npc({ sql, b, dm, group, mundo }) {
@@ -27,9 +28,10 @@ export async function talk(p) {
   try {
     const { sheet } = await readSheet(sql, seat);
     if (sheet.dead && b.op !== "end") return fail(CAIDO);
-    // Con la gente del mundo vivo (src/mundo/) contesta su acontecimiento, no un NPC guardado.
+    // Con la gente del mundo vivo (src/mundo/) contesta su acontecimiento, y con el tablón y la gente de
+    // los encargos (src/expediciones/), el encargo. No son NPC guardados.
     const id = b.op !== "end" && sucesoDe(b.token);
-    const got = id ? await charla({ ...p, id, place: sheet.place }) : await conversar(sql, { seat, b, map: b.op === "end" ? null : await visibleMap(sql, seat, sheet.place), name: sheet.name });
+    const got = id ? await charla({ ...p, id, place: sheet.place }) : b.op !== "end" && esEncargo(b.token) ? await charlaEncargos(p, sheet.place) : await conversar(sql, { seat, b, map: b.op === "end" ? null : await visibleMap(sql, seat, sheet.place), name: sheet.name });
     if (got.changed) ctx.change = {};
     return json(got);
   } catch (error) {

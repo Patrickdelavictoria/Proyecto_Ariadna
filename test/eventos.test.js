@@ -254,7 +254,8 @@ test("Eventos · en una sesión larga nadie cobra más de una vez al día y el d
   const suma = r.premios.reduce((n, p) => n + Number(/(\d+) de cobre/.exec(p.premio)[1]), 0), porJugador = {};
   for (const p of r.premios) porJugador[p.jugador] = (porJugador[p.jugador] || 0) + 1;
   assert.ok(r.premios.length > 0, "alguien encontró una mochila");
-  assert.equal(r.ganado, suma);
+  assert.equal(r.ganado, suma + r.encargos.cobre);
+  assert.ok(r.encargos.cobros >= 6 && r.encargos.cobros <= 6 * 4, "encargos cobrados, sin pasar de cuatro por persona: " + r.encargos.cobros);
   assert.ok(Object.values(porJugador).every((n) => n === 1), JSON.stringify(porJugador));
   assert.ok(Object.keys(r.porTipo).length >= 7, "variedad: " + JSON.stringify(r.porTipo));
   assert.ok(r.planoIntacto);

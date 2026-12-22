@@ -14,6 +14,12 @@ Acontecimientos que pasan solos mientras alguien explora, sin DM y sin IA. Node 
 | `src/mundo/vista.js` | Lo que se añade al mapa de cada persona. La usa `src/maps.js`. |
 | `src/mundo/mundo.js` | Junta todo. `latido()` corre con el reloj de las Virutas (1,4 s). |
 | `src/api/mundo.js` | Peticiones `kind: "mundo"`. |
+| `lore/expediciones.json` | Datos del tablón: textos, plantillas de encargos y sus pagas. |
+| `src/expediciones/objetivos.js` | Los siete tipos de objetivo: dónde se colocan, cómo avanzan y qué ponen en el mapa. |
+| `src/expediciones/plantillas.js` | Revisa los encargos, los del archivo y los que escribe un DM. |
+| `src/expediciones/tablon.js` | Ofrecer, aceptar, seguir, dejar, cobrar y dirigir. Es lo único que escribe encargos. |
+| `src/expediciones/vista.js` | El tablón y los encargos en el mapa de cada persona. |
+| `src/api/expediciones.js` | Peticiones `kind: "expedicion"` y la charla con el tablón. |
 | `src/ecologia.js` | Qué hace cada bandada de Virutas y qué recuerda. `src/virutas.js` las mueve. |
 
 **Un evento no modifica el mapa guardado.** Las lámparas apagadas, los rastros y los objetos se pintan encima del plano al enviarlo. Por eso cancelar uno no deja restos, un evento personal no se le escapa a otro jugador y ninguna partida puede quedar rota. La única excepción es la migración, que guía a Virutas que ya estaban en el mapa.
@@ -75,6 +81,61 @@ La confianza no da objetos ni experiencia, y no permite domesticarlas.
 **Sonidos.** Un `sonido` de `lore/eventos.json` puede llevar `virutas: "susto"` o `"curiosidad"`. Lo oyen a 16 casillas aunque haya paredes. Al mismo suceso se acostumbran. Hoy asustan el apagón y la puerta temporal, y la radio las atrae. **Un evento personal no lo notan**: si suenan pasos y ellas siguen tranquilas, solo los oye ese jugador.
 
 **Coste.** Las que tienen a un jugador a 30 casillas dan un paso cada 1,4 s, y las demás uno de cada cinco. Si en el nivel no queda nadie conectado y no hay un DM en la mesa, no se mueve ni se escribe nada. En SQLite se guarda cuando cambia el estado o la confianza (`mundo_bandadas` y `mundo_confianza`).
+
+## El tablón de expediciones
+
+Alguien lo atiende en el campamento, a pocos pasos de donde se llega. Se le habla como a cualquier NPC: enseña lo que hay, apunta a quien acepta, dice cómo va cada encargo y paga. El sitio sale del plano, así que no hay que colocarlo. Un nivel sin campamento no tiene tablón.
+
+Un encargo pasa por `ofrecida` → `en_curso` → `cumplida` → `pagada`. También puede acabar `fallida` (se acabó el plazo, lo dejaron todos o la persona escoltada se cansó), `caducada` (nadie lo cogió) o `retirada` (la quitó un DM).
+
+| Tipo | Objetivo | Cómo lo comprueba el servidor |
+| --- | --- | --- |
+| Recuperación | `recuperar` | Alguien del encargo examina cada objeto estando al lado. |
+| Investigación | `investigar` | Cuenta acontecimientos de `lore/eventos.json` vividos y decididos después de aceptar. |
+| Exploración | `explorar` | Alguien del encargo llega a cada punto. |
+| Escolta | `escoltar` | La persona anda sola por su ruta si tiene a alguien a 6 casillas. Si no, espera, y al agotarse `paciencia_s` se vuelve. |
+| Localización | `localizar` | Encontrarla y hablarle. |
+| Observación | `observar` | Segundos con una criatura cerca, a la vista y sin que huya. Puede pedir un estado (`juega`, `descansa`…). |
+| Entrega | `entregar` | Hablar con quien espera. Con `objeto`, sale de la mochila de quien entrega. |
+
+- **Quién.** Cada encargo tiene un cupo. Los que van juntos comparten avance y cada uno cobra su paga. Se puede unir gente mientras no haya empezado. Quien lo deja no vuelve a entrar.
+- **Topes.** Dos encargos a la vez y cuatro del tablón cada 24 horas por jugador. Los que escribe un DM no cuentan para el día.
+- **Plazo.** Solo corre con alguien del encargo conectado. Se para durante una pelea en el nivel y con el mapa bloqueado. Todo se guarda en SQLite y sigue tras un reinicio.
+- **Paga.** Se decide al escribir el papel y se cobra una vez, junto al tablón. El cobro se reserva antes de tocar la ficha: un corte a medias puede perder una paga, pero no repetirla.
+- **Oferta.** Hay cinco papeles, sin repetir plantilla, y se reponen de uno en uno cada minuto si hay alguien en el nivel. Duran de 40 a 90 minutos. Los sitios se eligen con la semilla, donde se llega andando desde el tablón.
+- **Si el mapa cambia.** Si un DM tapa el sitio con una pared, el papel se retira al ir a aceptarlo. Si el nivel cambia de tamaño, los encargos en marcha terminan sin castigo.
+
+Hay diez plantillas. Solo pagan cobre, de 5 a 22. Los textos y las pagas son propuestas por confirmar con Diana.
+
+## Escribir un encargo
+
+```json
+{
+  "id": "carpetas-del-archivo", "tipo": "recuperacion", "titulo": "Carpetas del archivo",
+  "texto": "Alguien necesita tres carpetas que quedaron repartidas por {sector}. No abras ninguna.",
+  "sectores": ["archivo-sin-tinta", "oficinas-vacias", "depositos"],
+  "cupo": 3, "peso": 2, "limite_min": 0,
+  "objetivos": [{ "tipo": "recuperar", "nombre": "Carpeta sellada", "cantidad": 3, "distancia": [50, 170], "texto": "El sello está intacto. El papel, tibio." }],
+  "premio": { "cobre": [9, 15] },
+  "al_cumplir": "Las cuenta dos veces y las guarda bajo llave."
+}
+```
+
+- `{sector}` se cambia por el nombre del sector que salga. Sin `sectores` vale cualquiera menos el campamento.
+- `distancia` son pasos andando desde el tablón. `peso` es lo que sale respecto a los demás. `limite_min: 0` es sin plazo.
+- Admite de uno a cuatro objetivos. `premio` admite `cobre: [mínimo, máximo]`, `objeto` (id del catálogo) y `cantidad`.
+
+| Objetivo | Datos |
+| --- | --- |
+| `recuperar` | `nombre`, `cantidad` (1 a 5), `texto` al recogerlo |
+| `explorar` | `nombre` de la señal, `puntos` (1 a 6), `radio` |
+| `investigar` | `eventos` (ids), `cantidad` |
+| `escoltar` | `nombre`, `ropa`, `paciencia_s`, `frases` |
+| `localizar` | `nombre`, `ropa`, `frase` al hablarle, `texto` al terminar |
+| `observar` | `criatura` (Viruta si no se dice), `animos`, `segundos`, `cerca` |
+| `entregar` | `nombre`, `paquete`, `ropa`, `frase`, `texto`, `objeto`, `cantidad` |
+
+Un DM puede escribir uno a mano con los mismos campos, sin `id`. Además puede fijar las casillas con `en: [[x, y], …]`, una por punto.
 
 ## Escribir un evento
 
@@ -144,6 +205,17 @@ Por ahora solo con peticiones a `/api`. Los botones llegarán con la fase de int
 
 Bloquear el mapa, que ya tiene botón, también calla al director.
 
+El tablón, también solo por `/api`:
+
+| Petición | Efecto |
+| --- | --- |
+| `{kind:"expedicion", op:"ver", place}` | Encargos del nivel con sus casillas, quién va, historial y plantillas. |
+| `{kind:"expedicion", op:"crear", place, encargo, jugadores, caduca_min}` | Cuelga uno escrito por ti. `jugadores` lo enseña solo a esos. Dura un día si no se dice. |
+| `{kind:"expedicion", op:"cumplir", id}` | Lo da por bueno, para cuando se resuelve contando la historia. |
+| `{kind:"expedicion", op:"retirar", id}` | Lo quita sin castigo ni paga. |
+| `{kind:"expedicion", op:"renovar", place}` | Cambia todos los papeles del tablón que nadie ha cogido. |
+| `{kind:"expedicion", op:"configurar", plantilla, cambios, editado}` | Cambia `activo`, `peso`, `premio`, `limite_min` y `cupo`. `cambios: null` vuelve al original. |
+
 ## Contrato con los clientes
 
 Todo llega en `map.mundo`, tanto en la respuesta de `/api` como en el mensaje `map` de `/live`. Si no pasa nada, el campo no existe. Un cliente que no lo conozca funciona igual, porque las lámparas, los rastros y los objetos ya vienen puestos en `props` y `tokens`, y la escena en `map.cine`.
@@ -185,10 +257,42 @@ Para decidir, el cliente manda `{kind:"mundo", op:"interactuar", id, opcion}` y 
 
 Con la patrulla se habla como con cualquier NPC, `{kind:"talk", op:"open", token}` y `{kind:"talk", op:"choose", node, i}`, y la respuesta tiene la misma forma. No se la puede atacar.
 
+### Encargos
+
+Llegan en `map.expediciones`, al lado de `map.mundo`. El tablón y lo que hay que buscar son fichas normales de `tokens`, así que un cliente que no conozca este campo ya permite jugarlos hablando y examinando.
+
+```json
+{
+  "ahora": 1797934595614,
+  "tablon": { "ficha": "tablon", "x": 147, "y": 157 },
+  "mias": [{
+    "id": 1, "tipo": "recuperacion", "titulo": "Herramientas perdidas",
+    "texto": "Una cuadrilla salió deprisa y dejó atrás su caja de herramientas.",
+    "sector": "Oficinas vacías", "paga": "6 de cobre", "cupo": 2, "van": 1, "estado": "en_curso",
+    "objetivos": [{ "tipo": "recuperar", "texto": "Recupera: Caja de herramientas", "hecho": 0, "total": 1, "listo": false, "rumbo": "este", "distancia": "lejos" }]
+  }],
+  "ofertas": []
+}
+```
+
+- `tablon` viene cuando su casilla está descubierta. `ofertas` solo viene a 8 casillas o menos del tablón. `cobrar: true` marca un encargo cumplido y sin cobrar. `quedan_s` viene solo si tiene plazo.
+- `rumbo` y `distancia` (`cerca`, `media`, `lejos`) son lo único que se dice de lo que falta por encontrar. La ficha aparece en `tokens` cuando se descubre su casilla, con `expedicion` y un id como `exp-1-0-0`. Los demás jugadores no la reciben.
+- `aviso` (`n`, `titulo`, `texto`) llega 20 segundos cuando algo avanza o termina. `n` sube con cada aviso. Al terminar llega también una escena en `map.cine`, salvo que se termine hablando.
+- Cada paso de quien se escolta llega como un cambio más del mapa.
+
+| Petición del jugador | Efecto |
+| --- | --- |
+| `{kind:"expedicion", op:"ver"}` | `ofertas`, `mias`, `cobrar` y si llegó al `tope` del día. Junto al tablón. |
+| `{kind:"expedicion", op:"aceptar", id}` y `op:"cobrar"` | Junto al tablón. |
+| `{kind:"expedicion", op:"abandonar", id}` | Desde cualquier sitio. |
+| `{kind:"expedicion", op:"interactuar", ficha}` | Examina un objeto `exp-…`. Es lo mismo que «Examinar» en la web. |
+
+Con el tablón y con la gente de un encargo se habla con `{kind:"talk", op:"open"|"choose"}`, igual que con un NPC. Si la lista cambió mientras tanto, elegir responde 409 y hay que volver a abrir.
+
 ## Sonidos que faltan
 
 El servidor ya manda estas claves y ningún cliente las reproduce todavía: `pasos-moqueta`, `fluorescente-corte`, `virutas-trote`, `radio-estatica`, `puerta-zumbido` y `telefono-timbre`.
 
 ## Probar
 
-`npm run mundo -- 4 1701 1 5 10 20` simula 4 horas con semilla 1701 y 1, 5, 10 y 20 personas, con la mesa real y el reloj acelerado. Cuenta también lo que hacen las Virutas. La mesa admite 18 jugadores, así que 20 son 18 jugadores y 2 DM.
+`npm run mundo -- 4 1701 1 5 10 20` simula 4 horas con semilla 1701 y 1, 5, 10 y 20 personas, con la mesa real y el reloj acelerado. Cuenta también lo que hacen las Virutas y los encargos que se aceptan, se cumplen y se cobran. La mesa admite 18 jugadores, así que 20 son 18 jugadores y 2 DM.
