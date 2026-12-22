@@ -37,7 +37,7 @@ var cine=preload("res://Cine.gd").new()
 var audio=preload("res://Audio.gd").new()
 # Casillas que manda llegada.mjs: 20 a cada lado (la cámara se corre al abrir un panel) y 9 arriba y abajo.
 const ANCHO=41
-var mascara=Image.create(ANCHO,19,false,Image.FORMAT_R8)
+var mascara=Image.create(ANCHO,29,false,Image.FORMAT_R8)
 var campo:ImageTexture
 var visual:=Vector2.ZERO
 var confirmado:=Vector2.ZERO
@@ -45,7 +45,6 @@ var esperando_paso:=false
 var velocidad:=330.0
 var radio:=180.0
 var total:=0.0
-var puertas:={}
 # Mesa compartida: -- --mesa=http://localhost:3010 --como=kael
 var mesa:=""
 var como:="kael"
@@ -205,7 +204,7 @@ func recibir():
     cam=nuevo
     audio.sonar("puerta")
    elif nuevo!=confirmado:
-    audio.paso(v.zona[9*ANCHO+20][0])
+    audio.paso(v.zona[14*ANCHO+20][0])
    if v.get("confirmacion",false) and esperando_paso and nuevo==confirmado:
     tope=[confirmado,intentado]
     tope_hasta=reloj+.6

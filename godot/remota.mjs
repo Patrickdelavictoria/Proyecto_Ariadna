@@ -140,9 +140,9 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
   // Con visión manual no hay círculo: se ve lo que el DM haya descubierto.
   const total=!!pelea||!!m.total||!m.vision
   const abierta=t=>m.fog[t.y*m.cols+t.x]==='1'
-  const visible=t=>total?Math.abs(t.x-p.x)<=20&&Math.abs(t.y-p.y)<=10&&abierta(t):dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
+  const visible=t=>total?Math.abs(t.x-p.x)<=20&&Math.abs(t.y-p.y)<=14&&abierta(t):dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
   const cerca=m.tokens.filter(t=>t!==p&&visible(t)),zona=[]
-  for(let y=p.y-9;y<=p.y+9;y++)for(let x=p.x-20;x<=p.x+20;x++){
+  for(let y=p.y-14;y<=p.y+14;y++)for(let x=p.x-20;x<=p.x+20;x++){
    const i=y*m.cols+x
    zona.push(x>=0&&y>=0&&x<m.cols&&y<m.rows&&m.fog[i]==='1'?m.tiles[i]+m.props[i]:'  ')
   }

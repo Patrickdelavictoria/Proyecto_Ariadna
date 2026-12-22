@@ -159,7 +159,7 @@ export async function llegada(a,azar){
   const alcance=radioVision(m,p)
   // En pelea y en la Alianza se ve toda la pantalla ya descubierta. Al explorar, solo lo que alcanza la luz.
   const total=!!pelea||vistaTotal(m,p)
-  const visible=t=>total?Math.abs(t.x-p.x)<=20&&Math.abs(t.y-p.y)<=10&&m.fog[indice(m,t)]==='1':dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
+  const visible=t=>total?Math.abs(t.x-p.x)<=20&&Math.abs(t.y-p.y)<=14&&m.fog[indice(m,t)]==='1':dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
   const actores=m.tokens.filter(t=>t!==p&&!t.hidden&&visible(t)).map(t=>({
    id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:t.enEscenaHasta>Date.now(),tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?apodo(t.name):t.kind==='player'?'jugador':t.creature?'enemigo_'+t.creature:'otro',danza:!!t.danza
   }))
@@ -167,7 +167,7 @@ export async function llegada(a,azar){
   if(lobby&&f.descanso&&visible(alice))actores.push({...alice,id:'alice',tipo:'alice'})
   const ficha=a.ficha(),datos=upgradeSheet(ficha,app.lore,0)
   const max=current(datos,app.lore),zona=[]
-  for(let y=p.y-9;y<=p.y+9;y++)for(let x=p.x-20;x<=p.x+20;x++){
+  for(let y=p.y-14;y<=p.y+14;y++)for(let x=p.x-20;x<=p.x+20;x++){
    const i=y*m.cols+x
    zona.push(x>=0&&y>=0&&x<m.cols&&y<m.rows&&m.fog[i]==='1'?m.tiles[i]+m.props[i]:'  ')
   }
