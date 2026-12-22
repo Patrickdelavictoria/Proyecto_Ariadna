@@ -104,7 +104,7 @@ Edita `.env`:
 | `ADMIN_EMAIL` | Correo **verificado en Discord** de quien administra la mesa. |
 | `HOST` / `PORT` | Dónde escucha el servidor (por defecto `127.0.0.1:3000`). |
 | `DATABASE_FILE` | Archivo SQLite (por defecto `data/mesa.db`; se crea solo). |
-| `ARIADNA_MUNDO` | Opcional: `0` apaga los acontecimientos que empiezan solos al explorar (ver [Mundo vivo](docs/MUNDO-VIVO.md)). |
+| `ARIADNA_MUNDO` | Opcional: `0` apaga el mundo vivo: acontecimientos al explorar, costumbres de las Virutas y tablón de expediciones (ver [Mundo vivo](docs/MUNDO-VIVO.md)). |
 | `OPENAI_API_KEY`, `ARIADNA_MODEL`, `ARIADNA_ENABLE_AI`, `ARIADNA_DAILY_LIMIT` | Opcionales: borradores de narración con OpenAI. Sin ellas se usan plantillas locales. |
 
 ## 3. Ejecutar

@@ -1,6 +1,7 @@
 // Simula sesiones del mundo vivo con la mesa de verdad (createApp, SQLite en memoria y el Lobby de 300 × 300) y el
 // reloj acelerado. Los personajes pasean solos y de vez en cuando vuelven al campamento, se quedan quietos o se van.
-// Si ven algo que examinar, a menudo se acercan y eligen una opción al azar. Las Virutas también andan.
+// Si ven algo que examinar, a menudo se acercan y eligen una opción al azar. Las Virutas también andan. De vez en cuando
+// van al tablón, aceptan un encargo, lo hacen andando y vuelven a cobrarlo (dos veces, por si acaso).
 // Uso: npm run mundo -- [horas] [semilla] [jugadores…]     Ejemplo: npm run mundo -- 4 1701 1 5 10 20
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -13,14 +14,18 @@ import { tratables } from "../src/mundo/efectos.js";
 import { alcanzables, lejos } from "../src/mundo/lugar.js";
 import { activosTodos, existePara } from "../src/mundo/vista.js";
 import { azar, elegir } from "../src/mundo/azar.js";
+import { idFicha, OBJETIVOS, pendientes, region } from "../src/expediciones/objetivos.js";
+import { dentroDe, expedicionesDe, tablonEn } from "../src/expediciones/vista.js";
 import { newSheet } from "../src/rules.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const origin = "https://mesa.test", LOBBY = 1;
 
-export async function mesaViva({ jugadores = 1, dms = 1, semilla = 1701, eventosFile, dbFile = ":memory:", notify, ampliar = true, uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-mundo-")) } = {}) {
+export async function mesaViva({ jugadores = 1, dms = 1, semilla = 1701, eventosFile, expedicionesFile, env = {}, dbFile = ":memory:", notify, ampliar = true, uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-mundo-")) } = {}) {
+  // Con otros acontecimientos, los encargos de serie pedirían algunos que no existen: el tablón empieza vacío.
+  if (eventosFile && !expedicionesFile) fs.writeFileSync(expedicionesFile = path.join(uploadsDir, "expediciones.json"), JSON.stringify({ tablon: { ofertas: 0 }, plantillas: [] }));
   const DB = openDatabase(dbFile, fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
-  const app = createApp({ DB, env: { ADMIN_EMAIL: "admin@example.com", ARIADNA_ENABLE_AI: "0" }, assetsDir: path.join(root, "public"), uploadsDir, notify, ...(eventosFile ? { eventosFile } : {}) });
+  const app = createApp({ DB, env: { ADMIN_EMAIL: "admin@example.com", ARIADNA_ENABLE_AI: "0", ...env }, assetsDir: path.join(root, "public"), uploadsDir, notify, ...(eventosFile ? { eventosFile } : {}), ...(expedicionesFile ? { expedicionesFile } : {}) });
   const sql = (q, ...a) => DB.prepare(q).bind(...a), galletas = new Map();
   const cookie = async (email, id) => {
     const token = crypto.randomBytes(32).toString("base64url");
@@ -68,21 +73,77 @@ export async function mesaViva({ jugadores = 1, dms = 1, semilla = 1701, eventos
   return { DB, app, sql, api, mapa, colocar, cerrar: () => DB.close() };
 }
 
+// Lo que hace cada jugador con los encargos. mover() devuelve a quiénes mandó a algún sitio: esos no pasean.
+function mandados(mesa, rnd, cuenta) {
+  const mapas = new Map(), sitios = new Map(), yendo = new Set(); // mapas: pasos hasta cada meta, para bajar por ellos
+  const bajar = (m, t, meta) => {
+    const k = meta.x + "," + meta.y;
+    if (!mapas.has(k)) { if (mapas.size > 60) mapas.delete(mapas.keys().next().value); mapas.set(k, region(m, meta).d); }
+    const d = mapas.get(k);
+    for (let n = 0; n < 6 && lejos(t, meta) > 1; n++) {
+      const c = alcanzables({ ...m, tokens: [] }, t, 1).slice(1).sort((a, b) => d[a.y * m.cols + a.x] - d[b.y * m.cols + b.x])[0];
+      if (!c || d[c.y * m.cols + c.x] >= d[t.y * m.cols + t.x]) return false;
+      Object.assign(t, { x: c.x, y: c.y });
+    }
+    return true;
+  };
+  const pedir = async (p, op, mas) => { const r = await mesa.api(p, { kind: "expedicion", op, ...mas }); cuenta[r.status === 200 ? op : "rechazadas"] = (cuenta[r.status === 200 ? op : "rechazadas"] || 0) + 1; return r; };
+  return {
+    // Mueve las fichas y apunta qué hará cada uno al llegar.
+    async mover(m, activos, now) {
+      const l = await expedicionesDe(mesa.sql, LOBBY, now), tablon = tablonEn({ ...m, spawn: { x: 150, y: 154 } }), ocupados = new Set();
+      sitios.clear();
+      for (const p of activos) {
+        const t = m.tokens.find((k) => k.seat === p), mias = l.filter((e) => dentroDe(e, p)), debe = mias.find((e) => e.estado === "cumplida" && !e.gente.find((g) => g.jugador === p).premio);
+        const mia = mias.find((e) => e.estado === "en_curso"), n = mia ? mia.objetivos.findIndex((o) => { const [a, b] = OBJETIVOS[o.tipo].cuenta(o); return a < b; }) : -1, o = mia?.objetivos[n];
+        let meta = null, hacer = null;
+        if (debe) { meta = tablon; hacer = () => [pedir(p, "cobrar", { id: debe.id }), pedir(p, "cobrar", { id: debe.id })]; }
+        else if (o?.tipo === "observar") meta = m.tokens.filter((v) => v.bandada && v.animo !== "huye").sort((a, b) => lejos(a, t) - lejos(b, t))[0];
+        else if (o?.tipo === "escoltar") meta = OBJETIVOS.escoltar.fichas(o, m)[0];
+        else if (o && o.tipo !== "investigar") {
+          const f = pendientes(o, m).sort((a, b) => lejos(a, t) - lejos(b, t))[0];
+          meta = f;
+          hacer = () => [f.kind === "object" ? pedir(p, "interactuar", { ficha: idFicha(mia.id, n, f.k) }) : mesa.api(p, { kind: "talk", op: "choose", token: idFicha(mia.id, n, f.k), node: idFicha(mia.id, n, f.k), i: 0, place: LOBBY })];
+        } else if (!mia && (yendo.has(p) || rnd() < .02)) { yendo.add(p); meta = tablon; }
+        if (!meta) continue;
+        ocupados.add(p);
+        if (!bajar(m, t, meta) || lejos(t, meta) > 1) continue;
+        yendo.delete(p);
+        sitios.set(p, hacer || (!mia && !debe ? async () => {
+          const r = await mesa.api(p, { kind: "expedicion", op: "ver" }), hay = r.data.expedicion?.ofertas || [];
+          if (!hay.length) return;
+          const { id } = elegir(rnd, hay);
+          if ((await pedir(p, "aceptar", { id })).status === 200) await mesa.sql("UPDATE expediciones SET aceptada=? WHERE id=?", now, id).run();
+        } : null));
+      }
+      return ocupados;
+    },
+    async actuar(m) {
+      for (const [p, hacer] of sitios) if (hacer) {
+        const t = m.tokens.find((k) => k.seat === p);
+        await mesa.colocar({ [p]: [t.x, t.y] });
+        await Promise.all([await hacer()].flat());
+      }
+    }
+  };
+}
+
 const caso = (lista, p) => [...lista].sort((a, b) => a - b)[Math.min(lista.length - 1, Math.floor(lista.length * p))] ?? 0;
 
 export async function simular({ jugadores = 1, horas = 1, semilla = 1701, eventosFile, paso = 1400 } = {}) {
   const seats = Math.min(18, jugadores), dms = Math.max(1, jugadores - 18);
   const mesa = await mesaViva({ jugadores: seats, dms, semilla, eventosFile }), rnd = azar(semilla, "paseo", jugadores);
-  const inicio = Date.now(), fin = inicio + horas * 3600e3, tiempos = [], paseos = [], vistas = [], fases = {}, animos = {}, andar = new Map(), fuera = new Map(), elegidas = {};
+  const inicio = Date.now(), fin = inicio + horas * 3600e3, tiempos = [], paseos = [], vistas = [], fases = {}, animos = {}, andar = new Map(), fuera = new Map(), elegidas = {}, cuenta = {}, recados = mandados(mesa, rnd, cuenta);
   const dinero = async () => (await mesa.sql("SELECT sum(coalesce(json_extract(sheet,'$.dinero'),0)) n FROM character_events e WHERE rev=(SELECT max(rev) FROM character_events WHERE player=e.player)").first()).n, antes = await dinero();
   const m = await mesa.mapa(), huella = m.tiles + m.props;
   let tic = 0;
   for (let now = inicio; now < fin; now += paso, tic++) {
     // Cada 5 pasos del reloj (7 s) todos se mueven un poco, salvo quien descansa o se desconectó.
     if (tic % 5 === 0) {
-      const estado = await mesa.mapa();
+      const estado = await mesa.mapa(), conEncargo = await recados.mover(estado, Array.from({ length: seats }, (_, i) => i + 1).filter((p) => (fuera.get(p) || 0) <= now), now);
       for (let p = 1; p <= seats; p++) {
         const t = estado.tokens.find((k) => k.seat === p), v = andar.get(p) || {};
+        if (conEncargo.has(p)) continue;
         if (now >= (v.hasta || 0)) Object.assign(v, { modo: rnd() < .8 ? "andar" : rnd() < .5 ? "quieto" : "casa", hasta: now + (120 + rnd() * 600) * 1000 });
         if (rnd() < .002) fuera.set(p, now + rnd() * 600e3);
         andar.set(p, v);
@@ -104,6 +165,7 @@ export async function simular({ jugadores = 1, horas = 1, semilla = 1701, evento
         if (sitio) { Object.assign(t, { x: sitio.x, y: sitio.y }); curiosos.push([p, s.id, elegir(rnd, s.opciones).id]); }
       }
       await mesa.sql("UPDATE maps SET tokens=?,rev=rev+1 WHERE place=1", JSON.stringify(estado.tokens)).run();
+      await recados.actuar(estado);
       if (curiosos.length) await mesa.colocar(Object.fromEntries(curiosos.map(([p]) => { const t = estado.tokens.find((k) => k.seat === p); return [p, [t.x, t.y]]; })));
       for (const [p, id, opcion] of curiosos) for (let n = 0; n < 2; n++) {
         const r = await mesa.api(p, { kind: "mundo", op: "interactuar", id, opcion });
@@ -129,6 +191,8 @@ export async function simular({ jugadores = 1, horas = 1, semilla = 1701, evento
   const porTipo = {};
   for (const s of sucesos) porTipo[s.evento] = (porTipo[s.evento] || 0) + 1;
   const premios = (await mesa.sql("SELECT jugador,visto,premio FROM mundo_vividos WHERE premio IS NOT NULL").all()).results;
+  const encargos = (await mesa.sql("SELECT estado,json_extract(datos,'$.tipo') tipo,plantilla,aceptada FROM expediciones ORDER BY id").all()).results, cobros = (await mesa.sql("SELECT expedicion,jugador,premio FROM expedicion_gente WHERE premio IS NOT NULL").all()).results;
+  const contar = (l, k) => l.reduce((a, e) => ({ ...a, [e[k]]: (a[e[k]] || 0) + 1 }), {});
   const tratos = (await mesa.sql("SELECT confianza v FROM mundo_confianza").all()).results.map((r) => r.v), muestras = Object.values(animos).reduce((a, b) => a + b, 0) || 1;
   const despues = await mesa.mapa(), total = Object.values(fases).reduce((a, b) => a + b, 0) || 1;
   const out = {
@@ -138,6 +202,7 @@ export async function simular({ jugadores = 1, horas = 1, semilla = 1701, evento
     ms: { media: tiempos.reduce((a, b) => a + b, 0) / tiempos.length, p95: caso(tiempos, .95), maximo: caso(tiempos, 1), estado: vistas.reduce((a, b) => a + b, 0) / vistas.length },
     virutas: { estados: Object.fromEntries(Object.entries(animos).map(([k, v]) => [k, Math.round(v / muestras * 100)])), conocidos: tratos.length, minima: Math.min(0, ...tratos), maxima: Math.max(0, ...tratos), cuantas: despues.tokens.filter((t) => t.bandada).length },
     msVirutas: paseos.reduce((a, b) => a + b, 0) / paseos.length, elegidas, premios, ganado: await dinero() - antes,
+    encargos: { estados: contar(encargos, "estado"), hechos: contar(encargos.filter((e) => ["cumplida", "pagada"].includes(e.estado)), "tipo"), fallidos: contar(encargos.filter((e) => e.estado === "fallida"), "tipo"), cobros: cobros.length, cobre: cobros.reduce((n, c) => n + Number(/(\d+) de cobre/.exec(c.premio)?.[1] || 0), 0), peticiones: cuenta },
     planoIntacto: despues.tiles + despues.props === huella, activos: sucesos.filter((s) => s.estado === "activo").length,
     secuencia: sucesos.map((s) => [s.evento, s.jugador, s.empezo - inicio])
   };
@@ -153,6 +218,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
     console.log("  Acontecimientos:", r.sucesos, JSON.stringify(r.porTipo));
     console.log("  Por jugador y hora:", r.porJugadorHora.toFixed(1), "· segundos entre dos:", JSON.stringify(r.separacion_s));
     console.log("  Decisiones:", JSON.stringify(r.elegidas), "· cobre repartido:", r.ganado, "en", r.premios.length, "premios");
+    console.log("  Encargos:", JSON.stringify(r.encargos));
     console.log("  Tiempo en cada fase (%):", JSON.stringify(r.fases));
     console.log("  Virutas:", r.virutas.cuantas, "· estados (%):", JSON.stringify(r.virutas.estados), "· tratos con jugadores:", r.virutas.conocidos, "de", r.virutas.minima, "a", r.virutas.maxima);
     console.log("  Coste de un latido (ms): media", r.ms.media.toFixed(2), "· p95", r.ms.p95.toFixed(2), "· máximo", r.ms.maximo.toFixed(1), "· paso de las Virutas:", r.msVirutas.toFixed(2), "· servir el estado a una persona:", r.ms.estado.toFixed(1), "· plano intacto:", r.planoIntacto);

@@ -370,6 +370,36 @@ CREATE TABLE IF NOT EXISTS mundo_confianza (
  visto INTEGER NOT NULL,
  PRIMARY KEY(place,bandada,jugador)
 );
+-- Tablón de expediciones (src/expediciones/). estado: ofrecida, en_curso, cumplida, pagada, fallida, caducada o retirada.
+-- «datos» lleva el texto, la paga y los objetivos con su avance: cambiar la plantilla no altera un encargo ya escrito.
+CREATE TABLE IF NOT EXISTS expediciones (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ place INTEGER NOT NULL,
+ plantilla TEXT NOT NULL,
+ origen TEXT NOT NULL,
+ creador INTEGER,
+ estado TEXT NOT NULL,
+ datos TEXT NOT NULL,
+ creada INTEGER NOT NULL,
+ caduca INTEGER,
+ aceptada INTEGER,
+ acabo INTEGER,
+ resultado TEXT NOT NULL DEFAULT '',
+ rev INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS expediciones_estado ON expediciones(estado,place);
+CREATE INDEX IF NOT EXISTS expediciones_acabo ON expediciones(place,acabo);
+-- Quién va en cada una. La clave impide aceptar o cobrar dos veces. salio: cuándo la dejó.
+CREATE TABLE IF NOT EXISTS expedicion_gente (
+ expedicion INTEGER NOT NULL,
+ jugador INTEGER NOT NULL,
+ entro INTEGER NOT NULL,
+ salio INTEGER,
+ premio TEXT,
+ cobro INTEGER,
+ PRIMARY KEY(expedicion,jugador)
+);
+CREATE INDEX IF NOT EXISTS expedicion_gente_jugador ON expedicion_gente(jugador);
 -- Ritmo que lleva el director con cada jugador (calma, tensión, peligro, recuperación) y marcas de lo que decidió.
 CREATE TABLE IF NOT EXISTS mundo_ritmo (
  jugador INTEGER PRIMARY KEY,

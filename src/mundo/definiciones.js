@@ -53,7 +53,7 @@ const CONDICIONES = {
   evita: (v) => claves(v, "evita")
 };
 
-function premio(p) {
+export function premio(p) {
   if (!p) return undefined;
   conocidas(p, ["cobre", "objeto", "cantidad", "por_dia"], "premio");
   const out = { por_dia: numero(p.por_dia, 1, 20, 1) };

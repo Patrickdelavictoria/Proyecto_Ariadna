@@ -10,7 +10,9 @@ Guía y contrato en [Mundo vivo](MUNDO-VIVO.md). Un PR por fase.
 - [x] Fase 2. Los diez eventos, con sus efectos nuevos: puerta temporal, patrulla que anda y conversa, migración de Virutas y sala alterada. Vistos en la web real sin tocarla.
 - [x] Fase 3. Ecología de Virutas: ocho estados por bandada, zona propia, confianza con cada jugador que se guarda, reacción a sonidos y peleas, y movimiento por turnos lejos de la gente. Vista en la web real sin tocarla. Arregla el temblor ante las cajas y las rezagadas que se quedaban tras una pared.
 - [ ] Virutas en Godot: les llega `animo` a la mesa, pero `godot/remota.mjs` no lo pasa y el cliente no lo dibuja. Sí se ven los saltos y el movimiento. Sin probar.
-- [ ] Fase 4. Tablón de expediciones.
+- [x] Fase 4. Tablón de expediciones: siete tipos de encargo, diez plantillas en `lore/expediciones.json`, encargos escritos por un DM, avance y plazo que se guardan, grupos con cupo y una sola paga por persona. Visto en la web real sin tocarla, del tablón al cobro.
+- [ ] Encargos en Godot: el tablón, la gente y los objetos le llegan como fichas, pero no se ha probado hablarles ni examinarlos.
+- [ ] Interfaz de encargos: ningún cliente enseña todavía `map.expediciones` (rumbo, avance y plazo). Hoy se consulta hablando con el tablón. El DM los crea solo por `/api`.
 - [ ] Fase 5. Contrato de comunicación completo con ejemplos JSON reales.
 - [ ] Interfaz, fuera de estas fases: botones del DM (hoy solo peticiones a `/api`), elegir entre varias opciones de un objeto (hoy «Examinar» toma la primera) y quitar el «DM 0» y el «D20 pendiente» con que la web enseña esas respuestas en el historial. La ventana de «Examinar» dice que contesta el DM, y aquí contesta el servidor.
 - [ ] Sonidos: el servidor manda clave, rumbo y volumen, pero las seis claves (lista en la guía) aún no tienen audio y ningún cliente las reproduce.
@@ -124,6 +126,10 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
   - Virutas (valores al principio de `src/ecologia.js`). El bestiario dice que no se domestican, así que la confianza solo hace que no se escondan, curioseen y sigan a alguien hasta un minuto. ¿Está bien o es demasiado? ¿Deben recordar 60 puntos en contra tras una pelea, y dejar de rodear a quien tiene raíz Bestia si les hizo daño?
   - Las Virutas huyen del apagón y de la puerta temporal, van hacia la radio y no notan los sonidos que solo oye un jugador. ¿Encaja con lo que son?
   - ¿El Carisma debe influir también en la confianza? Hoy solo decide cuántas rodean a quien tiene raíz Bestia.
+  - Tablón de expediciones (se cambia en `lore/expediciones.json`). ¿Existe en la historia? ¿Quién lo atiende? Hoy es una persona sin nombre, vestida de marrón, que se llama como el tablón.
+  - Los textos y las pagas de los diez encargos: de 5 a 22 de cobre por persona. ¿Deben dar también experiencia, objetos o reputación con la Alianza?
+  - Cuatro encargos al día por jugador y dos a la vez. ¿Más o menos? Si alguien abandona o falla uno, hoy no pierde nada.
+  - ¿La Alianza paga por observar Virutas, o es un encargo de alguien en particular?
   - Tirada de los eventos que la piden: 1d20 + (característica − 10) / 2, el 1 falla y el 20 acierta siempre. Es la misma de convencer a un NPC.
 - [ ] **Visión y tamaño (22/12/2026).** ¿En pelea se descubre también lo que hay detrás de las paredes (hoy, 20 casillas alrededor de cada jugador)? ¿Coffe-Kraken, único jefe de rango S, sigue en 9 × 9?
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.

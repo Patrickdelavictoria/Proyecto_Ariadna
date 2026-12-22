@@ -14,6 +14,7 @@ import { openGachas } from "./gachas.js";
 import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt } from "./tiles.js";
 import { destinosDe } from "./mundo/efectos.js";
 import { capaDe, penumbra, puertaDe, rutasDe, sucesosDe } from "./mundo/vista.js";
+import { capaExpediciones, expedicionesDe } from "./expediciones/vista.js";
 
 export const MOVE = 6;      // casillas por movimiento de un jugador
 export const VISION = 2;    // radio que se revela alrededor de los jugadores (si la visión automática está activa)
@@ -115,7 +116,7 @@ async function load(sql, place) {
   // spawn: dónde aparecen los recién llegados al nivel (si el plano oficial lo indica).
   const doors = await doorsOf(sql, t, row);
   const spawn = row?.spawn ? JSON.parse(row.spawn) : t?.spawn && row && t.cols === row.cols && t.rows === row.rows ? t.spawn : !row ? t?.spawn : null;
-  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), doors, rawDoors: row.doors || "", rawSpawn: row.spawn || "", spawn, code, fresh: false, sucesos: await sucesosDe(sql, place) };
+  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), doors, rawDoors: row.doors || "", rawSpawn: row.spawn || "", spawn, code, fresh: false, sucesos: await sucesosDe(sql, place), expediciones: await expedicionesDe(sql, place) };
   if (t) {
     const m = { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], doors, rawDoors: "", spawn, code, locked: 0, vision: 1, rev: 0, fresh: true };
     await templateTokens(sql, m, t);
@@ -479,15 +480,15 @@ export async function readMap(sql, place) {
 }
 
 // Lo que recibe cada quien. Jugadores: solo fichas visibles en zonas reveladas; de los enemigos, nombre e imagen.
-export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown }) {
+export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown, tablon }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
     .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, danza:t.danza||undefined, animo:t.animo||undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, enEscena:t.seat!==seat&&t.enEscenaHasta>Date.now()||undefined, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
   // Mundo vivo (src/mundo/): lo que pasa ahora se pinta encima de esta vista. El mapa guardado no cambia.
-  const capa = capaDe(m, { dm, seat });
-  for (const t of capa?.tokens || []) if (dm || revealed(m, t.x, t.y)) tokens.push({ ...t, seat: null, img: "", mine: false, container: null });
+  const capa = capaDe(m, { dm, seat }), encargos = capaExpediciones(m, { dm, seat, tablon });
+  for (const t of [...(capa?.tokens || []), ...(encargos?.tokens || [])]) if (dm || revealed(m, t.x, t.y)) tokens.push({ ...t, seat: null, img: "", mine: false, container: null });
   const pintado = capa?.suelo === undefined && capa?.plano === undefined ? m : { ...m, tiles: capa.suelo ?? m.tiles, props: capa.plano ?? m.props };
   // El plano (niebla, suelos, objetos, rótulos y módulos) solo viaja cuando cambió, y entonces solo lo que cambió.
   // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
@@ -509,7 +510,7 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
   const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y })).concat((capa?.doors || []).filter((d) => revealed(m, d.x, d.y)));
   const me = !dm && m.vision && m.tokens.find(t=>t.kind==="player"&&t.seat===seat);
   const total = !!me && vistaTotal(m,me);
-  return { sight:me && !total ? radioVision(m,me) : undefined, total:total || undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, plano: dm ? plan.huella : undefined, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) || capa?.cine, mundo: capa?.mundo };
+  return { sight:me && !total ? radioVision(m,me) : undefined, total:total || undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, plano: dm ? plan.huella : undefined, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) || encargos?.cine || capa?.cine, mundo: capa?.mundo, expediciones: encargos?.datos };
 }
 
 export async function mapAction(sql, ctx) {

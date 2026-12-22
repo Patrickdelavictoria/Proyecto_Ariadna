@@ -119,6 +119,17 @@ export async function decidir({ DB, sql, seat, email, m, s, opcion, lore, readSh
 }
 const derivado = (sheet, lore) => { try { return derived(sheet, lore); } catch { return {}; } };
 
+// Suma cobre y un objeto a una ficha. Si otro la cambió a la vez, lo repite. false = no se pudo.
+export async function abonar({ sql, seat, email, mensaje, cobre = 0, it, cantidad = 1, lore, readSheet, writeSheet }) {
+  for (let intento = 0; intento < 5; intento++) {
+    const { rev, sheet } = await readSheet(sql, seat);
+    current(sheet, lore);
+    sheet.dinero = (sheet.dinero || 0) + cobre;
+    if (it) addItem(sheet, it, cantidad);
+    if (await writeSheet(sql, { p: seat, rev, sheet, message: mensaje, seat, email, dm: false })) return true;
+  }
+  return false;
+}
 // Primero se reserva el cobro y después se escribe la ficha: un corte a medias puede perder un premio, nunca repetirlo.
 async function premiar({ sql, seat, email, s, premio, lore, readSheet, writeSheet, now }) {
   const { n } = await sql("SELECT count(*) n FROM mundo_vividos WHERE jugador=? AND evento=? AND premio IS NOT NULL AND visto>?", seat, s.evento, now - DIA).first();
@@ -127,13 +138,7 @@ async function premiar({ sql, seat, email, s, premio, lore, readSheet, writeShee
   if (!cobre && !it) return null;
   const texto = [it && it.nombre + (premio.cantidad > 1 ? " ×" + premio.cantidad : ""), cobre && cobre + " de cobre"].filter(Boolean).join(" y ");
   if (!(await sql("UPDATE mundo_vividos SET premio=? WHERE suceso=? AND jugador=? AND premio IS NULL", texto, s.id, seat).run()).meta.changes) return null;
-  for (let intento = 0; intento < 5; intento++) {
-    const { rev, sheet } = await readSheet(sql, seat);
-    current(sheet, lore);
-    sheet.dinero = (sheet.dinero || 0) + cobre;
-    if (it) addItem(sheet, it, premio.cantidad);
-    if (await writeSheet(sql, { p: seat, rev, sheet, message: s.nombre + " · " + texto, seat, email, dm: false })) return { texto, cobre, objeto: it && { id: it.id, nombre: it.nombre, cantidad: premio.cantidad } };
-  }
+  if (await abonar({ sql, seat, email, mensaje: s.nombre + " · " + texto, cobre, it, cantidad: premio.cantidad, lore, readSheet, writeSheet })) return { texto, cobre, objeto: it && { id: it.id, nombre: it.nombre, cantidad: premio.cantidad } };
   await sql("UPDATE mundo_vividos SET premio=NULL WHERE suceso=? AND jugador=?", s.id, seat).run();
   return null;
 }
