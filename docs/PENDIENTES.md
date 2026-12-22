@@ -30,7 +30,7 @@ Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUND
 - [x] Director web con pausa, lanzamiento y cancelación. Publicación de recuperaciones y validación de encargos. El historial distingue al mundo del DM.
 - [ ] Seis sonidos sintetizados. Falta comprobar la mezcla en equipo real y el balance estéreo de Godot.
 - [ ] Añadir cámara a los avisos compartidos en Godot, abandono en el diario y edición de más tipos de encargo para DM.
-- [x] El historial de `mundo_eventos` y `mundo_vividos` ya no crece sin límite (22/12, `podar` en `src/mundo/mundo.js`). Lo terminado y lo vivido se guarda 30 días. Lo vivido más viejo queda resumido en `mundo_vividos_cuenta` (cuántas veces y la última), así el máximo y la novedad de cada evento siguen contando igual. Nunca se borra lo activo ni lo que un encargo en curso aún puede contar. **Regla por confirmar con Patrick:** 30 días.
+- [x] El historial de `mundo_eventos` y `mundo_vividos` ya no crece sin límite (22/12, `podar` en `src/mundo/mundo.js`). Lo terminado y lo vivido se guarda 30 días. Lo vivido más viejo queda resumido en `mundo_vividos_cuenta` (cuántas veces y la última), así el máximo y la novedad de cada evento siguen contando igual. Nunca se borra lo activo ni lo que un encargo en curso aún puede contar. Patrick confirmó los 30 días (22/12).
 - [ ] Probar en teléfono real y en el servidor real.
 
 ## Ariadna Core · 18 de diciembre de 2026
