@@ -49,7 +49,7 @@ func foto(nombre):
  img.save_png(OS.get_environment("ARIADNA_FOTOS").path_join(nombre+".png"))
 
 func caminar(dx,dy):
- if esperando_paso or not estado.opciones.is_empty():return
+ if estado.get("pelea") or esperando_paso or not estado.opciones.is_empty():return
  esperando_paso=true
  var d=Vector2(dx,dy)
  lugar=confirmado+d*T
@@ -75,6 +75,8 @@ func _ready():
  cargar("libro","../lore/img/3c55d1ac879bb42e.webp")
  for k in ["alice","jojaro","brando","edwin","kairo","lycoris","noire","raegar"]:
   cargar(k,"npcs/"+k+"-retro.png")
+ for archivo in DirAccess.get_files_at(ProjectSettings.globalize_path("res://../media/chibi/combate")):
+  if archivo.begins_with("enemigo_") and archivo.ends_with("_quieto.png"):cargar(archivo.trim_suffix("_quieto.png"),"chibi/combate/"+archivo)
  add_child(audio)
  add_child(panel)
  panel.pedido.connect(func(b):
@@ -128,6 +130,8 @@ func recibir():
   return
  var d=JSON.parse_string(bytes.get_string_from_utf8())
  if d.has("panel"):
+  if d.panel and d.panel.tipo=="Pelea" and d.panel.get("rev",0)>panel.revision and panel.visible:
+   audio.sonar("golpe")
   panel.mostrar(d.panel)
   return
  if d.has("error"):
@@ -164,6 +168,11 @@ func recibir():
    iluminar(v)
    if v.fin and not estado.get("fin",false) and not v.get("escenas",[]):audio.sonar("victoria")
    mensaje=v.aviso
+  if v.get("pelea")!=estado.get("pelea"):
+   audio.cambiar("batalla" if v.get("pelea") else "lobby")
+   if v.get("pelea") and not prueba:enviar({"op":"panel","accion":"pelea"})
+  if panel.visible and panel.datos.get("tipo")=="Pelea" and v.get("peleaRev",-1)!=panel.revision and v.get("pelea"):
+   enviar({"op":"panel","accion":"pelea"})
   estado=v
 
   if v.get("escenas",[]).size()>0:cine.agregar(v.escenas)
@@ -230,7 +239,7 @@ func _process(dt):
  elif estado.has("x"):
   correr-=dt
   visual=visual.move_toward(lugar,dt*velocidad)
-  cam=cam.lerp(visual+visual.direction_to(lugar)*minf(22,visual.distance_to(lugar)),1-exp(-10*dt))
+  cam=cam.lerp(visual+Vector2(288 if panel.visible else 0,0)+visual.direction_to(lugar)*minf(22,visual.distance_to(lugar)),1-exp(-10*dt))
   radio=lerpf(radio,estado.alcance*T,1-exp(-8*dt))
   luz.material.set_shader_parameter("radio",radio)
   luz.material.set_shader_parameter("centro",CENTRO+confirmado-cam)
@@ -241,7 +250,7 @@ func _process(dt):
    var vieja=posiciones.get(t.id,pos)
    presentes[t.id]=vieja.move_toward(pos,dt*64) if vieja.distance_to(pos)<90 else pos
   posiciones=presentes
-  if pausa<=0 and not panel.visible and not cine.ocupado and not prueba and estado.opciones.is_empty():
+  if pausa<=0 and not estado.get("pelea") and not panel.visible and not cine.ocupado and not prueba and estado.opciones.is_empty():
    var dx=int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
    var dy=int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
    if dx or dy:
@@ -265,7 +274,12 @@ func _input(e):
   audio.ajustar(0 if e.keycode==KEY_F6 else -5 if e.keycode==KEY_F7 else 5)
   audio.sonar("click")
   return
+ if panel.visible and e is InputEventKey and e.pressed and e.keycode==KEY_F2:panel.cerrar()
  if panel.visible:
+  if panel.datos.tipo=="Pelea" and e is InputEventMouseButton and e.pressed and e.button_index==1 and e.position.x<680:
+   var pos=((e.position-CENTRO+cam)/T).round()
+   if int(pos.y*estado.cols+pos.x) in panel.celdas:
+    panel.turno(panel.datos,"move",{"x":pos.x,"y":pos.y})
   if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:panel.cerrar()
   return
  if e is InputEventKey and e.keycode in [KEY_F1,KEY_F2]:
@@ -273,6 +287,7 @@ func _input(e):
   return
  if modo=="mapa":
   if e is InputEventKey and e.pressed and not e.echo:
+   if e.keycode==KEY_P:enviar({"op":"panel","accion":"pelea"})
    if e.keycode in [KEY_C,KEY_I]:enviar({"op":"panel","accion":"ficha" if e.keycode==KEY_C else "mochila"})
    if e.keycode==KEY_E and estado.get("puerta") and estado.opciones.is_empty():
     enviar({"op":"cruzar","x":estado.puerta.x,"y":estado.puerta.y,"rev":estado.rev})
@@ -337,9 +352,16 @@ func _draw():
    var brillo=.055+.025*sin(reloj*4+x*y)
    for radio_luz in [32,52,76]:draw_circle(pos+Vector2(24,24),radio_luz,Color(1,.92,.61,brillo))
   if k[1]!="." and k[1]!="L":pieza("p"+k[1],pos)
+ if panel.visible and panel.datos.tipo=="Pelea":
+  for id in panel.celdas:
+   var col=int(estado.cols)
+   var rect=Rect2(base+Vector2(int(id)%col,int(id)/col)*T-Vector2(23,23),Vector2(46,46))
+   draw_rect(rect,Color("30a5ff66"))
+   draw_rect(rect,Color("99ebff"),false,2)
  for t in estado.actores:
   var p=base+posiciones.get(t.id,Vector2(t.x,t.y)*T).round()
   draw_circle(p+Vector2(0,11),11,Color("100e2344"))
+  if t.get("enEscena"):draw_string(ThemeDB.fallback_font,p-Vector2(34,53),"▶ En escena",HORIZONTAL_ALIGNMENT_LEFT,-1,13,ORO)
   match t.tipo:
    "viruta":
     var delta=Vector2(t.x,t.y)*T-posiciones.get(t.id,Vector2(t.x,t.y)*T)
@@ -352,7 +374,8 @@ func _draw():
     for i in 3:
      figura(["combate/raza_13","combate/raza_24","combate/raza_01"][i],p+Vector2(42*(i-1),-28+5*sin(reloj*3) if i==1 else 0),0,1,[82,44,66][i])
    _:
-    if arte.has(t.tipo):draw_texture_rect(arte[t.tipo],Rect2(p-Vector2(34,51),Vector2(68,68)),false)
+    if t.tipo.begins_with("enemigo_") and arte.has(t.tipo):figura(t.tipo,p,0,int(reloj*5)%3,68)
+    elif arte.has(t.tipo):draw_texture_rect(arte[t.tipo],Rect2(p-Vector2(34,51),Vector2(68,68)),false)
  for i in 36:
   var mota=Vector2(sin(i*31.4+reloj*.24)*178,cos(i*1.61+reloj*.15)*166)
   draw_circle(CENTRO+mota,1.0,Color(1,.93,.67,.24+.16*sin(i+reloj)))
@@ -393,6 +416,9 @@ func dibujar_hud(h):
  rotulo(h,"F2   Mesa      I   Mochila      C   Ficha",934,47,17,ORO)
  h.draw_rect(Rect2(495,18,290,46),NOCHE)
  rotulo(h,"NIVEL %s      ·      %d, %d"%[estado.nivel,estado.x,estado.y],511,47,15,ORO)
+ if estado.get("pelea"):
+  rotulo(h,"P    Combate     ·     F2    Mesa",35,205,17,ORO)
+  return
  if estado.get("puerta") and estado.opciones.is_empty():rotulo(h,"E    Cruzar puerta",565,425,17,ORO)
  elif estado.get("npc") and estado.opciones.is_empty():rotulo(h,"E    Hablar",585,425,17,ORO)
  if estado.opciones.is_empty() and not estado.fin:

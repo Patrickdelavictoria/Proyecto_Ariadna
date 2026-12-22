@@ -1,3 +1,4 @@
+import {activeFightOf} from '../src/combat.js'
 import {guiones} from "./escenas.mjs"
 import {readMap,loadMap,saveMap,explorar,dist,lineOfSight,radioVision,tokenId,mapAction} from '../src/maps.js'
 import {walkable,propAt} from '../src/tiles.js'
@@ -124,9 +125,11 @@ export async function llegada(a,azar){
   let m=await registro(),p=yo(m)
   if(!p)return {fuera:true}
   aviso=''
+  const pelea=await activeFightOf(sql,seat)
+  const peleaRev=pelea?(await sql("SELECT rev FROM fights WHERE id=?",pelea.id).first())?.rev:undefined
   let lobby=m.place===1
   if(lobby)activar(m,p)
-  if(b.rev===revision){
+  if(b.rev===revision&&!pelea){
    if(b.op==='cruzar'&&(!lobby||!texto()[2])){
     try{
      await a.jugador({kind:'map',op:'cross',place:m.place,x:b.x,y:b.y})
@@ -154,7 +157,7 @@ export async function llegada(a,azar){
   const alcance=radioVision(m,p)
   const visible=t=>dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
   const actores=m.tokens.filter(t=>t!==p&&!t.hidden&&visible(t)).map(t=>({
-   id:t.id,x:t.x,y:t.y,tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?t.name.toLowerCase():t.kind==='player'?'jugador':'otro',danza:!!t.danza
+   id:t.id,x:t.x,y:t.y,enEscena:t.enEscenaHasta>Date.now(),tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?t.name.toLowerCase():t.kind==='player'?'jugador':t.creature?'enemigo_'+t.creature:'otro',danza:!!t.danza
   }))
   if(lobby&&f.caja&&!f.escolta&&visible(r.patrulla))actores.push({...r.patrulla,id:'patrulla',tipo:'patrulla'})
   if(lobby&&f.descanso&&visible(alice))actores.push({...alice,id:'alice',tipo:'alice'})
@@ -167,7 +170,7 @@ export async function llegada(a,azar){
   const clave=m.place+':'+p.x+','+p.y+':'+revision
   const npc=m.tokens.find(t=>t.kind==='npc'&&!t.hidden&&visible(t)&&dist(p,t)<=1)
   const puerta=m.doors.find(d=>d.to&&!d.locked&&dist(p,d)<=1&&m.fog[indice(m,d)]==='1')
-  const vista={nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npc?.id,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,direccion,aviso,
+  const vista={peleaRev,pelea:pelea?.id,cols:m.cols,nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npc?.id,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,direccion,aviso,
    nombre:ficha.name,cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,zona:b.clave===clave?[]:zona,clave}
   if(lobby&&a.estrenos)vista.escenas=a.estrenos(guiones(f,p,r))
   if(vista.escenas?.length||b.op==='finCine'){

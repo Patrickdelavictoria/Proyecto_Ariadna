@@ -9,7 +9,7 @@ import {setupDemo} from '../src/dev.js'
 import {attachLive} from '../src/live.js'
 
 const raiz=fileURLToPath(new URL('../',import.meta.url))
-export async function mesa(){
+export async function mesa({tutorial=true}={}){
  const tmp=mkdtempSync(join(tmpdir(),'ariadna-prueba-'))
  const DB=openDatabase(':memory:',readFileSync(join(raiz,'db/schema.sql'),'utf8'))
  const sql=(q,...args)=>DB.prepare(q).bind(...args)
@@ -33,7 +33,7 @@ export async function mesa(){
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
  origin='http://127.0.0.1:'+server.address().port
  live=attachLive(server,app,origin)
- dev=await setupDemo({DB,app,origin,adminEmail,tutorial:true})
+ dev=await setupDemo({DB,app,origin,adminEmail,tutorial})
  async function sesion(as){
   const login=await dev.handle(new Request(origin+'/dev/login?as='+as))
   const Cookie=login.headers.get('set-cookie').split(';')[0]

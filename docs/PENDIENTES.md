@@ -85,6 +85,9 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 - [x] Puertas a 4 y 6 verificadas con Dranx. 222 pruebas verdes. Falta revisar todas las texturas de otros niveles y puertas de mapas personalizados.
 
+- [x] Godot. Técnica contra Pudercerdos y rechazo de revisión repetida. Prueba local con 223 pruebas y misión de Dranx.
+- [ ] Probar desplazamiento táctico con dos usuarios y todos los tipos de objetivo. Migrar la pelea declarada, el botín y técnicas de selección especial de F2. Medir tiempos de fotograma en la laptop.
+
 ## Para la junta con Diana
 
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.

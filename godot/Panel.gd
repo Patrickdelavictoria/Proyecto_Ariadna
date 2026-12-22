@@ -27,9 +27,21 @@ func texto(valor,n=18,color=MARFIL):
  cuerpo.add_child(l)
  return l
 
-func boton(label,fn):
+func cantidad(n):
+ return str(n).trim_suffix(".0")
+
+var retratos={}
+func boton(label,fn,imagen=""):
  var b=Button.new()
  b.text=label
+ if imagen:
+  var ruta=ProjectSettings.globalize_path("res://../lore/img/")+str(imagen).get_file()
+  if not retratos.has(ruta) and FileAccess.file_exists(ruta):
+   retratos[ruta]=ImageTexture.create_from_image(Image.load_from_file(ruta))
+  if retratos.has(ruta):
+   b.icon=retratos[ruta]
+   b.add_theme_constant_override("icon_max_width",36)
+   b.alignment=HORIZONTAL_ALIGNMENT_LEFT
  b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  b.add_theme_stylebox_override("normal",estilo(Color("322738")))
  b.add_theme_stylebox_override("hover",estilo(Color("64423d")))
@@ -71,18 +83,19 @@ func mostrar(d):
  cuerpo.add_theme_constant_override("separation",9)
  sc.add_child(cuerpo)
  match d.tipo:
+  "Pelea":pelea(d)
   "Charla":
    texto(d.text,21)
    for o in d.get("options",[]):
     boton(o.text,func():pedido.emit({"accion":"choose","token":d.token,"node":d.node,"i":o.i}))
   "Ficha":
-   texto("%s   ·   %s    /    Nivel %s"%[d.raza,d.raiz,d.nivel],20)
-   texto("Experiencia   %s / %s     ·     Monedas   %s"%[d.xp,d.xpMax,d.dinero],17,ORO)
+   texto("%s   ·   %s    /    Nivel %s"%[d.raza,d.raiz,cantidad(d.nivel)],20)
+   texto("Experiencia   %s / %s     ·     Monedas   %s"%[cantidad(d.xp),cantidad(d.xpMax),cantidad(d.dinero)],17,ORO)
    for grupo in [d.stats,d.derived]:
     var linea=""
     for k in grupo:
      if k in d.stats and grupo==d.derived:continue
-     linea+=k+"   "+str(grupo[k])+"      "
+     linea+=k+"   "+cantidad(grupo[k])+"      "
     texto(linea)
    texto("HABILIDADES",16,ORO)
    for item in d.usable:texto(item,16)
@@ -109,6 +122,62 @@ func mostrar(d):
     texto("OBJETOS   /   "+str(d.inv.size()),16,ORO)
     for j in d.inv.size():
      var r=d.inv[j]
-     boton(("◆  " if d.equip.values().has(r.uid) else "")+r.nombre+"   × "+str(r.cant),func():indice=j;mostrar(d))
+     boton(("◆  " if d.equip.values().has(r.uid) else "")+r.nombre+"   × "+cantidad(r.cant),func():indice=j;mostrar(d),r.get("img"))
  cuerpo=col
  boton("Cerrar    ·    Esc",cerrar)
+
+var objetivo=""
+var habilidad=-1
+var revision=-1
+var pelea_id=0
+var celdas=[]
+
+func turno(d,op,extra={}):
+ var b={"accion":op,"fight":d.id,"rev":d.rev}
+ b.merge(extra)
+ pedido.emit(b)
+
+func pelea(d):
+ celdas=[]
+ if d.fighters.is_empty():
+  texto("No hay una pelea activa.")
+  return
+ var yo=null
+ for a in d.fighters:
+  if a.seat==d.seat:yo=a
+ if not yo:return
+ if revision!=d.rev or pelea_id!=d.id:
+  pelea_id=d.id
+  habilidad=-1
+  objetivo=""
+  revision=d.rev
+ texto("RONDA %d      ·      %d PA      %d PM      %d PMA"%[d.round,yo.pa,yo.pm,yo.pma],16,ORO)
+ if d.log.size():texto(d.log.back().text,16)
+ for a in d.fighters:
+  var nombre=("▶  " if a.fid==d.turn else "")+a.name+"     %d / %d PV"%[a.pv,a.maxPv]
+  if not a.dead and not a.fled:
+   boton(("◆   " if objetivo==a.fid else "")+nombre,func():objetivo=a.fid;mostrar(d),a.get("img"))
+  else:texto(nombre,15)
+ if d.status!="combat" or d.mode!="tactica":
+  texto("Continúa en F2 para el reparto o la declaración.")
+ elif d.pending:
+  if d.pending.mine:
+   boton("Esquivar",func():turno(d,"dodge",{"esquivar":true}))
+   boton("Recibir",func():turno(d,"dodge",{"esquivar":false}))
+  else:texto("Esperando reacción…")
+ elif d.turn==yo.fid:
+  celdas=yo.get("cells",[])
+  if not celdas.is_empty():texto("Toca una casilla azul para moverte.",15,ORO)
+  if objetivo.is_empty():texto("Elige un objetivo arriba.",16,ORO)
+  if habilidad>=0:
+   for a in yo.abilities:
+    if a.i!=habilidad:continue
+    texto(a.desc,16)
+    if objetivo!="":boton("Usar   ·   "+a.name,func():turno(d,"use",{"ab":habilidad,"target":objetivo}))
+  boton("Finalizar turno",func():turno(d,"end"))
+  for a in yo.abilities:
+   if a.usable and not a.manual and not a.get("pide"):
+    boton(a.name+"    ·    %d PA"%a.pa,func():habilidad=a.i;mostrar(d))
+   else:texto(a.name+"   ·   "+str(a.blocked if a.get("blocked") else "F2"),15)
+ else:texto("Esperando turno…")
+ boton("Actualizar",func():pedido.emit({"accion":"pelea"}))

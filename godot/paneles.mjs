@@ -1,7 +1,9 @@
+import {combate} from "./combate.mjs"
 // Puente limitado a intenciones del jugador. Nunca aceptar un asiento o rol del cliente.
 export async function panel(a,b){
  const {jugador,seat}=a
  const op=b.accion
+ if(["pelea","use","end","move","dodge","flee"].includes(op)&&(op==="pelea"||b.fight))return combate(a,b)
  if(['open','choose','end'].includes(op)){
   const {talk}=await jugador({kind:'talk',op,token:b.token,node:b.node,i:b.i})
   return op!=='end'&&talk?{tipo:'Charla',...talk}:null
