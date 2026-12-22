@@ -126,10 +126,13 @@ function view(f, lore, { seat, dm, field }) {
   };
 }
 
+// Una pelea terminada solo se lista mientras sea la última: al empezar otra deja de salir como pestaña «terminada»
+// (en el laboratorio cada prueba cancela la anterior y se acumulaban).
 export async function fightsFor(sql, { seat, dm, lore }) {
-  const rows = dm
-    ? (await sql("SELECT * FROM fights WHERE director=? AND (status IN ('combat','loot') OR updated>?) ORDER BY id DESC LIMIT 5", seat, Date.now() - 36e5).all()).results
-    : (await sql("SELECT f.* FROM fights f, json_each(f.state,'$.seats') s WHERE s.value=? AND (f.status IN ('combat','loot') OR f.updated>?) ORDER BY f.id DESC LIMIT 3", seat, Date.now() - 36e5).all()).results;
+  const todas = dm
+    ? (await sql("SELECT * FROM fights WHERE director=? AND (status IN ('combat','loot') OR updated>?) ORDER BY id DESC LIMIT 20", seat, Date.now() - 36e5).all()).results
+    : (await sql("SELECT f.* FROM fights f, json_each(f.state,'$.seats') s WHERE s.value=? AND (f.status IN ('combat','loot') OR f.updated>?) ORDER BY f.id DESC LIMIT 20", seat, Date.now() - 36e5).all()).results;
+  const rows = todas.filter((r, i) => r.status !== "end" || i === 0).slice(0, dm ? 5 : 3);
   const out = [], maps = new Map();
   for (const r of rows) {
     const state = JSON.parse(r.state);
@@ -501,10 +504,12 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
       }
       const voters = l.votes.filter((v) => gains[v]);
       if (!voters.length) { eng.log("Nadie quiso " + l.nombre); continue; }
-      const w = voters[crypto.randomInt(voters.length)];
-      gains[w].items.push(l);
-      const name = players.find((x) => x.seat === w).e.name;
-      eng.log(l.nombre + " ×" + l.cant + " → " + name + (voters.length > 1 ? " (sorteo entre " + voters.length + ")" : ""));
+      // Cada parte de una línea agrupada se sortea aparte (src/motor/turnos.js, meter).
+      const toca = new Map();
+      for (const n of l.partes || [l.cant]) { const w = voters[crypto.randomInt(voters.length)]; toca.set(w, (toca.get(w) || 0) + n); }
+      for (const [w, n] of toca) gains[w].items.push({ ...l, cant: n });
+      const name = (w) => players.find((x) => x.seat === w).e.name;
+      eng.log(l.nombre + " ×" + l.cant + " → " + [...toca].map(([w, n]) => name(w) + (toca.size > 1 ? " ×" + n : "")).join(", ") + (voters.length > 1 ? " (sorteo entre " + voters.length + ")" : ""));
     }
     if (b.xp) eng.log("Cada participante recibe " + b.xp + " XP");
     S.reparto = { gains, xp: b.xp, hechos: [] };

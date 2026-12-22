@@ -17,13 +17,18 @@ const POR_LATIDO = 5;            // jugadores que piensa el director en cada lat
 const EN_LINEA = 45e3;           // igual que la lista de conectados de la mesa
 const ABANDONO = 12 * 3600e3;    // un suceso en pausa más tiempo se cancela
 const CERCA = 12;
+// Historial: lo terminado y lo vivido se guarda 30 días (el enfriamiento de lugar más largo es de 7). Lo vivido más viejo
+// queda resumido en mundo_vividos_cuenta (veces y última), así «máximo» y la novedad siguen contando igual.
+// Nunca se borra lo activo ni lo que un encargo en curso aún puede contar. Se poda como mucho una vez por hora.
+export const GUARDA = 30 * 864e5;
+const PODA = 3600e3;
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 const marcas = (n) => Array(n).fill("?").join(",");
 
 export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
   const definiciones = leerDefiniciones(file), sql = (q, ...a) => DB.prepare(q).bind(...a);
   const cfg = definiciones.ritmo;
-  let semillaFija;
+  let semillaFija, podado = 0;
 
   const catalogo = () => effective(DB, base(), baseLoot());
   const defsDe = async () => vigentes(definiciones, await catalogo());
@@ -43,7 +48,7 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
   const guardarRitmo = (p, r) => sql("INSERT INTO mundo_ritmo(jugador,datos,visto) VALUES(?,?,?) ON CONFLICT(jugador) DO UPDATE SET datos=excluded.datos,visto=excluded.visto", p, JSON.stringify(r), r.visto);
 
   async function historialDe(p, place, now) {
-    const h = (await sql("SELECT evento,count(*) veces,max(visto) ultimo FROM mundo_vividos WHERE jugador=? GROUP BY evento", p).all()).results;
+    const h = (await sql("SELECT evento,sum(veces) veces,max(ultimo) ultimo FROM (SELECT evento,count(*) veces,max(visto) ultimo FROM mundo_vividos WHERE jugador=? GROUP BY evento UNION ALL SELECT evento,veces,ultimo FROM mundo_vividos_cuenta WHERE jugador=?) GROUP BY evento", p, p).all()).results;
     const m = (await sql("SELECT marca FROM mundo_marcas WHERE jugador=?", p).all()).results;
     const l = (await sql("SELECT evento,sector,max(empezo) t FROM mundo_eventos WHERE place=? AND empezo>? AND estado<>'cancelado' GROUP BY evento,sector", place, now - 7 * 864e5).all()).results;
     const lugar = new Map();
@@ -118,8 +123,22 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     return s;
   }
 
+  // Borra lo viejo del historial (ver GUARDA). Devuelve cuántas filas quitó de cada tabla.
+  async function podar(now = Date.now()) {
+    const { desde } = await sql("SELECT min(aceptada) desde FROM expediciones WHERE estado='en_curso' AND aceptada IS NOT NULL").first();
+    const corte = Math.min(now - GUARDA, desde ?? Infinity);
+    const [, vividos, eventos] = await DB.batch([
+      sql("INSERT INTO mundo_vividos_cuenta(jugador,evento,veces,ultimo) SELECT jugador,evento,count(*),max(visto) FROM mundo_vividos WHERE visto<? GROUP BY jugador,evento ON CONFLICT(jugador,evento) DO UPDATE SET veces=veces+excluded.veces,ultimo=max(ultimo,excluded.ultimo)", corte),
+      sql("DELETE FROM mundo_vividos WHERE visto<?", corte),
+      sql("DELETE FROM mundo_eventos WHERE estado<>'activo' AND acabo<?", corte)
+    ]);
+    podado = now;
+    return { vividos: vividos.meta.changes, eventos: eventos.meta.changes };
+  }
+
   async function latido({ now = Date.now(), conectados = [], presentes: fijos, mapas = new Map() } = {}) {
     if (!encendido) return [];
+    if (now - podado >= PODA) await podar(now);
     const tocados = new Set(), presentes = fijos ? new Set(fijos) : await presentesDe(conectados, now);
     let activos = await cuidar(await activosTodos(sql), presentes, now, tocados);
     if (!presentes.size) return [...tocados];
@@ -243,5 +262,5 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     const { m, s } = await suceso(seat, place, id), f = alLado(m, s, seat);
     return { id: s.id, nombre: f.nombre, npc: f.npc, titulo: s.titulo, saludo: s.saludo || s.texto, opciones: (s.opciones || []).filter((o) => o.libre || !s.decidieron.includes(seat)) };
   }
-  return { presentes: presentesDe, latido, estado, lanzar, cancelar, pausa, configurar, sembrar, interactuar, mirar, cruzar: (seat, id) => cruzar(sql, seat, id, Date.now()), semilla, definiciones };
+  return { presentes: presentesDe, latido, podar, estado, lanzar, cancelar, pausa, configurar, sembrar, interactuar, mirar, cruzar: (seat, id) => cruzar(sql, seat, id, Date.now()), semilla, definiciones };
 }

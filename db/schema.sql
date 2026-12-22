@@ -352,6 +352,14 @@ CREATE TABLE IF NOT EXISTS mundo_vividos (
  PRIMARY KEY(suceso,jugador)
 );
 CREATE INDEX IF NOT EXISTS mundo_vividos_jugador ON mundo_vividos(jugador,evento);
+-- Lo vivido hace más de un mes se resume aquí (src/mundo/mundo.js, podar): cuántas veces y cuándo fue la última.
+CREATE TABLE IF NOT EXISTS mundo_vividos_cuenta (
+ jugador INTEGER NOT NULL,
+ evento TEXT NOT NULL,
+ veces INTEGER NOT NULL,
+ ultimo INTEGER NOT NULL,
+ PRIMARY KEY(jugador,evento)
+);
 -- Bandadas de Virutas (src/ecologia.js): qué hacen, dónde viven y cuánto confían en cada jugador (-100 a 100).
 CREATE TABLE IF NOT EXISTS mundo_bandadas (
  place INTEGER NOT NULL,

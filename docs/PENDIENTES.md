@@ -30,7 +30,7 @@ Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUND
 - [x] Director web con pausa, lanzamiento y cancelación. Publicación de recuperaciones y validación de encargos. El historial distingue al mundo del DM.
 - [ ] Seis sonidos sintetizados. Falta comprobar la mezcla en equipo real y el balance estéreo de Godot.
 - [ ] Añadir cámara a los avisos compartidos en Godot, abandono en el diario y edición de más tipos de encargo para DM.
-- [ ] El historial de `mundo_eventos` y `mundo_vividos` crece sin límite. Decidir cuándo borrar lo viejo.
+- [x] El historial de `mundo_eventos` y `mundo_vividos` ya no crece sin límite (22/12, `podar` en `src/mundo/mundo.js`). Lo terminado y lo vivido se guarda 30 días. Lo vivido más viejo queda resumido en `mundo_vividos_cuenta` (cuántas veces y la última), así el máximo y la novedad de cada evento siguen contando igual. Nunca se borra lo activo ni lo que un encargo en curso aún puede contar. **Regla por confirmar con Patrick:** 30 días.
 - [ ] Probar en teléfono real y en el servidor real.
 
 ## Ariadna Core · 18 de diciembre de 2026
@@ -48,9 +48,9 @@ Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUND
 
 Corregido en la revisión de código (ver `test/correcciones.test.js`). Queda sin tocar:
 - [ ] Decidir: una ficha oculta por el DM ocupa su casilla y el jugador recibe «Esa casilla está ocupada», lo que delata que hay algo. ¿Debe dejarle pasar o seguir bloqueando?
-- [ ] Optimizar: pincel, niebla, rótulos y puertas del constructor avisan `refresh` a toda la mesa en vez de mandar solo el mapa de ese nivel (`src/app.js`, `ctx.change = {}`).
+- [x] Pincel, niebla, rótulos y puertas del constructor avisan solo a quien mira ese nivel (22/12, `src/api/mapa.js`).
 - [ ] Optimizar: el cliente pinta y prepara todas las fichas del nivel, también las que quedan fuera de la pantalla (`tokenViews` en `public/stage.js`).
-- [ ] Optimizar: `tacticalFlow` vuelve a calcular el plan del enemigo que `advance` ya dejó en `S.plan`.
+- [ ] Optimizar: `tacticalFlow` vuelve a calcular el plan del enemigo que `advance` ya dejó en `S.plan`. Sin tocar (22/12): entre los dos, `settle` puede resolver golpes y cambiar el tablero, así que reutilizar el plan pide marcar cuándo se calculó, dentro del motor.
 - [ ] Menores: `dialogos.js` responde con un error interno si llega un índice que no es número; una invocación sin ataque básico deja un error en el registro.
 
 ## Interfaz · 17 de diciembre de 2026
@@ -85,12 +85,13 @@ Propuesta del 16 de diciembre de 2026, tras jugar una sesión de prueba (móvil 
 - [x] Laboratorio: su etiqueta tapa el título de la ventana de Pelea, y el retrato del personaje sale como un cubo.
 
 Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con «Ver tablero» y también se puede atacar por nombre. Las rutas usan tablones continuos y el movimiento lleva contorno y punto celestes.
-- [ ] Laboratorio: las peleas viejas se acumulan como pestañas «terminada».
-- [ ] Botín: dos «Patas de Pudercerdo ×1» en vez de una línea con ×2.
+- [x] Laboratorio: las peleas viejas se acumulaban como pestañas «terminada». Ahora solo se lista la última terminada, hasta que empieza otra (22/12, `fightsFor` en `src/combat.js`).
+- [x] Botín: lo mismo de varias criaturas va en una línea («Patas de Pudercerdo ×2»). El reparto sortea cada parte por separado, como cuando eran líneas distintas (22/12, `meter` en `src/motor/turnos.js`).
 - [ ] Esc no cerró el menú en la prueba sin pantalla. Comprobar en un navegador real.
 
 **Decisión de la junta del 16 de diciembre de 2026:** la partida actual sigue en Discord y Ariadna será su sucesor. Todos crearán su personaje desde cero: llegan como humanos, eligen su apariencia al terminar el tutorial y lo demás sale por dados y por la manzana racial. Las 12 fichas importadas se quedan como personajes para pruebas (`/dev/razas`).
-- [ ] Al entrar por primera vez, crear el personaje antes de jugar (hoy la creación solo está en la ficha).
+- [x] Al entrar por primera vez en la web se abre la creación del personaje. Hasta terminarla, la mesa solo ofrece ir a crearlo y no se entra al mundo (22/12, `public/app.js` y `public/world.js`).
+- [ ] Que el servidor también rechace jugar con una ficha por crear. Bloquearlo rompe 21 pruebas, la demo (Mira escribe una acción al precargarse) y una prueba de Godot que usan fichas nuevas sin crear: hay que adaptarlas antes. Godot también necesita su pantalla de creación o enviar a la web.
 - [x] Humano básico hasta que el DM marca el fin del tutorial. Las fichas anteriores ya creadas conservan su acceso.
 - [ ] Vincular el desbloqueo a la misión cuando esté definida.
 - [ ] Quitar la partida de Discord de la demo cuando estorbe (Vincere y Dranx como fichas de ejemplo).
@@ -145,6 +146,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
   - ¿La Alianza paga por observar Virutas, o es un encargo de alguien en particular?
   - Tirada de los eventos que la piden: 1d20 + (característica − 10) / 2, el 1 falla y el 20 acierta siempre. Es la misma de convencer a un NPC.
 - [ ] **Visión y tamaño (22/12/2026).** ¿En pelea se descubre también lo que hay detrás de las paredes (hoy, 20 casillas alrededor de cada jugador)? ¿Coffe-Kraken, único jefe de rango S, sigue en 9 × 9?
+- [ ] **Supuesto (22/12/2026):** mientras alguien crea su personaje no entra al mundo ni escribe acciones al DM. ¿Debe poder escribirle al DM durante la creación?
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.
 
 - [ ] Confirmar la equivalencia de Percepción con Sabiduría base. Mientras se decide, el radio automático es 3 + un punto por cada 5 de SAB, hasta 8 casillas. Una luz en la casilla añade 2. En bruma se garantizan 2 si no hay muros. El terreno ya explorado se conserva.
