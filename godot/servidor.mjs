@@ -81,6 +81,10 @@ wss.on('connection',(ws,req)=>{
    if(Date.now()-ultimo>60000)return salir()
    await a.app.wander()
    if(modo==='mapa')await actualizar({})
+   else if(modo==='mesa'){
+    const v=await q.accion({})
+    if(v.escenas?.length)await web.page.evaluate(escenas=>cine.personales(escenas),v.escenas)
+   }
   }),WANDER_MS)
  })
 })
