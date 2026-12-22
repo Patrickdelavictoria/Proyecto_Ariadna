@@ -106,7 +106,7 @@ func mostrar(d):
    if d.get("detalle"):texto(d.detalle,16,ORO)
   "Pelea":pelea(d)
   "Charla":
-   texto(d.text,21)
+   charla(d)
    for o in d.get("options",[]):
     boton(o.text,func():pedido.emit({"accion":"choose","token":d.token,"node":d.node,"i":o.i}))
   "Ficha":
@@ -308,3 +308,62 @@ func diario(d):
    if d.junto and (grupo=="ofertas" or e.get("cobrar")):
     var op="aceptar" if grupo=="ofertas" else "cobrar"
     boton(op.capitalize(),func():pedido.emit({"accion":op,"id":e.id}))
+
+# El servidor elige la imagen de cada intervención. Sin presentación no se consulta.
+const CARAS={
+ "neutral":["Neutral","cdb67a"],"alegre":["Alegre","8de7b3"],
+ "serio":["Serio","9ccaff"],"enojado":["Enojado","ff866c"],
+ "triste":["Triste","a1acfa"],"sorprendido":["Sorprendido","ffe493"],
+ "tsundere":["Tsundere","ff96b4"]}
+var caras={}
+func charla(d):
+ if not d.get("known"):
+  texto(d.text,21)
+  return
+ var gesto=CARAS.get(d.get("face"),CARAS.neutral)
+ var fila=HBoxContainer.new()
+ fila.add_theme_constant_override("separation",16)
+ cuerpo.add_child(fila)
+ var marco=PanelContainer.new()
+ marco.add_theme_stylebox_override("panel",Tema.caja(Tema.NOCHE_CLARA,Color(gesto[1]),9,4,1))
+ marco.custom_minimum_size=Vector2(150,188)
+ marco.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+ fila.add_child(marco)
+ marco.hide()
+ var foto=TextureRect.new()
+ foto.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ foto.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ foto.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+ marco.add_child(foto)
+ var anterior=cuerpo
+ cuerpo=VBoxContainer.new()
+ cuerpo.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ cuerpo.add_theme_constant_override("separation",10)
+ fila.add_child(cuerpo)
+ if d.get("title"):texto(d.title,15,Tema.TENUE)
+ texto(gesto[0].to_upper(),16,Color(gesto[1]),Tema.cifras())
+ texto(d.text,20)
+ cuerpo=anterior
+ var ruta=d.get("img","")
+ if not RegEx.create_from_string("^/npc/[0-9]{1,9}[?]v=[0-9]+(&cara=[a-z]+)?$").search(ruta):return
+ if not caras.has(ruta):
+  var bytes=PackedByteArray()
+  if d.get("retrato"):bytes=Marshalls.base64_to_raw(d.retrato)
+  elif get_parent().directo:
+   var r=await get_parent().directo.http(HTTPClient.METHOD_GET,ruta,"",[],false)
+   if r.estado==200:bytes=r.cuerpo
+  if bytes.is_empty() or not is_instance_valid(foto) or not foto.is_inside_tree():return
+  var img=Image.new()
+  var err=ERR_INVALID_DATA
+  match bytes[0]:
+   82:err=img.load_webp_from_buffer(bytes)
+   137:err=img.load_png_from_buffer(bytes)
+   255:err=img.load_jpg_from_buffer(bytes)
+  if err!=OK:return
+  if max(img.get_width(),img.get_height())>512:
+   var escala=512./max(img.get_width(),img.get_height())
+   img.resize(maxi(1,int(img.get_width()*escala)),maxi(1,int(img.get_height()*escala)),Image.INTERPOLATE_BILINEAR)
+  if caras.size()>=16:caras.erase(caras.keys()[0])
+  caras[ruta]=ImageTexture.create_from_image(img)
+ foto.texture=caras[ruta]
+ marco.show()

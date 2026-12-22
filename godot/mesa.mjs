@@ -36,9 +36,17 @@ export async function mesa({tutorial=true}={}){
  origin='http://127.0.0.1:'+server.address().port
  live=attachLive(server,app,origin)
  dev=await setupDemo({DB,app,origin,adminEmail,tutorial})
+ let retrato
  async function sesion(as){
   const login=await dev.handle(new Request(origin+'/dev/login?as='+as))
   const Cookie=login.headers.get('set-cookie').split(';')[0]
+  if(as==='kael')retrato=async ruta=>{
+   if(!/^\/npc\/\d{1,9}\?v=\d+(&cara=[a-z]+)?$/.test(ruta))return ''
+   const r=await app.fetch(new Request(origin+ruta,{headers:{Cookie}}))
+   if(!r.ok)return ''
+   const bytes=Buffer.from(await r.arrayBuffer())
+   return bytes.length<=2500000?bytes.toString('base64'):''
+  }
   return async body=>{
    const r=await app.fetch(new Request(origin+'/api',{method:'POST',headers:{Cookie,Origin:origin,'X-Mesa':'1','Content-Type':'application/json'},body:JSON.stringify(body)}))
    const data=await r.json()
@@ -61,5 +69,5 @@ export async function mesa({tutorial=true}={}){
  }
  // Corta las conexiones abiertas, como una red que falla. El servidor sigue en pie.
  const cortar=()=>{for(const s of abiertas)s.destroy()}
- return {cortar,base:DB.db,notificar:(place=1)=>live.notify({place}),app,sql,origin,seat,ficha,objeto,jugador,close(){live.close();server.close();server.closeAllConnections();DB.close();rmSync(tmp,{recursive:true,force:true})}}
+ return {retrato,cortar,base:DB.db,notificar:(place=1)=>live.notify({place}),app,sql,origin,seat,ficha,objeto,jugador,close(){live.close();server.close();server.closeAllConnections();DB.close();rmSync(tmp,{recursive:true,force:true})}}
 }
