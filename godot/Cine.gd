@@ -1,6 +1,6 @@
 extends CanvasLayer
 signal libre
-var cam=Camera2D.new()
+var cam
 var velo=ColorRect.new()
 var franjas=[ColorRect.new(),ColorRect.new()]
 var frase=Label.new()
@@ -24,9 +24,7 @@ func instalar(sonido,captura):
  grabar=captura
  layer=10
  reducir=OS.get_cmdline_user_args().has("--reducir") or FileAccess.file_exists("user://reducir")
- get_parent().add_child(cam)
- cam.enabled=false
- cam.position=Vector2(640,360)
+ cam=get_parent().escenario
  add_child(decorado)
  for n in [enfoque,velo,franjas[0],franjas[1],frase,ayuda]:
   n.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -74,7 +72,6 @@ func siguiente():
  edad=0
  cuadro=-1
  show()
- cam.enabled=not reducir
  velo.color=Color.TRANSPARENT
  enfoque.hide()
  frase.text=""
@@ -106,11 +103,11 @@ func paso(p):
     t.tween_property(f,"position:y",i*720.,.32).set_delay(p.d-.32)
   "camara":
    var t=animar().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-   t.tween_property(cam,"position",Vector2(640,330)+Vector2(p.x,p.y)*48,p.d)
-   t.tween_property(cam,"zoom",Vector2.ONE*p.zoom,p.d)
+   t.tween_property(cam,"corrimiento",Vector2(p.x,p.y),p.d)
+   t.tween_property(cam,"aumento",float(p.zoom),p.d)
   "sonido":audio.sonar(p.clave)
   "sacudida":
-   animar().tween_method(func(x):cam.offset=Vector2(sin(x*50),cos(x*59))*p.fuerza*(1-x),0.,1.,p.d)
+   animar().tween_method(func(x):cam.temblor=Vector2(sin(x*50),cos(x*59))*p.fuerza*(1-x),0.,1.,p.d)
   "fundido":
    velo.color=Color(p.color,p.desde)
    animar().tween_property(velo,"color:a",p.hasta,p.d)
@@ -135,10 +132,9 @@ func terminar():
  for t in activos:
   if t.is_valid():t.kill()
  activos.clear()
- cam.enabled=false
- cam.zoom=Vector2.ONE
- cam.position=Vector2(640,360)
- cam.offset=Vector2.ZERO
+ cam.aumento=1.
+ cam.corrimiento=Vector2.ZERO
+ cam.temblor=Vector2.ZERO
  for f in franjas:f.size.y=0
  hide()
  actual={}

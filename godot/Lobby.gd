@@ -244,6 +244,9 @@ func avanzar_prueba(v):
    if v.fin:
     fase_test=-1
     print("Llegada completada en ",pasos_test," acciones")
+    foto("Alianza")
+    audio.detener()
+    await get_tree().create_timer(.25).timeout
     get_tree().quit(0)
    elif pasos_test>500:
     push_error("Ruta interrumpida en "+v.titulo)
@@ -297,7 +300,7 @@ func _process(dt):
   luz.material.set_shader_parameter("radio",radio)
   total=move_toward(total,1.0 if estado.get("total") else 0.0,dt*2.5)
   luz.material.set_shader_parameter("total",total)
-  escenario.mirar(cam/T,dt,panel.visible)
+  escenario.mirar(cam/T,dt,panel.visible and not cine.ocupado)
   var cero=escenario.mapa(Vector2.ZERO)
   luz.material.set_shader_parameter("inicio",cero-confirmado/T)
   luz.material.set_shader_parameter("horizontal",escenario.mapa(Vector2(1280,0))-cero)
@@ -468,6 +471,14 @@ func representar():
     elif t.get("aspecto","") in arte:figura(t.aspecto,p,rumbos.get(t.id,0),1,68)
     elif t.get("clase")=="npc":persona(p,0,1)
     else:escenario.sprite(arte.bolsa,p,Vector2(24,24))
+ if cine.decorado.efecto.get("tipo")=="anda_a":
+  var fx=cine.decorado.efecto
+  var u=cine.decorado.avance
+  var a=Vector2(fx.desde[0],fx.desde[1])
+  var b=Vector2(fx.hasta[0],fx.hasta[1])
+  var pos=visual+a.lerp(b,u)*T
+  escenario.huella(sombra,pos,.48)
+  figura("combate/enemigo_21_hoja",pos,2 if b.x>a.x else 1,int(u*11)%3,36)
  var pj=visual
  escenario.huella(sombra,pj,.92)
  var clave_actor=estado.get("aspecto",estado.nombre.to_lower()+"/cuerpo")
