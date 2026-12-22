@@ -75,6 +75,9 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 - [ ] Comprobar volumen, fluidez a 60 FPS y controles de Godot en una laptop Windows con GPU real.
 
+- [x] Godot reproduce siete escenas y el destello opcional de la caja. Recorrido completo en 140 acciones y 220 pruebas verdes.
+- [ ] Verificar sonido físico, 60 fps en Windows y aviso de objetos vivos al cerrar la prueba acelerada.
+
 ## Para la junta con Diana
 
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.

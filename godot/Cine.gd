@@ -10,6 +10,7 @@ var cola=[]
 var activos=[]
 var actual={}
 var audio
+var decorado=preload("res://Decorado.gd").new()
 var reducir=false
 var pulsado=0.0
 var edad=0.0
@@ -26,6 +27,7 @@ func instalar(sonido,captura):
  get_parent().add_child(cam)
  cam.enabled=false
  cam.position=Vector2(640,360)
+ add_child(decorado)
  for n in [enfoque,velo,franjas[0],franjas[1],frase,ayuda]:
   n.mouse_filter=Control.MOUSE_FILTER_IGNORE
   add_child(n)
@@ -85,6 +87,13 @@ func siguiente():
 
 func paso(p):
  match p.tipo:
+  "origen":
+   decorado.efecto=p
+   decorado.caida.play("hundimiento")
+  "anda_a","puertas","premio":
+   decorado.efecto=p
+   decorado.avance=0
+   animar().tween_property(decorado,"avance",1.,p.d)
   "barras":
    for i in 2:
     var f=franjas[i]
@@ -119,6 +128,10 @@ func paso(p):
    animar().tween_callback(func():frase.text="").set_delay(p.d)
 
 func terminar():
+ decorado.caida.stop()
+ decorado.efecto={}
+ decorado.modulate=Color.WHITE
+ decorado.avance=0
  for t in activos:
   if t.is_valid():t.kill()
  activos.clear()

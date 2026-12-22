@@ -30,6 +30,10 @@ export async function banco(ctx){
     await generar(k,k==='victoria'?1.6:.85,()=>sfx(k))
    await generar('zumbido',2,()=>tone(120,1.8,{type:'sine',vol:.08,attack:.5}))
    await generar('risa',1,()=>[912,780,960,830].forEach((n,i)=>tone(n,.15,{type:'triangle',to:n*.72,when:i*.15,vol:.09})))
+   await generar('plaza',4,()=>{
+    noise(4,{freq:500,vol:.18,kind:'lowpass'})
+    for(let i=0;i<16;i++)tone(180+i%4*56,.18,{type:'triangle',vol:.06,when:i*.21,to:138+i%3*50})
+   })
    await generar('lobby',12,()=>{
     ambientLoop(0,0)
     for(const [i,nota] of [45,52,60,50,57,62,48,55,59].entries())

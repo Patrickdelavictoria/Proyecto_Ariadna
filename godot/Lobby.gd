@@ -70,6 +70,8 @@ func _ready():
  texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
  for k in ["combate/raza_13","combate/raza_24","combate/raza_01","dranx/cuerpo","vincere/cuerpo","combate/enemigo_21_hoja","cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
   cargar(k,"chibi/"+k+".png")
+ cargar("bolsa","items/bag.webp")
+ cargar("libro","../lore/img/3c55d1ac879bb42e.webp")
  for k in ["alice","jojaro","brando","edwin","kairo","lycoris","noire","raegar"]:
   cargar(k,"npcs/"+k+"-retro.png")
  add_child(audio)
@@ -150,7 +152,7 @@ func recibir():
     esperando_paso=false
    confirmado=nuevo
    iluminar(v)
-   if v.fin and not estado.get("fin",false):audio.sonar("victoria")
+   if v.fin and not estado.get("fin",false) and not v.get("escenas",[]):audio.sonar("victoria")
    mensaje=v.aviso
   estado=v
 
@@ -179,7 +181,7 @@ func avanzar_prueba(v):
     if captura and v.titulo=="La ronda":
      await get_tree().create_timer(.6).timeout
      foto("Ronda")
-    elegir(0)
+    elegir(1 if v.titulo=="La ronda" else 0)
     pasos_test+=1
    elif v.dx or v.dy:
     enviar({"op":"andar","rev":v.rev,"dx":v.dx,"dy":v.dy})
@@ -208,7 +210,7 @@ func _process(dt):
    latido=reloj+10
   while ws.get_available_packet_count(): recibir()
  luz.visible=modo=="mapa" and estado.has("x")
- if prueba and reloj>75:
+ if prueba and reloj>145:
   push_error("Tiempo agotado "+mensaje)
   get_tree().quit(1)
  if modo!="mapa":
