@@ -41,6 +41,10 @@ var velocidad:=330.0
 var radio:=180.0
 var total:=0.0
 var puertas:={}
+# Mesa compartida: -- --mesa=http://localhost:3010 --como=kael
+var mesa:=""
+var como:="kael"
+var rumbos:={}
 var captura:="--capturas" in OS.get_cmdline_user_args()
 var guardadas:={}
 var correr:=0.0
@@ -84,6 +88,10 @@ func iluminar(v):
 var panel=preload("res://Panel.gd").new()
 func _ready():
  texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+ for dato in OS.get_cmdline_user_args():
+  if dato.begins_with("--mesa="):mesa=dato.trim_prefix("--mesa=")
+  if dato.begins_with("--como="):como=dato.trim_prefix("--como=")
+ if mesa:mensaje="Entrando en la mesa…"
  for k in ["combate/raza_13","combate/raza_24","combate/raza_01","dranx/cuerpo","vincere/cuerpo","combate/enemigo_21_hoja","cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
   cargar(k,"chibi/"+k+".png")
  cargar("bolsa","items/bag.webp")
@@ -115,7 +123,7 @@ func _ready():
  hud.draw.connect(dibujar_hud.bind(hud))
  hud.name="HUD"
  var node="node.exe" if OS.get_name()=="Windows" else "node"
- proceso=OS.create_process(node,[ProjectSettings.globalize_path("res://servidor.mjs"),str(puerto),clave,"prueba" if prueba else "normal"])
+ proceso=OS.create_process(node,[ProjectSettings.globalize_path("res://servidor.mjs"),str(puerto),clave,"prueba" if prueba else "normal"]+([mesa,como] if mesa else []))
  if proceso<0: mensaje="Falta Node.js en PATH. Revisa los requisitos del README."
 
 func cargar(k,ruta):
@@ -164,8 +172,13 @@ func recibir():
   img.load_png_from_buffer(Marshalls.base64_to_raw(d.atlas.png))
   atlas=ImageTexture.create_from_image(img)
   for i in d.atlas["keys"].size(): piezas[d.atlas["keys"][i]]=Rect2(i%16*T,int(i/16)*T,T,T)
+ if d.has("ropa"):
+  for k in d.ropa:
+   var hoja=Image.new()
+   if hoja.load_png_from_buffer(Marshalls.base64_to_raw(d.ropa[k]))==OK:arte[k]=ImageTexture.create_from_image(hoja)
  if d.has("modo"):
   modo=d.modo
+  if modo!="mapa":panel.hide()
   esperando=0
   pantalla=null
  if d.has("estado"):
@@ -272,6 +285,8 @@ func _process(dt):
   for t in estado.actores:
    var pos=Vector2(t.x,t.y)*T
    var vieja=posiciones.get(t.id,pos)
+   var tramo=pos-vieja
+   if tramo.length()>1 and tramo.length()<90:rumbos[t.id]=(1 if tramo.x<0 else 2) if abs(tramo.x)>=abs(tramo.y) else (3 if tramo.y<0 else 0)
    presentes[t.id]=vieja.move_toward(pos,dt*64) if vieja.distance_to(pos)<90 else pos
   posiciones=presentes
   if pausa<=0 and not estado.get("pelea") and not panel.visible and not cine.ocupado and not prueba and estado.opciones.is_empty():
@@ -425,6 +440,10 @@ func enemigo(t,p):
  var lado=192 if t.tipo=="enemigo_1013" else 48
  var tam=68.0 if not t.radio else maxf(102,T*(2*t.radio+1))
  var alto=tam*(.5 if t.radio>=1 else .68)
+ # Vencido queda aplastado en el suelo, como en la web.
+ if t.get("caido"):
+  draw_texture_rect_region(arte[t.tipo],Rect2(p-Vector2(tam/2.0,0),Vector2(tam,tam*.3)),Rect2(0,0,lado,lado),Color(.75,.7,.75))
+  return
  draw_texture_rect_region(arte[t.tipo],Rect2(p-Vector2(tam/2.0,alto),Vector2(tam,tam)),Rect2(int(reloj*5)%3*lado,0,lado,lado))
 
 func persona(p,fila,cuadro):
@@ -467,14 +486,19 @@ func _draw():
     var mira=pj_dir(p)
     var fila=mira if delta.length()<1 else (1 if delta.x<0 else 2) if abs(delta.x)>abs(delta.y) else (3 if delta.y<0 else 0)
     figura("combate/enemigo_21_hoja",p-Vector2(0,abs(sin(reloj*5))*5 if t.danza else 0),fila,int(reloj*6)%3,31)
-   "jugador":figura("vincere/cuerpo",p)
+   "jugador":
+    var anda=posiciones.get(t.id,Vector2(t.x,t.y)*T).distance_to(Vector2(t.x,t.y)*T)>1
+    var hoja_t=t.get("aspecto","")
+    figura(hoja_t if arte.has(hoja_t) else "vincere/cuerpo",p,rumbos.get(t.id,0),[0,1,2,1][int(reloj*10)%4] if anda else 1,68)
+    if t.get("nombre") and p.distance_to(base+visual)<T*3.5:draw_string(ThemeDB.fallback_font,p+Vector2(-60,32),t.nombre,HORIZONTAL_ALIGNMENT_CENTER,120,13,ORO)
    "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":pieza(t.tipo,p-Vector2(24,24))
    "patrulla":
     for i in 3:
      figura(["combate/raza_13","combate/raza_24","combate/raza_01"][i],p+Vector2(42*(i-1),-28+5*sin(reloj*3) if i==1 else 0),0,1,[82,44,66][i])
    _:
-    if t.get("clase")=="enemy":enemigo(t,p)
+    if t.get("clase")=="enemy" or t.tipo.begins_with("enemigo_"):enemigo(t,p)
     elif arte.has(t.tipo):draw_texture_rect(arte[t.tipo],Rect2(p-Vector2(34,51),Vector2(68,68)),false)
+    elif t.get("aspecto","") in arte:figura(t.aspecto,p,rumbos.get(t.id,0),1,68)
     elif t.get("clase")=="npc":persona(p,0,1)
     else:draw_circle(p,7,ORO)
  for i in 36:
@@ -483,7 +507,7 @@ func _draw():
  var pj=base+visual
  draw_circle(pj+Vector2(0,14),16,Color("18112080"))
  draw_arc(pj+Vector2(0,13),15,0,TAU,32,ORO,1)
- var clave_actor=estado.nombre.to_lower()+"/cuerpo"
+ var clave_actor=estado.get("aspecto",estado.nombre.to_lower()+"/cuerpo")
  var cuadro=1 if correr<=0 else [0,1,2,1][int(reloj*10)%4]
  if arte.has(clave_actor):figura(clave_actor,pj,estado.direccion,cuadro,68)
  else:persona(pj,estado.direccion,cuadro)
@@ -528,6 +552,11 @@ func dibujar_hud(h):
    var p=CENTRO+visual-cam+rumbo*(74+4*sin(reloj*3))
    var n=rumbo.orthogonal()
    h.draw_colored_polygon(PackedVector2Array([p+rumbo*12,p-rumbo*5+n*8,p-rumbo*5-n*8]),ORO)
+ # Sin misión en marcha basta una línea: el mapa queda libre.
+ if estado.get("compartida"):
+  h.draw_rect(Rect2(300,672,680,36),NOCHE)
+  h.draw_string(ThemeDB.fallback_font,Vector2(300,696),mensaje if mensaje else "WASD   Caminar       I   Mochila       C   Ficha       F2   Mesa       F1   Volver",HORIZONTAL_ALIGNMENT_CENTER,680,15,ORO if mensaje else Color("cebfdc"))
+  return
  h.draw_rect(Rect2(146,548,988,160),NOCHE)
  h.draw_rect(Rect2(146,548,988,2),ORO)
  rotulo(h,estado.titulo,170,580,19,ORO)

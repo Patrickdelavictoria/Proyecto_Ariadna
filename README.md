@@ -26,6 +26,10 @@ Es una partida de demostración en memoria. El progreso se pierde al cerrar. Usa
 
 El mapa de F1 se dibuja en Godot con los recursos del proyecto. Los integrantes de la patrulla usan figuras provisionales. F2 usa Chromium local mediante Playwright y envía imágenes e interacción a Godot. Este puente de prueba puede tener latencia y no transmite audio, archivos ni ventanas emergentes. Los controles web siguen dependiendo del navegador. No se incluye un ejecutable exportado.
 
+### Jugar varios en la misma mesa
+
+Abre **Jugar Godot juntos.bat** una vez por cada jugador y elige Vincere, Dranx o Mira. La opción 4 abre el panel del DM en el navegador. Todos comparten mapa, turnos y pelea, y la partida se guarda en `.ariadna/mesa-compartida.db`, dentro de tu carpeta de usuario. La primera vez se abre también una ventana minimizada con el servidor: si la cierras, los clientes avisan y vuelven a entrar solos cuando se abra otra vez. Por ahora funciona en un solo equipo y sin Discord. La misión de llegada sigue solo en **Jugar Godot.bat**.
+
 Para arrancar desde el editor, conserva la carpeta completa del repositorio. Ejecuta desde la raíz con Node instalado y Godot en PATH.
 
 ```sh

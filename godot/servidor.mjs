@@ -9,15 +9,17 @@ import {WebSocketServer} from 'ws'
 import {mesa} from './mesa.mjs'
 import {llegada} from './llegada.mjs'
 import {navegador} from './vista.mjs'
+import {remota} from './remota.mjs'
 import {WANDER_MS} from '../src/maps.js'
-const [puerto,clave,ensayo]=process.argv.slice(2)
+// Con dirección y personaje se une a una mesa abierta. Sin ellos arma la prueba en memoria.
+const [puerto,clave,ensayo,origen,como]=process.argv.slice(2)
 if(!clave||!Number.isInteger(+puerto))throw Error('Inicia el proyecto desde Godot')
 const wss=new WebSocketServer({host:'127.0.0.1',port:+puerto,maxPayload:4096})
 let cliente,a,web,modo='mapa',cerrando=false
 const salir=async()=>{
  if(cerrando)return
  cerrando=true
- try{const f=join(homedir(),'.ariadna','mesa-local');if(ensayo!=='prueba'&&readFileSync(f,'utf8')===a?.origin)unlinkSync(f)}catch{}
+ try{const f=join(homedir(),'.ariadna','mesa-local');if(ensayo!=='prueba'&&!origen&&readFileSync(f,'utf8')===a?.origin)unlinkSync(f)}catch{}
  await web?.browser.close().catch(()=>{})
  a?.close()
  process.exit()
@@ -34,7 +36,25 @@ wss.on('connection',(ws,req)=>{
  function serie(fn){
   cola=cola.then(fn).catch(e=>{console.error(e.message);enviar({error:e.message})})
  }
- const actualizar=async b=>enviar({estado:await q.accion(b)})
+ // El aspecto de cada personaje lo dibuja la web una sola vez y Godot lo recibe como hoja de cuadros.
+ const vestidos=new Set()
+ async function vestir(estado){
+  const ropa={}
+  for(const t of [estado,...estado.actores||[]]){
+   if(!t.look)continue
+   const k=t.aspecto=JSON.stringify(t.look)
+   delete t.look
+   if(vestidos.has(k))continue
+   const hoja=await web.vestir(JSON.parse(k)).catch(()=>null)
+   if(hoja){vestidos.add(k);ropa[k]=hoja}
+  }
+  if(Object.keys(ropa).length)enviar({ropa})
+ }
+ const actualizar=async b=>{
+  const estado=await q.accion(b)
+  if(origen)await vestir(estado)
+  enviar({estado})
+ }
  async function cambiar(v){
   if(!['mapa','mesa'].includes(v))return
   for(const key of teclas)await web.page.keyboard.up(key)
@@ -65,6 +85,22 @@ wss.on('connection',(ws,req)=>{
   }
  }))
  serie(async()=>{
+  if(origen){
+   // Cada aviso de la mesa repinta el mapa. Si llegan muchos juntos, basta con uno.
+   let pendiente=false
+   q=a=await remota(origen,{como,alCambiar(){
+    if(pendiente||modo!=='mapa'||!web)return
+    pendiente=true
+    serie(()=>{pendiente=false;return actualizar({})})
+   }})
+   web=await navegador(origen,a.cookie)
+   enviar({atlas:web.atlas})
+   try{enviar({audio:await banco(web.page.context())})}catch(e){console.error(e);enviar({error:"No se pudo preparar el audio"})}
+   await actualizar({})
+   // El tiempo real avisa de casi todo. Esta lectura cubre un aviso perdido.
+   setInterval(()=>Date.now()-ultimo>60000?salir():a.leer(),16000)
+   return
+  }
   a=await mesa()
   if(ensayo!=="prueba"){
    const dir=join(homedir(),".ariadna")

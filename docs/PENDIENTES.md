@@ -90,7 +90,10 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [x] Puertas a 4 y 6 verificadas con Dranx. 222 pruebas verdes. Falta revisar todas las texturas de otros niveles y puertas de mapas personalizados.
 
 - [x] Godot. Técnica contra Pudercerdos y rechazo de revisión repetida. Prueba local con 223 pruebas y misión de Dranx.
-- [ ] Probar desplazamiento táctico con dos usuarios y todos los tipos de objetivo. Migrar la pelea declarada, el botín y técnicas de selección especial de F2. Medir tiempos de fotograma en la laptop.
+- [x] Mesa compartida en Godot (22/12): dos clientes a la vez, pasos y pelea en común, partida guardada y reconexión tras una caída del servidor. Probado en la laptop de Patrick con Vincere y Dranx.
+- [ ] Mesa compartida: entrar con Discord y desde otro equipo, misión de llegada dentro de ella, invocaciones dibujadas en Godot y prueba con más de dos clientes.
+- [x] Teléfono (22/12): botones de 44 px, «Usar» y «Terminar turno» siempre a la vista en pelea y aviso de charla sin tapar la cruceta. Medido en un iPhone 13 simulado, vertical y horizontal. Falta un teléfono real.
+- [ ] Probar todos los tipos de objetivo en Godot. Migrar la pelea declarada, el botín y técnicas de selección especial de F2. Medir tiempos de fotograma en la laptop.
 
 ## Para la junta con Diana
 

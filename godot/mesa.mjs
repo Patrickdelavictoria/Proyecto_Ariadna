@@ -30,6 +30,8 @@ export async function mesa({tutorial=true}={}){
    res.writeHead(r.status).end(Buffer.from(await r.arrayBuffer()))
   }catch(e){console.error(e.message);res.writeHead(500).end()}
  })
+ const abiertas=new Set()
+ server.on('connection',s=>{abiertas.add(s);s.on('close',()=>abiertas.delete(s))})
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
  origin='http://127.0.0.1:'+server.address().port
  live=attachLive(server,app,origin)
@@ -57,5 +59,7 @@ export async function mesa({tutorial=true}={}){
   if(!buscar())await actuar('give',{item,cant:1})
   if(usar)await actuar('use',{uid:buscar().uid})
  }
- return {base:DB.db,notificar:(place=1)=>live.notify({place}),app,sql,origin,seat,ficha,objeto,jugador,close(){live.close();server.close();server.closeAllConnections();DB.close();rmSync(tmp,{recursive:true,force:true})}}
+ // Corta las conexiones abiertas, como una red que falla. El servidor sigue en pie.
+ const cortar=()=>{for(const s of abiertas)s.destroy()}
+ return {cortar,base:DB.db,notificar:(place=1)=>live.notify({place}),app,sql,origin,seat,ficha,objeto,jugador,close(){live.close();server.close();server.closeAllConnections();DB.close();rmSync(tmp,{recursive:true,force:true})}}
 }

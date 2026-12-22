@@ -64,7 +64,7 @@ export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false, 
   habilitarPruebas(cripta());
   const people = {
     patrick: { email: adminEmail, id: "900000000000000001", username: "Patrick", label: "Patrick" },
-    // Plaza que Patrick deja libre cuando cambia de papel (nadie entra con ella).
+    // Plaza que Patrick deja libre cuando cambia de papel. Solo se entra con ella mientras lleve a Vincere.
     lyra: { email: "discord:900000000000000002", id: "900000000000000002", username: "plaza-de-reserva", seat: 1, template: "Vincere" },
     kael: { email: "discord:900000000000000003", id: "900000000000000003", username: "kael", seat: 2, template: "Dranx", label: "Jugador · Dranx (Explorador 02)" },
     mira: { email: "discord:900000000000000004", id: "900000000000000004", username: "mira", seat: 3, character: "Mira Soto", notes: "Ficha nueva: todavía no usa su manzana.", label: "Jugadora · Mira (Explorador 03, ficha nueva)" },
@@ -270,6 +270,9 @@ b,details small:first-of-type{color:var(--tono)}select{max-width:100%}label{max-
         const raza = personaje?.name || app.lore.raceByName.get(norm(url.searchParams.get("raza")))?.name, nivel = Number(url.searchParams.get("nivel") || 5);
         if (!raza || !Number.isInteger(nivel) || nivel < 1 || nivel > 100) return new Response("Elige una raza en /dev/razas", { status: 400 });
         await probarRaza({ raza, nivel, personaje, contra: url.searchParams.get("contra") || "criaturas", manual: url.searchParams.get("rival") === "manual" });
+      } else if (person === people.lyra) {
+        // Vincere en la mesa compartida (godot/compartida.mjs). Solo si su plaza no la tiene Patrick.
+        if (!(await DB.prepare("SELECT 1 FROM seats WHERE seat=1 AND email=?").bind(person.email).first())) return new Response("Vincere está ocupado", { status: 409 });
       } else if (!lado && !person?.label) return new Response("Perfil desconocido", { status: 404 });
       // Patrick cambia de papel: su cuenta pasa a la plaza de Vincere (1) o a la de DM 1 (19), y la otra queda en reserva.
       const papel = url.searchParams.get("papel");
