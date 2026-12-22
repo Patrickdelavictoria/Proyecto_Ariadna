@@ -1,3 +1,8 @@
+import Database from 'better-sqlite3'
+import {homedir} from 'node:os'
+import {join} from 'node:path'
+import {mkdirSync} from 'node:fs'
+import {registro} from "./escenas.mjs"
 import {banco} from "./sonidos.mjs"
 import {WebSocketServer} from 'ws'
 import {mesa} from './mesa.mjs'
@@ -7,11 +12,12 @@ import {WANDER_MS} from '../src/maps.js'
 const [puerto,clave,ensayo]=process.argv.slice(2)
 if(!clave||!Number.isInteger(+puerto))throw Error('Inicia el proyecto desde Godot')
 const wss=new WebSocketServer({host:'127.0.0.1',port:+puerto,maxPayload:4096})
-let cliente,a,web,modo='mapa',cerrando=false
+let cliente,a,web,vistas,modo='mapa',cerrando=false
 const salir=async()=>{
  if(cerrando)return
  cerrando=true
  await web?.browser.close().catch(()=>{})
+ vistas?.close()
  a?.close()
  process.exit()
 }
@@ -46,7 +52,7 @@ wss.on('connection',(ws,req)=>{
   if(!q||!web)return
   if(b.op==='modo')return cambiar(b.valor)
   if(modo==='mapa'){
-   if(['andar','elegir','ver'].includes(b.op))await actualizar(b)
+   if(['andar','elegir','ver','finCine'].includes(b.op))await actualizar(b)
   }else if(b.op==='entrada'){
    if(b.tipo==='tecla')teclas.add(b.key)
    if(b.tipo==='soltar')teclas.delete(b.key)
@@ -60,6 +66,12 @@ wss.on('connection',(ws,req)=>{
  }))
  serie(async()=>{
   a=await mesa()
+  if(ensayo!=="prueba"){
+   const dir=join(homedir(),".ariadna")
+   mkdirSync(dir,{recursive:true})
+   vistas=new Database(join(dir,"escenas.db"))
+  }
+  a.estrenos=registro(vistas||a.base,"demo:"+a.seat+":"+a.ficha().template)
   q=await llegada(a,ensayo==="prueba"?()=>0.7:Math.random)
   web=await navegador(a.origin)
   enviar({atlas:web.atlas})

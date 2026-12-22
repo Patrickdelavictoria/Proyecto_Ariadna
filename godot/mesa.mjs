@@ -57,5 +57,5 @@ export async function mesa(){
   if(!buscar())await actuar('give',{item,cant:1})
   if(usar)await actuar('use',{uid:buscar().uid})
  }
- return {notificar:()=>live.notify({place:1}),app,sql,origin,seat,ficha,objeto,jugador,close(){live.close();server.close();server.closeAllConnections();DB.close();rmSync(tmp,{recursive:true,force:true})}}
+ return {base:DB.db,notificar:()=>live.notify({place:1}),app,sql,origin,seat,ficha,objeto,jugador,close(){live.close();server.close();server.closeAllConnections();DB.close();rmSync(tmp,{recursive:true,force:true})}}
 }

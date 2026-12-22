@@ -28,6 +28,8 @@ export async function banco(ctx){
    for(const k of 'ambsrnthic.')await generar(k,.24,()=>pisada(k))
    for(const k of ['click','golpe','esquiva','magia','cura','aviso','puerta','victoria','dado','falla','objeto'])
     await generar(k,k==='victoria'?1.6:.85,()=>sfx(k))
+   await generar('zumbido',2,()=>tone(120,1.8,{type:'sine',vol:.08,attack:.5}))
+   await generar('risa',1,()=>[912,780,960,830].forEach((n,i)=>tone(n,.15,{type:'triangle',to:n*.72,when:i*.15,vol:.09})))
    await generar('lobby',12,()=>{
     ambientLoop(0,0)
     for(const [i,nota] of [45,52,60,50,57,62,48,55,59].entries())

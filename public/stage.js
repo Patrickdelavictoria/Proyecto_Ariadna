@@ -717,6 +717,6 @@ class MapScene extends Stage{
    const q=this.sunk(P,now);if(q<1){if(q<.04)pieces.length=0;for(const piece of pieces)piece.fit={q,x:cx,y:top+s*.62}}
    const hovered=this.hover&&this.tokenAt(this.hover)===t
    const named=this.immersive ? hovered || (t.gacha && s>=36) || (s>=36 && t.kind==="player" && !t.mine && !d.tokens.some(o=>o!==t && o.y===t.y && Math.abs(o.x-t.x)<=1 && (o.kind==="player" || o.x===this.hover?.x))) : s>=26||chosen||hovered
-   return{id:t.id,pieces,label:named&&[t.name,cx,top+s+8,{size:Math.max(10,Math.min(13,s*.26)),color:t.kind==='enemy'?'#ffb3b3':t.kind==='npc'?'#dcc8ff':t.gacha?'#ffd98a':'#fff3cf'}]}
+   return{id:t.id,pieces,label:(named||t.enEscena)&&[t.enEscena?"▶ En escena":t.name,cx,top+s+8,{size:Math.max(10,Math.min(13,s*.26)),color:t.kind==='enemy'?'#ffb3b3':t.kind==='npc'?'#dcc8ff':t.gacha?'#ffd98a':'#fff3cf'}]}
  }
 }

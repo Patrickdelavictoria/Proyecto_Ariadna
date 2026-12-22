@@ -28,6 +28,7 @@ var fase_test:=0
 var pasos_test:=0
 var ultimo_test:=-1
 var luz:=ColorRect.new()
+var cine=preload("res://Cine.gd").new()
 var audio=preload("res://Audio.gd").new()
 var mascara=Image.create(29,19,false,Image.FORMAT_R8)
 var campo:ImageTexture
@@ -67,11 +68,16 @@ func iluminar(v):
 
 func _ready():
  texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
- for k in ["dranx/cuerpo","vincere/cuerpo","combate/enemigo_21_hoja","cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
+ for k in ["combate/raza_13","combate/raza_24","combate/raza_01","dranx/cuerpo","vincere/cuerpo","combate/enemigo_21_hoja","cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
   cargar(k,"chibi/"+k+".png")
  for k in ["alice","jojaro","brando","edwin","kairo","lycoris","noire","raegar"]:
   cargar(k,"npcs/"+k+"-retro.png")
  add_child(audio)
+ add_child(cine)
+ cine.instalar(audio,captura)
+ cine.libre.connect(func():
+  enviar({"op":"finCine"})
+  if prueba:avanzar_prueba(estado))
  luz.size=Vector2(1280,720)
  luz.mouse_filter=Control.MOUSE_FILTER_IGNORE
  luz.material=ShaderMaterial.new()
@@ -148,6 +154,10 @@ func recibir():
    mensaje=v.aviso
   estado=v
 
+  if v.get("escenas",[]).size()>0:cine.agregar(v.escenas)
+  if prueba and not cine.ocupado:avanzar_prueba(v)
+
+func avanzar_prueba(v):
   if prueba and fase_test==0:
    foto("Llegada")
    print("Motor ",v.nombre," ",v.x," ",v.y," atlas ",piezas.size())
@@ -208,7 +218,7 @@ func _process(dt):
  elif estado.has("x"):
   correr-=dt
   visual=visual.move_toward(lugar,dt*velocidad)
-  cam=cam.lerp(visual,1-exp(-12*dt))
+  cam=cam.lerp(visual+visual.direction_to(lugar)*minf(22,visual.distance_to(lugar)),1-exp(-10*dt))
   radio=lerpf(radio,estado.alcance*T,1-exp(-8*dt))
   luz.material.set_shader_parameter("radio",radio)
   luz.material.set_shader_parameter("centro",CENTRO+confirmado-cam)
@@ -219,7 +229,7 @@ func _process(dt):
    var vieja=posiciones.get(t.id,pos)
    presentes[t.id]=vieja.move_toward(pos,dt*64) if vieja.distance_to(pos)<90 else pos
   posiciones=presentes
-  if pausa<=0 and not prueba and estado.opciones.is_empty():
+  if pausa<=0 and not cine.ocupado and not prueba and estado.opciones.is_empty():
    var dx=int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
    var dy=int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
    if dx or dy:
@@ -234,6 +244,10 @@ func elegir(n):
 
 func _input(e):
  if prueba:return
+ if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F9:
+  cine.cambiar()
+  return
+ if cine.ocupado:return
  if e is InputEventKey and e.pressed and e.keycode in [KEY_F6,KEY_F7,KEY_F8]:
   if e.keycode==KEY_F6:audio.silencio=not audio.silencio
   audio.ajustar(0 if e.keycode==KEY_F6 else -5 if e.keycode==KEY_F7 else 5)
@@ -275,6 +289,10 @@ func _input(e):
   elif k.length()==1 or k in ["ArrowUp","ArrowLeft","ArrowDown","ArrowRight","Shift","Control","Escape","Tab","Enter","Space","Backspace","Delete","Alt","Home","End"]:
    enviar({"op":"entrada","tipo":"tecla" if e.pressed else "soltar","key":k})
 
+func pj_dir(p):
+ var d=CENTRO+visual-cam-p
+ return (1 if d.x<0 else 2) if abs(d.x)>abs(d.y) else (3 if d.y<0 else 0)
+
 func pieza(k,pos):
  if piezas.has(k):draw_texture_rect_region(atlas,Rect2(pos,Vector2(T,T)),piezas[k])
 
@@ -295,6 +313,9 @@ func _draw():
   var y=int(estado.y)+int(i/29)-9
   var pos=base+Vector2(x*T-24,y*T-24)
   pieza("t"+k[0]+str((x*73+y*17+x*y)%4),pos)
+  if k[1]=="L":
+   var brillo=.055+.025*sin(reloj*4+x*y)
+   for radio_luz in [32,52,76]:draw_circle(pos+Vector2(24,24),radio_luz,Color(1,.92,.61,brillo))
   if k[1]!="." and k[1]!="L":pieza("p"+k[1],pos)
  for t in estado.actores:
   var p=base+posiciones.get(t.id,Vector2(t.x,t.y)*T).round()
@@ -302,14 +323,14 @@ func _draw():
   match t.tipo:
    "viruta":
     var delta=Vector2(t.x,t.y)*T-posiciones.get(t.id,Vector2(t.x,t.y)*T)
-    var fila=0 if delta.length()<1 else (1 if delta.x<0 else 2) if abs(delta.x)>abs(delta.y) else (3 if delta.y<0 else 0)
+    var mira=pj_dir(p)
+    var fila=mira if delta.length()<1 else (1 if delta.x<0 else 2) if abs(delta.x)>abs(delta.y) else (3 if delta.y<0 else 0)
     figura("combate/enemigo_21_hoja",p-Vector2(0,abs(sin(reloj*5))*5 if t.danza else 0),fila,int(reloj*6)%3,31)
    "jugador":figura("vincere/cuerpo",p)
    "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":pieza(t.tipo,p-Vector2(24,24))
    "patrulla":
     for i in 3:
-     for hoja in ["cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
-      figura(hoja,p+Vector2(34*(i-1),-28+4*sin(reloj*3) if i==1 else 0),0,1,[76,34,56][i],[Color("e7b484"),Color("afffff"),Color("efabff")][i])
+     figura(["combate/raza_13","combate/raza_24","combate/raza_01"][i],p+Vector2(42*(i-1),-28+5*sin(reloj*3) if i==1 else 0),0,1,[82,44,66][i])
    _:
     if arte.has(t.tipo):draw_texture_rect(arte[t.tipo],Rect2(p-Vector2(34,51),Vector2(68,68)),false)
  for i in 36:
@@ -329,6 +350,7 @@ func rotulo(h,s,x,y,n=16,color=Color.WHITE):
  h.draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,color)
 
 func dibujar_hud(h):
+ if cine.ocupado:return
  if modo!="mapa":
   if not pantalla:rotulo(h,"Abriendo la mesa…    F1 para volver",470,360)
   elif modo=="perfiles":

@@ -1,3 +1,4 @@
+import {guiones} from "./escenas.mjs"
 import {readMap,loadMap,saveMap,explorar,dist,lineOfSight,radioVision,tokenId,mapAction} from '../src/maps.js'
 import {walkable,propAt} from '../src/tiles.js'
 import {cupo} from '../src/virutas.js'
@@ -158,6 +159,12 @@ export async function llegada(a,azar){
   const clave=p.x+','+p.y+':'+revision
   const vista={confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,direccion,aviso,
    nombre:ficha.name,cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,zona:b.clave===clave?[]:zona,clave}
+  if(a.estrenos)vista.escenas=a.estrenos(guiones(f,p,r))
+  if(vista.escenas?.length||b.op==='finCine'){
+   p.enEscenaHasta=b.op==='finCine'?0:Date.now()+1000*vista.escenas.reduce((d,e)=>d+e.duracion,1)
+   await saveMap(sql,m)
+   a.notificar()
+  }
   return vista
  }
  return {accion,banderas:f,recorrido:r}

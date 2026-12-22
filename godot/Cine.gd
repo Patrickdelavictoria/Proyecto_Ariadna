@@ -1,0 +1,151 @@
+extends CanvasLayer
+signal libre
+var cam=Camera2D.new()
+var velo=ColorRect.new()
+var franjas=[ColorRect.new(),ColorRect.new()]
+var frase=Label.new()
+var ayuda=Label.new()
+var enfoque=ColorRect.new()
+var cola=[]
+var activos=[]
+var actual={}
+var audio
+var reducir=false
+var pulsado=0.0
+var edad=0.0
+var grabar=false
+var cuadro=-1
+var ocupado:bool:
+ get:return not actual.is_empty()
+
+func instalar(sonido,captura):
+ audio=sonido
+ grabar=captura
+ layer=10
+ reducir=OS.get_cmdline_user_args().has("--reducir") or FileAccess.file_exists("user://reducir")
+ get_parent().add_child(cam)
+ cam.enabled=false
+ cam.position=Vector2(640,360)
+ for n in [enfoque,velo,franjas[0],franjas[1],frase,ayuda]:
+  n.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  add_child(n)
+ for f in franjas:f.color=Color("06050d")
+ for n in [velo,enfoque]:n.size=Vector2(1280,720)
+ var shader=Shader.new()
+ shader.code="""shader_type canvas_item;
+ uniform sampler2D pantalla:hint_screen_texture,filter_linear_mipmap;
+ uniform float nivel;
+ void fragment(){COLOR=textureLod(pantalla,SCREEN_UV,nivel);}"""
+ enfoque.material=ShaderMaterial.new()
+ enfoque.material.shader=shader
+ for l in [frase,ayuda]:
+  l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  l.size=Vector2(1280,48)
+  l.add_theme_color_override("font_outline_color",Color("100c18"))
+  l.add_theme_constant_override("outline_size",8)
+ frase.position.y=576
+ frase.add_theme_font_size_override("font_size",27)
+ ayuda.position.y=675
+ ayuda.add_theme_color_override("font_color",Color("ead4a5"))
+ hide()
+
+func cambiar():
+ reducir=not reducir
+ if reducir:FileAccess.open("user://reducir",FileAccess.WRITE).store_8(1)
+ else:DirAccess.remove_absolute(ProjectSettings.globalize_path("user://reducir"))
+ if ocupado:terminar()
+
+func agregar(lista):
+ cola.append_array(lista)
+ if not ocupado:siguiente()
+
+func animar():
+ var t=create_tween()
+ activos.append(t)
+ return t
+
+func siguiente():
+ if cola.is_empty():
+  libre.emit()
+  return
+ actual=cola.pop_front()
+ edad=0
+ cuadro=-1
+ show()
+ cam.enabled=not reducir
+ velo.color=Color.TRANSPARENT
+ enfoque.hide()
+ frase.text=""
+ ayuda.text="Mantén espacio o pulsa sin soltar para omitir"
+ for p in actual.pasos:
+  if reducir:
+   if p.tipo=="dice":frase.text=p.texto
+  else:animar().tween_callback(paso.bind(p)).set_delay(p.t)
+ animar().tween_callback(terminar).set_delay(2.8 if reducir else actual.duracion)
+
+func paso(p):
+ match p.tipo:
+  "barras":
+   for i in 2:
+    var f=franjas[i]
+    f.position.y=i*720
+    f.size=Vector2(1280,0)
+    var t=animar().set_parallel().set_trans(Tween.TRANS_SINE)
+    t.tween_property(f,"size:y",72.,.32)
+    t.tween_property(f,"position:y",i*648.,.32)
+    t.tween_property(f,"size:y",0.,.32).set_delay(p.d-.32)
+    t.tween_property(f,"position:y",i*720.,.32).set_delay(p.d-.32)
+  "camara":
+   var t=animar().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+   t.tween_property(cam,"position",Vector2(640,330)+Vector2(p.x,p.y)*48,p.d)
+   t.tween_property(cam,"zoom",Vector2.ONE*p.zoom,p.d)
+  "sonido":audio.sonar(p.clave)
+  "sacudida":
+   animar().tween_method(func(x):cam.offset=Vector2(sin(x*50),cos(x*59))*p.fuerza*(1-x),0.,1.,p.d)
+  "fundido":
+   velo.color=Color(p.color,p.desde)
+   animar().tween_property(velo,"color:a",p.hasta,p.d)
+  "enfoque":
+   enfoque.show()
+   animar().tween_method(func(x):enfoque.material.set_shader_parameter("nivel",x),4.,0.,p.d).finished.connect(enfoque.hide)
+  "dice":
+   frase.text=p.texto
+   if p.descifrar:
+    animar().tween_method(func(k):
+     var s=p.texto.left(k)
+     for i in range(k,p.texto.length()):
+      s+=" " if p.texto[i]==" " else "ΔΩ◆ϟ"[i%4]
+     frase.text=s,0,p.texto.length(),p.d*.67)
+   animar().tween_callback(func():frase.text="").set_delay(p.d)
+
+func terminar():
+ for t in activos:
+  if t.is_valid():t.kill()
+ activos.clear()
+ cam.enabled=false
+ cam.zoom=Vector2.ONE
+ cam.position=Vector2(640,360)
+ cam.offset=Vector2.ZERO
+ for f in franjas:f.size.y=0
+ hide()
+ actual={}
+ pulsado=0
+ siguiente()
+
+func _process(dt):
+ if not ocupado:return
+ edad+=dt
+ if Input.is_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+  pulsado+=dt
+  ayuda.text="Omitir   %d %%"%min(100,int(pulsado*140))
+  if pulsado>=.72:
+   terminar()
+   return
+ elif pulsado>0:
+  ayuda.text="Mantén espacio o pulsa sin soltar para omitir"
+  pulsado=0
+ if grabar and int(edad*10)>cuadro:
+  cuadro=int(edad*10)
+  var archivo="%s/%s-%04d.jpg"%[OS.get_environment("ARIADNA_FOTOS"),actual.id,cuadro]
+  await RenderingServer.frame_post_draw
+  get_viewport().get_texture().get_image().save_jpg(archivo,.9)

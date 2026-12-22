@@ -77,6 +77,8 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 ## Para la junta con Diana
 
+- [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.
+
 - [ ] Confirmar la equivalencia de Percepción con Sabiduría base. Mientras se decide, el radio automático es 3 + un punto por cada 5 de SAB, hasta 8 casillas. Una luz en la casilla añade 2. En bruma se garantizan 2 si no hay muros. El terreno ya explorado se conserva.
 
 - [ ] Nivel 4 (supuestos del plano, `scripts/plano-nivel4.py`): el Campamento A es un puesto pequeño de la Alianza dentro de las Oficinas, como dicen los letreros de la imagen; la llegada desde el Lobby es un vestíbulo al oeste; las salas de impresión y el archivo son la guarida pensada para Don Codo, y los cubículos para Papeltrunco, Tintimpresor y Teléfaxoro. Alrededor del núcleo se añadieron planta este, despachos, planta sur, archivo muerto (casi a oscuras) y bodega de suministros. No hay NPC ni criaturas colocadas.
