@@ -352,6 +352,24 @@ CREATE TABLE IF NOT EXISTS mundo_vividos (
  PRIMARY KEY(suceso,jugador)
 );
 CREATE INDEX IF NOT EXISTS mundo_vividos_jugador ON mundo_vividos(jugador,evento);
+-- Bandadas de Virutas (src/ecologia.js): qué hacen, dónde viven y cuánto confían en cada jugador (-100 a 100).
+CREATE TABLE IF NOT EXISTS mundo_bandadas (
+ place INTEGER NOT NULL,
+ bandada TEXT NOT NULL,
+ datos TEXT NOT NULL,
+ PRIMARY KEY(place,bandada)
+);
+CREATE TABLE IF NOT EXISTS mundo_confianza (
+ place INTEGER NOT NULL,
+ bandada TEXT NOT NULL,
+ jugador INTEGER NOT NULL,
+ confianza INTEGER NOT NULL,
+ ganado INTEGER NOT NULL,
+ dia TEXT NOT NULL,
+ motivo TEXT NOT NULL,
+ visto INTEGER NOT NULL,
+ PRIMARY KEY(place,bandada,jugador)
+);
 -- Ritmo que lleva el director con cada jugador (calma, tensión, peligro, recuperación) y marcas de lo que decidió.
 CREATE TABLE IF NOT EXISTS mundo_ritmo (
  jugador INTEGER PRIMARY KEY,

@@ -277,7 +277,7 @@ const WANDER_SIGHT = 8;          // más lejos ya no cuentan como su grupo: una 
 // esquinas ni pisar puertas o agujeros, y sin alejarse más de WANDER_GROUP casillas de su grupo (las que tiene a
 // WANDER_SIGHT o menos). Si se separó, vuelve hacia la más cercana. No pelean ni hacen daño: solo deambulan.
 // Devuelve si alguna se movió.
-export function wander(m, isRoamer, rnd = Math.random, capacidades=new Map()) {
+export function wander(m, isRoamer, rnd = Math.random, capacidades=new Map(), eco) {
   if(m.code==="0"){
     const grupo=m.tokens.filter(t=>t.kind==="enemy"&&!t.hidden&&isRoamer(t));
     const libres=grupo.filter(t=>!t.bandada);
@@ -288,7 +288,7 @@ export function wander(m, isRoamer, rnd = Math.random, capacidades=new Map()) {
       libres.sort((a,b)=>dist(a,primera)-dist(b,primera));
       for(const t of libres.splice(0,4))t.bandada=primera.id;
     }
-    return rondar(m,grupo,capacidades,rnd,lineOfSight,rutasDe(m));
+    return rondar(m,grupo,capacidades,rnd,lineOfSight,rutasDe(m),eco);
   }
   const herd = m.tokens.filter((t) => t.kind === "enemy" && isRoamer(t));
   let moved = false;
@@ -317,30 +317,48 @@ export function wander(m, isRoamer, rnd = Math.random, capacidades=new Map()) {
 }
 
 // Da un paso en cada nivel donde hay jugadores, el mapa no está bloqueado y no hay pelea. Devuelve los niveles que cambiaron.
-export async function wanderAll(sql, isRoamer, rnd, lore) {
+// ecologia: los recuerdos de las bandadas (src/ecologia.js). presentes: quién está conectado; sin él, cuentan todos.
+export async function wanderAll(sql, isRoamer, rnd, lore, { ecologia, presentes, batch, now = Date.now() } = {}) {
+  ecologia?.paso();
   const rows = (await sql("SELECT place FROM maps m WHERE locked=0 AND EXISTS(SELECT 1 FROM json_each(m.tokens) t WHERE json_extract(t.value,'$.kind')='enemy') AND EXISTS(SELECT 1 FROM json_each(m.tokens) t WHERE json_extract(t.value,'$.kind')='player') AND NOT EXISTS(SELECT 1 FROM fights f WHERE f.place=m.place AND f.status IN ('combat','loot'))").all()).results;
   const changed = [];
   for (const { place } of rows) {
     const m = await readMap(sql, place);
     if (!m || m.locked || !m.tokens.some((t) => t.kind === "player")) continue;
-    const capacidades=new Map();
-    if(lore&&m.code==="0"){
-      for(const t of m.tokens.filter(t=>t.kind==="player")){
-        const row=await sql("SELECT sheet FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1",t.seat).first();
-        if(row)capacidades.set(t.seat,cupo(upgradeSheet(JSON.parse(row.sheet),lore,0),lore));
-      }
-    }
-    if(!wander(m,isRoamer,rnd,capacidades))continue;
+    // Si todos los de este nivel se fueron y no hay un DM mirando, nada se mueve ni se escribe.
+    if (presentes && !m.tokens.some((t) => t.kind === "player" && presentes.has(t.seat)) && ![...presentes].some((s) => s > 18)) continue;
+    const capacidades=lore&&m.code==="0"?await cuposDe(sql,m,lore,ecologia?.cupos,now):new Map();
+    const eco=ecologia&&m.code==="0"?await ecologia.abrir(sql,m,{now,presentes}):undefined;
+    const movio=wander(m,isRoamer,rnd,capacidades,eco),recuerdos=eco?ecologia.guardar(sql,m,eco):[];
+    if(!movio){if(recuerdos.length)await batch(recuerdos);continue;}
     try {
       // Un paso de las criaturas solo mueve fichas: no hace falta reescribir el plano entero (90 000 casillas por capa en el Lobby).
       const r = await sql("UPDATE maps SET tokens=?,rev=rev+1,updated=? WHERE place=? AND rev=?", JSON.stringify(m.tokens), Date.now(), m.place, m.rev).run();
       if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
+      if (recuerdos.length) await batch(recuerdos);
       changed.push(place);
     } catch (error) {
       if (error.status !== 409) throw error; // alguien movió algo a la vez: lo intentan en el siguiente paso
     }
   }
   return changed;
+}
+
+// Cuántas Virutas atrae cada jugador del nivel. La ficha solo se vuelve a leer si cambió o al minuto: el Carisma
+// también depende de estados que caducan y del catálogo.
+async function cuposDe(sql, m, lore, guardados = new Map(), now) {
+  const seats = m.tokens.filter((t) => t.kind === "player").map((t) => t.seat), out = new Map();
+  if (!seats.length) return out;
+  const revs = (await sql("SELECT player,max(rev) rev FROM character_events WHERE player IN (" + seats.map(() => "?").join(",") + ") GROUP BY player", ...seats).all()).results;
+  for (const { player, rev } of revs) {
+    let c = guardados.get(player);
+    if (!c || c.rev !== rev || now - c.leido > 60e3 || now < c.leido) {
+      const row = await sql("SELECT sheet FROM character_events WHERE player=? AND rev=?", player, rev).first();
+      guardados.set(player, c = { rev, leido: now, n: cupo(upgradeSheet(JSON.parse(row.sheet), lore, 0), lore) });
+    }
+    out.set(player, c.n);
+  }
+  return out;
 }
 
 // Las fichas de jugador siguen a las fichas de personaje: quien está en este nivel aparece; quien se fue, desaparece.
@@ -464,7 +482,7 @@ export async function readMap(sql, place) {
 export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, danza:t.danza||undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, enEscena:t.seat!==seat&&t.enEscenaHasta>Date.now()||undefined, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, danza:t.danza||undefined, animo:t.animo||undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, enEscena:t.seat!==seat&&t.enEscenaHasta>Date.now()||undefined, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
   // Mundo vivo (src/mundo/): lo que pasa ahora se pinta encima de esta vista. El mapa guardado no cambia.
