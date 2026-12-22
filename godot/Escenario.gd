@@ -73,7 +73,11 @@ func pantalla(p):
 func material(k):
  if not materiales.has(k):
   var a=StandardMaterial3D.new()
-  if k is Color:
+  if k is String and k=="interior":
+   a.vertex_color_use_as_albedo=true
+   a.vertex_color_is_srgb=true
+   a.roughness=.83
+  elif k is Color:
    a.albedo_color=k
    if k.a<1:a.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
   elif k[0]=="W":
@@ -107,6 +111,7 @@ func aplicar():
    var nodo=MultiMeshInstance3D.new()
    var m=MultiMesh.new()
    m.transform_format=MultiMesh.TRANSFORM_3D
+   m.use_colors=id[0] is String and id[0]=="interior"
    m.mesh=base if id[1] else cubo
    nodo.multimesh=m
    nodo.material_override=material(id[0])
@@ -117,7 +122,60 @@ func aplicar():
   if lote.instance_count<lista.size():lote.instance_count=lista.size()+8
   lote.visible_instance_count=lista.size()
   for i in lista.size():lote.set_instance_transform(i,lista[i])
+  if lote.use_colors:
+   for i in tintes.size():lote.set_instance_color(i,tintes[i])
+ tintes.clear()
  pendientes.clear()
+
+# Un lote opaco para todos los muebles. El color por instancia evita un material por tapizado.
+var tintes=[]
+func bloque(p,color,x,y,z,sx,sy,sz):
+ pieza("interior",punto(p,y)+Vector3(x,0,z),Vector3(sx,sy,sz))
+ tintes.append(Color(color))
+
+func mueble(p,k):
+ var madera="83442c"
+ var borde="452333"
+ var laton="e5aa56"
+ match k:
+  "1","2","l":
+   var tono={"1":"af3940","2":"375d91","l":"278988"}[k]
+   var ancho=.78 if k=="2" else .96
+   bloque(p,borde,0,.11,0,ancho-.06,.22,.62)
+   bloque(p,tono,0,.49,-.29,ancho,.56,.18)
+   bloque(p,"e3c794",0,.7,-.19,ancho-.08,.026,.02)
+   for s in [-1,1]:
+    bloque(p,tono,s*ancho*.195,.29,.04,ancho*.38,.17,.53)
+    bloque(p,tono,s*ancho*.44,.35,.02,ancho*.12,.32,.61)
+  "A","H":
+   var metal=k=="A"
+   bloque(p,"444355" if metal else borde,0,.59,0,.8,1.18,.54)
+   for n in 3:
+    var y=.21+n*.37
+    if metal:
+     bloque(p,"888ba0",0,y,.28,.72,.31,.05)
+     bloque(p,"343040",0,y+.04,.32,.24,.05,.04)
+    else:
+     bloque(p,madera,0,y-.14,.29,.79,.054,.08)
+     for b in 6:
+      bloque(p,["487b84","ad4651","d09b4e"][(b+n)%3],b*.11-.29,y,.28,.094,.21+.05*((b+n)%2),.09)
+   bloque(p,"a2a3af" if metal else madera,0,1.2,0,.84,.06,.58)
+  "k","B":
+   bloque(p,madera if k=="k" else "c18a56",0,.29,0,.71,.58,.65)
+   for x in [-.26,.26]:
+    bloque(p,borde if k=="k" else "dfac74",x,.3,0,.063,.61,.68)
+   bloque(p,laton,0,.4,.33,.21,.115,.02)
+  _:
+   var alto=.32 if k=="z" else .76 if k=="N" else .58
+   var ancho=.98 if k=="N" else .82
+   for x in [-.32,.32]:
+    for z in [-.2,.2]:bloque(p,borde,x,alto*.5,z,.08,alto,.08)
+   if k=="N":
+    bloque(p,"22345e",0,.34,0,.95,.68,.44)
+    bloque(p,laton,0,.13,.23,.93,.032,.03)
+   bloque(p,madera,0,alto-.055,0,ancho,.11,.62)
+   bloque(p,"bc7944",0,alto-.03,.31,ancho,.035,.014)
+   pieza("p"+k,punto(p,alto+.009),Vector3.ONE,true)
 
 func construir(v):
  var centro=Vector2(v.x,v.y)
@@ -172,6 +230,7 @@ func construir(v):
    hueco(p,i)
   elif prop=="J":pass
   elif prop=="L":lamparas.append(p)
+  elif prop in "12lAHkB0DNXwqz":mueble(p,prop)
   elif prop not in [".","C","R"]:pieza("p"+prop,punto(p,.015),Vector3.ONE,true)
  for pos in hojas:
   if not actuales.has(pos):hojas[pos].nodo.queue_free()
