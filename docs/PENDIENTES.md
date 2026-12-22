@@ -13,6 +13,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Pelea visible (22/12): golpes, daño, críticos, esquivas, curas, defensas, caídas y proyectiles con el color de cada familia (`godot/Golpes.gd`, a partir de `fx` de Node). Clic en diagonal revisado con una pelea real: la casilla tocada fue la que Node confirmó.
 - [x] Interfaz y shaders (22/12): fuentes libres, teclas, ficha con barras, panel con transición, avisos en pantalla, paredes con el arte de la web, destello de golpe, contorno, niebla, viñeta y parpadeo de fluorescentes. La ficha baja a una franja en pelea para no tapar a los jefes. Un NPC sin aspecto propio usa el aspecto de partida del juego de piezas.
 - [x] Entrar con Discord desde Godot (22/12). Menú → «Vincular Godot» en la web da un código de un solo uso de dos minutos (`/api` kind `enlace`, uno por cuenta). Godot lo canjea en `POST /godot/enlace` por su propia sesión de 12 horas ligada a la misma cuenta de Discord (`src/enlace.js`, `godot/Entrada.gd`). Se guarda solo la huella del código; tras 30 canjes fallidos en 10 minutos el canje se cierra para todos un rato. Probado con Godot 4.5 en Linux contra la demo: Vincere entra con el código y camina. Falta: probarlo con Discord real y HTTPS desde otro equipo, y la pantalla de entrada vista en Windows. En la mesa privada (`npm run privada`) no aplica.
+- [x] Unidos en `desarrollo` los PR #24 a #44 (22/12) y medidos juntos en la laptop de Patrick (RTX 2050, Windows): 60 FPS en el tutorial, la mesa compartida y la pelea, 1080p incluido. De ahí salió el arreglo de `localhost` en `godot/Mesa.gd`.
+- [ ] En pelea, la franja de la ficha en Godot sigue mostrando los PV de fuera de ella; los del combate solo están en el panel. Visto con Dranx a 0 / 93 en el panel y 83 / 93 en la franja.
 - [ ] La niebla y el parpadeo nuevos no se han visto en una GPU integrada. Comprobar con F3 que siguen en 60 FPS.
 
 ## Mundo vivo · 22 de diciembre de 2026
@@ -29,7 +31,8 @@ Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUND
 - [x] Fase 5. Contrato de comunicación con los diez casos pedidos. Los ejemplos JSON salen de una mesa real (`npm run contrato`) y una prueba falla si el servidor deja de mandar esa forma o si a un jugador le llega algo secreto o bajo la niebla. Al final del contrato está lo que le falta a cada cliente.
 - [x] Director web con pausa, lanzamiento y cancelación. Publicación de recuperaciones y validación de encargos. El historial distingue al mundo del DM.
 - [ ] Seis sonidos sintetizados. Falta comprobar la mezcla en equipo real y el balance estéreo de Godot.
-- [ ] Añadir cámara a los avisos compartidos en Godot, abandono en el diario y edición de más tipos de encargo para DM.
+- [x] Cámara en los avisos compartidos y abandono desde el diario en Godot (22/12).
+- [ ] Edición de más tipos de encargo para DM.
 - [x] El historial de `mundo_eventos` y `mundo_vividos` ya no crece sin límite (22/12, `podar` en `src/mundo/mundo.js`). Lo terminado y lo vivido se guarda 30 días. Lo vivido más viejo queda resumido en `mundo_vividos_cuenta` (cuántas veces y la última), así el máximo y la novedad de cada evento siguen contando igual. Nunca se borra lo activo ni lo que un encargo en curso aún puede contar. Patrick confirmó los 30 días (22/12).
 - [ ] Probar en teléfono real y en el servidor real.
 
@@ -118,7 +121,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [x] Lanzador del DM probado en Windows. `explorer.exe` no abría la dirección y se cambió por `rundll32`.
 - [x] Revisión del 22/12 en la laptop de Patrick: moverse en combate tocando casillas azules, escenas en cada partida nueva, tamaño de los jefes, Papa Jhons y NPC invisibles, puertas del campamento y personaje congelado tras un error.
 - [x] Visión total en pelea y en la Alianza, y círculo de luz solo al explorar (Patrick, 22/12). En un Lobby sin remodelar no hay campamento octagonal y se sigue viendo con círculo.
-- [ ] La charla de Godot muestra solo texto. Faltan el retrato y la expresión de cada parte.
+- [x] La charla de Godot muestra el retrato y la expresión de cada parte (22/12).
 - [ ] Verificar comercio y opciones especiales de objetos por F2.
 
 - [x] Puertas a 4 y 6 verificadas con Dranx. 222 pruebas verdes. Falta revisar todas las texturas de otros niveles y puertas de mapas personalizados.
