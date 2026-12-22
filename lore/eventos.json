@@ -59,7 +59,7 @@
       "condiciones": { "niveles": ["0"], "fases": ["tension", "peligro"], "campamento": [18, null], "luz": true, "sin_pelea_s": 180 },
       "efectos": [
         { "tipo": "luces", "radio": 16, "parte": 0.85, "vision": -2, "parpadeo": 0.4 },
-        { "tipo": "sonido", "clave": "fluorescente-corte", "volumen": 0.6 }
+        { "tipo": "sonido", "clave": "fluorescente-corte", "volumen": 0.6, "virutas": "susto" }
       ],
       "presentacion": { "cine": "apagon", "titulo": "Se van las luces", "texto": [
         "El zumbido se corta por tramos. Quedan unas pocas lámparas encendidas.",
@@ -110,7 +110,7 @@
       "condiciones": { "niveles": ["0"], "campamento": [10, null], "explorado_s": [120, null], "sin_pelea_s": 120 },
       "efectos": [
         { "tipo": "ficha", "nombre": "Radio encendida", "distancia": [4, 9] },
-        { "tipo": "sonido", "clave": "radio-estatica", "volumen": 0.5, "junto": "ficha" }
+        { "tipo": "sonido", "clave": "radio-estatica", "volumen": 0.5, "junto": "ficha", "virutas": "curiosidad" }
       ],
       "presentacion": { "cine": "revelacion", "titulo": "Una radio", "texto": [
         "Una voz se cuela entre la estática, {rumbo}.",
@@ -163,7 +163,7 @@
       "condiciones": { "niveles": ["0"], "fases": ["tension", "peligro"], "campamento": [20, null], "salud": [0.4, 1], "tutorial": true, "sin_pelea_s": 180 },
       "efectos": [
         { "tipo": "puerta", "distancia": [3, 7] },
-        { "tipo": "sonido", "clave": "puerta-zumbido", "volumen": 0.5, "junto": "puerta" }
+        { "tipo": "sonido", "clave": "puerta-zumbido", "volumen": 0.5, "junto": "puerta", "virutas": "susto" }
       ],
       "presentacion": { "cine": "anomalia", "titulo": "Una puerta que no estaba", "texto": [
         "Hay una puerta {rumbo}. Hace un momento ahí no había nada.",

@@ -1,5 +1,7 @@
 import { walkable, propAt } from "./tiles.js";
 import { current } from "./rules.js";
+import { alcanzables, camino } from "./mundo/lugar.js";
+import { animoDe, confianza, convivir, despierta, ecoNueva, pensar, RENCOR, TOLERA } from "./ecologia.js";
 
 export function cupo(s,lore){
   const elementos=s.raizEspiritual?.elementos;
@@ -38,7 +40,7 @@ export function poblar(m,cr,id){
   }
 }
 
-// Próxima casilla de su ruta. Sin estado: se busca la más cercana a la vista y se apunta a la que sigue.
+// Próxima casilla de su ruta. Sin estado: se busca la más cercana a la vista. Si ya está en ella, la que sigue.
 function siguiente(m,ruta,t,visible){
   if(!ruta)return null;
   let k=0,mejor=Infinity;
@@ -46,24 +48,75 @@ function siguiente(m,ruta,t,visible){
     const x=i%m.cols,y=Math.floor(i/m.cols),d=dist(t,{x,y});
     if(d<=mejor&&(!d||visible(m,t.x,t.y,x,y))){mejor=d;k=n;}
   });
-  if(mejor<=1&&++k>=ruta.length)return null;
+  if(mejor<=1&&k===ruta.length-1)return null;
+  // Apartada de la ruta: verla no basta, porque puede haber un mueble en medio. Se tantea el alrededor, no el mapa.
+  if(mejor>1){
+    const cerca=alcanzables(m,t,6),lugar=new Map(ruta.map((i,n)=>[i,n]));
+    let vuelta=null;
+    for(const c of cerca){const n=lugar.get(c.y*m.cols+c.x);if(n!==undefined&&(!vuelta||c.d===vuelta.c.d&&n>vuelta.n))vuelta={c,n};}
+    if(vuelta)return camino(m,cerca,vuelta.c,()=>0).at(-2);
+  }
+  // Desde fuera de la ruta primero se vuelve a ella: apuntar más allá las atascaba en las esquinas.
+  if(!mejor)k++;
+  // Quien está parado en medio se rodea.
+  for(let n=0;n<4&&k<ruta.length-1&&m.tokens.some(o=>!o.bandada&&o.y*m.cols+o.x===ruta[k]);n++)k++;
   return {x:ruta[k]%m.cols,y:Math.floor(ruta[k]/m.cols)};
+}
+
+// Quien lleva un rato sin alcanzar a su bandada busca un camino corto una sola vez y lo sigue.
+const ATASCO=6,VUELTA=[14,40];
+function reunirse(m,eco,t,lider,rnd,visible){
+  if(dist(t,lider)<=3){eco.perdidas.delete(t.id);return null;}
+  const p=eco.perdidas.get(t.id)||{n:0};
+  eco.perdidas.set(t.id,p);
+  if(!p.ruta){
+    if(++p.n<ATASCO)return null;
+    // Primero mira cerca. Si está lejos de verdad busca más, pero de tarde en tarde.
+    const mapa=alcanzables(m,lider,VUELTA[dist(t,lider)>VUELTA[0]||p.lejos?1:0]),c=mapa.find(q=>q.x===t.x&&q.y===t.y);
+    if(!c){p.n=p.lejos?-60:0;p.lejos=!p.lejos;return null;}
+    p.ruta=camino(m,mapa,c,rnd).map(q=>q.y*m.cols+q.x);
+  }
+  const paso=siguiente(m,p.ruta,t,visible);
+  if(!paso)eco.perdidas.delete(t.id);
+  return paso;
 }
 
 // Los cupos son por jugador, compartidos por todas las bandadas del mapa.
 // rutas: Virutas que están migrando (src/mundo/) y las casillas por las que va cada una.
-export function rondar(m,herd,capacidades,rnd,visible,rutas=new Map()){
-  const grupos=new Map(),objetivo=new Map(),usados=new Map();
-  const jugadores=m.tokens.filter(t=>t.kind==="player"&&capacidades.get(t.seat)>0);
+// eco: qué le apetece a cada bandada y qué recuerda (src/ecologia.js).
+export function rondar(m,herd,capacidades,rnd,visible,rutas=new Map(),eco=ecoNueva()){
+  const grupos=new Map(),objetivo=new Map(),usados=new Map(),cartones=new Map();
+  const gente=m.tokens.filter(t=>t.kind==="player"&&(!eco.presentes||eco.presentes.has(t.seat)));
+  const jugadores=gente.filter(t=>capacidades.get(t.seat)>0);
   const cajas=m.tokens.filter(t=>t.container==="caja-carton"&&!t.hidden&&!t.opened&&!(t.brokenUntil>Date.now()));
   const cerca=(t,p,r)=>dist(t,p)<=r&&visible(m,t.x,t.y,p.x,p.y);
-  const pares=[];
+  const ver=(x,y,a,b)=>visible(m,x,y,a,b);
   for(const t of herd){
     if(!grupos.has(t.bandada))grupos.set(t.bandada,[]);
     grupos.get(t.bandada).push(t);
-    // Una bandada que presenta la caja del tutorial termina su ronda antes de seguir a alguien.
-    if(t.rondaInicial&&cajas.some(c=>c.id===t.rondaInicial&&cerca(t,c,6)))continue;
-    for(const p of jugadores)if(cerca(t,p,10))pares.push({t,p,d:dist(t,p)});
+  }
+  [...grupos].forEach(([id,grupo],n)=>{if(!grupo.some(t=>rutas.has(t.id))&&!despierta(eco,n,grupo,gente))grupos.delete(id);});
+  convivir(eco,grupos,gente,capacidades,ver);
+  const presenta=t=>t.rondaInicial&&cajas.some(c=>c.id===t.rondaInicial&&cerca(t,c,6));
+  const estados=new Map();
+  for(const [id,grupo] of grupos){
+    for(const t of grupo){
+      const caja=cajas.filter(c=>cerca(t,c,6)).sort((a,b)=>dist(t,a)-dist(t,b))[0];
+      if(caja)cartones.set(t,caja);
+    }
+    const atraida=t=>cartones.has(t)||jugadores.some(p=>cerca(t,p,10));
+    estados.set(id,pensar(m,eco,id,grupo,{sueltas:grupo.filter(t=>!atraida(t)).length,migra:grupo.some(t=>rutas.has(t.id)),
+      presenta:grupo.some(presenta),jugadores:gente,visible:ver,rnd}));
+  }
+  const pares=[];
+  for(const [id,grupo] of grupos){
+    // Quien huye no se para ante nada.
+    if(estados.get(id).e==="huir")continue;
+    for(const t of grupo){
+      // Una bandada que presenta la caja del tutorial termina su ronda antes de seguir a alguien.
+      if(presenta(t))continue;
+      for(const p of jugadores)if(cerca(t,p,10)&&confianza(eco,id,p.seat)>RENCOR)pares.push({t,p,d:dist(t,p)});
+    }
   }
   for(const {t,p} of pares.sort((a,b)=>a.d-b.d)){
     const n=usados.get(p)||0;
@@ -71,40 +124,84 @@ export function rondar(m,herd,capacidades,rnd,visible,rutas=new Map()){
     objetivo.set(t,{p,r:2+Math.floor(n/16)});usados.set(p,n+1);
   }
   let cambio=false;
-  for(const grupo of grupos.values()){
-    const libres=grupo.filter(t=>!objetivo.has(t)&&!cajas.some(c=>cerca(t,c,6)));
+  for(const [id,grupo] of grupos){
+    const b=estados.get(id),huye=b.e==="huir",animo=animoDe(b);
+    const libres=grupo.filter(t=>!objetivo.has(t)&&!cartones.has(t));
     const lider=libres[0]||grupo[0];
-    const evitar=m.tokens.find(t=>t.kind==="player"&&!capacidades.get(t.seat)&&cerca(lider,t,4));
+    const evitar=m.tokens.find(t=>{
+      if(t.kind!=="player"||capacidades.get(t.seat))return false;
+      const v=confianza(eco,id,t.seat);
+      return v<TOLERA&&cerca(lider,t,v<0?7:4);
+    });
     if(lider.rumbo==null||rnd()<.12)lider.rumbo=Math.floor(rnd()*8);
-    // A veces la bandada busca cobertura. El resto del tiempo ignora a los transeúntes.
-    const ocultar=evitar&&rnd()<.5;
+    // A veces la bandada busca cobertura. El resto del tiempo ignora a los transeúntes. De quien les hizo daño se apartan siempre.
+    const ocultar=evitar&&(confianza(eco,id,evitar.seat)<0||rnd()<.5);
     const rumbo=suma(lider,dirs[lider.rumbo]);
     for(const t of grupo){
-      const caja=cajas.filter(c=>cerca(t,c,6)).sort((a,b)=>dist(t,a)-dist(t,b))[0];
-      const {p,r}=objetivo.get(t)||{p:caja,r:2};
+      if((t.animo||undefined)!==animo){if(animo)t.animo=animo;else delete t.animo;cambio=true;}
+      const corro=b.e==="jugar"&&!cartones.has(t)&&!objetivo.has(t);
+      const {p,r}=huye?{}:corro?{p:b.foco,r:1}:objetivo.get(t)||{p:cartones.get(t),r:2};
       const danza=!!p&&dist(t,p)<=r+1;
       if(danza!==!!t.danza){t.danza=danza;cambio=true;}
-      const opciones=dirs.map(dir=>suma(t,dir)).filter(q=>libre(m,q.x,q.y)&&
-        libre(m,t.x,q.y)&&libre(m,q.x,t.y)&&!m.tokens.some(o=>o!==t&&dist(q,o)<=(o.radio||0)));
+      const entra=q=>libre(m,q.x,q.y)&&libre(m,t.x,q.y)&&libre(m,q.x,t.y)&&!m.tokens.some(o=>o!==t&&dist(q,o)<=(o.radio||0));
+      const opciones=dirs.map(dir=>suma(t,dir)).filter(entra);
       if(!opciones.length)continue;
-      let meta=rumbo;
       const paso=!p&&siguiente(m,rutas.get(t.id),t,visible);
+      if(huye&&!paso){
+        // Lo más lejos que pueda del susto, sin separarse del grupo, y mejor si deja de verlo. En línea recta da dos pasos.
+        const lejos=q=>Math.hypot(q.x-b.foco.x,q.y-b.foco.y)+(ver(q.x,q.y,b.foco.x,b.foco.y)?0:1)-(t===lider?0:Math.max(0,dist(q,lider)-2)*1.2)+rnd()*.35;
+        const q=opciones.map(q=>({q,v:lejos(q)})).sort((a,b)=>b.v-a.v)[0].q,dir=[q.x-t.x,q.y-t.y];
+        Object.assign(t,q);cambio=true;
+        const otro=suma(t,dir);
+        if(entra(otro)&&dist(otro,b.foco)>dist(t,b.foco))Object.assign(t,otro);
+        continue;
+      }
+      let meta=rumbo;
+      const guia=!p&&!paso&&["curiosear","seguir"].includes(b.e)?b.foco:null;
       if(p){
-        // Tangente horaria y corrección radial sobre un anillo cuadrado de la cuadrícula.
+        // Tangente y corrección radial sobre un anillo cuadrado de la cuadrícula. Van en el sentido del reloj, salvo
+        // las que se encontraron el corro cortado y se dieron la vuelta.
+        const pausa=eco.pausas.get(t.id)||0;
+        if(pausa){eco.pausas.set(t.id,pausa-1);continue;}
         const x=t.x-p.x,y=t.y-p.y,d=dist(t,p);
         if(d>r)meta=p;
         else if(d<r)meta={x:t.x+Math.sign(x),y:t.y+Math.sign(y)};
+        else if(eco.sentidos.get(t.id))meta=suma(t,y===r&&x<r?[1,0]:x===r&&y>-r?[0,-1]:y===-r&&x>-r?[-1,0]:[0,1]);
         else meta=suma(t,y===-r&&x<r?[1,0]:x===r&&y<r?[0,1]:y===r&&x>-r?[-1,0]:[0,-1]);
       }else if(paso)meta=paso;
-      else if(t!==lider)meta=lider;
+      else if(guia){
+        // Se acercan, se quedan mirando y de vez en cuando cambian de sitio.
+        const hasta=b.e==="seguir"?3:2;
+        if(dist(t,guia)<=hasta){
+          if(rnd()<.7)continue;
+          meta=suma(t,dirs[Math.floor(rnd()*8)]);
+          if(dist(meta,guia)>hasta||!dist(meta,guia))continue;
+        }else meta=guia;
+      }else if(b.e==="descansar"){
+        if(t===lider||dist(t,lider)<=2)continue;
+        meta=reunirse(m,eco,t,lider,rnd,visible)||lider;
+      }else if(t!==lider)meta=reunirse(m,eco,t,lider,rnd,visible)||lider;
+      else if(b.e==="volver")meta=b.casa;
       else if(ocultar){
         const refugio=opciones.filter(q=>!visible(m,q.x,q.y,evitar.x,evitar.y));
         meta=(refugio.length?refugio:opciones).slice().sort((a,b)=>dist(b,evitar)-dist(a,evitar))[0];
       }
-      if(!p&&!paso&&t===lider&&libres.some(o=>dist(t,o)>4&&dist(t,o)<=12))continue; // a quien se perdió no se le espera para siempre
+      const guiando=!p&&!paso&&!guia&&t===lider;
+      if(guiando){
+        // Espera a las rezagadas, pero a quien se perdió no se le espera para siempre.
+        const espera=libres.some(o=>dist(t,o)>4&&dist(t,o)<=12)?(eco.esperas.get(id)||0)+1:0;
+        eco.esperas.set(id,espera);
+        if(espera&&espera<30)continue;
+      }
       const score=q=>Math.hypot(q.x-meta.x,q.y-meta.y)+(p?Math.abs(dist(q,p)-r)*1.4:0)+rnd()*.35;
       const q=opciones.map(q=>({q,v:score(q)})).sort((a,b)=>a.v-b.v)[0].q;
-      if(!p&&!paso&&t===lider&&dist(q,rumbo))lider.rumbo=Math.floor(rnd()*8);
+      if(p){
+        // Si solo le queda volver por donde vino, el corro está cortado: se para un momento y lo recorre al revés.
+        const previa=eco.previas.get(t.id);
+        if(previa&&!dist(previa,q)&&!dist(previa.de,p)){eco.previas.delete(t.id);eco.sentidos.set(t.id,!eco.sentidos.get(t.id));eco.pausas.set(t.id,2+Math.floor(rnd()*3));continue;}
+        eco.previas.set(t.id,{x:t.x,y:t.y,de:{x:p.x,y:p.y}});
+      }else eco.previas.delete(t.id);
+      if(guiando&&dist(q,rumbo))lider.rumbo=Math.floor(rnd()*8);
       Object.assign(t,q);cambio=true;
     }
   }

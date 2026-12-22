@@ -48,15 +48,15 @@ export const EFECTOS = {
   },
   // Algo que se oye. Si el origen está sin explorar, el cliente solo sabe por dónde viene y si suena cerca.
   sonido: {
-    limpiar: (e) => ({ clave: /^[a-z0-9-]{1,40}$/.test(e.clave || "") ? e.clave : fail("clave de sonido inválida"), volumen: numero(e.volumen, 0, 1, .6), distancia: rango(e.distancia, 0, 60, [0, 0]), cada_s: rango(e.cada_s, 1, 600, null), junto: junto(e) }),
+    limpiar: (e) => ({ clave: /^[a-z0-9-]{1,40}$/.test(e.clave || "") ? e.clave : fail("clave de sonido inválida"), volumen: numero(e.volumen, 0, 1, .6), distancia: rango(e.distancia, 0, 60, [0, 0]), cada_s: rango(e.cada_s, 1, 600, null), junto: junto(e), virutas: !e.virutas ? "" : ["susto", "curiosidad"].includes(e.virutas) ? e.virutas : fail("virutas: susto o curiosidad") }),
     colocar(e, { m, centro, rnd, previos }) {
-      const de = ancla(previos, e.junto);
-      if (e.junto) return de && { clave: e.clave, volumen: e.volumen, cada_s: e.cada_s, x: de.x, y: de.y };
-      if (!e.distancia[1]) return { clave: e.clave, volumen: e.volumen, cada_s: e.cada_s, x: centro.x, y: centro.y };
+      const de = ancla(previos, e.junto), datos = { clave: e.clave, volumen: e.volumen, cada_s: e.cada_s, ...(e.virutas ? { virutas: e.virutas } : {}) };
+      if (e.junto) return de && { ...datos, x: de.x, y: de.y };
+      if (!e.distancia[1]) return { ...datos, x: centro.x, y: centro.y };
       // El origen puede quedar tras una pared: se oye igual.
       for (let n = 0; n < 24; n++) {
         const a = rnd() * Math.PI * 2, r = entero(rnd, e.distancia), x = Math.round(centro.x + Math.cos(a) * r), y = Math.round(centro.y + Math.sin(a) * r);
-        if (dentro(m, x, y)) return { clave: e.clave, volumen: e.volumen, cada_s: e.cada_s, x, y };
+        if (dentro(m, x, y)) return { ...datos, x, y };
       }
       return null;
     },

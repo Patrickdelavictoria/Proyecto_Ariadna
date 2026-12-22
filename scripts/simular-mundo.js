@@ -73,7 +73,7 @@ const caso = (lista, p) => [...lista].sort((a, b) => a - b)[Math.min(lista.lengt
 export async function simular({ jugadores = 1, horas = 1, semilla = 1701, eventosFile, paso = 1400 } = {}) {
   const seats = Math.min(18, jugadores), dms = Math.max(1, jugadores - 18);
   const mesa = await mesaViva({ jugadores: seats, dms, semilla, eventosFile }), rnd = azar(semilla, "paseo", jugadores);
-  const inicio = Date.now(), fin = inicio + horas * 3600e3, tiempos = [], paseos = [], vistas = [], fases = {}, andar = new Map(), fuera = new Map(), elegidas = {};
+  const inicio = Date.now(), fin = inicio + horas * 3600e3, tiempos = [], paseos = [], vistas = [], fases = {}, animos = {}, andar = new Map(), fuera = new Map(), elegidas = {};
   const dinero = async () => (await mesa.sql("SELECT sum(coalesce(json_extract(sheet,'$.dinero'),0)) n FROM character_events e WHERE rev=(SELECT max(rev) FROM character_events WHERE player=e.player)").first()).n, antes = await dinero();
   const m = await mesa.mapa(), huella = m.tiles + m.props;
   let tic = 0;
@@ -113,7 +113,7 @@ export async function simular({ jugadores = 1, horas = 1, semilla = 1701, evento
     }
     const presentes = Array.from({ length: seats }, (_, i) => i + 1).filter((p) => (fuera.get(p) || 0) <= now);
     const tv = performance.now();
-    await mesa.app.wander(rnd);
+    await mesa.app.wander(rnd, { now });
     paseos.push(performance.now() - tv);
     const t0 = performance.now();
     await mesa.app.latido({ now, presentes });
@@ -121,6 +121,7 @@ export async function simular({ jugadores = 1, horas = 1, semilla = 1701, evento
     // Lo que cuesta servir la mesa entera a cada persona, con lo que el mundo le añade.
     if (tic % 250 === 0) for (const p of [...Array.from({ length: seats }, (_, i) => i + 1), ...Array.from({ length: dms }, (_, i) => 19 + i)]) { const t1 = performance.now(); await mesa.api(p, { kind: "state", mapPlace: LOBBY }); vistas.push(performance.now() - t1); }
     if (tic % 50 === 0) for (const r of (await mesa.sql("SELECT datos FROM mundo_ritmo").all()).results) { const f = JSON.parse(r.datos).fase; fases[f] = (fases[f] || 0) + 1; }
+    if (tic % 50 === 0) for (const r of (await mesa.sql("SELECT datos FROM mundo_bandadas").all()).results) { const { e } = JSON.parse(r.datos); animos[e] = (animos[e] || 0) + 1; }
   }
   const sucesos = (await mesa.sql("SELECT * FROM mundo_eventos ORDER BY id").all()).results;
   const vividos = (await mesa.sql("SELECT v.jugador,v.evento,e.empezo FROM mundo_vividos v JOIN mundo_eventos e ON e.id=v.suceso ORDER BY v.jugador,e.empezo").all()).results;
@@ -128,12 +129,14 @@ export async function simular({ jugadores = 1, horas = 1, semilla = 1701, evento
   const porTipo = {};
   for (const s of sucesos) porTipo[s.evento] = (porTipo[s.evento] || 0) + 1;
   const premios = (await mesa.sql("SELECT jugador,visto,premio FROM mundo_vividos WHERE premio IS NOT NULL").all()).results;
+  const tratos = (await mesa.sql("SELECT confianza v FROM mundo_confianza").all()).results.map((r) => r.v), muestras = Object.values(animos).reduce((a, b) => a + b, 0) || 1;
   const despues = await mesa.mapa(), total = Object.values(fases).reduce((a, b) => a + b, 0) || 1;
   const out = {
     jugadores, horas, latidos: tiempos.length, sucesos: sucesos.length, porTipo, porJugadorHora: vividos.length / seats / horas,
     separacion_s: { minima: Math.round(caso(separacion, 0)), mediana: Math.round(caso(separacion, .5)), maxima: Math.round(caso(separacion, 1)) },
     fases: Object.fromEntries(Object.entries(fases).map(([k, v]) => [k, Math.round(v / total * 100)])),
     ms: { media: tiempos.reduce((a, b) => a + b, 0) / tiempos.length, p95: caso(tiempos, .95), maximo: caso(tiempos, 1), estado: vistas.reduce((a, b) => a + b, 0) / vistas.length },
+    virutas: { estados: Object.fromEntries(Object.entries(animos).map(([k, v]) => [k, Math.round(v / muestras * 100)])), conocidos: tratos.length, minima: Math.min(0, ...tratos), maxima: Math.max(0, ...tratos), cuantas: despues.tokens.filter((t) => t.bandada).length },
     msVirutas: paseos.reduce((a, b) => a + b, 0) / paseos.length, elegidas, premios, ganado: await dinero() - antes,
     planoIntacto: despues.tiles + despues.props === huella, activos: sucesos.filter((s) => s.estado === "activo").length,
     secuencia: sucesos.map((s) => [s.evento, s.jugador, s.empezo - inicio])
@@ -151,6 +154,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
     console.log("  Por jugador y hora:", r.porJugadorHora.toFixed(1), "· segundos entre dos:", JSON.stringify(r.separacion_s));
     console.log("  Decisiones:", JSON.stringify(r.elegidas), "· cobre repartido:", r.ganado, "en", r.premios.length, "premios");
     console.log("  Tiempo en cada fase (%):", JSON.stringify(r.fases));
+    console.log("  Virutas:", r.virutas.cuantas, "· estados (%):", JSON.stringify(r.virutas.estados), "· tratos con jugadores:", r.virutas.conocidos, "de", r.virutas.minima, "a", r.virutas.maxima);
     console.log("  Coste de un latido (ms): media", r.ms.media.toFixed(2), "· p95", r.ms.p95.toFixed(2), "· máximo", r.ms.maximo.toFixed(1), "· paso de las Virutas:", r.msVirutas.toFixed(2), "· servir el estado a una persona:", r.ms.estado.toFixed(1), "· plano intacto:", r.planoIntacto);
   }
 }

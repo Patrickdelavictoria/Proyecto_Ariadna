@@ -8,7 +8,8 @@ Guía y contrato en [Mundo vivo](MUNDO-VIVO.md). Un PR por fase.
 
 - [x] Fase 1. Director de eventos: ritmo por jugador, eventos como datos en `lore/eventos.json`, alcances, enfriamientos, exclusiones, persistencia, cancelación, semilla y dirección del DM por `/api`. Con dos eventos de muestra, pasos y apagón.
 - [x] Fase 2. Los diez eventos, con sus efectos nuevos: puerta temporal, patrulla que anda y conversa, migración de Virutas y sala alterada. Vistos en la web real sin tocarla.
-- [ ] Fase 3. Ecología de Virutas. Aprovechar para dos fallos conocidos: los NPC con raíz Bestia no las atraen y tiemblan cuando otras cajas tapan las casillas de alrededor de su caja.
+- [x] Fase 3. Ecología de Virutas: ocho estados por bandada, zona propia, confianza con cada jugador que se guarda, reacción a sonidos y peleas, y movimiento por turnos lejos de la gente. Vista en la web real sin tocarla. Arregla el temblor ante las cajas y las rezagadas que se quedaban tras una pared.
+- [ ] Virutas en Godot: les llega `animo` a la mesa, pero `godot/remota.mjs` no lo pasa y el cliente no lo dibuja. Sí se ven los saltos y el movimiento. Sin probar.
 - [ ] Fase 4. Tablón de expediciones.
 - [ ] Fase 5. Contrato de comunicación completo con ejemplos JSON reales.
 - [ ] Interfaz, fuera de estas fases: botones del DM (hoy solo peticiones a `/api`), elegir entre varias opciones de un objeto (hoy «Examinar» toma la primera) y quitar el «DM 0» y el «D20 pendiente» con que la web enseña esas respuestas en el historial. La ventana de «Examinar» dice que contesta el DM, y aquí contesta el servidor.
@@ -61,8 +62,8 @@ Propuesta del 16 de diciembre de 2026, tras jugar una sesión de prueba (móvil 
 - [x] La respuesta del DM se quita de la pantalla al abrirla o a los 30 segundos; sigue en el historial.
 
 **Fallos encontrados al jugar el 17 de diciembre de 2026** (demo en navegador sin pantalla, con Phaser y Canvas; el balance de daños y habilidades queda como está por decisión de Patrick)
-- [ ] Virutas: los NPC con raíz Bestia no las atraen. `rondar` (`src/virutas.js`) solo cuenta fichas con `kind === "player"`, y la regla de Patrick incluye a jugadores y NPC con raíz Bestia. Falta definir de dónde sale el cupo de un NPC.
-- [ ] Virutas: cuando otras cajas ocupan las casillas alrededor de una caja de cartón, las que danzan ante ella tiemblan de ida y vuelta en el mismo sitio.
+- [ ] Virutas: los NPC con raíz Bestia no las atraen. `rondar` (`src/virutas.js`) solo cuenta fichas con `kind === "player"`, y la regla de Patrick incluye a jugadores y NPC con raíz Bestia. Falta el dato: la ficha de un NPC no guarda raíz espiritual, y hay que definir de dónde sale su cupo.
+- [x] Virutas: cuando otras cajas ocupan las casillas alrededor de una caja de cartón, las que danzan ante ella tiemblan de ida y vuelta en el mismo sitio.
 - [x] Calles del campamento (pieza `s`, tablones): las juntas alternadas se leen como pared de ladrillo en Canvas y en Phaser, y no se nota que se puede caminar por ellas.
 - [x] En pelea, el panel de vida y el aviso de turno pueden tapar a los enemigos: el Gorirā quedó debajo y no se le podía tocar. Mover la cámara o el panel.
 - [x] El aviso pide «toca una casilla azul», pero en Phaser las casillas a las que se puede mover no se distinguen bien.
@@ -120,6 +121,9 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
   - La puerta anómala lleva al Nivel 4 o al 6, porque son los que tienen puerta abierta desde el Lobby. ¿Debe poder llevar a otros?
   - La mochila da de 2 a 9 de cobre, una vez al día por jugador. ¿Está bien, o mejor un objeto?
   - La patrulla son dos personas sin nombre vestidas de azul. ¿Uniforme, raza o personajes concretos?
+  - Virutas (valores al principio de `src/ecologia.js`). El bestiario dice que no se domestican, así que la confianza solo hace que no se escondan, curioseen y sigan a alguien hasta un minuto. ¿Está bien o es demasiado? ¿Deben recordar 60 puntos en contra tras una pelea, y dejar de rodear a quien tiene raíz Bestia si les hizo daño?
+  - Las Virutas huyen del apagón y de la puerta temporal, van hacia la radio y no notan los sonidos que solo oye un jugador. ¿Encaja con lo que son?
+  - ¿El Carisma debe influir también en la confianza? Hoy solo decide cuántas rodean a quien tiene raíz Bestia.
   - Tirada de los eventos que la piden: 1d20 + (característica − 10) / 2, el 1 falla y el 20 acierta siempre. Es la misma de convencer a un NPC.
 - [ ] **Visión y tamaño (22/12/2026).** ¿En pelea se descubre también lo que hay detrás de las paredes (hoy, 20 casillas alrededor de cada jugador)? ¿Coffe-Kraken, único jefe de rango S, sigue en 9 × 9?
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.

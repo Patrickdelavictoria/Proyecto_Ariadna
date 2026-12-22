@@ -14,6 +14,7 @@ Acontecimientos que pasan solos mientras alguien explora, sin DM y sin IA. Node 
 | `src/mundo/vista.js` | Lo que se añade al mapa de cada persona. La usa `src/maps.js`. |
 | `src/mundo/mundo.js` | Junta todo. `latido()` corre con el reloj de las Virutas (1,4 s). |
 | `src/api/mundo.js` | Peticiones `kind: "mundo"`. |
+| `src/ecologia.js` | Qué hace cada bandada de Virutas y qué recuerda. `src/virutas.js` las mueve. |
 
 **Un evento no modifica el mapa guardado.** Las lámparas apagadas, los rastros y los objetos se pintan encima del plano al enviarlo. Por eso cancelar uno no deja restos, un evento personal no se le escapa a otro jugador y ninguna partida puede quedar rota. La única excepción es la migración, que guía a Virutas que ya estaban en el mapa.
 
@@ -43,6 +44,37 @@ Acontecimientos que pasan solos mientras alguien explora, sin DM y sin IA. Node 
 | `habitacion-alterada` | Quien esté cerca | Una sala fuera de la vista cambia de suelo y de muebles un rato. | Sigue |
 
 Ninguno ocurre dentro del campamento. Solo la mochila da premio. Los textos son propuestas por confirmar con Diana.
+
+## Las Virutas
+
+Cada bandada está siempre en un estado con final. Se decide para la bandada entera, y cada estado es un punto al que ir o del que alejarse. No se calculan rutas en cada paso: solo una Viruta que lleva seis pasos sin alcanzar a las suyas busca un camino corto, una vez, y lo sigue.
+
+| Estado | Qué hacen | Dura |
+| --- | --- | --- |
+| `deambular` | Lo de siempre: sin rumbo, ignorando a la gente o buscando cobertura | 20 a 60 s |
+| `curiosear` | Van a un objeto nuevo, a un sonido o a alguien, y se quedan mirando | 12 a 25 s |
+| `descansar` | Se juntan y se quedan quietas | 15 a 40 s |
+| `jugar` | Corretean en corro | 10 a 18 s |
+| `huir` | Se asusta una y huyen todas, sin separarse | 10 a 16 s |
+| `seguir` | Van detrás de alguien en quien confían. Después tardan 4 minutos en repetir | 30 a 60 s |
+| `volver` | Regresan a su zona si se alejaron más de 22 casillas. Si no lo logran, se quedan a vivir donde están | 45 a 90 s |
+| `migrar` | Las lleva el evento de migración. Donde acaba empieza su zona nueva | Lo que dure |
+
+**Lo que ya hacían sigue igual**: grupos de cinco, danza ante las cajas de cartón, giro alrededor de quien tiene raíz Bestia con un cupo según su Carisma, evasión, indiferencia y la ronda del tutorial. Solo cambian dos cosas. Una bandada que huye no se para ante una caja, y a quien les hizo daño no lo rodean aunque tenga raíz Bestia.
+
+**Confianza**, de -100 a 100, de cada bandada con cada jugador:
+
+- Unos 20 segundos tranquilos a 6 casillas o menos suman 2, con un tope de 40 al día.
+- Perseguirlas resta 8 y las hace huir. Pasar de largo no cuenta.
+- Una pelea contra ellas resta 60 a todos los que estaban enfrente. Si el DM la cancela, no cuenta.
+- Cada día sin tratarse acerca el valor 5 puntos a cero.
+- Por debajo de 0 se apartan siempre. Desde 15 dejan de esconderse y se acercan más. Desde 40 pueden seguir a esa persona.
+
+La confianza no da objetos ni experiencia, y no permite domesticarlas.
+
+**Sonidos.** Un `sonido` de `lore/eventos.json` puede llevar `virutas: "susto"` o `"curiosidad"`. Lo oyen a 16 casillas aunque haya paredes. Al mismo suceso se acostumbran. Hoy asustan el apagón y la puerta temporal, y la radio las atrae. **Un evento personal no lo notan**: si suenan pasos y ellas siguen tranquilas, solo los oye ese jugador.
+
+**Coste.** Las que tienen a un jugador a 30 casillas dan un paso cada 1,4 s, y las demás uno de cada cinco. Si en el nivel no queda nadie conectado y no hay un DM en la mesa, no se mueve ni se escribe nada. En SQLite se guarda cuando cambia el estado o la confianza (`mundo_bandadas` y `mundo_confianza`).
 
 ## Escribir un evento
 
@@ -85,7 +117,7 @@ Condiciones disponibles: `niveles`, `sectores`, `fases`, `campamento`, `explorad
 | Efecto | Datos | Notas |
 | --- | --- | --- |
 | `luces` | `radio`, `parte`, `vision`, `parpadeo` | Sin `radio` abarca el sector entero. |
-| `sonido` | `clave`, `volumen`, `distancia`, `cada_s` | |
+| `sonido` | `clave`, `volumen`, `distancia`, `cada_s`, `virutas` | `virutas` dice si las asusta o las atrae. |
 | `rastro` | `pieza`, `largo`, `cada` | Solo piezas que se pisan. |
 | `ficha` | `nombre`, `distancia` | Un objeto que examinar. |
 | `puerta` | `distancia` | Elige entre los destinos de las puertas abiertas del nivel. Sin ninguna, el evento no empieza. |
@@ -103,7 +135,7 @@ Por ahora solo con peticiones a `/api`. Los botones llegarán con la fase de int
 
 | Petición | Efecto |
 | --- | --- |
-| `{kind:"mundo", op:"ver", place}` | Ritmo de tu grupo, eventos activos, historial y definiciones. |
+| `{kind:"mundo", op:"ver", place}` | Ritmo de tu grupo, eventos activos, historial y definiciones. Con `place`, también las bandadas de Virutas: estado, zona y confianza con tus jugadores. |
 | `{kind:"mundo", op:"lanzar", evento, jugador}` o `{…, place, x, y}` | Lo empieza ya, sin mirar condiciones. |
 | `{kind:"mundo", op:"cancelar", id}` | Lo corta sin consecuencias. |
 | `{kind:"mundo", op:"pausa", place, pausa}` | Calla o despierta al director en un nivel. |
@@ -144,6 +176,7 @@ Todo llega en `map.mundo`, tanto en la respuesta de `/api` como en el mensaje `m
 - `puerta` trae `x` e `y`, y la misma casilla está en `doors` y en `props` como `J`. Se cruza con la petición de siempre: `{kind:"map", op:"cross", place, x, y}`. El destino no se dice.
 - `patrulla` trae `fichas`, los ids que están en `tokens` con `kind: "npc"` y su `look`. Cada paso llega como un cambio más del mapa.
 - `migracion` trae `bandadas` (cuántas) y `hacia` (rumbo). Las Virutas son fichas normales.
+- Cada Viruta de `tokens` puede traer `animo`: `curiosa`, `descansa`, `juega`, `huye`, `sigue` o `migra`. Si no viene, deambula. `danza: true` sigue siendo el saltito y también llega cuando juegan. La confianza no se envía al jugador.
 - `alterar` trae `casillas`, las que cambiaron y ya están descubiertas.
 - `interaccion` aparece solo junto al objeto: `{ "ficha": "mundo-12", "opciones": [{ "id": "mirar", "texto": "Mirar dentro", "tirada": false }] }`.
 - El jugador nunca recibe su fase, su tensión, la zona del evento ni cuándo acabará. El DM sí.
@@ -158,4 +191,4 @@ El servidor ya manda estas claves y ningún cliente las reproduce todavía: `pas
 
 ## Probar
 
-`npm run mundo -- 4 1701 1 5 10 20` simula 4 horas con semilla 1701 y 1, 5, 10 y 20 personas, con la mesa real y el reloj acelerado. La mesa admite 18 jugadores, así que 20 son 18 jugadores y 2 DM.
+`npm run mundo -- 4 1701 1 5 10 20` simula 4 horas con semilla 1701 y 1, 5, 10 y 20 personas, con la mesa real y el reloj acelerado. Cuenta también lo que hacen las Virutas. La mesa admite 18 jugadores, así que 20 son 18 jugadores y 2 DM.

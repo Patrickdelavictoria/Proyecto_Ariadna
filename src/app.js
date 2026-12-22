@@ -11,6 +11,7 @@ import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, rollGacha, recentDice, pendingDice, logPull } from "./gachas.js";
 import { readMap, mapView, requireMachine, listModules, roams, wanderAll } from "./maps.js";
+import { ecologia } from "./ecologia.js";
 import { PRUEBA, RIVAL } from "./dev.js";
 import { CARAS } from "./dialogos.js";
 import { readLoot, buildLoot, lootSummary } from "./loot.js";
@@ -73,6 +74,7 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
   // Las reglas y objetos originales se leen al usarlos: otra mesa del mismo proceso puede recargarlos.
   const miLore = baseLore, miLoot = baseLoot;
   const vivo = mundoVivo({ DB, file: eventosFile, base: () => miLore, baseLoot: () => miLoot, encendido: env.ARIADNA_MUNDO !== "0" });
+  const virutas = env.ARIADNA_MUNDO === "0" ? undefined : ecologia();
   const config = { ...env, DB, vivo };
   const sql = (q, ...args) => DB.prepare(q).bind(...args);
   async function liveSeat(req) {
@@ -88,10 +90,12 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
       return visibleMap(sql, seat, watch.place, watch.shape);
     },
     // Un paso de las criaturas sueltas (server.js lo llama cada WANDER_MS) y aviso a quien mira esos niveles.
-    async wander(rnd) {
+    // opciones: { conectados } de la mesa en vivo, para no mover ni contar a quien ya se fue; { now } para las simulaciones.
+    async wander(rnd, { conectados, now = Date.now() } = {}) {
       const mundo = (await effective(DB, baseLore, baseLoot)).lore;
       const { creatures } = mundo;
-      const places = await wanderAll(sql, (t) => roams(creatures.get(t.creature)), rnd, mundo);
+      const presentes = conectados && new Set([...await vivo.presentes(conectados, now), ...conectados]);
+      const places = await wanderAll(sql, (t) => roams(creatures.get(t.creature)), rnd, mundo, { ecologia: virutas, presentes, batch: (l) => DB.batch(l), now });
       for (const place of places) notify({ place });
       return places;
     },

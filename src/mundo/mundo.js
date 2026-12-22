@@ -9,6 +9,7 @@ import { ajuste, AJUSTES, FASES, leerDefiniciones, peligroDe, vigentes } from ".
 import { pulso, ritmoNuevo, vivir } from "./director.js";
 import { ambienteEn, campamentoA, enZona, lejos, sectorDe, SECTORES } from "./lugar.js";
 import { EFECTOS } from "./efectos.js";
+import { bandadasDe } from "../ecologia.js";
 import { alLado, avisar, cerrar, cruzar, decidir, empezar, guardarDatos, incompatibles, pausar, preparar, reanudar, sumar } from "./sucesos.js";
 import { activosTodos, existePara, paraDM, penumbra } from "./vista.js";
 
@@ -175,6 +176,8 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     return {
       ahora: now, encendido, semilla: await semilla(), pausas: [...quietos], fases: FASES, sectores: SECTORES,
       jugadores: group.map((p) => { const r = ritmos.get(p); return { jugador: p, ...(r ? { fase: r.fase, tension: Math.round(r.tension), explorado_s: Math.round(r.explorado / 1000), ultimo: r.ultimo, hasta: r.hasta, visto: r.visto } : { fase: null }) }; }),
+      // Las bandadas de Virutas del nivel que se mira: qué hacen y qué recuerdan de los jugadores de este DM.
+      bandadas: place ? await bandadasDe(sql, place, group, now) : undefined,
       activos: activos.filter((s) => !place || s.place === place).map(paraDM), historial: vividos,
       eventos: [...defs.values()].map((d) => ({ id: d.id, nombre: d.nombre, nota: d.nota, tipo: d.tipo, alcance: d.alcance, intensidad: d.intensidad, condiciones: d.condiciones, ...Object.fromEntries(AJUSTES.map((k) => [k, d[k]])), editado: d.editado || 0 }))
     };
@@ -240,5 +243,5 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     const { m, s } = await suceso(seat, place, id), f = alLado(m, s, seat);
     return { id: s.id, nombre: f.nombre, npc: f.npc, titulo: s.titulo, saludo: s.saludo || s.texto, opciones: (s.opciones || []).filter((o) => o.libre || !s.decidieron.includes(seat)) };
   }
-  return { latido, estado, lanzar, cancelar, pausa, configurar, sembrar, interactuar, mirar, cruzar: (seat, id) => cruzar(sql, seat, id, Date.now()), semilla, definiciones };
+  return { presentes: presentesDe, latido, estado, lanzar, cancelar, pausa, configurar, sembrar, interactuar, mirar, cruzar: (seat, id) => cruzar(sql, seat, id, Date.now()), semilla, definiciones };
 }
