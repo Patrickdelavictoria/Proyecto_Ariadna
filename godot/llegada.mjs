@@ -156,7 +156,7 @@ export async function llegada(a,azar){
    zona.push(x>=0&&y>=0&&x<m.cols&&y<m.rows&&m.fog[i]==='1'?m.tiles[i]+m.props[i]:'  ')
   }
   const clave=p.x+','+p.y+':'+revision
-  const vista={titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,direccion,aviso,
+  const vista={confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,direccion,aviso,
    nombre:ficha.name,cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,zona:b.clave===clave?[]:zona,clave}
   return vista
  }

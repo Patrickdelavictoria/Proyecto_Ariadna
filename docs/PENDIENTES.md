@@ -73,6 +73,8 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [ ] Construir los niveles que se usen en el estreno y sus puertas de vuelta. Hechos el 17/12/2026: Nivel 4 (144 × 96, `lore/niveles/4.json`) y Nivel 6 (126 × 51, `lore/niveles/6.json`), cada uno con puerta de vuelta al Nivel 0. Las partidas que ya guardaron mapa de esos niveles siguen con el viejo hasta que el DM cargue el plano oficial. Faltan los demás niveles del estreno.
 - [x] Objetos con efecto escrito que no se aplicaba (sección 2 bis).
 
+- [ ] Comprobar volumen, fluidez a 60 FPS y controles de Godot en una laptop Windows con GPU real.
+
 ## Para la junta con Diana
 
 - [ ] Confirmar la equivalencia de Percepción con Sabiduría base. Mientras se decide, el radio automático es 3 + un punto por cada 5 de SAB, hasta 8 casillas. Una luz en la casilla añade 2. En bruma se garantizan 2 si no hay muros. El terreno ya explorado se conserva.

@@ -1,9 +1,10 @@
+import {banco} from "./sonidos.mjs"
 import {WebSocketServer} from 'ws'
 import {mesa} from './mesa.mjs'
 import {llegada} from './llegada.mjs'
 import {navegador} from './vista.mjs'
 import {WANDER_MS} from '../src/maps.js'
-const [puerto,clave]=process.argv.slice(2)
+const [puerto,clave,ensayo]=process.argv.slice(2)
 if(!clave||!Number.isInteger(+puerto))throw Error('Inicia el proyecto desde Godot')
 const wss=new WebSocketServer({host:'127.0.0.1',port:+puerto,maxPayload:4096})
 let cliente,a,web,modo='mapa',cerrando=false
@@ -59,9 +60,10 @@ wss.on('connection',(ws,req)=>{
  }))
  serie(async()=>{
   a=await mesa()
-  q=await llegada(a)
+  q=await llegada(a,ensayo==="prueba"?()=>0.7:Math.random)
   web=await navegador(a.origin)
   enviar({atlas:web.atlas})
+  try{enviar({audio:await banco(web.page.context())})}catch(e){console.error(e);enviar({error:"No se pudo preparar el audio"})}
   await actualizar({})
   setInterval(()=>serie(async()=>{
    if(Date.now()-ultimo>60000)return salir()

@@ -26,7 +26,44 @@ var posiciones:={}
 var prueba:="--prueba" in OS.get_cmdline_user_args()
 var fase_test:=0
 var pasos_test:=0
-var luz:=Sprite2D.new()
+var ultimo_test:=-1
+var luz:=ColorRect.new()
+var audio=preload("res://Audio.gd").new()
+var mascara=Image.create(29,19,false,Image.FORMAT_R8)
+var campo:ImageTexture
+var visual:=Vector2.ZERO
+var confirmado:=Vector2.ZERO
+var esperando_paso:=false
+var velocidad:=330.0
+var radio:=180.0
+var captura:="--capturas" in OS.get_cmdline_user_args()
+var guardadas:={}
+var correr:=0.0
+
+func foto(nombre):
+ if not captura or guardadas.has(nombre):return
+ guardadas[nombre]=true
+ await RenderingServer.frame_post_draw
+ var img=get_viewport().get_texture().get_image()
+ img.save_png(OS.get_environment("ARIADNA_FOTOS").path_join(nombre+".png"))
+
+func caminar(dx,dy):
+ if esperando_paso or not estado.opciones.is_empty():return
+ esperando_paso=true
+ var d=Vector2(dx,dy)
+ lugar=confirmado+d*T
+ velocidad=330*d.length()
+ correr=.17
+ enviar({"op":"andar","rev":estado.rev,"dx":dx,"dy":dy})
+
+func iluminar(v):
+ for i in v.zona.size():
+  mascara.set_pixel(i%29,int(i/29),Color.BLACK if v.zona[i]=="  " else Color.WHITE)
+ if not campo:
+  campo=ImageTexture.create_from_image(mascara)
+  luz.material.set_shader_parameter("visibilidad",campo)
+ else:campo.update(mascara)
+
 
 func _ready():
  texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -34,26 +71,18 @@ func _ready():
   cargar(k,"chibi/"+k+".png")
  for k in ["alice","jojaro","brando","edwin","kairo","lycoris","noire","raegar"]:
   cargar(k,"npcs/"+k+"-retro.png")
- var grad=Gradient.new()
- grad.offsets=PackedFloat32Array([0,0.46,0.75,1])
- grad.colors=PackedColorArray([Color("ffce6908"),Color("ffd18004"),Color("130f245c"),Color("080711fd")])
- var tex=GradientTexture2D.new()
- tex.gradient=grad
- tex.width=512
- tex.height=512
- tex.fill=GradientTexture2D.FILL_RADIAL
- tex.fill_from=Vector2(0.5,0.5)
- tex.fill_to=Vector2(1,0.5)
- luz.texture=tex
- luz.position=CENTRO
- luz.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+ add_child(audio)
+ luz.size=Vector2(1280,720)
+ luz.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ luz.material=ShaderMaterial.new()
+ luz.material.shader=preload("res://Luz.gdshader")
  add_child(luz)
  var hud=Node2D.new()
  add_child(hud)
  hud.draw.connect(dibujar_hud.bind(hud))
  hud.name="HUD"
  var node="node.exe" if OS.get_name()=="Windows" else "node"
- proceso=OS.create_process(node,[ProjectSettings.globalize_path("res://servidor.mjs"),str(puerto),clave])
+ proceso=OS.create_process(node,[ProjectSettings.globalize_path("res://servidor.mjs"),str(puerto),clave,"prueba" if prueba else "normal"])
  if proceso<0: mensaje="Falta Node.js en PATH. Revisa los requisitos del README."
 
 func cargar(k,ruta):
@@ -87,6 +116,9 @@ func recibir():
  if d.has("error"):
   mensaje=d.error
   push_error(mensaje)
+ if d.has("audio"):
+  audio.cargar(d.audio)
+  if prueba:print("Muestras de audio ",audio.muestras.size())
  if d.has("atlas"):
   var img=Image.new()
   img.load_png_from_buffer(Marshalls.base64_to_raw(d.atlas.png))
@@ -100,16 +132,29 @@ func recibir():
   var v=d.estado
   if not v.has("fuera"):
    if v.zona.is_empty(): v.zona=estado.zona
-   lugar=Vector2(v.x,v.y)*T
-   if not estado.has("x") or cam.distance_to(lugar)>100: cam=lugar
+   var nuevo=Vector2(v.x,v.y)*T
+   if not estado.has("x") or confirmado.distance_to(nuevo)>100 or estado.get("nivel","")!=v.get("nivel",""):
+    visual=nuevo
+    cam=nuevo
+    audio.sonar("puerta")
+   elif nuevo!=confirmado:
+    audio.paso(v.zona[275][0])
+   if v.get("confirmacion",false) or nuevo!=confirmado or not esperando_paso:
+    lugar=nuevo
+    esperando_paso=false
+   confirmado=nuevo
+   iluminar(v)
+   if v.fin and not estado.get("fin",false):audio.sonar("victoria")
    mensaje=v.aviso
   estado=v
 
   if prueba and fase_test==0:
+   foto("Llegada")
    print("Motor ",v.nombre," ",v.x," ",v.y," atlas ",piezas.size())
    fase_test=1
    enviar({"op":"modo","valor":"mesa"})
-  elif prueba and fase_test>=2:
+  elif prueba and fase_test>=2 and ultimo_test!=v.rev:
+   ultimo_test=int(v.rev)
    if fase_test==2:
     print("Interfaz web recibida y vuelta al mapa")
     fase_test=3
@@ -121,6 +166,9 @@ func recibir():
     push_error("Ruta interrumpida en "+v.titulo)
     get_tree().quit(1)
    elif not v.opciones.is_empty():
+    if captura and v.titulo=="La ronda":
+     await get_tree().create_timer(.6).timeout
+     foto("Ronda")
     elegir(0)
     pasos_test+=1
    elif v.dx or v.dy:
@@ -158,8 +206,13 @@ func _process(dt):
    enviar({"op":"cuadro"})
    esperando=1
  elif estado.has("x"):
-  luz.scale=Vector2.ONE*(estado.alcance+1.7)*T/256
-  cam=cam.move_toward(lugar,dt*420)
+  correr-=dt
+  visual=visual.move_toward(lugar,dt*velocidad)
+  cam=cam.lerp(visual,1-exp(-12*dt))
+  radio=lerpf(radio,estado.alcance*T,1-exp(-8*dt))
+  luz.material.set_shader_parameter("radio",radio)
+  luz.material.set_shader_parameter("centro",CENTRO+confirmado-cam)
+  luz.material.set_shader_parameter("foco",CENTRO+visual-cam)
   var presentes={}
   for t in estado.actores:
    var pos=Vector2(t.x,t.y)*T
@@ -170,16 +223,22 @@ func _process(dt):
    var dx=int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
    var dy=int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
    if dx or dy:
-    enviar({"op":"andar","rev":estado.rev,"dx":dx,"dy":dy})
-    pausa=0.145
+    caminar(dx,dy)
+    pausa=maxf(0,pausa)+.145
  queue_redraw()
  $HUD.queue_redraw()
 
 func elegir(n):
+ audio.sonar("click")
  if estado.has("opciones") and estado.opciones.size()>n: enviar({"op":"elegir","rev":estado.rev,"n":n})
 
 func _input(e):
  if prueba:return
+ if e is InputEventKey and e.pressed and e.keycode in [KEY_F6,KEY_F7,KEY_F8]:
+  if e.keycode==KEY_F6:audio.silencio=not audio.silencio
+  audio.ajustar(0 if e.keycode==KEY_F6 else -5 if e.keycode==KEY_F7 else 5)
+  audio.sonar("click")
+  return
  if e is InputEventKey and e.keycode in [KEY_F1,KEY_F2,KEY_F3]:
   if e.pressed and not e.echo: enviar({"op":"modo","valor":{KEY_F1:"mapa",KEY_F2:"mesa",KEY_F3:"perfiles"}[e.keycode]})
   return
@@ -193,7 +252,7 @@ func _input(e):
     enviar({"op":"entrada","tipo":"soltar","key":OS.get_keycode_string(e.keycode).to_lower()})
   if e is InputEventMouseButton and e.pressed and e.button_index==1:
    if estado.has("dx") and e.position.distance_to(CENTRO+Vector2(estado.dx,estado.dy)*74)<32 and not estado.fin:
-    enviar({"op":"andar","rev":estado.rev,"dx":estado.dx,"dy":estado.dy})
+    caminar(estado.dx,estado.dy)
    elif e.position.y>645 and e.position.x>=160 and e.position.x<1120: elegir(int((e.position.x-160)/480))
    elif e.position.y<65 and e.position.x>910: enviar({"op":"modo","valor":"mesa" if e.position.x<1090 else "perfiles"})
   return
@@ -253,11 +312,14 @@ func _draw():
       figura(hoja,p+Vector2(34*(i-1),-28+4*sin(reloj*3) if i==1 else 0),0,1,[76,34,56][i],[Color("e7b484"),Color("afffff"),Color("efabff")][i])
    _:
     if arte.has(t.tipo):draw_texture_rect(arte[t.tipo],Rect2(p-Vector2(34,51),Vector2(68,68)),false)
- var pj=base+lugar
+ for i in 36:
+  var mota=Vector2(sin(i*31.4+reloj*.24)*178,cos(i*1.61+reloj*.15)*166)
+  draw_circle(CENTRO+mota,1.0,Color(1,.93,.67,.24+.16*sin(i+reloj)))
+ var pj=base+visual
  draw_circle(pj+Vector2(0,14),16,Color("18112080"))
  draw_arc(pj+Vector2(0,13),15,0,TAU,32,ORO,1)
  var clave_actor=estado.nombre.to_lower()+"/cuerpo"
- var cuadro=1 if cam==lugar else [0,1,2,1][int(reloj*10)%4]
+ var cuadro=1 if correr<=0 else [0,1,2,1][int(reloj*10)%4]
  if arte.has(clave_actor):figura(clave_actor,pj,estado.direccion,cuadro,68)
  else:
   for hoja in ["cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
@@ -278,6 +340,7 @@ func dibujar_hud(h):
   h.draw_multiline_string(ThemeDB.fallback_font,Vector2(160,350),"Regresa al Nivel 0 desde F2" if estado.has("fuera") else mensaje,HORIZONTAL_ALIGNMENT_CENTER,960,16,6)
   return
  h.draw_rect(Rect2(20,18,235,123),NOCHE)
+ rotulo(h,"F6   ♪  %d%%    F7 −   F8 +"%(0 if audio.silencio else audio.volumen),30,164,14,ORO)
  rotulo(h,estado.nombre,38,46,20,ORO)
  for i in 3:
   var v=int(estado.cur[["pv","pma","pe"][i]])
@@ -294,7 +357,7 @@ func dibujar_hud(h):
  if estado.opciones.is_empty() and not estado.fin:
   var rumbo=Vector2(estado.dx,estado.dy)
   if rumbo!=Vector2.ZERO:
-   var p=CENTRO+rumbo*(74+4*sin(reloj*3))
+   var p=CENTRO+visual-cam+rumbo*(74+4*sin(reloj*3))
    var n=rumbo.orthogonal()
    h.draw_colored_polygon(PackedVector2Array([p+rumbo*12,p-rumbo*5+n*8,p-rumbo*5-n*8]),ORO)
  h.draw_rect(Rect2(146,548,988,160),NOCHE)

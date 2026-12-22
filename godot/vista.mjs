@@ -20,7 +20,7 @@ export async function navegador(origin){
    if(s.startsWith('gacha'))return world.machine(g,{gacha:Number(s[5])},x,y,48,1)
    const key={caja:'caja-carton',archivo:'archivero',maquina:'maquina-expendedora'}[s]
    if(key)return world.container(g,{container:{key}},x,y,48,1)
-   const img=s[0]==='p'?propImg(k):pieceArt['t'+k]||paintTile(k,Number(s[2]))
+   const img=s[0]==='p'?propImg(k):WALL[k]?wallImg(k,Number(s[2]),1,0,true):pieceArt['t'+k]||paintTile(k,Number(s[2]))
    g.drawImage(img,i%16*48,Math.floor(i/16)*48,48,48)
   })
   return {keys,png:c.toDataURL().split(',')[1]}
