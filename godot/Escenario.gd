@@ -10,6 +10,7 @@ var sprites=[]
 var usados=0
 var base=PlaneMesh.new()
 var cubo=BoxMesh.new()
+var nivel_actual
 var origen=Vector2.INF
 var zona=[]
 var foco=Vector2.ZERO
@@ -120,6 +121,11 @@ func aplicar():
 
 func construir(v):
  var centro=Vector2(v.x,v.y)
+ if nivel_actual!=v.nivel:
+  for h in hojas.values():h.nodo.queue_free()
+  hojas.clear()
+  origen=Vector2.INF
+  nivel_actual=v.nivel
  if centro==origen and zona==v.zona:return
  origen=centro
  zona=v.zona
@@ -134,8 +140,14 @@ func construir(v):
   var prop=k[1]
   var variante=str(posmod(int(p.x*73+p.y*17+p.x*p.y),4))
   if t=="d" or prop=="J":
-   umbral(p,i,prop=="J",actuales)
-   if t=="d":t="a"
+   var vertical=umbral(p,i,prop=="J",actuales)
+   if t=="d":
+    t="a"
+    for salto in ([1,-1] if vertical else [41,-41]):
+     var suelo=vecino(i,salto)[0]
+     if suelo not in " dwklqgyNOP":
+      t="a" if suelo=="j" else suelo
+      break
   if t in "wklqgyNOP" or prop in ["C","R"]:
    var columna=prop in ["C","R"]
    var ancho=.68 if columna else 1.
@@ -231,8 +243,20 @@ var hojas={}
 func umbral(p,i,portal,actuales):
  var firmes="dwklqgyNOP"
  var vertical=vecino(i,-41)[0] in firmes and vecino(i,41)[0] in firmes and not (vecino(i,-1)[0] in firmes and vecino(i,1)[0] in firmes)
+ if portal:
+  var par_vertical=vecino(i,-41)[1]=="J" or vecino(i,41)[1]=="J"
+  var par_horizontal=vecino(i,-1)[1]=="J" or vecino(i,1)[1]=="J"
+  if par_vertical!=par_horizontal:vertical=par_vertical
  var d=41 if vertical else 1
- var otra=vecino(i,-d)[0]=="d" and vecino(i,d)[0]!="d"
+ var previo=vecino(i,-d)
+ var siguiente=vecino(i,d)
+ var antes=previo[1]=="J" if portal else previo[0]=="d"
+ var despues=siguiente[1]=="J" if portal else siguiente[0]=="d"
+ var otra=antes and not despues
+ var par=p
+ if antes!=despues:par+=(Vector2.DOWN if vertical else Vector2.RIGHT)*(-1 if otra else 1)
+ if portal:
+  pieza(Color("bf96ff"),punto(p,.022),Vector3(.1,1,.94) if vertical else Vector3(.94,1,.1),true)
  var signo=-1 if otra else 1
  var ancho=38 if vertical else 24 if portal else 28
  var alto=27 if vertical else 40
@@ -249,15 +273,23 @@ func umbral(p,i,portal,actuales):
   add_child(nodo)
  nodo.material_override=material(Color("7852aa") if portal else Color("a9673c"))
  var ancla=Vector2(0,22 if otra else -16) if vertical else Vector2(-signo*ancho*.5,20 if portal else 22)
- actuales[p]={"nodo":nodo,"vertical":vertical,"ancla":p+ancla/48.,"signo":signo,"ancho":ancho,"alto":alto,"giro":hojas[p].giro if hojas.has(p) else 0.}
+ actuales[p]={"par":par,"nodo":nodo,"vertical":vertical,"ancla":p+ancla/48.,"signo":signo,"ancho":ancho,"alto":alto,"giro":hojas[p].giro if hojas.has(p) else 0.}
+
+ return vertical
+
+func cerca_hoja(pos,p,h):
+ return pos.distance_squared_to(p*48)<pow(1.3*48,2) or (h.par!=p and pos.distance_squared_to(h.par*48)<pow(1.3*48,2))
 
 func girar(j):
  for p in hojas:
   var h=hojas[p]
-  var cerca=j.visual.distance_to(p*48)<62.4
-  for t in j.estado.actores:
-   if t.get("clase") in ["npc","player","enemy","ally"] and j.posiciones.get(t.id,Vector2(t.x,t.y)*48).distance_to(p*48)<62.4:cerca=true
-  if cerca and h.giro==0:j.audio.sonar("puerta")
+  var cerca=cerca_hoja(j.visual,p,h)
+  if not cerca:
+   for t in j.estado.actores:
+    if t.get("clase") in ["npc","player","enemy","ally"] and cerca_hoja(j.posiciones.get(t.id,Vector2(t.x,t.y)*48),p,h):
+     cerca=true
+     break
+  if cerca and h.giro==0 and not p<h.par:j.audio.sonar("puerta")
   h.giro=move_toward(h.giro,1. if cerca else 0.,get_process_delta_time()*4)
   var a=smoothstep(0.,1.,h.giro)*1.48
   # doorLeaf de public/tiles.js, extremos en el plano XZ a 48 px por metro.
