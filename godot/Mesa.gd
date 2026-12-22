@@ -37,6 +37,11 @@ static func es_local(o):
 func _init(tablas={}):
  if tablas:opacas=tablas
 
+# En Windows «localhost» se resuelve primero a ::1 y Godot no pasa a la siguiente dirección. La mesa local escucha
+# en 127.0.0.1: se llama ahí y la cabecera Origin sigue siendo la de la mesa.
+func destino():
+ return origen.replace("//localhost","//127.0.0.1") if es_local(origen) else origen
+
 # ---------- HTTP ----------
 func http(metodo,ruta,cuerpo="",cabeceras=[],redirigir=true):
  var r=HTTPRequest.new()
@@ -47,7 +52,7 @@ func http(metodo,ruta,cuerpo="",cabeceras=[],redirigir=true):
  add_child(r)
  var h=PackedStringArray(cabeceras)
  if cookie:h.append("Cookie: "+cookie)
- var err=r.request(origen+ruta,h,metodo,cuerpo)
+ var err=r.request(destino()+ruta,h,metodo,cuerpo)
  if err!=OK:
   r.queue_free()
   return {"estado":0,"cabeceras":[],"cuerpo":PackedByteArray()}
@@ -60,6 +65,7 @@ func entrar(direccion_mesa,como):
  if not es_local(origen):return "Entrar sin Discord solo funciona en una mesa de este equipo."
  var r=await http(HTTPClient.METHOD_GET,"/dev/login?as="+como.uri_encode(),"",[],false)
  tomar_cookie(r)
+ if r.estado==0:return "No se pudo llegar a la mesa. ¿Está abierto su servidor?"
  if r.estado!=303 or not cookie:return "La mesa no reconoce a «"+como+"»."
  return await abrir()
 
@@ -167,7 +173,7 @@ func conectar():
  ws=WebSocketPeer.new()
  ws.handshake_headers=PackedStringArray(["Cookie: "+cookie,"Origin: "+origen])
  ws.inbound_buffer_size=4194304
- ws.connect_to_url(origen.replace("http","ws")+"/live")
+ ws.connect_to_url(destino().replace("http","ws")+"/live")
 
 func mirar():
  if ws.get_ready_state()!=WebSocketPeer.STATE_OPEN or mapa==null:return
