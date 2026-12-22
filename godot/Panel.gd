@@ -42,7 +42,7 @@ func boton(label,fn,imagen=""):
    b.add_theme_constant_override("icon_max_width",36)
    b.alignment=HORIZONTAL_ALIGNMENT_LEFT
  b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- b.pressed.connect(fn)
+ if fn:b.pressed.connect(fn)
  cuerpo.add_child(b)
 
 func cerrar():
@@ -290,6 +290,30 @@ func pelea(d):
  else:texto("Esperando turno…")
  boton("Actualizar",func():pedido.emit({"accion":"pelea"}))
 
+func salida_encargo(e):
+ var normal=cuerpo
+ boton("Abandonar encargo…",null)
+ var abrir=normal.get_child(-1)
+ var aviso=VBoxContainer.new()
+ normal.add_child(aviso)
+ aviso.hide()
+ cuerpo=aviso
+ texto("¿Dejar «"+e.titulo+"»? No podrás volver. Si sales en último lugar, el encargo termina.",16,ORO)
+ boton("Conservar encargo",func():
+  aviso.hide()
+  abrir.show()
+  abrir.grab_focus())
+ var cancelar=aviso.get_child(-1)
+ boton("Sí, abandonar",func():
+  aviso.hide()
+  abrir.show()
+  pedido.emit({"accion":"abandonar","id":e.id}))
+ cuerpo=normal
+ abrir.pressed.connect(func():
+  abrir.hide()
+  aviso.show()
+  cancelar.grab_focus())
+
 func diario(d):
  var lista=d.expediciones
  texto("Tablón cercano   ·   Puedes aceptar y cobrar." if d.junto else "Visita el tablón del campamento para aceptar encargos y cobrar.",16,ORO if d.junto else MARFIL)
@@ -305,6 +329,7 @@ func diario(d):
    for o in e.get("objetivos",[]):
     var pista="   ·   "+o.rumbo+" / "+o.distancia if o.has("rumbo") else ""
     texto(("✓  " if o.listo else "◇  ")+o.texto+"   %d/%d"%[o.hecho,o.total]+pista,17)
+   if grupo=="mias" and e.get("estado")=="en_curso":salida_encargo(e)
    if d.junto and (grupo=="ofertas" or e.get("cobrar")):
     var op="aceptar" if grupo=="ofertas" else "cobrar"
     boton(op.capitalize(),func():pedido.emit({"accion":op,"id":e.id}))
