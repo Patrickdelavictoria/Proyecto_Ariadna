@@ -432,6 +432,7 @@ func resolver(b):
   var x=await pedir({"kind":"expedicion","op":op,"id":b.get("id"),"ficha":b.get("ficha")})
   if x.has("error"):return x
   x=x.expedicion
-  r={"tipo":"Resultado","name":"Expediciones","text":x.get("texto",x.get("titulo","Encargo actualizado")),"detalle":x.get("paga",{}).get("texto","") if x.get("paga") else ""}
+  var pago=x.get("paga","")
+  r={"tipo":"Resultado","name":"Expediciones","text":x.get("texto",x.get("titulo","Encargo actualizado")),"detalle":pago.get("texto","") if pago is Dictionary else str(pago) if pago else ""}
  leer()
  return r

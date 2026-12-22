@@ -262,6 +262,7 @@ func atender(d):
    if not estado.has("x") or confirmado.distance_to(nuevo)>100 or estado.get("nivel","")!=v.get("nivel",""):
     visual=nuevo
     cam=nuevo
+    aviso_fin=0.
     posiciones.clear()
     rumbos.clear()
     audio.sonar("puerta")
@@ -465,7 +466,10 @@ func _process(dt):
   total=move_toward(total,1.0 if estado.get("total") else 0.0,dt*2.5)
   luz.material.set_shader_parameter("total",total)
   luz.material.set_shader_parameter("movimiento",0.0 if cine.reducir else 1.0)
-  escenario.mirar(cam/T,dt,panel.visible and not cine.ocupado)
+  if cine.reducir or cine.ocupado or panel.visible or estado.get("pelea"):aviso_fin=0.
+  var pulso=clampf((aviso_fin-reloj)/1.8,0.,1.)
+  var peso=sin(PI*pulso)**2
+  escenario.mirar(cam/T+aviso_rumbo*peso,dt,panel.visible and not cine.ocupado)
   var cero=escenario.mapa(Vector2.ZERO)
   luz.material.set_shader_parameter("inicio",cero-confirmado/T)
   luz.material.set_shader_parameter("horizontal",escenario.mapa(Vector2(1280,0))-cero)
@@ -783,6 +787,8 @@ func dibujar_hud(h):
   rotulo(h,estado.opciones[i],x+52,675,17,Color("1a1226") if i==0 else Tema.MARFIL,Tema.negrita())
 
 var luces_mundo={}
+var aviso_fin=0.
+var aviso_rumbo=Vector2.ZERO
 var relatos={}
 var noticia=""
 var hasta=0.0
@@ -798,6 +804,9 @@ func mundo_vivo(v):
  var r=v.get("relato")
  if r and not relatos.has(r.id):
   relatos[r.id]=true
+  # El relato llega sin coordenadas. Desplazamiento breve, sin mover al jugador.
+  aviso_rumbo={"temblor":Vector2(.23,.32),"jefe":Vector2(.24,-.62),"apagon":Vector2(-.45,-.22)}.get(r.get("tipo",""),Vector2(.45,-.36))
+  aviso_fin=reloj+1.8
   if relatos.size()>128:relatos.erase(relatos.keys()[0])
   noticia=str(r.get("titulo",""))+"   ·   "+str(r.get("texto",""))
   hasta=reloj+6
