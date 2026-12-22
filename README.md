@@ -16,11 +16,15 @@ En Windows instala Node.js 22 o 24 y ten a mano Godot 4.8 estándar y Microsoft 
 | E o 1, 2 | Elegir una respuesta o usar los botones con el ratón |
 | F2 | Mesa web interactiva de Dranx dentro de la ventana |
 | I, C, T, N | Accesos a inventario, ficha, narración y relaciones desde el mapa |
-| F3 | Selector web con dirección, laboratorio y demás perfiles |
+| P | Turno de combate: objetivo, habilidad y casillas azules |
+| F6, F7, F8 | Silenciar, bajar y subir el volumen |
+| F9 | Reducir el movimiento de las cinemáticas |
+
+Para dirigir la partida abre **DM Godot.bat** cuando ya se vea el mapa. El panel del DM se abre en tu navegador.
 
 Es una partida de demostración en memoria. El progreso se pierde al cerrar. Usa una copia de Dranx, sin Discord, claves ni acceso a partidas guardadas. El nivel, movimiento, objetos y virutas usan las reglas de Node. F1 y F2 comparten la posición. En F1 avanza la misión. Para combatir, usar puertas, comprar o jugar en otros niveles usa F2. Vuelve al Lobby antes de retomar la misión. El escenario de la misión presupone el trazado original del campamento.
 
-El mapa de F1 se dibuja en Godot con los recursos del proyecto. Los integrantes de la patrulla usan figuras provisionales. F2 y F3 usan Chromium local mediante Playwright y envían imágenes e interacción a Godot. Este puente de prueba puede tener latencia y no transmite audio, archivos ni ventanas emergentes. Los controles web siguen dependiendo del navegador. No se incluye un ejecutable exportado.
+El mapa de F1 se dibuja en Godot con los recursos del proyecto. Los integrantes de la patrulla usan figuras provisionales. F2 usa Chromium local mediante Playwright y envía imágenes e interacción a Godot. Este puente de prueba puede tener latencia y no transmite audio, archivos ni ventanas emergentes. Los controles web siguen dependiendo del navegador. No se incluye un ejecutable exportado.
 
 Para arrancar desde el editor, conserva la carpeta completa del repositorio. Ejecuta desde la raíz con Node instalado y Godot en PATH.
 

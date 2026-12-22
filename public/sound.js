@@ -82,7 +82,7 @@ function sfx(name,arg,grupo){
  if(!sndSet.on||!efectoOn(grupo||SFX_GRUPO[name]||'combate')||!audioReady())return
  switch(name){
   case 'pisoton':{
-   const grave=arg>=4?1:.78
+   const grave=arg>=1?1:.78
    tone(146,.36,{type:'sine',to:39,vol:.52*grave})
    tone(86,.25,{type:'triangle',to:44,vol:.23*grave,when:.025})
    noise(.27,{vol:.48*grave,freq:530,to:85,kind:'lowpass'})

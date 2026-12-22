@@ -43,6 +43,7 @@ async function table() {
 test("el diálogo se valida al guardarlo", () => {
   const ok = { inicio: "a", conocido: "zz", nodos: [{ id: "a", texto: " Hola ", cara: "rara", opciones: [{ texto: "Adiós", a: "" }] }] };
   assert.deepEqual(cleanDialog(ok), { inicio: "a", conocido: "", nodos: [{ id: "a", texto: "Hola", cara: "neutral", opciones: [{ texto: "Adiós", a: "", si: "", efecto: "" }] }] });
+  assert.equal(cleanDialog({ inicio: "a", conocido: "", nodos: [{ id: "a", texto: "No es que me importes.", cara: "tsundere", opciones: [] }] }).nodos[0].cara, "tsundere");
   assert.equal(cleanDialog({ nodos: [] }), null);
   const bad = (f) => { const d = structuredClone(ok); f(d.nodos[0], d); assert.throws(() => cleanDialog(d), { status: 400 }); };
   bad((n) => { n.texto = " "; }); bad((n) => { n.opciones[0].a = "nada"; }); bad((n) => { n.opciones[0].si = "constructor"; });

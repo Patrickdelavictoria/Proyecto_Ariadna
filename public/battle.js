@@ -598,7 +598,7 @@ const arena = (() => {
       const target = x.pv/Math.max(1,x.maxPv), hold = queue.some(e => e.to===x.fid && e.type==="hit");
       const v = shown[x.fid] = (shown[x.fid]??target)+(hold?0:(target-(shown[x.fid]??target))*.14);
       if (x.fid===featuredBoss || x.dead && v < .01) continue;
-      const w = cell*(p.radio ? p.radio*1.4 : .82), h = Math.max(4,cell*(p.radio?.15:.075));
+      const w = cell*(p.radio ? Math.max(.82,p.radio*1.4) : .82), h = Math.max(4,cell*(p.radio?.15:.075));
       const y = p.radio ? p.top+cell*.18 : p.top-h-3;
       c.fillStyle = "#0a0810d9"; c.fillRect(p.x-w/2-1,y-1,w+2,h+2);
       c.fillStyle = v>.5?"#6cc98a":v>.25?"#e5b643":"#e05a52"; c.fillRect(p.x-w/2,y,w*Math.max(0,Math.min(1,v)),h);

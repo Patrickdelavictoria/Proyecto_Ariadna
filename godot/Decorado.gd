@@ -71,7 +71,7 @@ func _draw():
    var ancho=643*(1-smoothstep(0,.37,u))
    for x in [0,1280-ancho]:
     draw_rect(Rect2(x,0,ancho,720),Color("211925"))
-    draw_rect(Rect2(x,0,ancho,720),Color("b98b48"),5)
+    if ancho>0:draw_rect(Rect2(x,0,ancho,720),Color("b98b48"),false,5)
   "premio":
    draw_rect(Rect2(0,0,1280,720),Color(.035,.02,.09,.82))
    for i in 54:

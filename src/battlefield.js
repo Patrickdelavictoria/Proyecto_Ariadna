@@ -2,7 +2,7 @@
 // Cada luchador tiene una sola posición, la de su ficha en el mapa (por plaza si es jugador, por «token» si no).
 import crypto from "node:crypto";
 import { propAt, walkable } from "./tiles.js";
-import { cabe, separacion, explorar, dist, freeCell, inside, lineOfSight, occupied, reveal, revealed, separar, tokenId } from "./maps.js";
+import { cabe, separacion, explorar, dist, freeCell, huella, inside, lineOfSight, occupied, reveal, revealed, separar, tokenId, verPelea } from "./maps.js";
 import { slugDe } from "./invocaciones.js";
 
 export const FAR = 6;         // alcance de lo que no es cuerpo a cuerpo
@@ -36,7 +36,7 @@ export function battlefield(m, S) {
   function bordes(a,b) {
     const p={}, q={};
     for(const k of ["x","y"]){
-      const ra=a.radio||0, rb=b.radio||0, signo=Math.sign(b[k]-a[k]);
+      const ra=huella(a), rb=huella(b), signo=Math.sign(b[k]-a[k]);
       if(Math.abs(a[k]-b[k])<=ra+rb) p[k]=q[k]=Math.max(a[k]-ra,b[k]-rb);
       else { p[k]=a[k]+signo*ra; q[k]=b[k]-signo*rb; }
     }
@@ -61,7 +61,7 @@ export function battlefield(m, S) {
     return dir(p) !== null && dir(p) === dir(q);
   };
 
-  F.gapTo = (x, c) => { const t = tokenOf(x); return t ? Math.max(0,dist(t,c)-(t.radio||0)) : Infinity; };
+  F.gapTo = (x, c) => { const t = tokenOf(x); return t ? Math.max(0,dist(t,c)-huella(t)) : Infinity; };
   F.gap = (x, y) => { const o=tokenOf(x), t=tokenOf(y); return o && t ? separacion(o,t) : Infinity; };
   // Formas de área, siempre desde «x» y apuntando a «a»: franja de ancho 2·half+1, cono de 90°, cruz y cuadro de 2 × 2.
   const aim = (x, a, b) => {
@@ -115,7 +115,7 @@ export function battlefield(m, S) {
     };
     for (const o of m.tokens) if (o !== t && !caido(o)) {
       const w = up(o);
-      const r = o.radio || 0;
+      const r = huella(o);
       for (let j=-r;j<=r;j++) for (let i=-r;i<=r;i++)
         pass.set(key(o.x+i, o.y+j), !!w && (!w.standing || w.x.side === x.side));
     }
@@ -144,10 +144,12 @@ export function battlefield(m, S) {
     if (!t) return;
     t.x = c.x;
     t.y = c.y;
-    if (x.seat) { if (m.vision) explorar(m, t.x, t.y); }
+    if (x.seat) { if (m.vision) { explorar(m, t.x, t.y); verPelea(m, t); } }
     else { t.hidden = false; reveal(m, t.x, t.y, 1); } // en pelea nadie actúa sin que se le vea
     F.dirty = true;
   };
+  // Al empezar, cada jugador ve todo lo que rodea la pelea.
+  F.abrir = () => { if (m.vision) for (const x of S.fighters) { const t = x.seat && tokenOf(x); if (t) { verPelea(m, t); F.dirty = true; } } };
   // Camina gastando PM; devuelve lo que costó, o null si no llega.
   F.step = (x, to, budget) => {
     const c = F.walk(x, budget).get(to.y * m.cols + to.x);
@@ -187,7 +189,7 @@ export function battlefield(m, S) {
   // Casillas libres alrededor de «anchor», llegando a pie (sin atravesar paredes).
   const ring = (side, anchor, min, max) => {
     if (anchor[0]?.radio) {
-      const o=anchor[0], r=o.radio+max, free=[];
+      const o=anchor[0], r=huella(o)+max, free=[];
       for(let y=o.y-r;y<=o.y+r;y++) for(let x=o.x-r;x<=o.x+r;x++) {
         const n=separacion(o,{x,y});
         if(n>=min && n<=max && cabe(m,x,y,0,undefined,caido) && F.sees(o,{x,y},max)) free.push({x,y,n});
@@ -213,7 +215,8 @@ export function battlefield(m, S) {
           if (anchor.every(t=>separacion(t,{x:i,y,radio})>=min) && cabe(m,i,y,radio,undefined,caido)) { large={x:i,y}; break; }
         }
       }
-      if (!large) throw Object.assign(Error("No hay espacio para " + x.e.name + " (" + (2*radio+1) + " × " + (2*radio+1) + ")."), {status:400});
+      const lado = String(2*radio+1).replace(".",",");
+      if (!large) throw Object.assign(Error("No hay espacio para " + x.e.name + " (" + lado + " × " + lado + ")."), {status:400});
     }
     const c = large || at || (free.length ? free[crypto.randomInt(free.length)] : freeCell(m, anchor[0]));
     x.token = tokenId();

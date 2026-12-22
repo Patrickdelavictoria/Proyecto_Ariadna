@@ -5,7 +5,7 @@ import { readFicha } from "./companeros.js";
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 
 // Expresiones del retrato. Las que no tengan arte usan el retrato normal.
-export const CARAS = ["neutral", "alegre", "serio", "enojado", "triste", "sorprendido"];
+export const CARAS = ["neutral", "alegre", "serio", "enojado", "triste", "sorprendido", "tsundere"];
 // Quién ve una respuesta, según su relación con el personaje (null = no lo conoce).
 const SI = {
   "": () => true,

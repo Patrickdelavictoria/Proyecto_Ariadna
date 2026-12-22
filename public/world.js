@@ -762,7 +762,7 @@ const world = (() => {
     const pt=s.at(pos,now), x=(pt.x+.5)*cell, y=(pt.y+.6)*cell;
     const lit=sheets[seat]?.lit, time=reduced.matches?0:now;
     // En pelea hay algo más de claridad: hace falta ver bien las casillas.
-    luz.draw(s,c,cell,time,pt,pos.dir,{lit,globe:arena.glow(),ambient:arena.combat?.4:s.data.cols===300&&s.data.rows===300?.44:.56});
+    luz.draw(s,c,cell,time,pt,pos.dir,{lit,globe:arena.glow(),total:s.vistaTotal(),ambient:s.vistaTotal()?.1:s.data.cols===300&&s.data.rows===300?.44:.56});
     c.save();
     // El degradado de la sombra es igual para todas: se crea una vez por cuadro y cada ficha lo pinta ya trasladado.
     const shadow=c.createRadialGradient(0,0,0,0,0,cell*.54);
@@ -791,7 +791,7 @@ const world = (() => {
       fade.addColorStop(0,"#09091100");fade.addColorStop(.45,"#0909113d")
       fade.addColorStop(.84,"#090911e6");fade.addColorStop(1,"#090911")
       c.fillStyle=fade;c.fillRect(0,0,s.w,s.h)
-    } else {
+    } else if(!s.vistaTotal()) {
       const v=c.createRadialGradient(s.w/2,s.h/2,Math.min(s.w,s.h)*.26,s.w/2,s.h/2,Math.hypot(s.w,s.h)*.55);
       v.addColorStop(0,"#08071500");v.addColorStop(1,"#120f24b3");
       c.fillStyle=v;c.fillRect(0,0,s.w,s.h);

@@ -4,7 +4,7 @@
 // Cada jugador mueve su ficha; el DM mueve todo, coloca enemigos y objetos, y revela la niebla.
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
 import { trazarAgujero } from "./agujeros.js";
-import { campamento, esPlaza, MAQUINAS } from "./campamento.js";
+import { abrirAlianza, campamento, descubrir, enAlianza, esPlaza, MAQUINAS } from "./campamento.js";
 import { poblar, rondar, cupo } from "./virutas.js";
 import { expandirLobby, ORIGEN } from "./sectores.js";
 import crypto from "node:crypto";
@@ -159,7 +159,13 @@ export function radioVision(m,t) {
     : m.code==="0" && m.cols>=300 && m.rows>=300 ? 5 : VISION;
   return base + (propAt(m,t.x,t.y).light ? 2 : 0);
 }
+// La vista limitada es solo para explorar (Patrick, 22 de diciembre de 2026). En la Alianza se ve todo el
+// campamento y en una pelea, todo lo que rodea a cada jugador.
+export const VISTA_PELEA = 20;
+export const verPelea = (m,t) => descubrir(m,null,t.x-VISTA_PELEA,t.y-VISTA_PELEA,t.x+VISTA_PELEA,t.y+VISTA_PELEA);
+export const vistaTotal = enAlianza;
 export function explorar(m,cx,cy) {
+  if(enAlianza(m,{x:cx,y:cy})) abrirAlianza(m);
   const t=m.tokens?.find(k=>k.kind==="player"&&k.x===cx&&k.y===cy);
   reveal(m,cx,cy,radioVision(m,t||{x:cx,y:cy}),true);
 }
@@ -214,9 +220,14 @@ export function steps(m, from, to, { limit = Infinity, except = null, fogged = f
 }
 // «ignora» deja fuera fichas que no estorban: en una pelea, las de los caídos.
 export const occupied = (m, x, y, except, ignora) => m.tokens.some((t) => t.id !== except && !ignora?.(t) && Math.max(Math.abs(t.x-x), Math.abs(t.y-y)) <= (t.radio || 0));
-export const radioDe = cr => /semi[- ]?boss/i.test(cr.tipo) ? 2 : /\bboss\b/i.test(cr.tipo) ? 4 : 0;
-export const separacion = (a,b) => Math.max(0, dist(a,b) - (a.radio || 0) - (b.radio || 0));
-export function cabe(m, x, y, radio, except, ignora) {
+// Tamaño del cuerpo, 2 × radio + 1 casillas por lado (Patrick, 22 de diciembre de 2026): jefe 3 × 3 y semijefe 1,5 × 1,5.
+// Solo un jefe de rango S (amenaza extrema) llega a 9 × 9.
+export const radioDe = cr => /semi[- ]?boss/i.test(cr.tipo) ? .25 : /\bboss\b/i.test(cr.tipo) ? (/extrema/i.test(cr.clasificacion) ? 4 : 1) : 0;
+// Casillas enteras que ocupa hacia cada lado. El medio cuerpo de un semijefe solo se dibuja: para las reglas pisa una.
+export const huella = t => Math.floor(t.radio || 0);
+export const separacion = (a,b) => Math.max(0, dist(a,b) - huella(a) - huella(b));
+export function cabe(m, x, y, cuerpo, except, ignora) {
+  const radio = Math.floor(cuerpo);
   if (!inside(m,x-radio,y-radio) || !inside(m,x+radio,y+radio)) return false;
   if (m.tokens.some(t => t.id !== except && !ignora?.(t) && separacion(t,{x,y,radio}) === 0)) return false;
   for (let j=y-radio;j<=y+radio;j++) for (let i=x-radio;i<=x+radio;i++)
@@ -469,7 +480,8 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
   // El jugador solo sabe si una puerta ya explorada se abre, no a dónde lleva.
   const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y }));
   const me = !dm && m.vision && m.tokens.find(t=>t.kind==="player"&&t.seat===seat);
-  return { sight:me ? radioVision(m,me) : undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, plano: dm ? plan.huella : undefined, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
+  const total = !!me && vistaTotal(m,me);
+  return { sight:me && !total ? radioVision(m,me) : undefined, total:total || undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, plano: dm ? plan.huella : undefined, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
 }
 
 export async function mapAction(sql, ctx) {

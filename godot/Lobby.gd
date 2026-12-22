@@ -30,16 +30,22 @@ var ultimo_test:=-1
 var luz:=ColorRect.new()
 var cine=preload("res://Cine.gd").new()
 var audio=preload("res://Audio.gd").new()
-var mascara=Image.create(29,19,false,Image.FORMAT_R8)
+# Casillas que manda llegada.mjs: 20 a cada lado (la cámara se corre al abrir un panel) y 9 arriba y abajo.
+const ANCHO=41
+var mascara=Image.create(ANCHO,19,false,Image.FORMAT_R8)
 var campo:ImageTexture
 var visual:=Vector2.ZERO
 var confirmado:=Vector2.ZERO
 var esperando_paso:=false
 var velocidad:=330.0
 var radio:=180.0
+var total:=0.0
 var captura:="--capturas" in OS.get_cmdline_user_args()
 var guardadas:={}
 var correr:=0.0
+var intentado:=Vector2.ZERO
+var tope=[]
+var tope_hasta:=0.0
 
 func foto(nombre):
  if not captura or guardadas.has(nombre):return
@@ -48,10 +54,18 @@ func foto(nombre):
  var img=get_viewport().get_texture().get_image()
  img.save_png(OS.get_environment("ARIADNA_FOTOS").path_join(nombre+".png"))
 
+# El servidor no confirmó el paso anticipado: el personaje vuelve a su casilla.
+func soltar_paso():
+ esperando_paso=false
+ lugar=confirmado
+
 func caminar(dx,dy):
  if estado.get("pelea") or esperando_paso or not estado.opciones.is_empty():return
- esperando_paso=true
  var d=Vector2(dx,dy)
+ # Contra una pared no se insiste en cada cuadro, para que el personaje no tiemble.
+ if tope==[confirmado,d] and reloj<tope_hasta:return
+ intentado=d
+ esperando_paso=true
  lugar=confirmado+d*T
  velocidad=330*d.length()
  correr=.17
@@ -59,7 +73,7 @@ func caminar(dx,dy):
 
 func iluminar(v):
  for i in v.zona.size():
-  mascara.set_pixel(i%29,int(i/29),Color.BLACK if v.zona[i]=="  " else Color.WHITE)
+  mascara.set_pixel(i%ANCHO,int(i/ANCHO),Color.BLACK if v.zona[i]=="  " else Color.WHITE)
  if not campo:
   campo=ImageTexture.create_from_image(mascara)
   luz.material.set_shader_parameter("visibilidad",campo)
@@ -73,8 +87,9 @@ func _ready():
   cargar(k,"chibi/"+k+".png")
  cargar("bolsa","items/bag.webp")
  cargar("libro","../lore/img/3c55d1ac879bb42e.webp")
- for k in ["alice","jojaro","brando","edwin","kairo","lycoris","noire","raegar"]:
-  cargar(k,"npcs/"+k+"-retro.png")
+ for archivo in DirAccess.get_files_at(ProjectSettings.globalize_path("res://../media/npcs")):
+  if archivo.ends_with("-retro.png"):cargar(archivo.trim_suffix("-retro.png"),"npcs/"+archivo)
+ cargar("enemigo_1013","chibi/combate/enemigo_1013_hoja.png")
  for archivo in DirAccess.get_files_at(ProjectSettings.globalize_path("res://../media/chibi/combate")):
   if archivo.begins_with("enemigo_") and archivo.ends_with("_quieto.png"):cargar(archivo.trim_suffix("_quieto.png"),"chibi/combate/"+archivo)
  add_child(audio)
@@ -135,6 +150,7 @@ func recibir():
   panel.mostrar(d.panel)
   return
  if d.has("error"):
+  soltar_paso()
   mensaje=d.error
   if panel.visible:panel.aviso.text=mensaje
   push_error(mensaje)
@@ -160,7 +176,10 @@ func recibir():
     cam=nuevo
     audio.sonar("puerta")
    elif nuevo!=confirmado:
-    audio.paso(v.zona[275][0])
+    audio.paso(v.zona[9*ANCHO+20][0])
+   if v.get("confirmacion",false) and esperando_paso and nuevo==confirmado:
+    tope=[confirmado,intentado]
+    tope_hasta=reloj+.6
    if v.get("confirmacion",false) or nuevo!=confirmado or not esperando_paso:
     lugar=nuevo
     esperando_paso=false
@@ -168,6 +187,7 @@ func recibir():
    iluminar(v)
    if v.fin and not estado.get("fin",false) and not v.get("escenas",[]):audio.sonar("victoria")
    mensaje=v.aviso
+  else:soltar_paso()
   if v.get("pelea")!=estado.get("pelea"):
    audio.cambiar("batalla" if v.get("pelea") else "lobby")
    if v.get("pelea") and not prueba:enviar({"op":"panel","accion":"pelea"})
@@ -242,6 +262,8 @@ func _process(dt):
   cam=cam.lerp(visual+Vector2(288 if panel.visible else 0,0)+visual.direction_to(lugar)*minf(22,visual.distance_to(lugar)),1-exp(-10*dt))
   radio=lerpf(radio,estado.alcance*T,1-exp(-8*dt))
   luz.material.set_shader_parameter("radio",radio)
+  total=move_toward(total,1.0 if estado.get("total") else 0.0,dt*2.5)
+  luz.material.set_shader_parameter("total",total)
   luz.material.set_shader_parameter("centro",CENTRO+confirmado-cam)
   luz.material.set_shader_parameter("foco",CENTRO+visual-cam)
   var presentes={}
@@ -255,7 +277,7 @@ func _process(dt):
    var dy=int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
    if dx or dy:
     caminar(dx,dy)
-    pausa=maxf(0,pausa)+.145
+    pausa=maxf(-dt,pausa)+.145 # conserva el resto del cuadro: sin él hay un parón en cada casilla
  queue_redraw()
  $HUD.queue_redraw()
 
@@ -334,6 +356,20 @@ func pieza(k,pos):
 func figura(k,p,fila=0,paso=1,tam=64,tinte=Color.WHITE):
  if arte.has(k):draw_texture_rect_region(arte[k],Rect2(p-Vector2(tam/2.0,tam*0.68),Vector2(tam,tam)),Rect2(paso*48,fila*48,48,48),tinte)
 
+# Un jefe llena su huella de 2 × radio + 1 casillas, como en la web. Un semijefe (1,5) mide 1,5 veces lo que un personaje.
+func enemigo(t,p):
+ if not arte.has(t.tipo):
+  draw_circle(p,20+T*t.radio,Color("8f3540"))
+  return
+ var lado=192 if t.tipo=="enemigo_1013" else 48
+ var tam=68.0 if not t.radio else maxf(102,T*(2*t.radio+1))
+ var alto=tam*(.5 if t.radio>=1 else .68)
+ draw_texture_rect_region(arte[t.tipo],Rect2(p-Vector2(tam/2.0,alto),Vector2(tam,tam)),Rect2(int(reloj*5)%3*lado,0,lado,lado))
+
+func persona(p,fila,cuadro):
+ for hoja in ["cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
+  figura(hoja,p,fila,cuadro,68)
+
 func _draw():
  draw_rect(Rect2(0,0,1280,720),Color("090813"))
  if modo!="mapa":
@@ -344,8 +380,8 @@ func _draw():
  for i in estado.zona.size():
   var k=estado.zona[i]
   if k=="  ":continue
-  var x=int(estado.x)+i%29-14
-  var y=int(estado.y)+int(i/29)-9
+  var x=int(estado.x)+i%ANCHO-20
+  var y=int(estado.y)+int(i/ANCHO)-9
   var pos=base+Vector2(x*T-24,y*T-24)
   pieza("t"+k[0]+str((x*73+y*17+x*y)%4),pos)
   if k[1]=="L":
@@ -374,8 +410,10 @@ func _draw():
     for i in 3:
      figura(["combate/raza_13","combate/raza_24","combate/raza_01"][i],p+Vector2(42*(i-1),-28+5*sin(reloj*3) if i==1 else 0),0,1,[82,44,66][i])
    _:
-    if t.tipo.begins_with("enemigo_") and arte.has(t.tipo):figura(t.tipo,p,0,int(reloj*5)%3,68)
+    if t.get("clase")=="enemy":enemigo(t,p)
     elif arte.has(t.tipo):draw_texture_rect(arte[t.tipo],Rect2(p-Vector2(34,51),Vector2(68,68)),false)
+    elif t.get("clase")=="npc":persona(p,0,1)
+    else:draw_circle(p,7,ORO)
  for i in 36:
   var mota=Vector2(sin(i*31.4+reloj*.24)*178,cos(i*1.61+reloj*.15)*166)
   draw_circle(CENTRO+mota,1.0,Color(1,.93,.67,.24+.16*sin(i+reloj)))
@@ -385,9 +423,7 @@ func _draw():
  var clave_actor=estado.nombre.to_lower()+"/cuerpo"
  var cuadro=1 if correr<=0 else [0,1,2,1][int(reloj*10)%4]
  if arte.has(clave_actor):figura(clave_actor,pj,estado.direccion,cuadro,68)
- else:
-  for hoja in ["cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
-   figura(hoja,pj,estado.direccion,cuadro,68)
+ else:persona(pj,estado.direccion,cuadro)
 
 func rotulo(h,s,x,y,n=16,color=Color.WHITE):
  h.draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,color)
@@ -401,7 +437,7 @@ func dibujar_hud(h):
   rotulo(h,"ARIADNA     /     EL LOBBY",490,300,22,ORO)
   h.draw_multiline_string(ThemeDB.fallback_font,Vector2(160,350),"Regresa al Nivel 0 desde F2" if estado.has("fuera") else mensaje,HORIZONTAL_ALIGNMENT_CENTER,960,16,6)
   return
- h.draw_rect(Rect2(20,18,235,123),NOCHE)
+ h.draw_rect(Rect2(20,18,235,154),NOCHE)
  rotulo(h,"F6   ♪  %d%%    F7 −   F8 +"%(0 if audio.silencio else audio.volumen),30,164,14,ORO)
  rotulo(h,estado.nombre,38,46,20,ORO)
  for i in 3:
@@ -417,8 +453,10 @@ func dibujar_hud(h):
  h.draw_rect(Rect2(495,18,290,46),NOCHE)
  rotulo(h,"NIVEL %s      ·      %d, %d"%[estado.nivel,estado.x,estado.y],511,47,15,ORO)
  if estado.get("pelea"):
+  h.draw_rect(Rect2(20,180,260,36),NOCHE)
   rotulo(h,"P    Combate     ·     F2    Mesa",35,205,17,ORO)
   return
+ if (estado.get("puerta") or estado.get("npc")) and estado.opciones.is_empty():h.draw_rect(Rect2(540,402,210,34),NOCHE)
  if estado.get("puerta") and estado.opciones.is_empty():rotulo(h,"E    Cruzar puerta",565,425,17,ORO)
  elif estado.get("npc") and estado.opciones.is_empty():rotulo(h,"E    Hablar",585,425,17,ORO)
  if estado.opciones.is_empty() and not estado.fin:

@@ -33,7 +33,7 @@ Corregido en la revisión de código (ver `test/correcciones.test.js`). Queda si
 - [ ] Comprobar menú, cambio de lado y luces de la cripta en teléfono, y sesiones con HTTPS y WebSocket tras el proxy.
 - [x] 400 peleas en niveles 1 y 20, sin errores ni avisos. Ensayos por separado de las 194 cartas. Solo se marca una raza en verde cuando todas sus habilidades muestran efecto y no queda ninguna nota o variante pendiente en el ensayo.
 - [ ] Ver con Diana las 14 cartas sin efecto aislado y las 17 parciales que desglosa `/dev/razas`. La única activa sin efecto automático demostrado es Invocación de Pesadillas de Phantasma. Ryūzoku aún no tiene cartas.
-- [x] Radio corporal cuadrado según la distancia de ocho direcciones del tablero. Jefes de 9 × 9 y semijefes de 5 × 5. Si una ficha antigua no cabe al iniciar una pelea, el DM debe recolocarla. Las peleas guardadas no se migran.
+- [x] Radio corporal cuadrado según la distancia de ocho direcciones del tablero. Desde el 22/12 (Patrick): jefes de 3 × 3, semijefes de 1,5 × 1,5 y solo el rango S (Coffe-Kraken) conserva 9 × 9. Si una ficha antigua no cabe al iniciar una pelea, el DM debe recolocarla. Las peleas guardadas no se migran.
 - [ ] Revisar en teléfono real el pad de ocho direcciones, el encuadre de los jefes en Canvas y Phaser y los giros al mantener pulsadas dos teclas.
 
 ## Camino a la 1.0
@@ -81,7 +81,11 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [x] Web integrada. Chromium reprodujo ocho guiones con omisión mantenida, sin excepciones y sin dejar la cámara ocupada. Falta comprobar paridad visual en móvil y con varios jugadores.
 
 - [x] Conversación con Jojaro y presentación, mochila y atributos en Godot. 220 pruebas y recorrido en 140 acciones.
-- [ ] Verificar lanzador de DM en Windows, comercio y opciones especiales de objetos por F2.
+- [x] Lanzador del DM probado en Windows. `explorer.exe` no abría la dirección y se cambió por `rundll32`.
+- [x] Revisión del 22/12 en la laptop de Patrick: moverse en combate tocando casillas azules, escenas en cada partida nueva, tamaño de los jefes, Papa Jhons y NPC invisibles, puertas del campamento y personaje congelado tras un error.
+- [x] Visión total en pelea y en la Alianza, y círculo de luz solo al explorar (Patrick, 22/12). En un Lobby sin remodelar no hay campamento octagonal y se sigue viendo con círculo.
+- [ ] La charla de Godot muestra solo texto. Faltan el retrato y la expresión de cada parte.
+- [ ] Verificar comercio y opciones especiales de objetos por F2.
 
 - [x] Puertas a 4 y 6 verificadas con Dranx. 222 pruebas verdes. Falta revisar todas las texturas de otros niveles y puertas de mapas personalizados.
 
@@ -90,6 +94,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 ## Para la junta con Diana
 
+- [ ] **Visión y tamaño (22/12/2026).** ¿En pelea se descubre también lo que hay detrás de las paredes (hoy, 20 casillas alrededor de cada jugador)? ¿Coffe-Kraken, único jefe de rango S, sigue en 9 × 9?
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.
 
 - [ ] Confirmar la equivalencia de Percepción con Sabiduría base. Mientras se decide, el radio automático es 3 + un punto por cada 5 de SAB, hasta 8 casillas. Una luz en la casilla añade 2. En bruma se garantizan 2 si no hay muros. El terreno ya explorado se conserva.
@@ -358,7 +363,7 @@ Aquí sigue el trabajo de razas. Todo lo que se podía programar sin la DM está
 ## Diálogos con NPC
 
 - [ ] **Textos provisionales** para Brando, Raegar, Jojaro, Edwin, Lycoris, Noire y Kairo (`lore/dialogos.json`), escritos a partir de sus descripciones. La DM los corrige desde Relaciones → Diálogo. Los otros 13 NPC no tienen y les responde el DM.
-- [ ] Arte por expresión (alegre, serio, enojado, triste, sorprendido): se sube en el mismo editor; mientras tanto se usa el retrato normal.
+- [ ] Arte por expresión (alegre, serio, enojado, triste, sorprendido y tsundere): se sube en el mismo editor; mientras tanto se usa el retrato normal.
 - [ ] Los diálogos pueden cambiar la relación, pero no dan objetos, misiones ni recuerdan respuestas anteriores. Decidir si hace falta.
 
 ## Gráficos y cinemáticas

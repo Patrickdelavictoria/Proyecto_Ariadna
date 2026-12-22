@@ -227,7 +227,7 @@ export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false, 
     await call(dm, otra ? { ...base, rivals: [rival.seat], bots: manual ? [] : [rival.seat] } : { ...base, enemies: [{ creature: jefe?.id ?? pud.id, n: jefe ? 1 : 2, nivel }] });
   }
   const razas = () => [...app.lore.races.values()].map((r) => r.name);
-  const jefes = () => [...app.lore.creatures.values()].filter(radioDe).map(c=>`<option value="jefe-${c.id}">${radioDe(c)===4?"Jefe":"Semijefe"} · ${escLab(c.nombre)}</option>`).join("");
+  const jefes = () => [...app.lore.creatures.values()].filter(radioDe).map(c=>`<option value="jefe-${c.id}">${radioDe(c)>=1?"Jefe":"Semijefe"} · ${escLab(c.nombre)}</option>`).join("");
   const pageRazas = () => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Probar razas y personajes · Ariadna</title>
 <style>body{margin:0;background:#101110;color:#f4f1e8;font:16px/1.5 system-ui}main{max-width:760px;margin:auto;padding:24px 16px}h1{margin:0 0 6px}label{display:inline-block;margin:10px 14px 10px 0}select{display:block;font:inherit;min-height:44px;background:#24251f;color:inherit;border:1px solid #534b30;border-radius:8px;padding:0 10px}div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}button{min-height:48px;font:600 16px system-ui;background:#f3cf64;color:#161715;border:0;border-radius:8px;cursor:pointer}a{color:#f3cf64}
 .verificada{--tono:#80e3b0}.parcial{--tono:#ffcf78}.pendiente{--tono:#ffa599}

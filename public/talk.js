@@ -1,6 +1,6 @@
 // Diálogos con NPC: la ventana de conversación del jugador y el editor de los DM.
 // El servidor manda solo la parte en la que va la conversación y las respuestas que tocan (src/dialogos.js).
-const CARAS=[['neutral','Normal'],['alegre','Alegre'],['serio','Serio'],['enojado','Enojado'],['triste','Triste'],['sorprendido','Sorprendido']]
+const CARAS=[['neutral','Normal'],['alegre','Alegre'],['serio','Serio'],['enojado','Enojado'],['triste','Triste'],['sorprendido','Sorprendido'],['tsundere','Tsundere']]
 async function mesa(body){
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({...body,activeSeat:seat}),signal:AbortSignal.timeout(10000)}),d=await r.json()
  if(!r.ok)throw Error(d.error||'No se pudo completar.');return d

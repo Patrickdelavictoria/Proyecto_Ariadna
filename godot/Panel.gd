@@ -146,11 +146,13 @@ func pelea(d):
  for a in d.fighters:
   if a.seat==d.seat:yo=a
  if not yo:return
+ if pelea_id!=d.id:objetivo=""
  if revision!=d.rev or pelea_id!=d.id:
   pelea_id=d.id
   habilidad=-1
-  objetivo=""
   revision=d.rev
+ # El objetivo se conserva entre golpes mientras siga en pie.
+ if d.fighters.any(func(a):return a.fid==objetivo and (a.dead or a.fled)):objetivo=""
  texto("RONDA %d      ·      %d PA      %d PM      %d PMA"%[d.round,yo.pa,yo.pm,yo.pma],16,ORO)
  if d.log.size():texto(d.log.back().text,16)
  for a in d.fighters:
@@ -166,14 +168,16 @@ func pelea(d):
    boton("Recibir",func():turno(d,"dodge",{"esquivar":false}))
   else:texto("Esperando reacción…")
  elif d.turn==yo.fid:
-  celdas=yo.get("cells",[])
+  # JSON entrega decimales y «in» distingue 5 de 5.0.
+  celdas=yo.get("cells",[]).map(func(c):return int(c))
   if not celdas.is_empty():texto("Toca una casilla azul para moverte.",15,ORO)
   if objetivo.is_empty():texto("Elige un objetivo arriba.",16,ORO)
   if habilidad>=0:
    for a in yo.abilities:
     if a.i!=habilidad:continue
     texto(a.desc,16)
-    if objetivo!="":boton("Usar   ·   "+a.name,func():turno(d,"use",{"ab":habilidad,"target":objetivo}))
+    var destino=yo.fid if a.get("lado")=="yo" else objetivo
+    if destino!="":boton("Usar   ·   "+a.name,func():turno(d,"use",{"ab":habilidad,"target":destino}))
   boton("Finalizar turno",func():turno(d,"end"))
   for a in yo.abilities:
    if a.usable and not a.manual and not a.get("pide"):

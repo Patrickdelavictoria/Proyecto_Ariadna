@@ -1,6 +1,6 @@
 import {activeFightOf} from '../src/combat.js'
 import {guiones} from "./escenas.mjs"
-import {readMap,loadMap,saveMap,explorar,dist,lineOfSight,radioVision,tokenId,mapAction} from '../src/maps.js'
+import {readMap,loadMap,saveMap,explorar,dist,lineOfSight,radioVision,vistaTotal,tokenId,mapAction} from '../src/maps.js'
 import {walkable,propAt} from '../src/tiles.js'
 import {cupo} from '../src/virutas.js'
 import {upgradeSheet,current} from '../src/rules.js'
@@ -9,6 +9,8 @@ const cama={x:134,y:137},alice={x:150,y:133}
 const punto=(m,i)=>({x:i%m.cols,y:Math.floor(i/m.cols)})
 const indice=(m,p)=>p.y*m.cols+p.x
 const libre=(m,i)=>i>=0&&i<m.tiles.length&&walkable(m,i%m.cols,Math.floor(i/m.cols))&&!propAt(m,i%m.cols,Math.floor(i/m.cols)).hole&&m.props[i]!=='J'
+// Nombre del archivo de media/npcs que corresponde a un personaje.
+export const apodo=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,'-')
 const vecinos=(m,i)=>[i-m.cols,i+m.cols,...(i%m.cols?[i-1]:[]),...(i%m.cols<m.cols-1?[i+1]:[])]
 
 // Un único recorrido desde alojamiento. El origen y las pistas pertenecen a la misma componente.
@@ -155,22 +157,25 @@ export async function llegada(a,azar){
   if(lobby&&f.catre&&!f.descanso)opciones.push('Descansar')
   const paso=dest?guia(m,p,dest):p
   const alcance=radioVision(m,p)
-  const visible=t=>dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
+  // En pelea y en la Alianza se ve toda la pantalla ya descubierta. Al explorar, solo lo que alcanza la luz.
+  const total=!!pelea||vistaTotal(m,p)
+  const visible=t=>total?Math.abs(t.x-p.x)<=20&&Math.abs(t.y-p.y)<=10&&m.fog[indice(m,t)]==='1':dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
   const actores=m.tokens.filter(t=>t!==p&&!t.hidden&&visible(t)).map(t=>({
-   id:t.id,x:t.x,y:t.y,enEscena:t.enEscenaHasta>Date.now(),tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?t.name.toLowerCase():t.kind==='player'?'jugador':t.creature?'enemigo_'+t.creature:'otro',danza:!!t.danza
+   id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:t.enEscenaHasta>Date.now(),tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?apodo(t.name):t.kind==='player'?'jugador':t.creature?'enemigo_'+t.creature:'otro',danza:!!t.danza
   }))
   if(lobby&&f.caja&&!f.escolta&&visible(r.patrulla))actores.push({...r.patrulla,id:'patrulla',tipo:'patrulla'})
   if(lobby&&f.descanso&&visible(alice))actores.push({...alice,id:'alice',tipo:'alice'})
   const ficha=a.ficha(),datos=upgradeSheet(ficha,app.lore,0)
   const max=current(datos,app.lore),zona=[]
-  for(let y=p.y-9;y<=p.y+9;y++)for(let x=p.x-14;x<=p.x+14;x++){
+  for(let y=p.y-9;y<=p.y+9;y++)for(let x=p.x-20;x<=p.x+20;x++){
    const i=y*m.cols+x
    zona.push(x>=0&&y>=0&&x<m.cols&&y<m.rows&&m.fog[i]==='1'?m.tiles[i]+m.props[i]:'  ')
   }
-  const clave=m.place+':'+p.x+','+p.y+':'+revision
+  // El plano también cambia al empezar o avanzar una pelea.
+  const clave=m.place+':'+p.x+','+p.y+':'+revision+':'+(peleaRev??'')
   const npc=m.tokens.find(t=>t.kind==='npc'&&!t.hidden&&visible(t)&&dist(p,t)<=1)
   const puerta=m.doors.find(d=>d.to&&!d.locked&&dist(p,d)<=1&&m.fog[indice(m,d)]==='1')
-  const vista={peleaRev,pelea:pelea?.id,cols:m.cols,nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npc?.id,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,direccion,aviso,
+  const vista={peleaRev,pelea:pelea?.id,cols:m.cols,nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npc?.id,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,total,direccion,aviso,
    nombre:ficha.name,cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,zona:b.clave===clave?[]:zona,clave}
   if(lobby&&a.estrenos)vista.escenas=a.estrenos(guiones(f,p,r))
   if(vista.escenas?.length||b.op==='finCine'){

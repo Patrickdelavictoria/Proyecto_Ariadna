@@ -377,6 +377,7 @@ async function create(sql, { seat, dm, group, b, lore, readSheet }) {
     }
   }
   if (f.state.fighters.length > MAX_FIGHTERS) fail("Demasiados luchadores.");
+  field?.abrir();
   f.place = place;
   eng.log("¡Empieza la pelea! " + (f.mode === "declarada" ? "Modo declarado: cada quien declara su acción y el DM resuelve la ronda." : "Modo táctico: cada quien actúa en su turno."));
   if (f.state.amistoso) eng.log("Es un duelo amistoso: quien caiga queda a 1 PV.");

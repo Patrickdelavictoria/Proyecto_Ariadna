@@ -1,6 +1,5 @@
 import {panel} from "./paneles.mjs"
 import {writeFileSync,readFileSync,unlinkSync} from "node:fs"
-import Database from 'better-sqlite3'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {mkdirSync} from 'node:fs'
@@ -14,13 +13,12 @@ import {WANDER_MS} from '../src/maps.js'
 const [puerto,clave,ensayo]=process.argv.slice(2)
 if(!clave||!Number.isInteger(+puerto))throw Error('Inicia el proyecto desde Godot')
 const wss=new WebSocketServer({host:'127.0.0.1',port:+puerto,maxPayload:4096})
-let cliente,a,web,vistas,modo='mapa',cerrando=false
+let cliente,a,web,modo='mapa',cerrando=false
 const salir=async()=>{
  if(cerrando)return
  cerrando=true
  try{const f=join(homedir(),'.ariadna','mesa-local');if(ensayo!=='prueba'&&readFileSync(f,'utf8')===a?.origin)unlinkSync(f)}catch{}
  await web?.browser.close().catch(()=>{})
- vistas?.close()
  a?.close()
  process.exit()
 }
@@ -72,9 +70,9 @@ wss.on('connection',(ws,req)=>{
    const dir=join(homedir(),".ariadna")
    mkdirSync(dir,{recursive:true})
    writeFileSync(join(dir,'mesa-local'),a.origin,{mode:0o600})
-   vistas=new Database(join(dir,"escenas.db"))
   }
-  a.estrenos=registro(vistas||a.base,"demo:"+a.seat+":"+a.ficha().template)
+  // Vive en la misma base que la ficha: si la partida empieza de cero, las escenas también.
+  a.estrenos=registro(a.base,"demo:"+a.seat+":"+a.ficha().template)
   q=await llegada(a,ensayo==="prueba"?()=>0.7:Math.random)
   web=await navegador(a.origin)
   enviar({atlas:web.atlas})
