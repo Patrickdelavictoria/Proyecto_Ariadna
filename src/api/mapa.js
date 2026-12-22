@@ -26,6 +26,8 @@ export async function map({ sql, b, seat, dm, group, email, ctx, mundo, vivo, re
       if (suceso) await vivo.cruzar(seat, suceso);
     } else {
       await mapAction(sql, { seat, dm, b, lore: mundo.lore, types: mundo.lootTypes });
+      // Pincel, niebla, rótulos y puertas del constructor solo cambian el plano de ese nivel: se avisa solo a quien lo mira.
+      if (["paint", "fog", "label", "door"].includes(b.op)) ctx.change = { place: b.place };
       if (b.op === "move") {
         ctx.change = { place: b.place };
         if (b.mapOnly === true) return json({ map: await visibleMap(sql, seat, b.place, b.mapShape) });

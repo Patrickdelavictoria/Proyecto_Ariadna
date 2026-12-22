@@ -102,6 +102,8 @@ async function sync(body={kind:'state'}){
  $('tabs').hidden=false
  turns=s.turns;health=s.health
  world.ready()
+ // Primer ingreso: la primera vez que se ve una ficha por crear se abre la creación.
+ if(!director&&sheets[seat]?.creacion&&creacionAbierta!==seat){creacionAbierta=seat;page='sheet';bookKey=''}
  showBook()
  updateSound(s)
  live.updated()
@@ -115,6 +117,7 @@ async function sync(body={kind:'state'}){
  finally{busy=false;live.flush()}
 }
 const edited=new Set()
+let creacionAbierta=0
 function restoreDraft(i){
  const el=$('f'+i)
  if(el.value!==el.defaultValue&&!confirm('¿Sustituir tu edición por el borrador actual?'))return
@@ -129,6 +132,8 @@ function render(){
  return `<article><h2>${nameOf(x.id)}</h2>${info(x)}<hr><small>Intención interpretada</small><p>${esc(x.intent)}</p><details style="padding:12px;margin:15px 0"><summary style="font-size:15px">${esc(x.source)}</summary><p>${esc(x.narrative)}</p><button type="button" onclick="restoreDraft(${i})">Usar este borrador</button></details><label for="f${i}">Narración para el jugador</label><textarea style="min-height:155px" maxlength="1500" oninput="edited.add(this.id)" id="f${i}">${esc(x.narrative)}</textarea><div class="row"><label>Daño <input id="d${i}" type="number" min="0" max="100" value="${x.roll===1?5:0}"></label><button onclick="resolveTurn(${i},false)">Devolver</button><button class="primary" onclick="resolveTurn(${i},true)">Aprobar y publicar</button></div></article>`
  }).join('')||'<article>No hay acciones pendientes. Las tiradas aparecerán aquí automáticamente.</article>')+'</section><article><h2>Mis jugadores</h2>'+(assigned.length?'':'<p class="muted">Aún no hay jugadores registrados en tu grupo.</p>')+assigned.map(n=>'<div class="row item"><button onclick="changePage(&quot;sheet&quot;,'+n+')">'+esc(playerLabel(n))+'</button><span>'+hp(n)+' / '+(sheets[n]?.max?.pv??'?')+' PV'+(inFight(n)?' · ⚔':'')+'</span></div>').join('')+'</article></div>';return
  }
+ // Primer ingreso: antes de jugar se crea el personaje. La mesa solo ofrece ir a la creación.
+ if(sheets[id]?.creacion){$('view').innerHTML=`<article class="call"><h2>${icon('user')} Antes de jugar, crea tu personaje</h2><p>Todos llegan a los Backrooms siendo humanos, de nivel 0 y con una mochila. La apariencia se elige al terminar el tutorial. Tus tiradas quedan guardadas: puedes salir y volver.</p><button class="primary" onclick="changePage('sheet')">Crear mi personaje</button></article>`;return}
  const history=list.filter(x=>x.final).reverse()
  $('view').innerHTML=`<div class="grid"><section><article><h2>${icon('pen')} Tu turno</h2>${t&&!t.final?info(t)+(t.roll?'<hr>En espera de revisión. Tu director recibirá la tirada automáticamente.':'<button class="primary" onclick="roll()">'+icon('die')+' Lanzar D20</button>'):`<textarea id="action" aria-label="Tu acción" maxlength="600" placeholder="¿Qué haces? Describe tu acción…" oninput="$('count').textContent=this.value.length"></textarea><div class="row"><span class="muted"><span id="count">0</span> / 600</span><button class="primary" onclick="act()">${icon('die')} Enviar acción</button></div>`}</article>
  <details ${history.length?'open':''}><summary>${icon('book')} Historial (${history.length})</summary>${history.map(x=>'<hr>'+info(x)+'<p>'+(x.dm===0?'Mundo':'DM '+x.dm)+' · '+esc(x.final)+(x.damage?' (−'+x.damage+' HP)':'')+'</p>').join('')||'<p>Aquí aparecerán las acciones resueltas por el director.</p>'}</details></section>

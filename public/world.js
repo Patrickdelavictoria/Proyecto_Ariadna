@@ -99,10 +99,12 @@ const world = (() => {
   function stopPad() { padDir=null; scene?.lift(); }
   function ready() {
     init();
-    $("enterWorld").hidden = !worldMap && !director;
+    // Primer ingreso: quien aún crea su personaje no entra al mundo hasta terminar (src/creacion.js).
+    const creando = !director && !!sheets[seat]?.creacion;
+    $("enterWorld").hidden = !worldMap && !director || creando;
     $("enterWorld").textContent = director ? "Consola en vivo" : "Entrar al mundo";
     // El jugador vive en el mundo siempre que esté en un nivel. Solo dirección alterna con la mesa clásica.
-    if (!director) { owner = seat; if (worldMap) enter(); return; }
+    if (!director) { owner = seat; if (worldMap && !creando) enter(); return; }
     if (owner !== seat) {
       owner = seat;
       let classic = false;
@@ -111,7 +113,7 @@ const world = (() => {
     }
   }
   function enter() {
-    if (active || (!director && !worldMap)) return;
+    if (active || (!director && (!worldMap || sheets[seat]?.creacion))) return;
     active = true; panel = ""; mode = "mirar"; zoom = 1; previousMap = null;
     oldParent = $("book").parentElement;
     page = "mesa"; bookKey = ""; dirty.clear();
@@ -419,7 +421,7 @@ const world = (() => {
     vidaLobby.actualizar(active&&!director?worldMap?.mundo:null)
     if (!active) return;
     const sh = sheets[seat];
-    if (!director && (!worldMap || !sh)) { leave(); page = "mesa"; return; }
+    if (!director && (!worldMap || !sh || sh.creacion)) { leave(); page = "mesa"; return; }
     if (director && !places.some(p=>p.id===worldMap?.place) && places.length && mapPlace!==places[0].id) switchLevel(places[0].id);
     if (worldMap) {
       const arrived = worldMap.place !== previousMap;
