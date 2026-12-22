@@ -172,6 +172,8 @@ func sprite(tex,p,tam,rect=Rect2(),tinte=Color.WHITE):
   add_child(a)
   sprites.append(a)
  var s=sprites[usados]
+ s.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+ s.rotation=Vector3.ZERO
  usados+=1
  s.show()
  s.texture=tex
@@ -238,3 +240,10 @@ func girar(j):
   h.nodo.position=punto(h.ancla+eje/96.,h.alto/96.)
   h.nodo.rotation.y=-eje.angle()
   h.nodo.scale=Vector3(eje.length(),h.alto,4)/48.
+
+# Sombras de contacto horizontales, independientes del billboard y del fotograma.
+func huella(textura,p,diametro):
+ var s=sprite(textura,p,Vector2(48,34)*diametro)
+ s.billboard=BaseMaterial3D.BILLBOARD_DISABLED
+ s.rotation.x=-PI/2.
+ s.position=punto(p/48.,.028)
