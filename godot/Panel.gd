@@ -83,6 +83,12 @@ func mostrar(d):
  cuerpo.add_theme_constant_override("separation",9)
  sc.add_child(cuerpo)
  match d.tipo:
+  "Encargos":diario(d)
+  "Explorar":
+   for o in d.acciones:boton(o.texto,func():pedido.emit(o.duplicate()))
+  "Resultado":
+   texto(d.text,20)
+   if d.get("detalle"):texto(d.detalle,16,ORO)
   "Pelea":pelea(d)
   "Charla":
    texto(d.text,21)
@@ -257,3 +263,22 @@ func pelea(d):
    else:texto(a.name+"   ·   "+str(a.blocked if a.get("blocked") else "F2"),15)
  else:texto("Esperando turno…")
  boton("Actualizar",func():pedido.emit({"accion":"pelea"}))
+
+func diario(d):
+ var lista=d.expediciones
+ if not d.junto:texto("Visita el tablón del campamento para aceptar encargos y cobrar.",16)
+ for grupo in ["mias","ofertas"]:
+  var entradas=lista.get(grupo,[])
+  texto("EN CAMINO" if grupo=="mias" else "EN EL TABLÓN",15,ORO)
+  if entradas.is_empty():texto("Sin encargos activos." if grupo=="mias" else "No hay ofertas a la vista.",16)
+  for e in entradas:
+   texto(e.titulo+"    ·    "+e.paga,20,ORO)
+   texto(e.texto,16)
+   var plazo="   ·   %d min"%ceil(e.quedan_s/60.0) if e.has("quedan_s") else ""
+   texto(e.get("sector","")+"   ·   "+e.get("estado","Disponible").replace("_"," ")+plazo,16)
+   for o in e.get("objetivos",[]):
+    var pista="   ·   "+o.rumbo+" / "+o.distancia if o.has("rumbo") else ""
+    texto(("✓  " if o.listo else "◇  ")+o.texto+"   %d/%d"%[o.hecho,o.total]+pista,17)
+   if d.junto and (grupo=="ofertas" or e.get("cobrar")):
+    var op="aceptar" if grupo=="ofertas" else "cobrar"
+    boton(op.capitalize(),func():pedido.emit({"accion":op,"id":e.id}))

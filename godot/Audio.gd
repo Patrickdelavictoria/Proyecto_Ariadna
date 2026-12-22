@@ -53,3 +53,37 @@ func paso(k):
    sonar(grupo[0])
    return
  sonar(".")
+
+var ambiente={}
+var plazos={}
+func sucesos(m):
+ var activos={}
+ for e in m.get("eventos",[]):
+  for s in e.get("efectos",[]):
+   if s.tipo!="sonido" or not muestras.has(s.clave):continue
+   var id=str(e.id)+s.clave
+   activos[id]=true
+   if not ambiente.has(id):
+    if not s.get("continuo") and not s.has("cada_s") and m.ahora-e.empezo>20000:continue
+    var fx=AudioStreamPlayer.new()
+    add_child(fx)
+    fx.stream=muestras[s.clave]
+    ambiente[id]=fx
+    plazos[id]=0
+   ambiente[id].volume_db=linear_to_db(maxf(.001,s.volumen))
+   ambiente[id].set_meta("efecto",s)
+ for id in ambiente.keys():
+  if not activos.has(id):
+   ambiente[id].queue_free()
+   ambiente.erase(id)
+   plazos.erase(id)
+
+func _process(dt):
+ for id in ambiente:
+  plazos[id]-=dt
+  if plazos[id]>0:continue
+  var fx=ambiente[id]
+  var s=fx.get_meta("efecto")
+  fx.play()
+  var intervalo=s.get("cada_s")
+  plazos[id]=randf_range(intervalo[0],intervalo[1]) if intervalo else 1.0 if s.get("continuo") else INF

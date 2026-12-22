@@ -122,7 +122,7 @@ function restoreDraft(i){
 }
 function render(){
  const list=mine(),t=list.at(-1),queue=turns.filter(x=>x.roll&&!x.final)
- const info=x=>'<small>'+x.skill+' · D20 '+(x.roll||'pendiente')+' · Dificultad 10</small><p>'+esc(x.action)+'</p>'
+ const info=x=>'<small>'+esc(x.skill)+(x.dm===0?(x.roll?' · D20 '+x.roll:''):' · D20 '+(x.roll||'pendiente')+' · Dificultad 10')+'</small><p>'+esc(x.action)+'</p>'
  if(director){
  $('view').innerHTML='<div class="grid"><section><h2>Cola de revisión ('+queue.length+')</h2>'+ (queue.map(x=>{
  const i=x.seq
@@ -131,7 +131,7 @@ function render(){
  }
  const history=list.filter(x=>x.final).reverse()
  $('view').innerHTML=`<div class="grid"><section><article><h2>${icon('pen')} Tu turno</h2>${t&&!t.final?info(t)+(t.roll?'<hr>En espera de revisión. Tu director recibirá la tirada automáticamente.':'<button class="primary" onclick="roll()">'+icon('die')+' Lanzar D20</button>'):`<textarea id="action" aria-label="Tu acción" maxlength="600" placeholder="¿Qué haces? Describe tu acción…" oninput="$('count').textContent=this.value.length"></textarea><div class="row"><span class="muted"><span id="count">0</span> / 600</span><button class="primary" onclick="act()">${icon('die')} Enviar acción</button></div>`}</article>
- <details ${history.length?'open':''}><summary>${icon('book')} Historial (${history.length})</summary>${history.map(x=>'<hr>'+info(x)+'<p>DM '+x.dm+' · '+esc(x.final)+(x.damage?' (−'+x.damage+' HP)':'')+'</p>').join('')||'<p>Aquí aparecerán las acciones resueltas por el director.</p>'}</details></section>
+ <details ${history.length?'open':''}><summary>${icon('book')} Historial (${history.length})</summary>${history.map(x=>'<hr>'+info(x)+'<p>'+(x.dm===0?'Mundo':'DM '+x.dm)+' · '+esc(x.final)+(x.damage?' (−'+x.damage+' HP)':'')+'</p>').join('')||'<p>Aquí aparecerán las acciones resueltas por el director.</p>'}</details></section>
  <article><h2>${icon('user')} ${esc(sheets[id].name||nameOf(id))}</h2><p class="muted">${myPlace?'Ubicación · Nivel '+esc(myPlace.code)+' · '+esc(myPlace.name):'Sin nivel asignado'}</p>${fights.some(f=>f.status!=='end')?'<p><button class="primary" onclick="changePage(\'fight\')">⚔ Ir a la pelea</button></p>':''}
  ${bar(sheets[id].cur.pv,sheets[id].max.pv,'#93c4a2','Vida')}${bar(sheets[id].cur.pma,sheets[id].max.pma,'#4a90d9','Maná')}${bar(sheets[id].cur.pe,sheets[id].max.pe,'#e0b23a','Energía')}
  <p class="muted">${esc(sheets[id].raza||'Sin raza elegida')} · Nivel ${sheets[id].nivel} · ${sheets[id].xp}/${sheets[id].xpMax} XP</p><hr><div class="row"><small>Inventario</small><button onclick="changePage('sheet')">Abrir ficha</button></div>${sheets[id].inv.slice(0,8).map(it=>'<div class="row item"><span>'+esc(it.nombre)+'</span><span class="muted">× '+it.cant+'</span></div>').join('')}${sheets[id].inv.length>8?'<p class="muted">y '+(sheets[id].inv.length-8)+' más…</p>':''}</article></div>`

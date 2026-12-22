@@ -178,6 +178,7 @@ func recibir():
    if hoja.load_png_from_buffer(Marshalls.base64_to_raw(d.ropa[k]))==OK:arte[k]=ImageTexture.create_from_image(hoja)
  if d.has("modo"):
   modo=d.modo
+  if modo!="mapa":audio.sucesos({})
   if modo!="mapa":panel.hide()
   esperando=0
   pantalla=null
@@ -209,6 +210,7 @@ func recibir():
   if panel.visible and panel.datos.get("tipo")=="Pelea" and v.get("peleaRev",-1)!=panel.revision and v.get("pelea"):
    enviar({"op":"panel","accion":"pelea"})
   estado=v
+  if v.get("compartida"):mundo_vivo(v)
 
   if v.get("escenas",[]).size()>0:cine.agregar(v.escenas)
   if prueba and not cine.ocupado:avanzar_prueba(v)
@@ -326,6 +328,13 @@ func _input(e):
   return
  if modo=="mapa":
   if e is InputEventKey and e.pressed and not e.echo:
+   if estado.get("compartida") and not estado.get("pelea"):
+    if e.keycode==KEY_J:
+     abrir_diario()
+     return
+    if e.keycode==KEY_E and not estado.acciones.is_empty():
+     panel.mostrar({"tipo":"Explorar","name":"Nivel "+str(estado.nivel),"acciones":estado.acciones})
+     return
    if e.keycode==KEY_P:enviar({"op":"panel","accion":"pelea"})
    if e.keycode in [KEY_C,KEY_I]:enviar({"op":"panel","accion":"ficha" if e.keycode==KEY_C else "mochila"})
    if e.keycode==KEY_E and estado.get("puerta") and estado.opciones.is_empty():
@@ -466,6 +475,7 @@ func _draw():
   pieza("t"+k[0]+str((x*73+y*17+x*y)%4),pos)
   if k[1]=="L":
    var brillo=.055+.025*sin(reloj*4+x*y)
+   if luces_mundo.has(Vector2i(x,y)) and not cine.reducir:brillo*=.5+.45*sin(reloj*9+x+y)
    for radio_luz in [32,52,76]:draw_circle(pos+Vector2(24,24),radio_luz,Color(1,.92,.61,brillo))
   if k[1]!="." and k[1]!="L":pieza("p"+k[1],pos)
  for i in estado.zona.size():
@@ -480,10 +490,28 @@ func _draw():
   var p=base+posiciones.get(t.id,Vector2(t.x,t.y)*T).round()
   draw_circle(p+Vector2(0,11),11,Color("100e2344"))
   if t.get("enEscena"):draw_string(ThemeDB.fallback_font,p-Vector2(34,53),"▶ En escena",HORIZONTAL_ALIGNMENT_LEFT,-1,13,ORO)
+  if t.get("especial") and t.clase=="object":
+   draw_rect(Rect2(p-Vector2(18,16),Vector2(36,32)),NOCHE)
+   if t.nombre.to_lower().contains("radio"):
+    draw_line(p+Vector2(10,-12),p+Vector2(16,-29),ORO,2)
+    draw_rect(Rect2(p-Vector2(14,11),Vector2(28,21)),Color("966847"))
+    draw_rect(Rect2(p-Vector2(11,8),Vector2(21,4)),Color("ffd988"))
+    for j in 4:draw_line(p+Vector2(-10+j*3,-1),p+Vector2(-10+j*3,7),NOCHE,2)
+    draw_circle(p+Vector2(7,3),4,NOCHE)
+   else:draw_texture_rect(arte.bolsa,Rect2(p-Vector2(16,16),Vector2(32,32)),false)
+   draw_rect(Rect2(p-Vector2(18,16),Vector2(36,32)),ORO,false,1)
+   draw_string(ThemeDB.fallback_font,p-Vector2(94,31),t.nombre,HORIZONTAL_ALIGNMENT_CENTER,188,14,ORO)
+   continue
+  if t.get("especial"):
+   draw_string(ThemeDB.fallback_font,p-Vector2(95,51),t.nombre,HORIZONTAL_ALIGNMENT_CENTER,190,14,ORO)
   match t.tipo:
    "viruta":
     var delta=Vector2(t.x,t.y)*T-posiciones.get(t.id,Vector2(t.x,t.y)*T)
     var mira=pj_dir(p)
+    if t.get("animo")=="huye":mira=[3,2,1,0][mira]
+    if t.get("animo")=="descansa":
+     figura("combate/enemigo_21_hoja",p,0,1,27)
+     continue
     var fila=mira if delta.length()<1 else (1 if delta.x<0 else 2) if abs(delta.x)>abs(delta.y) else (3 if delta.y<0 else 0)
     figura("combate/enemigo_21_hoja",p-Vector2(0,abs(sin(reloj*5))*5 if t.danza else 0),fila,int(reloj*6)%3,31)
    "jugador":
@@ -543,8 +571,13 @@ func dibujar_hud(h):
   h.draw_rect(Rect2(20,180,260,36),NOCHE)
   rotulo(h,"P    Combate     ·     F2    Mesa",35,205,17,ORO)
   return
- if (estado.get("puerta") or estado.get("npc")) and estado.opciones.is_empty():h.draw_rect(Rect2(540,402,210,34),NOCHE)
- if estado.get("puerta") and estado.opciones.is_empty():rotulo(h,"E    Cruzar puerta",565,425,17,ORO)
+ if panel.visible:return
+ if reloj<hasta:
+  h.draw_rect(Rect2(281,84,718,64),NOCHE)
+  h.draw_multiline_string(ThemeDB.fallback_font,Vector2(300,110),noticia,HORIZONTAL_ALIGNMENT_CENTER,680,16,2,ORO)
+ if (not estado.get("acciones",[]).is_empty() or estado.get("puerta") or estado.get("npc")) and estado.opciones.is_empty():h.draw_rect(Rect2(540,402,210,34),NOCHE)
+ if not estado.get("acciones",[]).is_empty():rotulo(h,"E    Examinar",575,425,17,ORO)
+ elif estado.get("puerta") and estado.opciones.is_empty():rotulo(h,"E    Cruzar puerta",565,425,17,ORO)
  elif estado.get("npc") and estado.opciones.is_empty():rotulo(h,"E    Hablar",585,425,17,ORO)
  if estado.opciones.is_empty() and not estado.fin:
   var rumbo=Vector2(estado.dx,estado.dy)
@@ -555,7 +588,7 @@ func dibujar_hud(h):
  # Sin misión en marcha basta una línea: el mapa queda libre.
  if estado.get("compartida"):
   h.draw_rect(Rect2(300,672,680,36),NOCHE)
-  h.draw_string(ThemeDB.fallback_font,Vector2(300,696),mensaje if mensaje else "WASD   Caminar       I   Mochila       C   Ficha       F2   Mesa       F1   Volver",HORIZONTAL_ALIGNMENT_CENTER,680,15,ORO if mensaje else Color("cebfdc"))
+  h.draw_string(ThemeDB.fallback_font,Vector2(300,696),mensaje if mensaje else "WASD   Caminar     J   Encargos     I   Mochila     C   Ficha     F2   Mesa",HORIZONTAL_ALIGNMENT_CENTER,680,15,ORO if mensaje else Color("cebfdc"))
   return
  h.draw_rect(Rect2(146,548,988,160),NOCHE)
  h.draw_rect(Rect2(146,548,988,2),ORO)
@@ -567,3 +600,33 @@ func dibujar_hud(h):
   var x=160+i*480
   h.draw_rect(Rect2(x,646,466,47),ORO if i==0 else Color("473654"))
   rotulo(h,("E   " if i==0 else "2   ")+estado.opciones[i],x+18,676,17,NOCHE if i==0 else Color.WHITE)
+
+var luces_mundo={}
+var relatos={}
+var noticia=""
+var hasta=0.0
+
+func mundo_vivo(v):
+ var m=v.get("mundo",{})
+ audio.sucesos(m if modo=="mapa" else {})
+ luces_mundo.clear()
+ for evento in m.get("eventos",[]):
+  for fx in evento.efectos:
+   if fx.tipo=="luces":
+    for c in fx.luces:luces_mundo[Vector2i(c[0],c[1])]=fx.parpadeo
+ var r=v.get("relato")
+ if r and not relatos.has(r.id):
+  relatos[r.id]=true
+  if relatos.size()>128:relatos.erase(relatos.keys()[0])
+  noticia=str(r.get("titulo",""))+"   ·   "+str(r.get("texto",""))
+  hasta=reloj+6
+ for e in v.get("expediciones",{}).get("mias",[]):
+  if not e.get("aviso"):continue
+  var id="exp-%d-%d"%[e.id,e.aviso.n]
+  if relatos.has(id):continue
+  relatos[id]=true
+  noticia=e.aviso.titulo+"   ·   "+e.aviso.texto
+  hasta=reloj+6
+
+func abrir_diario():
+ panel.mostrar({"tipo":"Encargos","name":"Alianza","expediciones":estado.expediciones,"junto":estado.junto})
