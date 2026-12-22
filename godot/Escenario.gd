@@ -53,8 +53,8 @@ func mirar(p,dt,panel):
  foco=p+corrimiento
  lente.size=lerpf(lente.size,zoom/aumento,1.-exp(-14.*dt))
  lente.position=punto(foco,.54)+lente.basis.z*26.+lente.basis.x*temblor.x*.01
- lente.h_offset=lerpf(lente.h_offset,lente.size*.4 if panel else 0.,1.-exp(-10.*dt))
- lente.v_offset=-temblor.y*.01
+ lado=lerpf(lado,lente.size*.4 if panel else 0.,1.-exp(-10.*dt))
+ lente.position+=lente.basis.x*lado-lente.basis.y*temblor.y*.01
 
 func mapa(pixel):
  var r=lente.project_ray_origin(pixel)
@@ -247,3 +247,26 @@ func huella(textura,p,diametro):
  s.billboard=BaseMaterial3D.BILLBOARD_DISABLED
  s.rotation.x=-PI/2.
  s.position=punto(p/48.,.028)
+
+var destinos
+var claves=[]
+var lado=0.
+func marcar(ids,cols):
+ if ids==claves:return
+ claves=ids.duplicate()
+ if destinos==null:
+  destinos=MultiMeshInstance3D.new()
+  add_child(destinos)
+  var m=MultiMesh.new()
+  m.transform_format=MultiMesh.TRANSFORM_3D
+  m.mesh=base
+  destinos.multimesh=m
+  var azul=ShaderMaterial.new()
+  azul.render_priority=-8
+  azul.shader=preload("res://Casillas.gdshader")
+  destinos.material_override=azul
+ var m=destinos.multimesh
+ m.instance_count=ids.size()
+ for i in ids.size():
+  var p=Vector2(ids[i]%cols,int(ids[i]/cols))
+  m.set_instance_transform(i,Transform3D(Basis.IDENTITY,punto(p,.042)))
