@@ -30,6 +30,8 @@ El mapa se dibuja en Godot con los recursos del proyecto. Las piezas del mapa y 
 
 Abre **Jugar Godot juntos.bat** una vez por cada jugador y elige Vincere, Dranx o Mira. La opción 4 abre el panel del DM en el navegador. Todos comparten mapa, turnos y pelea, y la partida se guarda en `.ariadna/mesa-compartida.db`, dentro de tu carpeta de usuario. La primera vez se abre también una ventana minimizada con el servidor: si la cierras, los clientes avisan y vuelven a entrar solos cuando se abra otra vez. Godot habla directamente con ese servidor por `/api` y `/live`, como la web: no abre Node ni navegador propios. Por ahora entra solo en mesas de este equipo, sin Discord. La misión de llegada sigue solo en **Jugar Godot.bat**.
 
+Para entrar con tu cuenta de Discord en la mesa real, abre la mesa web, ve a Menú → **Vincular Godot** y copia el código. Después abre **Entrar en la mesa con Godot.bat** (o `godot --path godot -- --entrar`), escribe la dirección de la mesa (con `https://`) y pega el código. El código sirve una sola vez durante dos minutos; si vence, pide otro. Godot recuerda la dirección, no el código.
+
 Para arrancar desde el editor, conserva la carpeta completa del repositorio. Ejecuta desde la raíz con Node instalado y Godot en PATH.
 
 ```sh

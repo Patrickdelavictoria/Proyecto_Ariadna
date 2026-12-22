@@ -70,6 +70,14 @@ CREATE TABLE IF NOT EXISTS sessions (
  expires INTEGER NOT NULL
 );
 
+-- Códigos de un solo uso para vincular Godot con la cuenta de la web (src/enlace.js). Solo se guarda su huella.
+CREATE TABLE IF NOT EXISTS godot_links (
+ digest TEXT PRIMARY KEY,
+ discord_id TEXT NOT NULL,
+ email TEXT NOT NULL UNIQUE,
+ expires INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS turns (
  seq INTEGER PRIMARY KEY AUTOINCREMENT,
  id INTEGER NOT NULL,

@@ -50,6 +50,10 @@ var total:=0.0
 # Mesa compartida: -- --mesa=http://localhost:3010 --como=kael
 var mesa:=""
 var como:="kael"
+# Mesa real con Discord: -- --entrar abre la pantalla para el código de la web («Vincular Godot»).
+# También -- --mesa=https://… --codigo=ABCD-EFGH-JKLM. Ver godot/Entrada.gd y src/enlace.js.
+var codigo:=""
+var entrada=null
 var rumbos:={}
 var captura:="--capturas" in OS.get_cmdline_user_args()
 # Con --mesa, --prueba y --pelea: toca una casilla azul, ataca y espera a ver los golpes en el escenario.
@@ -120,6 +124,7 @@ func _ready():
  for dato in OS.get_cmdline_user_args():
   if dato.begins_with("--mesa="):mesa=dato.trim_prefix("--mesa=")
   if dato.begins_with("--como="):como=dato.trim_prefix("--como=")
+  if dato.begins_with("--codigo="):codigo=dato.trim_prefix("--codigo=")
  if mesa:mensaje="Entrando en la mesa…"
  for k in ["combate/raza_13","combate/raza_24","combate/raza_01","dranx/cuerpo","vincere/cuerpo","combate/enemigo_21_hoja","cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
   cargar(k,"chibi/"+k+".png")
@@ -159,6 +164,10 @@ func _ready():
  add_child(ropa)
  ropa.lista.connect(func(k,tex):arte[k]=tex)
  ropa.vestir("defecto",null)
+ # Con --entrar, o una mesa que no es de este equipo y sin código, se piden la dirección y el código de la web.
+ if "--entrar" in OS.get_cmdline_user_args() or mesa and not codigo and not preload("res://Mesa.gd").es_local(mesa):
+  pedir_entrada()
+  return
  # Con --mesa Godot entra solo, como la web. Sin ella abre la Llegada de prueba en un servidor de este equipo.
  if mesa:
   entrar_directo()
@@ -182,11 +191,33 @@ func hornadas():
  if prueba:print("Muestras de audio ",audio.muestras.size())
 
 var opacas={}
+func pedir_entrada():
+ mensaje="Esperando el código de la web…"
+ entrada=preload("res://Entrada.gd").new()
+ add_child(entrada)
+ if mesa:entrada.direccion.text=mesa
+ entrada.entrar.connect(func(d,c):
+  mesa=d
+  codigo=c
+  entrar_directo())
+
 func entrar_directo():
  directo=preload("res://Mesa.gd").new(opacas)
  add_child(directo)
  directo.llega.connect(atender)
- var fallo=await directo.entrar(mesa,como)
+ var fallo=""
+ if codigo:fallo=await directo.vincular(mesa,codigo)
+ else:fallo=await directo.entrar(mesa,como)
+ codigo=""
+ if entrada:
+  entrada.resultado(fallo)
+  if fallo:
+   # Se intenta de nuevo desde la pantalla de entrada, con otro código.
+   directo.cerrar()
+   directo.queue_free()
+   directo=null
+   return
+  entrada=null
  if fallo:
   mensaje=fallo
   return
@@ -451,7 +482,7 @@ func _process(dt):
  reloj+=dt
  intento-=dt
  pausa-=dt
- if not directo:puente()
+ if not directo and not entrada:puente()
  escenario.visible=estado.has("x")
  luz.visible=estado.has("x")
  if prueba and reloj>145:
@@ -498,6 +529,7 @@ func elegir(n):
  if estado.has("opciones") and estado.opciones.size()>n: enviar({"op":"elegir","rev":estado.rev,"n":n})
 
 func _input(e):
+ if entrada:return
  if prueba and not (prueba_pelea and e is InputEventMouseButton):return
  if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F9:
   cine.cambiar()

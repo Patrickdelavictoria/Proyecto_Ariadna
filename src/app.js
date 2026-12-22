@@ -34,6 +34,7 @@ import { mundo as apiMundo } from "./api/mundo.js";
 import { expedicion } from "./api/expediciones.js";
 import { mundoVivo } from "./mundo/mundo.js";
 import { tablonDeExpediciones } from "./expediciones/tablon.js";
+import * as enlace from "./enlace.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = JSON.parse(fs.readFileSync(path.join(here, "catalog.json"), "utf8"));
@@ -219,6 +220,7 @@ async function authenticate(req, env) {
     return redirect("/", cookie("mesa", "", 0));
   }
   if (url.pathname === "/invitar") return invitationPage();
+  if (url.pathname === "/godot/enlace") return enlace.canjear(req, db, { cookie, limite: env.enlaces ??= enlace.limitador() });
   if (enabled2 && ["/login", "/jugador", "/aceptar"].includes(url.pathname)) {
     const guest = url.pathname !== "/login";
     let key = "";
@@ -759,7 +761,7 @@ async function handle(req, env, ctx) {
   if (!b || typeof b !== "object") return fail("Datos inválidos");
   if (env.PRIVADA === true && ["assign","invite","revoke"].includes(b.kind)) return fail("Plazas privadas fijas.",403);
   // Solo se avisa tras confirmar una escritura. Nunca se transmite el cuerpo de una petición.
-  if (!["state", "audit", "gachaLog", "talk"].includes(b.kind) && !(b.kind === "content" && b.op === "get") && b.op !== "dialogGet") ctx.change = {};
+  if (!["state", "audit", "gachaLog", "talk", "enlace"].includes(b.kind) && !(b.kind === "content" && b.op === "get") && b.op !== "dialogGet") ctx.change = {};
   const admin = await owner(email), sql = (q, ...args) => DB.prepare(q).bind(...args);
   contentEntry = await effective(DB, baseLore, baseLoot);
   lore = contentEntry.lore;
@@ -773,6 +775,7 @@ async function handle(req, env, ctx) {
   const dm = seat > 18, now = Date.now();
   if (!["state", "assign", "route"].includes(b.kind) && b.activeSeat !== void 0 && b.activeSeat !== seat) return fail("Tu plaza cambió. Actualiza la mesa.", 409);
   if (["audit", "take", "return"].includes(b.kind)) return direction(sql, email, seat, b);
+  if (b.kind === "enlace") return env.PRIVADA === true ? fail("En la mesa privada Godot entra desde este equipo.", 403) : enlace.emitir(DB, email);
   // Cada tipo de petición vive en su pieza de src/api/. Devuelve una respuesta para terminar, o nada para seguir con el estado.
   const accion = API.get(b.kind) || (!["state", "assign", "route"].includes(b.kind) ? turnos.turno : null);
   if (accion) {
