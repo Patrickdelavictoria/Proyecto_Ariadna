@@ -7,13 +7,13 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 Guía y contrato en [Mundo vivo](MUNDO-VIVO.md). Un PR por fase.
 
 - [x] Fase 1. Director de eventos: ritmo por jugador, eventos como datos en `lore/eventos.json`, alcances, enfriamientos, exclusiones, persistencia, cancelación, semilla y dirección del DM por `/api`. Con dos eventos de muestra, pasos y apagón.
-- [ ] Fase 2. Los otros ocho eventos: Virutas que migran, mochila, radio, rastros, puerta temporal, teléfono, patrulla y habitación alterada.
+- [x] Fase 2. Los diez eventos, con sus efectos nuevos: puerta temporal, patrulla que anda y conversa, migración de Virutas y sala alterada. Vistos en la web real sin tocarla.
 - [ ] Fase 3. Ecología de Virutas. Aprovechar para dos fallos conocidos: los NPC con raíz Bestia no las atraen y tiemblan cuando otras cajas tapan las casillas de alrededor de su caja.
 - [ ] Fase 4. Tablón de expediciones.
 - [ ] Fase 5. Contrato de comunicación completo con ejemplos JSON reales.
-- [ ] Interfaz, fuera de estas fases: botones del DM (hoy solo peticiones a `/api`), elegir entre varias opciones de un objeto (hoy «Examinar» toma la primera) y quitar el «DM 0» con que la web enseña esas respuestas en el historial.
-- [ ] Sonidos: el servidor manda clave, rumbo y volumen, pero `pasos-moqueta` y `fluorescente-corte` aún no tienen audio y ningún cliente los reproduce.
-- [ ] Godot recibe la vista reducida y las lámparas apagadas, pero no se ha probado y no dibuja las escenas ni deja examinar los objetos de un evento.
+- [ ] Interfaz, fuera de estas fases: botones del DM (hoy solo peticiones a `/api`), elegir entre varias opciones de un objeto (hoy «Examinar» toma la primera) y quitar el «DM 0» y el «D20 pendiente» con que la web enseña esas respuestas en el historial. La ventana de «Examinar» dice que contesta el DM, y aquí contesta el servidor.
+- [ ] Sonidos: el servidor manda clave, rumbo y volumen, pero las seis claves (lista en la guía) aún no tienen audio y ningún cliente las reproduce.
+- [ ] Godot recibe la vista, las lámparas, las puertas y la patrulla por los campos de siempre, pero no se ha probado y no dibuja las escenas ni deja examinar los objetos de un evento.
 - [ ] El historial de `mundo_eventos` y `mundo_vividos` crece sin límite. Decidir cuándo borrar lo viejo.
 - [ ] Probar en teléfono real y en el servidor real.
 
@@ -114,9 +114,12 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 - [ ] **Mundo vivo (22/12/2026).** Todo se cambia en `lore/eventos.json`, sin tocar código:
   - Peligro de cada sector del Lobby, de 0 a 3. Hoy: Pasillos anómalos 3, Depósitos y Garaje interior 2, Campamento 0 y los demás 1. Los niveles 4 y 6 tienen 2, aunque aún no tienen eventos.
-  - Ritmo. Hoy un jugador que explora vive unos 5 acontecimientos por hora, con unos 12 minutos entre uno y otro. ¿Más o menos?
+  - Ritmo. Hoy un jugador vive unos 10 acontecimientos por hora, con unos 5 minutos entre uno y otro. ¿Más o menos?
   - El apagón resta 2 casillas de vista mientras dura (de 60 a 110 segundos). ¿Debe afectar a la vista o ser solo ambiente?
-  - Los textos de los pasos y del apagón.
+  - Los textos de los diez eventos, sobre todo lo que dice la radio, lo que se oye al descolgar el teléfono y lo que cuenta la patrulla.
+  - La puerta anómala lleva al Nivel 4 o al 6, porque son los que tienen puerta abierta desde el Lobby. ¿Debe poder llevar a otros?
+  - La mochila da de 2 a 9 de cobre, una vez al día por jugador. ¿Está bien, o mejor un objeto?
+  - La patrulla son dos personas sin nombre vestidas de azul. ¿Uniforme, raza o personajes concretos?
   - Tirada de los eventos que la piden: 1d20 + (característica − 10) / 2, el 1 falla y el 20 acierta siempre. Es la misma de convencer a un NPC.
 - [ ] **Visión y tamaño (22/12/2026).** ¿En pelea se descubre también lo que hay detrás de las paredes (hoy, 20 casillas alrededor de cada jugador)? ¿Coffe-Kraken, único jefe de rango S, sigue en 9 × 9?
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.

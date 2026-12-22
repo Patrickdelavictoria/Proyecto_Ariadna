@@ -580,6 +580,8 @@ async function dressTokens(sql, map, mapRow) {
     const n = await sql("SELECT img FROM npcs WHERE id=?", t.npc).first();
     if (n?.img?.startsWith("seed:")) t.look = lore.chibi.npc[t.name];
   }
+  // Gente del mundo vivo: el aspecto básico con el color de su ropa.
+  for (const t of map.tokens) if (t.ropa) { t.look = { ...lore.chibi.default, colors: { ...lore.chibi.default.colors, ropa: t.ropa } }; delete t.ropa; }
   const raw = new Map(mapRow.tokens.map((t) => [t.id, t]));
   for (const t of map.tokens) if (t.kind === "enemy" || t.kind === "ally") t.sprite = criaturaVisual(raw.get(t.id)?.creature, lore.creatures.get(raw.get(t.id)?.creature)?.sprite) || lore.invocaciones?.get(raw.get(t.id)?.inv)?.sprite || null;
 }

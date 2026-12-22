@@ -8,7 +8,7 @@ import { EFECTOS, numero, rango, texto } from "./efectos.js";
 export const FASES = ["calma", "tension", "peligro", "recuperacion"];
 export const ALCANCES = ["personal", "compartido", "sector", "nivel"];
 const TIPOS = ["ambiental", "narrativo", "interactivo"];
-const CIERRES = ["interactuado", "salir_zona", "campamento"];
+const CIERRES = ["salir_zona", "campamento"];
 const CINES = ["revelacion", "jefe", "temblor", "apagon", "anomalia"];
 const CLAVE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const fail = (m) => { throw Error(m); };
@@ -16,6 +16,12 @@ const lista = (v, bueno, que) => {
   if (v === undefined) return undefined;
   if (!Array.isArray(v) || !v.every(bueno)) fail(que + " no es válido");
   return [...new Set(v)];
+};
+// Un texto o varias versiones del mismo: quien repite el evento no lee siempre lo mismo.
+const versiones = (v, n) => {
+  if (Array.isArray(v) && (!v.length || v.length > 12)) fail("un texto admite de 1 a 12 versiones");
+  const l = (Array.isArray(v) ? v : [v]).map((x) => texto(x, n));
+  return l.length > 1 ? l.every(Boolean) ? l : fail("hay una versión vacía") : l[0];
 };
 const claves = (v, que) => lista(v, (x) => CLAVE.test(x), que);
 const conocidas = (o, permitidas, que) => { for (const k of Object.keys(o || {})) if (!permitidas.includes(k)) fail(que + " no entiende «" + k + "»"); };
@@ -58,18 +64,23 @@ function premio(p) {
 function resultado(r) {
   if (!r || typeof r !== "object") fail("falta el resultado de una opción");
   conocidas(r, ["texto", "marca", "premio", "termina"], "resultado");
-  return { texto: texto(r.texto, 600) || fail("cada resultado necesita texto"), marca: r.marca === undefined ? undefined : claves([r.marca], "marca")[0], premio: premio(r.premio), termina: r.termina !== false };
+  return { texto: versiones(r.texto, 600) || fail("cada resultado necesita texto"), marca: r.marca === undefined ? undefined : claves([r.marca], "marca")[0], premio: premio(r.premio), termina: r.termina !== false };
 }
 function opcion(o) {
-  conocidas(o, ["id", "texto", "prueba", "resultado", "exito", "fallo"], "opción");
+  conocidas(o, ["id", "texto", "libre", "prueba", "resultado", "exito", "fallo"], "opción");
   if (!CLAVE.test(o.id || "")) fail("cada opción necesita un id");
   const out = { id: o.id, texto: texto(o.texto, 120) || fail("la opción «" + o.id + "» necesita texto") };
+  // «libre»: se puede repetir y no gasta la decisión, así que no decide nada.
+  if (o.libre) {
+    if (o.prueba || o.resultado?.premio || o.resultado?.marca || o.resultado?.termina) fail("la opción libre «" + o.id + "» no puede tirar, premiar, marcar ni terminar");
+    return { ...out, libre: true, resultado: resultado({ ...o.resultado, termina: false }) };
+  }
   if (!o.prueba) return { ...out, resultado: resultado(o.resultado) };
   if (!STATS.includes(o.prueba.stat)) fail("la prueba de «" + o.id + "» usa una característica desconocida");
   return { ...out, prueba: { stat: o.prueba.stat, dif: numero(o.prueba.dif, 1, 40, 10) }, exito: resultado(o.exito), fallo: resultado(o.fallo) };
 }
 
-const CAMPOS = ["id", "nombre", "tipo", "alcance", "intensidad", "prioridad", "probabilidad", "duracion_s", "enfriamiento_s", "enfriamiento_lugar_s", "maximo", "grupo", "excluye", "condiciones", "efectos", "presentacion", "interaccion", "termina_si", "al_desconectar", "al_terminar", "activo", "radio", "nota"];
+const CAMPOS = ["id", "nombre", "tipo", "alcance", "intensidad", "prioridad", "probabilidad", "duracion_s", "enfriamiento_s", "enfriamiento_lugar_s", "maximo", "grupo", "excluye", "condiciones", "efectos", "presentacion", "interaccion", "termina_si", "al_desconectar", "al_terminar", "activo", "radio", "nota", "tension"];
 export function limpiar(e) {
   try {
     conocidas(e, CAMPOS, "el evento");
@@ -80,7 +91,7 @@ export function limpiar(e) {
       tipo: TIPOS.includes(e.tipo) ? e.tipo : fail("tipo desconocido"),
       alcance: ALCANCES.includes(e.alcance) ? e.alcance : fail("alcance desconocido"),
       intensidad: numero(e.intensidad, 0, 3, 1), prioridad: numero(e.prioridad, 0, 100, 10), probabilidad: numero(e.probabilidad, 0, 1, .5),
-      duracion_s: rango(e.duracion_s, 5, 86400) || fail("falta duracion_s"),
+      duracion_s: rango(e.duracion_s, 5, 86400) || fail("falta duracion_s"), tension: numero(e.tension, -100, 100, 0),
       enfriamiento_s: numero(e.enfriamiento_s, 0, 1e7, 1800), enfriamiento_lugar_s: numero(e.enfriamiento_lugar_s, 0, 604800, 0), maximo: numero(e.maximo, 0, 1000, 0),
       grupo: e.grupo === undefined ? "" : claves([e.grupo], "grupo")[0], excluye: claves(e.excluye, "excluye") || [], radio: numero(e.radio, 1, 60, 12),
       condiciones: Object.fromEntries(Object.entries(e.condiciones || {}).map(([k, v]) => [k, CONDICIONES[k](v)])),
@@ -91,13 +102,15 @@ export function limpiar(e) {
     };
     const p = e.presentacion || {};
     conocidas(p, ["titulo", "texto", "cine", "fin"], "presentacion");
-    def.presentacion = { titulo: texto(p.titulo, 60), texto: texto(p.texto, 240), fin: texto(p.fin, 240), cine: p.cine === undefined ? "" : CINES.includes(p.cine) ? p.cine : fail("cinemática desconocida") };
+    def.presentacion = { titulo: texto(p.titulo, 60), texto: versiones(p.texto, 240), fin: texto(p.fin, 240), cine: p.cine === undefined ? "" : CINES.includes(p.cine) ? p.cine : fail("cinemática desconocida") };
     if (def.presentacion.cine && !def.presentacion.titulo) fail("una cinemática necesita título");
+    def.efectos.forEach((x, i) => { if (x.junto && !def.efectos.slice(0, i).some((y) => y.tipo === x.junto)) fail("«junto: " + x.junto + "» necesita ese efecto antes"); });
     if (e.interaccion) {
-      if (!def.efectos.some((x) => x.tipo === "ficha")) fail("para interactuar hace falta un efecto «ficha»");
+      conocidas(e.interaccion, ["saludo", "opciones"], "interaccion");
+      if (!def.efectos.some((x) => x.tipo === "ficha" || x.tipo === "patrulla")) fail("para interactuar hace falta un efecto «ficha» o «patrulla»");
       const opciones = (e.interaccion.opciones || []).map(opcion);
       if (!opciones.length || opciones.length > 6 || new Set(opciones.map((o) => o.id)).size !== opciones.length) fail("la interacción lleva de 1 a 6 opciones con id distinto");
-      def.interaccion = { opciones };
+      def.interaccion = { saludo: versiones(e.interaccion.saludo, 400), opciones };
       // Lo ambiental solo acompaña: si diera premios, bastaría con esperar a que se repita.
       if (def.tipo === "ambiental" && JSON.stringify(opciones).includes('"premio"')) fail("un evento ambiental no da premios");
     }

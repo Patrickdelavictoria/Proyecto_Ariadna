@@ -10,6 +10,21 @@ export async function narrar(sql, { seat, r }) {
   const skill = t ? t.stat + (t.mod ? " " + (t.mod > 0 ? "+" : "") + t.mod : "") + " contra " + t.dif : "Mundo";
   await sql("INSERT INTO turns(id,action,skill,roll,final,damage,dm) VALUES(?,?,?,?,?,0,0)", seat, accion, skill, t ? t.dado : null, texto).run();
 }
+const cuenta = (t) => (t ? "*" + t.stat + ": " + t.dado + (t.mod ? (t.mod > 0 ? " + " : " − ") + Math.abs(t.mod) : "") + " = " + t.total + " contra " + t.dif + ".* " : "");
+// Hablar con quien pasa (una patrulla) usa la ventana de charla de siempre, con la misma forma que src/dialogos.js.
+export async function charla({ sql, seat, email, b, id, place, vivo, mundo, readSheet, writeSheet }) {
+  const ver = async () => vivo.mirar({ seat, id, place }), nodo = "mundo-" + id;
+  const vista = (v, texto, opciones) => ({ token: b.token, npc: null, known: true, name: v.nombre, title: "", relation: "", img: "", face: "neutral", node: nodo, text: texto, options: opciones });
+  const lista = (v) => v.opciones.map((o, i) => ({ i, text: o.texto, o })).map(({ i, text, o }) => ({ i, text, fin: !o.libre && o.resultado?.termina || undefined }));
+  const v = await ver();
+  if (b.op === "open") return { talk: vista(v, v.saludo, lista(v)) };
+  const o = b.op === "choose" && b.node === nodo && v.opciones[b.i];
+  if (!o) throw Object.assign(Error("La conversación cambió. Vuelve a hablarle."), { status: 409 });
+  const r = await vivo.interactuar({ seat, email, id, opcion: o.id, place, lore: mundo.lore, readSheet, writeSheet });
+  const texto = cuenta(r.tirada) + r.texto + (r.premio?.texto ? " *" + (r.premio.nada ? r.premio.texto : "Obtienes " + r.premio.texto + ".") + "*" : "");
+  const sigue = await ver().catch((error) => { if (!error.status) throw error; return null; });
+  return { talk: vista(v, texto, sigue ? lista(sigue) : []), changed: !r.libre };
+}
 export const pendiente = (sql, seat) => sql("SELECT 1 FROM turns WHERE id=? AND final IS NULL", seat).first();
 
 export async function interactuar({ sql, seat, email, id, opcion, place, vivo, mundo, readSheet, writeSheet }) {

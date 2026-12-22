@@ -1,5 +1,6 @@
 // Simula sesiones del mundo vivo con la mesa de verdad (createApp, SQLite en memoria y el Lobby de 300 × 300) y el
 // reloj acelerado. Los personajes pasean solos y de vez en cuando vuelven al campamento, se quedan quietos o se van.
+// Si ven algo que examinar, a menudo se acercan y eligen una opción al azar. Las Virutas también andan.
 // Uso: npm run mundo -- [horas] [semilla] [jugadores…]     Ejemplo: npm run mundo -- 4 1701 1 5 10 20
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -8,7 +9,9 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createApp } from "../src/app.js";
 import { openDatabase } from "../src/d1.js";
-import { alcanzables } from "../src/mundo/lugar.js";
+import { tratables } from "../src/mundo/efectos.js";
+import { alcanzables, lejos } from "../src/mundo/lugar.js";
+import { activosTodos, existePara } from "../src/mundo/vista.js";
 import { azar, elegir } from "../src/mundo/azar.js";
 import { newSheet } from "../src/rules.js";
 
@@ -70,7 +73,8 @@ const caso = (lista, p) => [...lista].sort((a, b) => a - b)[Math.min(lista.lengt
 export async function simular({ jugadores = 1, horas = 1, semilla = 1701, eventosFile, paso = 1400 } = {}) {
   const seats = Math.min(18, jugadores), dms = Math.max(1, jugadores - 18);
   const mesa = await mesaViva({ jugadores: seats, dms, semilla, eventosFile }), rnd = azar(semilla, "paseo", jugadores);
-  const inicio = Date.now(), fin = inicio + horas * 3600e3, tiempos = [], vistas = [], fases = {}, andar = new Map(), fuera = new Map();
+  const inicio = Date.now(), fin = inicio + horas * 3600e3, tiempos = [], paseos = [], vistas = [], fases = {}, andar = new Map(), fuera = new Map(), elegidas = {};
+  const dinero = async () => (await mesa.sql("SELECT sum(coalesce(json_extract(sheet,'$.dinero'),0)) n FROM character_events e WHERE rev=(SELECT max(rev) FROM character_events WHERE player=e.player)").first()).n, antes = await dinero();
   const m = await mesa.mapa(), huella = m.tiles + m.props;
   let tic = 0;
   for (let now = inicio; now < fin; now += paso, tic++) {
@@ -91,9 +95,26 @@ export async function simular({ jugadores = 1, horas = 1, semilla = 1701, evento
         const c = sitios.sort((q, w) => (w.x - q.x) * Math.cos(a) + (w.y - q.y) * Math.sin(a))[Math.floor(rnd() * Math.min(4, sitios.length))];
         Object.assign(t, { x: c.x, y: c.y });
       }
+      // Quien tiene a la vista algo que examinar se acerca, y prueba dos veces por si acaso.
+      const curiosos = [];
+      for (const s of tic ? await activosTodos(mesa.sql) : []) for (const f of tratables(s, estado).slice(0, 1)) for (let p = 1; p <= seats; p++) {
+        const t = estado.tokens.find((k) => k.seat === p);
+        if ((fuera.get(p) || 0) > now || !existePara(s, p) || s.decidieron.includes(p) || lejos(t, f) > 10 || rnd() < .6) continue;
+        const sitio = alcanzables({ ...estado, tokens: [] }, f, 1).find((c) => c.d === 1);
+        if (sitio) { Object.assign(t, { x: sitio.x, y: sitio.y }); curiosos.push([p, s.id, elegir(rnd, s.opciones).id]); }
+      }
       await mesa.sql("UPDATE maps SET tokens=?,rev=rev+1 WHERE place=1", JSON.stringify(estado.tokens)).run();
+      if (curiosos.length) await mesa.colocar(Object.fromEntries(curiosos.map(([p]) => { const t = estado.tokens.find((k) => k.seat === p); return [p, [t.x, t.y]]; })));
+      for (const [p, id, opcion] of curiosos) for (let n = 0; n < 2; n++) {
+        const r = await mesa.api(p, { kind: "mundo", op: "interactuar", id, opcion });
+        const k = r.status === 200 ? opcion + (r.data.mundo.premio?.cobre ? " (premio)" : "") : "rechazadas";
+        elegidas[k] = (elegidas[k] || 0) + 1;
+      }
     }
     const presentes = Array.from({ length: seats }, (_, i) => i + 1).filter((p) => (fuera.get(p) || 0) <= now);
+    const tv = performance.now();
+    await mesa.app.wander(rnd);
+    paseos.push(performance.now() - tv);
     const t0 = performance.now();
     await mesa.app.latido({ now, presentes });
     tiempos.push(performance.now() - t0);
@@ -106,12 +127,14 @@ export async function simular({ jugadores = 1, horas = 1, semilla = 1701, evento
   const separacion = vividos.slice(1).flatMap((v, i) => (v.jugador === vividos[i].jugador ? [(v.empezo - vividos[i].empezo) / 1000] : []));
   const porTipo = {};
   for (const s of sucesos) porTipo[s.evento] = (porTipo[s.evento] || 0) + 1;
+  const premios = (await mesa.sql("SELECT jugador,visto,premio FROM mundo_vividos WHERE premio IS NOT NULL").all()).results;
   const despues = await mesa.mapa(), total = Object.values(fases).reduce((a, b) => a + b, 0) || 1;
   const out = {
     jugadores, horas, latidos: tiempos.length, sucesos: sucesos.length, porTipo, porJugadorHora: vividos.length / seats / horas,
     separacion_s: { minima: Math.round(caso(separacion, 0)), mediana: Math.round(caso(separacion, .5)), maxima: Math.round(caso(separacion, 1)) },
     fases: Object.fromEntries(Object.entries(fases).map(([k, v]) => [k, Math.round(v / total * 100)])),
     ms: { media: tiempos.reduce((a, b) => a + b, 0) / tiempos.length, p95: caso(tiempos, .95), maximo: caso(tiempos, 1), estado: vistas.reduce((a, b) => a + b, 0) / vistas.length },
+    msVirutas: paseos.reduce((a, b) => a + b, 0) / paseos.length, elegidas, premios, ganado: await dinero() - antes,
     planoIntacto: despues.tiles + despues.props === huella, activos: sucesos.filter((s) => s.estado === "activo").length,
     secuencia: sucesos.map((s) => [s.evento, s.jugador, s.empezo - inicio])
   };
@@ -126,7 +149,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
     console.log(`\n${jugadores} ${jugadores > 18 ? "personas (18 jugadores y " + (jugadores - 18) + " DM)" : "jugador" + (jugadores > 1 ? "es" : "")} · ${horas} h de juego en ${((performance.now() - t0) / 1000).toFixed(1)} s`);
     console.log("  Acontecimientos:", r.sucesos, JSON.stringify(r.porTipo));
     console.log("  Por jugador y hora:", r.porJugadorHora.toFixed(1), "· segundos entre dos:", JSON.stringify(r.separacion_s));
+    console.log("  Decisiones:", JSON.stringify(r.elegidas), "· cobre repartido:", r.ganado, "en", r.premios.length, "premios");
     console.log("  Tiempo en cada fase (%):", JSON.stringify(r.fases));
-    console.log("  Coste de un latido (ms): media", r.ms.media.toFixed(2), "· p95", r.ms.p95.toFixed(2), "· máximo", r.ms.maximo.toFixed(1), "· servir el estado a una persona:", r.ms.estado.toFixed(1), "· plano intacto:", r.planoIntacto);
+    console.log("  Coste de un latido (ms): media", r.ms.media.toFixed(2), "· p95", r.ms.p95.toFixed(2), "· máximo", r.ms.maximo.toFixed(1), "· paso de las Virutas:", r.msVirutas.toFixed(2), "· servir el estado a una persona:", r.ms.estado.toFixed(1), "· plano intacto:", r.planoIntacto);
   }
 }

@@ -38,8 +38,21 @@ export function poblar(m,cr,id){
   }
 }
 
+// Próxima casilla de su ruta. Sin estado: se busca la más cercana a la vista y se apunta a la que sigue.
+function siguiente(m,ruta,t,visible){
+  if(!ruta)return null;
+  let k=0,mejor=Infinity;
+  ruta.forEach((i,n)=>{
+    const x=i%m.cols,y=Math.floor(i/m.cols),d=dist(t,{x,y});
+    if(d<=mejor&&(!d||visible(m,t.x,t.y,x,y))){mejor=d;k=n;}
+  });
+  if(mejor<=1&&++k>=ruta.length)return null;
+  return {x:ruta[k]%m.cols,y:Math.floor(ruta[k]/m.cols)};
+}
+
 // Los cupos son por jugador, compartidos por todas las bandadas del mapa.
-export function rondar(m,herd,capacidades,rnd,visible){
+// rutas: Virutas que están migrando (src/mundo/) y las casillas por las que va cada una.
+export function rondar(m,herd,capacidades,rnd,visible,rutas=new Map()){
   const grupos=new Map(),objetivo=new Map(),usados=new Map();
   const jugadores=m.tokens.filter(t=>t.kind==="player"&&capacidades.get(t.seat)>0);
   const cajas=m.tokens.filter(t=>t.container==="caja-carton"&&!t.hidden&&!t.opened&&!(t.brokenUntil>Date.now()));
@@ -75,21 +88,23 @@ export function rondar(m,herd,capacidades,rnd,visible){
         libre(m,t.x,q.y)&&libre(m,q.x,t.y)&&!m.tokens.some(o=>o!==t&&dist(q,o)<=(o.radio||0)));
       if(!opciones.length)continue;
       let meta=rumbo;
+      const paso=!p&&siguiente(m,rutas.get(t.id),t,visible);
       if(p){
         // Tangente horaria y corrección radial sobre un anillo cuadrado de la cuadrícula.
         const x=t.x-p.x,y=t.y-p.y,d=dist(t,p);
         if(d>r)meta=p;
         else if(d<r)meta={x:t.x+Math.sign(x),y:t.y+Math.sign(y)};
         else meta=suma(t,y===-r&&x<r?[1,0]:x===r&&y<r?[0,1]:y===r&&x>-r?[-1,0]:[0,-1]);
-      }else if(t!==lider)meta=lider;
+      }else if(paso)meta=paso;
+      else if(t!==lider)meta=lider;
       else if(ocultar){
         const refugio=opciones.filter(q=>!visible(m,q.x,q.y,evitar.x,evitar.y));
         meta=(refugio.length?refugio:opciones).slice().sort((a,b)=>dist(b,evitar)-dist(a,evitar))[0];
       }
-      if(!p&&t===lider&&libres.some(o=>dist(t,o)>4))continue;
+      if(!p&&!paso&&t===lider&&libres.some(o=>dist(t,o)>4&&dist(t,o)<=12))continue; // a quien se perdió no se le espera para siempre
       const score=q=>Math.hypot(q.x-meta.x,q.y-meta.y)+(p?Math.abs(dist(q,p)-r)*1.4:0)+rnd()*.35;
       const q=opciones.map(q=>({q,v:score(q)})).sort((a,b)=>a.v-b.v)[0].q;
-      if(!p&&t===lider&&dist(q,rumbo))lider.rumbo=Math.floor(rnd()*8);
+      if(!p&&!paso&&t===lider&&dist(q,rumbo))lider.rumbo=Math.floor(rnd()*8);
       Object.assign(t,q);cambio=true;
     }
   }

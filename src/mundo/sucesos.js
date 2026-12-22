@@ -4,20 +4,22 @@ import crypto from "node:crypto";
 import { addItem, CAIDO, current, derived } from "../rules.js";
 import { azar, entre, entero } from "./azar.js";
 import { chocan } from "./director.js";
-import { EFECTOS } from "./efectos.js";
+import { EFECTOS, tratables } from "./efectos.js";
 import { enZona, lejos, sectorDe, zonaDe, zonaRedonda } from "./lugar.js";
 import { loVive, existePara } from "./vista.js";
 
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 const DIA = 864e5;
 // Sube la revisión del mapa para que el aviso en vivo entregue la vista nueva. No reescribe el plano.
-const avisar = (sql, place, now) => sql("UPDATE maps SET rev=rev+1,updated=? WHERE place=?", now, place);
+export const avisar = (sql, place, now) => sql("UPDATE maps SET rev=rev+1,updated=? WHERE place=?", now, place);
 
 // Prepara un suceso: decide dónde ocurre cada efecto. null si alguno no cabe (entonces no empieza).
-export function preparar(def, { m, centro, jugador, presentes, now, semilla, turno }) {
+export function preparar(def, { m, centro, jugador, presentes, now, semilla, turno, veces = 0 }) {
   const sector = sectorDe(m, centro), rnd = azar(semilla, def.id, jugador ?? 0, turno), efectos = [];
   const zona = def.alcance === "nivel" ? { x0: 0, y0: 0, x1: m.cols - 1, y1: m.rows - 1 } : def.alcance === "sector" ? zonaDe(m, sector) : zonaRedonda(m, centro, def.radio);
   const dura = Math.round(entre(rnd, def.duracion_s) * 1000);
+  // Entre varias versiones de un texto, cada vez toca la siguiente. La primera depende de la semilla y del jugador.
+  const version = (t) => (Array.isArray(t) ? t[(Math.floor(azar(semilla, def.id, jugador ?? 0, "texto")() * t.length) + veces) % t.length] : t);
   for (const e of def.efectos) {
     const d = EFECTOS[e.tipo].colocar(e, { m, centro, sector, rnd, previos: efectos });
     if (!d) return null;
@@ -27,9 +29,9 @@ export function preparar(def, { m, centro, jugador, presentes, now, semilla, tur
   return {
     evento: def.id, place: m.place, sector, alcance: def.alcance, jugador: def.alcance === "personal" ? jugador : null, empezo: now, termina: now + dura, estado: "activo",
     // Lo que se ve viaja con el suceso: cambiar la definición no altera uno que ya empezó.
-    nombre: def.nombre, clase: def.tipo, intensidad: def.intensidad, prioridad: def.prioridad, grupo: def.grupo, excluye: def.excluye,
-    titulo: def.presentacion.titulo, texto: def.presentacion.texto, fin: def.presentacion.fin, cine: def.presentacion.cine,
-    opciones: def.interaccion?.opciones || null, termina_si: def.termina_si, al_desconectar: def.al_desconectar, marca: def.al_terminar.marca || "",
+    nombre: def.nombre, clase: def.tipo, intensidad: def.intensidad, tension: def.tension, prioridad: def.prioridad, grupo: def.grupo, excluye: def.excluye,
+    titulo: def.presentacion.titulo, texto: version(def.presentacion.texto), fin: def.presentacion.fin, cine: def.presentacion.cine,
+    opciones: def.interaccion?.opciones || null, saludo: version(def.interaccion?.saludo) || undefined, termina_si: def.termina_si, al_desconectar: def.al_desconectar, marca: def.al_terminar.marca || "",
     cols: m.cols, rows: m.rows, centro: { x: centro.x, y: centro.y }, zona, efectos, jugadores, decidieron: [], pausa: null
   };
 }
@@ -45,7 +47,7 @@ export async function empezar(DB, sql, s, { causa, now }) {
   return { ...s, id, causa };
 }
 const vivido = (sql, id, p, evento, now) => sql("INSERT OR IGNORE INTO mundo_vividos(suceso,jugador,evento,visto) VALUES(?,?,?,?)", id, p, evento, now);
-const guardarDatos = (sql, s) => sql("UPDATE mundo_eventos SET datos=?,termina=? WHERE id=? AND estado='activo'", datosDe(s), s.termina, s.id);
+export const guardarDatos = (sql, s) => sql("UPDATE mundo_eventos SET datos=?,termina=? WHERE id=? AND estado='activo'", datosDe(s), s.termina, s.id);
 
 // Quien entra en la zona mientras dura se suma, y cuenta como vivido.
 export async function sumar(DB, sql, s, p, now) {
@@ -74,16 +76,32 @@ export const marcar = (sql, p, marca, valor, now) => sql("INSERT INTO mundo_marc
 // Al empezar uno a mano se cancelan los incompatibles: manda la dirección.
 export const incompatibles = (def, activos, { jugador, sector, place }) => activos.filter((a) => a.place === place && (def.alcance === "personal" && a.alcance === "personal" && a.jugador === jugador || chocan(def, a, { jugador, sector })));
 
+// Quien cruzó una puerta del mundo vivo: queda como su decisión. La puerta sigue para los demás hasta que se cierre.
+export async function cruzar(sql, seat, id, now) {
+  const s = await sql("SELECT evento FROM mundo_eventos WHERE id=?", id).first();
+  if (!s) return;
+  await vivido(sql, id, seat, s.evento, now).run();
+  await sql("UPDATE mundo_vividos SET decision='cruzar' WHERE suceso=? AND jugador=?", id, seat).run();
+  await marcar(sql, seat, "cruzo-" + s.evento, s.evento, now).run();
+}
+
 // ---------- decidir ----------
 // El cliente solo manda qué opción elige. La distancia, la tirada, el texto y el premio salen de aquí.
+// Lo que ese jugador tiene al lado de un suceso, o el motivo por el que no puede tocarlo.
+export function alLado(m, s, seat) {
+  const yo = m.tokens.find((t) => t.kind === "player" && t.seat === seat);
+  const hay = !yo || !s || s.estado !== "activo" || s.pausa !== null || !existePara(s, seat) ? [] : tratables(s, m).filter((f) => m.fog[f.y * m.cols + f.x] === "1");
+  if (!hay.length) fail("Eso ya no está ahí.", 409);
+  return hay.find((f) => lejos(yo, f) <= 1) || fail("Acércate primero.");
+}
+const alguna = (t) => (Array.isArray(t) ? t[crypto.randomInt(t.length)] : t);
 export async function decidir({ DB, sql, seat, email, m, s, opcion, lore, readSheet, writeSheet, now = Date.now(), d20 = () => 1 + crypto.randomInt(20) }) {
-  const yo = m.tokens.find((t) => t.kind === "player" && t.seat === seat), f = s?.efectos.find((d) => d.tipo === "ficha");
-  if (!yo || !s || s.estado !== "activo" || s.pausa !== null || !f || !existePara(s, seat) || m.fog[f.y * m.cols + f.x] !== "1") fail("Eso ya no está ahí.", 409);
-  if (lejos(yo, f) > 1) fail("Acércate primero.");
+  const f = alLado(m, s, seat);
   const o = opcion === undefined ? s.opciones?.[0] : s.opciones?.find((x) => x.id === opcion);
   if (!o) fail("Esa opción no existe.");
   const { sheet } = await readSheet(sql, seat);
   if (sheet.dead) fail(CAIDO);
+  if (o.libre) return { id: s.id, evento: s.evento, nombre: f.nombre, opcion: o.id, eleccion: o.texto, libre: true, tirada: null, texto: alguna(o.resultado.texto), premio: null };
   await vivido(sql, s.id, seat, s.evento, now).run();
   if (!(await sql("UPDATE mundo_vividos SET decision=? WHERE suceso=? AND jugador=? AND decision IS NULL", o.id, s.id, seat).run()).meta.changes) fail("Ya decidiste qué hacer aquí.", 409);
   let r = o.resultado, tirada = null;
@@ -97,7 +115,7 @@ export async function decidir({ DB, sql, seat, email, m, s, opcion, lore, readSh
   if (!r.termina) { s.decidieron.push(seat); if (!s.jugadores.includes(seat)) s.jugadores.push(seat); await DB.batch([guardarDatos(sql, s), avisar(sql, s.place, now)]); }
   if (r.marca) await marcar(sql, seat, r.marca, s.evento, now).run();
   const premio = r.premio ? await premiar({ sql, seat, email, s, premio: r.premio, lore, readSheet, writeSheet, now }) : null;
-  return { id: s.id, evento: s.evento, nombre: f.nombre, opcion: o.id, eleccion: o.texto, tirada, texto: r.texto, premio };
+  return { id: s.id, evento: s.evento, nombre: f.nombre, opcion: o.id, eleccion: o.texto, tirada, texto: alguna(r.texto), premio };
 }
 const derivado = (sheet, lore) => { try { return derived(sheet, lore); } catch { return {}; } };
 

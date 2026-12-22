@@ -8,11 +8,11 @@ import { fileURLToPath } from "node:url";
 import { ajuste, leerDefiniciones, limpiar } from "../src/mundo/definiciones.js";
 import { chocan, impedimento, pulso, ritmoNuevo } from "../src/mundo/director.js";
 import { mesaViva, simular } from "../scripts/simular-mundo.js";
+import { S, activos, claro, hay, pasear } from "../scripts/ayuda-mundo.js";
 import { huellaPlano, radioVision, readMap } from "../src/maps.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const oficial = leerDefiniciones(path.join(root, "lore/eventos.json"));
-const S = 1000;
 const base = { tipo: "narrativo", probabilidad: 1, duracion_s: [60, 60], enfriamiento_s: 0 };
 // Eventos de laboratorio: cubren cada alcance, los premios y los choques.
 const EVENTOS = [
@@ -28,29 +28,6 @@ const RITMO = { pulso_s: 7, quieto_s: 40, descanso_min: 10, sube_min: 10, baja_q
   fases: Object.fromEntries(["calma", "tension", "peligro", "recuperacion"].map((f) => [f, { dura_s: [60, 60], espera_s: f === "recuperacion" ? null : [20, 21], intensidad: [0, 3] }])) };
 const archivo = (eventos) => { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-ev-")), "eventos.json"); fs.writeFileSync(f, JSON.stringify({ ritmo: RITMO, lugares: {}, eventos })); return f; };
 const solo = (...ids) => archivo(EVENTOS.filter((e) => ids.includes(e.id)));
-
-// Pasea a los jugadores entre dos casillas y deja pasar el reloj hasta «seg» segundos o hasta que «ya» se cumpla.
-async function pasear(mesa, { desde, seg, sitios, presentes = Object.keys(sitios).map(Number), ya = () => false }) {
-  for (let s = 0; s <= seg; s += 7) {
-    const d = s / 7 % 2;
-    await mesa.colocar(Object.fromEntries(Object.entries(sitios).map(([p, [x, y]]) => [p, [x + d, y]])));
-    await mesa.app.latido({ now: desde + s * S, presentes });
-    if (await ya()) return desde + s * S;
-  }
-  return null;
-}
-const activos = (mesa) => mesa.sql("SELECT * FROM mundo_eventos WHERE estado='activo' ORDER BY id").all().then((r) => r.results);
-const hay = (mesa) => async () => (await activos(mesa)).length > 0;
-// Un claro del Lobby lejos del campamento, con sitio alrededor.
-async function claro(mesa) {
-  const m = await mesa.mapa(), libre = (x, y) => m.tiles[y * 300 + x] === "a" && ".L".includes(m.props[y * 300 + x]);
-  for (let y = 210; y < 290; y++) for (let x = 100; x < 290; x++) {
-    let ok = true;
-    for (let j = -3; j <= 3 && ok; j++) for (let i = -3; i <= 4 && ok; i++) ok = libre(x + i, y + j);
-    if (ok) return [x, y];
-  }
-  throw Error("no hay claro");
-}
 
 test("Mundo · las definiciones oficiales valen y las mal escritas se rechazan con su motivo", () => {
   assert.ok(oficial.defs.size >= 2);

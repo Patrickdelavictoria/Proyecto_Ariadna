@@ -9,15 +9,15 @@ Acontecimientos que pasan solos mientras alguien explora, sin DM y sin IA. Node 
 | `lore/eventos.json` | Datos: ritmo, peligro de cada sector y definición de cada evento. No contiene código. |
 | `src/mundo/definiciones.js` | Revisa esos datos al arrancar. Un campo mal escrito detiene el servidor y dice cuál es. Aplica los cambios de los DM. |
 | `src/mundo/director.js` | Decide el ritmo y qué evento toca. No conoce la base de datos ni el mapa. |
-| `src/mundo/efectos.js` | Lo que un evento puede hacer: `luces`, `sonido`, `rastro` y `ficha`. |
+| `src/mundo/efectos.js` | Lo que un evento puede hacer: `luces`, `sonido`, `rastro`, `ficha`, `puerta`, `patrulla`, `migracion` y `alterar`. |
 | `src/mundo/sucesos.js` | Empezar, pausar, terminar, cancelar, decidir y premiar. Es lo único que escribe. |
 | `src/mundo/vista.js` | Lo que se añade al mapa de cada persona. La usa `src/maps.js`. |
 | `src/mundo/mundo.js` | Junta todo. `latido()` corre con el reloj de las Virutas (1,4 s). |
 | `src/api/mundo.js` | Peticiones `kind: "mundo"`. |
 
-**Un evento no modifica el mapa guardado.** Las lámparas apagadas, los rastros y los objetos se pintan encima del plano al enviarlo. Por eso cancelar uno no deja restos, un evento personal no se le escapa a otro jugador y ninguna partida puede quedar rota.
+**Un evento no modifica el mapa guardado.** Las lámparas apagadas, los rastros y los objetos se pintan encima del plano al enviarlo. Por eso cancelar uno no deja restos, un evento personal no se le escapa a otro jugador y ninguna partida puede quedar rota. La única excepción es la migración, que guía a Virutas que ya estaban en el mapa.
 
-**Ritmo.** Cada jugador pasa por calma, tensión, peligro y recuperación. La tensión sube al explorar, más deprisa lejos del campamento y en sectores peligrosos. Baja al quedarse quieto o al volver. Estar herido, salir de una pelea o entrar en la Alianza lleva a recuperación, donde no pasa nada. Quien no se mueve no recibe eventos.
+**Ritmo.** Cada jugador pasa por calma, tensión, peligro y recuperación. La tensión sube al explorar, más deprisa lejos del campamento y en sectores peligrosos. Baja al quedarse quieto o al volver. Estar herido, salir de una pelea o entrar en la Alianza lleva a recuperación, donde no pasa nada. Quien no se mueve no recibe eventos. La espera hasta el siguiente cuenta desde que acaba el anterior, salvo en peligro, donde se pueden juntar. En la simulación salen unos 10 por jugador y hora, con unos 5 minutos entre uno y otro.
 
 **Cuándo calla el director.** Con el mapa bloqueado, con visión manual, con el nivel en pausa y mientras el jugador pelea. Los eventos compartidos tampoco empiezan si hay una pelea en el nivel. `ARIADNA_MUNDO=0` lo apaga del todo.
 
@@ -26,6 +26,23 @@ Acontecimientos que pasan solos mientras alguien explora, sin DM y sin IA. Node 
 **Desconexión.** Cada evento dice qué hace: `pausar` guarda el tiempo que le quedaba, `terminar` lo cierra y `seguir` deja correr el reloj. Uno en pausa más de 12 horas se cancela.
 
 **Premios.** Un evento no da nada salvo que su opción lleve `premio`. Los de tipo `ambiental` no pueden llevarlo: el servidor no arranca. Cada premio se cobra una vez por suceso y tiene un tope diario por jugador (`por_dia`, 1 si no se dice).
+
+## Los diez eventos
+
+| Evento | Quién | Qué pasa | Al desconectarse |
+| --- | --- | --- | --- |
+| `pasos-desconocidos` | Uno | Pasos sin nadie a la vista. | Pausa |
+| `apagon-parcial` | Quien esté cerca | Se apagan lámparas y se ven 2 casillas menos. | Sigue |
+| `migracion-virutas` | Quien esté cerca | De 1 a 3 bandadas que ya existían se van juntas. Solo si hay alguna a 40 casillas. | Termina |
+| `mochila-abandonada` | Quien esté cerca | Un objeto sin aviso. Quien lo revisa primero cobra de 2 a 9 de cobre, una vez al día. | Pausa |
+| `radio-extrana` | Quien esté cerca | Se escucha las veces que se quiera. Buscar la señal pide INT 12. | Pausa |
+| `rastros-alfombra` | Uno | Marcas húmedas que llevan a algo que examinar. | Pausa |
+| `puerta-anomala` | Quien esté cerca | Una puerta de un par de minutos a un nivel que ya tenga puerta abierta. | Sigue |
+| `telefono-distante` | Uno | Un timbre lejano. Siguiéndolo se llega al aparato. | Termina |
+| `patrulla-alianza` | Quien esté cerca | Dos personas pasan, esperan a quien se acerca y conversan. Baja la tensión. | Termina |
+| `habitacion-alterada` | Quien esté cerca | Una sala fuera de la vista cambia de suelo y de muebles un rato. | Sigue |
+
+Ninguno ocurre dentro del campamento. Solo la mochila da premio. Los textos son propuestas por confirmar con Diana.
 
 ## Escribir un evento
 
@@ -56,6 +73,8 @@ Acontecimientos que pasan solos mientras alguien explora, sin DM y sin IA. Node 
 - `intensidad` de 0 a 3. Cada fase del ritmo admite un tramo.
 - `probabilidad` de 0 a 1: la de salir cuando el director lo considera. Baja cada vez que ese jugador lo vive.
 - `prioridad`: los de número más alto se prueban antes.
+- `tension` es lo que sube o baja la tensión de quien lo vive.
+- Cualquier texto puede ser una lista de versiones. Quien repite el evento no lee siempre lo mismo. En la presentación, `{rumbo}` se convierte en «al norte» o «aquí mismo».
 - `enfriamiento_s` es por jugador. `enfriamiento_lugar_s` es por sector, para todos. `maximo` limita cuántas veces lo vive un jugador.
 - `grupo` y `excluye` evitan que dos eventos se pisen. Si un DM lanza uno, cancela los que choquen.
 - `termina_si`: `campamento` o `salir_zona`, solo en los personales.
@@ -63,7 +82,20 @@ Acontecimientos que pasan solos mientras alguien explora, sin DM y sin IA. Node 
 
 Condiciones disponibles: `niveles`, `sectores`, `fases`, `campamento`, `explorado_s`, `peligro`, `salud`, `energia`, `jugadores_cerca`, `enemigos_cerca`, `sin_pelea_s`, `suelo`, `bruma`, `luz`, `tutorial`, `estados`, `sin_estados`, `requiere` y `evita`. Los tramos son `[mínimo, máximo]` y `null` deja ese lado abierto.
 
-Una `ficha` lleva `interaccion.opciones`. Cada opción tiene `resultado`, o bien `prueba` (`stat` y `dif`) con `exito` y `fallo`. La tirada es 1d20 más (característica − 10) / 2. Un 1 falla y un 20 acierta siempre.
+| Efecto | Datos | Notas |
+| --- | --- | --- |
+| `luces` | `radio`, `parte`, `vision`, `parpadeo` | Sin `radio` abarca el sector entero. |
+| `sonido` | `clave`, `volumen`, `distancia`, `cada_s` | |
+| `rastro` | `pieza`, `largo`, `cada` | Solo piezas que se pisan. |
+| `ficha` | `nombre`, `distancia` | Un objeto que examinar. |
+| `puerta` | `distancia` | Elige entre los destinos de las puertas abiertas del nivel. Sin ninguna, el evento no empieza. |
+| `patrulla` | `nombre`, `cuantos`, `ropa`, `distancia` | Se puede hablar con ella. El evento acaba cuando llega al final de su ruta. |
+| `migracion` | `grupos`, `distancia` | Mueve bandadas de `src/virutas.js`. No crea Virutas. |
+| `alterar` | `distancia`, `radio`, `suelo`, `muebles`, `pone`, `cantidad` | Nunca cambia por dónde se pasa ni lo que tapa la vista. |
+
+`junto: "rastro"` (o `ficha`, `puerta`, `alterar`) pone un sonido o una ficha donde dejó algo un efecto anterior del mismo evento.
+
+Una `ficha` o una `patrulla` llevan `interaccion.opciones`. Cada opción tiene `resultado`, o bien `prueba` (`stat` y `dif`) con `exito` y `fallo`. La tirada es 1d20 más (característica − 10) / 2. Un 1 falla y un 20 acierta siempre. Una opción con `libre: true` se puede repetir y no gasta la decisión, así que no puede tirar, premiar ni dejar marca. `interaccion.saludo` es lo que dice una patrulla al hablarle.
 
 ## Dirigir (DM)
 
@@ -109,10 +141,20 @@ Todo llega en `map.mundo`, tanto en la respuesta de `/api` como en el mensaje `m
 - `luces` son las casillas apagadas ya descubiertas a 24 casillas o menos. Sirven para dibujar el parpadeo.
 - En `sonido`, `rumbo` y `distancia` (`cerca`, `media`, `lejos`) siempre llegan. `x` e `y` solo si la casilla está descubierta. `cada_s` es el tramo de segundos entre repeticiones.
 - `rastro` trae `celdas: [[x, y, pieza]]`. `ficha` trae el id de la ficha que está en `tokens`.
+- `puerta` trae `x` e `y`, y la misma casilla está en `doors` y en `props` como `J`. Se cruza con la petición de siempre: `{kind:"map", op:"cross", place, x, y}`. El destino no se dice.
+- `patrulla` trae `fichas`, los ids que están en `tokens` con `kind: "npc"` y su `look`. Cada paso llega como un cambio más del mapa.
+- `migracion` trae `bandadas` (cuántas) y `hacia` (rumbo). Las Virutas son fichas normales.
+- `alterar` trae `casillas`, las que cambiaron y ya están descubiertas.
 - `interaccion` aparece solo junto al objeto: `{ "ficha": "mundo-12", "opciones": [{ "id": "mirar", "texto": "Mirar dentro", "tirada": false }] }`.
 - El jugador nunca recibe su fase, su tensión, la zona del evento ni cuándo acabará. El DM sí.
 
 Para decidir, el cliente manda `{kind:"mundo", op:"interactuar", id, opcion}` y recibe `{mundo: {id, opcion, tirada, texto, premio}}`. El botón «Examinar» de la web ya funciona: elige la primera opción, así que esa debe ser siempre la más natural. La respuesta queda en el historial de la mesa con `dm: 0`, que significa que contestó el mundo.
+
+Con la patrulla se habla como con cualquier NPC, `{kind:"talk", op:"open", token}` y `{kind:"talk", op:"choose", node, i}`, y la respuesta tiene la misma forma. No se la puede atacar.
+
+## Sonidos que faltan
+
+El servidor ya manda estas claves y ningún cliente las reproduce todavía: `pasos-moqueta`, `fluorescente-corte`, `virutas-trote`, `radio-estatica`, `puerta-zumbido` y `telefono-timbre`.
 
 ## Probar
 

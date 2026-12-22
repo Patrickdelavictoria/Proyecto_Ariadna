@@ -3,8 +3,10 @@
 //
 // Ritmo: calma → tensión → peligro → recuperación → calma. La tensión sube al explorar (más deprisa lejos del
 // campamento y en sectores peligrosos) y baja al quedarse quieto o al volver. Cada fase dice cuánto se espera entre
-// dos acontecimientos y qué intensidad admite. En recuperación no pasa nada.
+// dos acontecimientos y qué intensidad admite. En recuperación no pasa nada. La espera cuenta desde que acaba el
+// anterior, salvo en peligro, donde se pueden juntar.
 import { azar, barajar, entre } from "./azar.js";
+import { enZona } from "./lugar.js";
 
 export const ritmoNuevo = (now, semilla, jugador, cfg) => ({ fase: "calma", desde: now, hasta: now + entre(azar(semilla, jugador, "inicio"), cfg.fases.calma.dura_s) * 1000, tension: 0, explorado: 0, sesion: 0, ultimo: now, previo: "", golpe: false, pelea: 0, mov: 0, visto: now, n: 0 });
 
@@ -84,6 +86,7 @@ export function pulso({ ritmo, ctx, cfg, defs, historial, activos, now, semilla 
   const espera = cfg.fases[r.fase].espera_s;
   if (!espera) return nada("fase de " + r.fase);
   if (activos.filter((a) => a.alcance !== "personal").length >= cfg.por_nivel) return nada("demasiados a la vez en el nivel");
+  if (r.fase !== "peligro" && activos.some((a) => (a.alcance === "personal" ? a.jugador === ctx.jugador : a.jugadores.includes(ctx.jugador) && (!a.zona || enZona(a.zona, ctx))))) { r.ultimo = now; return nada("vive otro"); }
   // La ocasión crece desde la espera mínima hasta la máxima, donde ya es segura.
   const t = (now - r.ultimo) / 1000, ocasion = t < espera[0] ? 0 : Math.min(1, (t - espera[0]) / Math.max(1, espera[1] - espera[0])) ** 2;
   if (rnd() >= ocasion) return nada(ocasion ? "aún no toca" : "hace poco del último");
@@ -98,5 +101,5 @@ export function pulso({ ritmo, ctx, cfg, defs, historial, activos, now, semilla 
   }
   return { ritmo: r, salen, motivo: salen.length ? "" : posibles.length ? "ninguno salió" : "ninguno cumple", descartes };
 }
-// Apunta en el ritmo que ese jugador vivió algo.
-export const vivir = (r, def, now) => ({ ...r, ultimo: now, previo: def.id, golpe: r.golpe || def.intensidad >= 2 });
+// Apunta en el ritmo que ese jugador vivió algo, y lo que eso le tensa o le calma.
+export const vivir = (r, def, now) => ({ ...r, ultimo: now, previo: def.id, golpe: r.golpe || def.intensidad >= 2, tension: Math.min(100, Math.max(0, r.tension + (def.tension || 0))) });
