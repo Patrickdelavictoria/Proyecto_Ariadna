@@ -52,8 +52,8 @@ func punto(p,y=0.):
 func mirar(p,dt,panel):
  foco=p+corrimiento
  lente.size=lerpf(lente.size,zoom/aumento,1.-exp(-14.*dt))
- lente.position=punto(foco,.54)+lente.basis.z*26.
- lente.h_offset=lerpf(lente.h_offset,lente.size*.4 if panel else 0.,1.-exp(-10.*dt))+temblor.x*.01
+ lente.position=punto(foco,.54)+lente.basis.z*26.+lente.basis.x*temblor.x*.01
+ lente.h_offset=lerpf(lente.h_offset,lente.size*.4 if panel else 0.,1.-exp(-10.*dt))
  lente.v_offset=-temblor.y*.01
 
 func mapa(pixel):

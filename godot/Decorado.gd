@@ -49,25 +49,9 @@ func _draw():
     var t=Vector2.from_angle(i*2.4)
     var a=centro+t*(103+fmod(i*61+u*640,600))*escala
     draw_line(a,a+t*38*u,Color(1,.9,.66,.48*u),2)
-   sprite("dranx/cuerpo",c+Vector2(0,u*176),110+48*u)
-  "anda_a":
-   var a=efecto.desde
-   var b=efecto.hasta
-   var p=Vector2(a[0],a[1]).lerp(Vector2(b[0],b[1]),u)
-   sprite("combate/enemigo_21_hoja",c+p*48-Vector2(0,abs(sin(15*u))*6),36,int(u*11)%3,2 if b[0]>a[0] else 1)
+   sprite(juego.estado.get("aspecto",juego.estado.nombre.to_lower()+"/cuerpo"),c+Vector2(0,u*176),110+48*u)
   "puertas":
-   var alfa=1-smoothstep(.74,1.,u)
-   modulate.a=alfa
-   draw_rect(Rect2(0,0,1280,720),Color("171021df"))
-   for i in range(-5,6):
-    for j in range(-3,4):pieza("tf0" if i==0 else "ta1",c+Vector2(i,j)*74,75)
-   for lado in [-1,1]:
-    for j in [-1,0,1]:
-     var p=c+Vector2(lado*(180+abs(j)*30),j*139)
-     for radio in [62,83,99]:draw_circle(p,radio,Color(1,.8,.34,.14))
-     pieza("p7",p,124)
-    pieza("pG",c+Vector2(lado*87,-84),80)
-   sprite("dranx/cuerpo",c+Vector2(0,100-125*u),84,int(20*u)%3,3)
+   # Cortinilla sobre el campamento real. Las paredes y carpas vienen de Node.
    var ancho=643*(1-smoothstep(0,.37,u))
    for x in [0,1280-ancho]:
     draw_rect(Rect2(x,0,ancho,720),Color("211925"))

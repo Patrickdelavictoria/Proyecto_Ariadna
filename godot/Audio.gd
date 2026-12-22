@@ -87,3 +87,10 @@ func _process(dt):
   fx.play()
   var intervalo=s.get("cada_s")
   plazos[id]=randf_range(intervalo[0],intervalo[1]) if intervalo else 1.0 if s.get("continuo") else INF
+
+func detener():
+ ambiente.clear()
+ for fx in get_children():
+  if fx is AudioStreamPlayer:
+   fx.stop()
+   fx.stream=null
