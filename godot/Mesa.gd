@@ -1,0 +1,437 @@
+extends Node
+# Godot entra en la mesa como la web, sin programas intermedios: POST /api para actuar y /live para enterarse.
+# Solo maneja lo que el servidor ya filtró para este jugador. No decide reglas ni guarda la partida.
+# Es la versión en GDScript de godot/remota.mjs, godot/paneles.mjs, godot/combate.mjs y godot/mundo.mjs,
+# que siguen como referencia y tienen sus pruebas en test/compartida-godot.test.js.
+signal llega(datos)
+const CORTE="Sin conexión con la mesa. Reintentando…"
+const ANCHO=41
+const ALTO=29
+
+var origen:=""
+var cookie:=""
+var mesa:={}
+var mapa=null
+var seat:=0
+var pedido:=0
+var puesto:=0
+var en_vivo:=false
+var direccion:=0
+var revision:=0
+var cerrado:=false
+var opacas:={"suelos":"","objetos":""}
+var ws:=WebSocketPeer.new()
+var espera:=0.9
+var reconectar:=0.0
+var vista:=""
+var leyendo:=false
+var otra:=false
+var ocupado:=false
+var ultimo:=0.0
+
+# El acceso sin Discord existe solo en una mesa de demostración de este equipo.
+static func es_local(o):
+ var r=RegEx.create_from_string("^http://(localhost|127\\.0\\.0\\.1)(:\\d+)?$")
+ return r.search(str(o))!=null
+
+func _init(tablas={}):
+ if tablas:opacas=tablas
+
+# ---------- HTTP ----------
+func http(metodo,ruta,cuerpo="",cabeceras=[],redirigir=true):
+ var r=HTTPRequest.new()
+ r.timeout=8
+ r.use_threads=true
+ r.body_size_limit=-1
+ if not redirigir:r.max_redirects=0
+ add_child(r)
+ var h=PackedStringArray(cabeceras)
+ if cookie:h.append("Cookie: "+cookie)
+ var err=r.request(origen+ruta,h,metodo,cuerpo)
+ if err!=OK:
+  r.queue_free()
+  return {"estado":0,"cabeceras":[],"cuerpo":PackedByteArray()}
+ var res=await r.request_completed
+ r.queue_free()
+ return {"estado":res[1],"cabeceras":res[2],"cuerpo":res[3],"fallo":res[0]}
+
+func entrar(direccion_mesa,como):
+ origen=direccion_mesa.trim_suffix("/")
+ if not es_local(origen):return "Entrar sin Discord solo funciona en una mesa de este equipo."
+ var r=await http(HTTPClient.METHOD_GET,"/dev/login?as="+como.uri_encode(),"",[],false)
+ for c in r.cabeceras:
+  if c.to_lower().begins_with("set-cookie:"):cookie=c.substr(11).strip_edges().get_slice(";",0)
+ if r.estado!=303 or not cookie:return "La mesa no reconoce a «"+como+"»."
+ var e=await pedir({"kind":"state"})
+ if e.has("error"):return e.error
+ if mapa==null or not mesa.get("sheets",{}).has(str(seat)) or seat>18:return "Ese acceso no es de un jugador con personaje."
+ conectar()
+ return ""
+
+# Una sola petición a la vez, como la cola de la web. Una respuesta que se quedó atrás no pisa a otra más nueva.
+func pedir(cuerpo:Dictionary):
+ while ocupado:await get_tree().process_frame
+ ocupado=true
+ pedido+=1
+ var n=pedido
+ cuerpo=cuerpo.duplicate()
+ cuerpo.mapShape=mapa.shape if mapa else ""
+ var r=await http(HTTPClient.METHOD_POST,"/api",JSON.stringify(cuerpo),["Origin: "+origen,"X-Mesa: 1","Content-Type: application/json"])
+ ocupado=false
+ if r.estado==0:return {"error":CORTE,"corte":true}
+ var datos=JSON.parse_string(r.cuerpo.get_string_from_utf8())
+ if not datos is Dictionary:datos={}
+ if r.estado>=400:return {"error":str(datos.get("error","La mesa no respondió.")),"estado":r.estado}
+ if datos.has("sheets") and n>puesto:
+  puesto=n
+  mesa=datos
+  seat=int(datos.seat)
+ if not poner(datos.get("map"),datos.has("sheets") and n==puesto):
+  mapa=null
+  return await pedir({"kind":"state"})
+ return datos
+
+# Mismo trato que keepShape en public/app.js. Devuelve null si el plano parte de otro que aquí no se tiene.
+static func base36(s):
+ var n=0
+ for c in s:n=n*36+"0123456789abcdefghijklmnopqrstuvwxyz".find(c)
+ return n
+
+static func desempacar(s):
+ var r=RegEx.create_from_string("(.)<([0-9a-z]+)>")
+ var out=""
+ var en=0
+ for m in r.search_all(s):
+  out+=s.substr(en,m.get_start()-en)+m.get_string(1).repeat(base36(m.get_string(2)))
+  en=m.get_end()
+ return out+s.substr(en)
+
+static func coser(texto,tramos):
+ var en=0
+ var out=""
+ for t in tramos:
+  var i=int(t[0])
+  out+=texto.substr(en,i-en)+t[1]
+  en=i+t[1].length()
+ return out+texto.substr(en)
+
+static func unir_mapa(nuevo,previo):
+ var desde=nuevo.shape if nuevo.get("shapeSame") else nuevo.get("patch",{}).get("from")
+ if desde!=null and (previo==null or desde!=previo.get("shape")):return null
+ var m=nuevo.duplicate()
+ for k in ["fog","tiles","props"]:
+  if m.get("packed") and m.has(k):m[k]=desempacar(m[k])
+  var p=m.get("patch",{}).get(k)
+  if p!=null:m[k]=p if p is String else coser(previo[k],p)
+  elif not m.has(k):m[k]=previo[k]
+ m.erase("packed")
+ m.erase("patch")
+ return m
+
+func poner(nuevo,cambia_nivel=false):
+ if nuevo==null:return true
+ if mapa and nuevo.place!=mapa.place and not cambia_nivel:return true
+ if mapa and mapa.place==nuevo.place and nuevo.rev<mapa.rev:return true
+ var m=unir_mapa(nuevo,mapa)
+ if m==null:return false
+ mapa=m
+ mirar()
+ return true
+
+# ---------- tiempo real ----------
+func conectar():
+ ws=WebSocketPeer.new()
+ ws.handshake_headers=PackedStringArray(["Cookie: "+cookie,"Origin: "+origen])
+ ws.inbound_buffer_size=4194304
+ ws.connect_to_url(origen.replace("http","ws")+"/live")
+
+func mirar():
+ if ws.get_ready_state()!=WebSocketPeer.STATE_OPEN or mapa==null:return
+ var clave=str(mapa.place)+"/"+str(mapa.shape)
+ if clave==vista:return
+ vista=clave
+ ws.send_text(JSON.stringify({"type":"watch","place":mapa.place,"shape":mapa.shape,"rev":mapa.rev}))
+
+# Los avisos juntos se atienden con una sola lectura.
+func leer():
+ if leyendo:
+  otra=true
+  return
+ leyendo=true
+ while true:
+  otra=false
+  await pedir({"kind":"state"})
+  if not otra or cerrado:break
+ leyendo=false
+ if not cerrado:actualizar({})
+
+func _process(dt):
+ if not cookie or cerrado:return
+ ultimo+=dt
+ ws.poll()
+ var s=ws.get_ready_state()
+ if s==WebSocketPeer.STATE_OPEN:
+  while ws.get_available_packet_count():
+   var d=JSON.parse_string(ws.get_packet().get_string_from_utf8())
+   if not d is Dictionary:continue
+   if d.type=="ready":
+    en_vivo=true
+    espera=.9
+    vista=""
+    mirar()
+    leer()
+   elif d.type=="refresh":leer()
+   elif d.type=="map" and d.get("seat")!=null and int(d.seat)==seat:
+    if poner(d.map):actualizar({})
+    else:leer()
+ elif s==WebSocketPeer.STATE_CLOSED:
+  if en_vivo:
+   en_vivo=false
+   actualizar({})
+  reconectar-=dt
+  if reconectar<=0:
+   reconectar=espera
+   espera=minf(15,espera*2)
+   conectar()
+ # El tiempo real avisa de casi todo. Esta lectura cubre un aviso perdido.
+ if ultimo>16:
+  ultimo=0
+  leer()
+
+func cerrar():
+ cerrado=true
+ ws.close()
+
+# ---------- lo que ve el jugador ----------
+static func dist(a,b):
+ return maxi(absi(int(a.x)-int(b.x)),absi(int(a.y)-int(b.y)))
+
+func deja_ver(m,x,y):
+ var i=y*int(m.cols)+x
+ return not (m.tiles[i] in opacas.suelos) and not (m.props[i] in opacas.objetos)
+
+# Igual que lineOfSight en src/maps.js.
+func linea(m,x0,y0,x1,y1):
+ var dx=absi(x1-x0)
+ var dy=absi(y1-y0)
+ var sx=1 if x0<x1 else -1
+ var sy=1 if y0<y1 else -1
+ var err=dx-dy
+ var x=x0
+ var y=y0
+ while x!=x1 or y!=y1:
+  if (x!=x0 or y!=y0) and not deja_ver(m,x,y):return false
+  var e2=2*err
+  if e2>-dy:
+   err-=dy
+   x+=sx
+  if e2<dx:
+   err+=dx
+   y+=sy
+ return true
+
+# Nombre del archivo de media/npcs que corresponde a un personaje (apodo en godot/llegada.mjs).
+static func apodo(s):
+ var t=str(s).to_lower().strip_edges()
+ for par in [["áàäâ","a"],["éèëê","e"],["íìïî","i"],["óòöô","o"],["úùüû","u"],["ñ","n"],["ç","c"],["ō","o"],["ū","u"],["ā","a"]]:
+  for c in par[0]:t=t.replace(c,par[1])
+ return RegEx.create_from_string("\\s+").sub(t,"-",true)
+
+static func tipo(t):
+ if t.get("gacha"):return "gacha"+str(int(t.gacha)%5)
+ if t.get("container"):return {"archivero":"archivo","maquina-expendedora":"maquina"}.get(t.container.get("key",""),"caja")
+ if t.get("kind")=="npc":return apodo(t.name)
+ if t.get("kind")=="player":return "jugador"
+ var url=""
+ for a in t.get("sprite",{}).get("anims",{}).values():
+  url=str(a.get("url",""))
+  break
+ var r=RegEx.create_from_string("enemigo_(\\d+)_").search(url)
+ if r==null:return "otro"
+ return "viruta" if r.get_string(1)=="21" else "enemigo_"+r.get_string(1)
+
+func en_pelea():
+ for f in mesa.get("fights",[]):
+  if f.status!="end" and f.fighters.any(func(x):return x.get("seat")!=null and int(x.seat)==seat):return f
+ return null
+
+func yo():
+ if mapa==null:return null
+ for t in mapa.tokens:
+  if t.get("mine"):return t
+ return null
+
+# Solo proyecta información ya filtrada en el mapa servido al jugador.
+func entorno(m,p):
+ var mundo=m.get("mundo",{})
+ if mundo==null:mundo={}
+ var expediciones=m.get("expediciones",{})
+ if expediciones==null:expediciones={}
+ var cerca=func(t):return t!=null and dist(t,p)<=1
+ var acciones=[]
+ for e in mundo.get("eventos",[]):
+  var i=e.get("interaccion")
+  if i:
+   for o in i.opciones:acciones.append({"texto":o.texto+("  ·  Dado" if o.get("tirada") else ""),"accion":"evento","id":e.id,"opcion":o.id})
+ for t in m.tokens:
+  if t.get("expedicion") and t.get("kind")=="object" and cerca.call(t):acciones.append({"texto":"Examinar "+t.name,"accion":"examinar","ficha":t.id})
+ var r={"mundo":mundo,"expediciones":expediciones,"acciones":acciones,"junto":cerca.call(expediciones.get("tablon"))}
+ if m.get("cine"):r.relato=m.cine
+ return r
+
+func intenta(b):
+ var aviso=""
+ if int(b.get("rev",-1))!=revision or en_pelea()!=null or yo()==null:return ""
+ var p=yo()
+ if b.op=="cruzar":
+  var r=await pedir({"kind":"map","op":"cross","place":mapa.place,"x":int(b.x),"y":int(b.y)})
+  if r.has("error"):return r.error
+  await pedir({"kind":"state"})
+  revision+=1
+ if b.op=="andar":
+  var dx=int(b.dx)
+  var dy=int(b.dy)
+  if absi(dx)<=1 and absi(dy)<=1 and (dx or dy):
+   direccion=1 if dx<0 else 2 if dx>0 else 3 if dy<0 else 0
+   var r=await pedir({"kind":"map","op":"move","token":p.id,"path":[[int(p.x)+dx,int(p.y)+dy]],"place":mapa.place,"mapOnly":true})
+   if r.has("error"):
+    if r.get("corte"):return CORTE
+    aviso=r.error
+   revision+=1
+ return aviso
+
+func estado(b={}):
+ var aviso=""
+ if b.get("op") in ["andar","cruzar"]:aviso=await intenta(b)
+ var p=yo()
+ if p==null:return {"fuera":true}
+ var ficha=mesa.sheets[str(seat)]
+ var m=mapa
+ var pelea=en_pelea()
+ var alcance=int(m.get("sight",5)) if m.get("sight") else 5
+ # Con visión manual no hay círculo: se ve lo que el DM haya descubierto.
+ var total=pelea!=null or m.get("total",false) or not m.get("vision",true)
+ var cols=int(m.cols)
+ var abierta=func(t):return m.fog[int(t.y)*cols+int(t.x)]=="1"
+ var visible=func(t):
+  if total:return absi(int(t.x)-int(p.x))<=20 and absi(int(t.y)-int(p.y))<=14 and abierta.call(t)
+  return dist(t,p)<=alcance+1 and linea(m,int(p.x),int(p.y),int(t.x),int(t.y))
+ var zona=PackedStringArray()
+ for y in range(int(p.y)-14,int(p.y)+15):
+  for x in range(int(p.x)-20,int(p.x)+21):
+   var i=y*cols+x
+   zona.append(m.tiles[i]+m.props[i] if x>=0 and y>=0 and x<cols and y<int(m.rows) and m.fog[i]=="1" else "  ")
+ var caidos={}
+ if pelea:
+  for f in pelea.fighters:
+   if f.get("dead"):caidos[f.token]=true
+ var puerta=null
+ for d in m.get("doors",[]):
+  if dist(p,d)<=1 and abierta.call(d):
+   puerta={"x":d.x,"y":d.y}
+   break
+ var lugar=mesa.get("place") if mesa.get("place") and mesa.place.get("id")==m.place else null
+ var actores=[]
+ var npc=null
+ for t in m.tokens:
+  if t==p or not visible.call(t):continue
+  if t.get("kind")=="npc" and dist(p,t)<=1 and npc==null:npc=t.id
+  var especial=t.get("suceso") or t.get("expedicion") or t.id=="tablon"
+  var a={"id":t.id,"x":t.x,"y":t.y,"clase":t.get("kind",""),"radio":t.get("radio",0),"enEscena":t.get("enEscena",false),
+   "tipo":tipo(t),"danza":t.get("danza",false),"caido":caidos.has(t.id),"animo":t.get("animo"),"especial":especial,"look":t.get("look")}
+  if t.get("kind")=="player" or especial:a.nombre=t.name
+  actores.append(a)
+ var v=entorno(m,p)
+ v.merge({"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"cols":cols,"nivel":lugar.get("code","") if lugar else "",
+  "puerta":puerta,"npc":npc,"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
+  "actores":actores,"look":p.get("look"),"x":p.x,"y":p.y,"dx":0,"dy":0,"rev":revision,"alcance":alcance,"total":total,"direccion":direccion,
+  "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"zona":zona,
+  "web":origen})
+ return v
+
+# ---------- lo que Lobby.gd pide ----------
+var cola:=[]
+var trabajando:=false
+func pide(b:Dictionary):
+ cola.append(b)
+ if trabajando:return
+ trabajando=true
+ while cola.size():
+  var x=cola.pop_front()
+  var r=await atender(x)
+  if r:llega.emit(r)
+ trabajando=false
+
+func actualizar(b):pide(b)
+
+func atender(b):
+ if b.get("op")=="panel":
+  var r=await panel(b)
+  if r is Dictionary and r.has("error"):return {"error":r.error}
+  return {"pelea":r} if b.get("fondo") else {"panel":r}
+ if b.has("op") and not b.op in ["andar","cruzar","ver"]:return null
+ return {"estado":await estado(b)}
+
+# Puente limitado a intenciones del jugador. Nunca se manda un asiento o un rol elegido aquí.
+func panel(b):
+ var op=b.get("accion","")
+ if op in ["evento","examinar","aceptar","cobrar","abandonar"]:return await resolver(b)
+ if op in ["pelea","use","end","move","dodge","flee"] and (op=="pelea" or b.get("fight")):return await combate(b)
+ if op in ["open","choose","end"]:
+  var t=await pedir({"kind":"talk","op":op,"token":b.get("token"),"node":b.get("node"),"i":b.get("i")})
+  if t.has("error"):return t
+  if op!="end" and t.get("talk"):
+   var c={"tipo":"Charla"}
+   c.merge(t.talk)
+   return c
+  return null
+ if op in ["equip","unequip","use"]:
+  var r=await pedir({"kind":"sheet","op":op,"player":seat,"uid":b.get("uid"),"slot":b.get("slot"),"rev":b.get("rev")})
+  if r.has("error"):return r
+ var e=await pedir({"kind":"state"})
+ if e.has("error"):return e
+ var s=e.sheets[str(seat)]
+ var out={"tipo":"Ficha" if op=="ficha" else "Mochila"}
+ for k in ["name","nivel","raza","raiz","xp","xpMax","dinero","stats","derived","equip","inv","rev","usable"]:out[k]=s.get(k)
+ return out
+
+func combate(b):
+ if b.get("accion") in ["use","end","dodge","move","flee"]:
+  if not (b.get("rev") is float or b.get("rev") is int):return {"error":"Actualiza el turno"}
+  var cuerpo={"kind":"fight","op":b.accion,"approach":true}
+  for k in ["fight","rev","ab","target","x","y","esquivar"]:
+   if b.has(k):cuerpo[k]=int(b[k]) if k in ["rev","ab","x","y"] and b[k]!=null else b[k]
+  var r=await pedir(cuerpo)
+  if r.has("error"):return r
+ var e=await pedir({"kind":"state"})
+ if e.has("error"):return e
+ var f=null
+ for x in e.get("fights",[]):
+  if x.status=="combat":
+   f=x
+   break
+ if f==null and e.get("fights",[]).size():f=e.fights[0]
+ if f==null:return {"tipo":"Pelea","name":"Sin combate","fighters":[],"status":"libre"}
+ var out={"tipo":"Pelea","seat":seat}
+ out.merge(f)
+ return out
+
+func resolver(b):
+ var r
+ if b.accion=="evento":
+  var x=await pedir({"kind":"mundo","op":"interactuar","id":b.id,"opcion":b.opcion})
+  if x.has("error"):return x
+  x=x.mundo
+  var dado=x.get("tirada")
+  var detalle=[]
+  if dado:detalle.append("%s · %s contra %s"%[dado.stat,dado.total,dado.dif])
+  if x.get("premio"):detalle.append(x.premio.texto)
+  r={"tipo":"Resultado","name":x.nombre,"text":x.texto,"detalle":"   ".join(detalle)}
+ else:
+  var op="interactuar" if b.accion=="examinar" else b.accion
+  var x=await pedir({"kind":"expedicion","op":op,"id":b.get("id"),"ficha":b.get("ficha")})
+  if x.has("error"):return x
+  x=x.expedicion
+  r={"tipo":"Resultado","name":"Expediciones","text":x.get("texto",x.get("titulo","Encargo actualizado")),"detalle":x.get("paga",{}).get("texto","") if x.get("paga") else ""}
+ leer()
+ return r

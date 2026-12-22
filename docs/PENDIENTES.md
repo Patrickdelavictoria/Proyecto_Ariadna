@@ -8,7 +8,12 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Prueba táctica con dos Pudercerdos. Los 112 centros de casilla volvieron a su coordenada al proyectarlos con el panel abierto.
 - [ ] Recorrer las puertas de los niveles 4 y 6 en ambos sentidos en pantalla. Revisar dobles hojas, paredes interpuestas, portales, agujeros y todos los jefes.
 - [ ] Validar F9, omisión por ratón y teclado, mezcla de eventos, opciones simultáneas y esquiva con dos personas. Comprobar cámara al borde del mapa y en peleas extensas.
-- [ ] Medir F3 en Windows y Android. La memoria estática de Godot excluye Node, Chromium y VRAM. Compatibility conserva el renderizador, exportar a móvil o web exige resolver el puente local Node/Chromium y los recursos externos.
+- [x] Medido por Patrick (22/12) en su laptop con RTX 2050: 60 FPS fijos explorando y en pelea, 1080p incluido. Falta gráfica integrada y Android.
+- [x] Sin Chromium (22/12). Godot entra en una mesa por `/api` y `/live` (`godot/Mesa.gd`), viste a cada personaje con `godot/Ropa.gd` y lee piezas y sonidos horneados en `media/godot` (`node godot/hornear.mjs`). La Llegada sigue abriendo su servidor de prueba en Node, que ya no usa navegador. F2 abre la mesa web en el navegador del equipo.
+- [x] Pelea visible (22/12): golpes, daño, críticos, esquivas, curas, defensas, caídas y proyectiles con el color de cada familia (`godot/Golpes.gd`, a partir de `fx` de Node). Clic en diagonal revisado con una pelea real: la casilla tocada fue la que Node confirmó.
+- [x] Interfaz y shaders (22/12): fuentes libres, teclas, ficha con barras, panel con transición, avisos en pantalla, paredes con el arte de la web, destello de golpe, contorno, niebla, viñeta y parpadeo de fluorescentes. La ficha baja a una franja en pelea para no tapar a los jefes. Un NPC sin aspecto propio usa el aspecto de partida del juego de piezas.
+- [ ] Entrar con Discord desde Godot. Propuesta mínima: un botón «Vincular Godot» en la web genera un código de un solo uso de dos minutos (`/api` kind `enlace`). Godot lo cambia por su propia sesión en `POST /godot/enlace` y desde ahí usa la cookie como ahora. Sin contraseñas ni cookies copiadas a mano. Hoy Godot solo entra en mesas de este equipo.
+- [ ] La niebla y el parpadeo nuevos no se han visto en una GPU integrada. Comprobar con F3 que siguen en 60 FPS.
 
 ## Mundo vivo · 22 de diciembre de 2026
 

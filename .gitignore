@@ -11,3 +11,4 @@ accesos.privados.json
 accesos-privados/
 Ariadna-accesos*.zip
 dist/
+godot/.godot/

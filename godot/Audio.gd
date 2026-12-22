@@ -11,15 +11,20 @@ func _ready():
   volumen=clampi(FileAccess.open("user://volumen",FileAccess.READ).get_8(),0,100)
  ajustar(0)
 
-func cargar(banco):
- for k in banco:
-  var s=AudioStreamWAV.new()
-  s.format=AudioStreamWAV.FORMAT_16_BITS
-  s.mix_rate=22050
-  s.data=Marshalls.base64_to_raw(banco[k])
+# Sonidos horneados por godot/hornear.mjs con las recetas de public/sound.js.
+func cargar_carpeta(dir):
+ for archivo in DirAccess.get_files_at(dir):
+  var k=archivo.get_basename()
+  var s=null
+  if archivo.ends_with(".ogg"):s=AudioStreamOggVorbis.load_from_file(dir+archivo)
+  elif archivo.ends_with(".wav"):s=AudioStreamWAV.load_from_file(dir+archivo)
+  if s==null:continue
+  if k=="punto":k="."
   if k in ["lobby","batalla"]:
-   s.loop_mode=AudioStreamWAV.LOOP_FORWARD
-   s.loop_end=s.data.size()/2
+   if s is AudioStreamOggVorbis:s.loop=true
+   else:
+    s.loop_mode=AudioStreamWAV.LOOP_FORWARD
+    s.loop_end=s.data.size()/2
   muestras[k]=s
  cambiar(tema)
 

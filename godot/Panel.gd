@@ -1,7 +1,8 @@
 extends CanvasLayer
 signal pedido(datos)
-const ORO=Color("ffd581")
-const MARFIL=Color("f7eedf")
+const Tema=preload("res://Tema.gd")
+const ORO=Tema.ORO
+const MARFIL=Tema.MARFIL
 var cuerpo
 var aviso
 var datos={}
@@ -12,17 +13,15 @@ func _ready():
  hide()
 
 func estilo(color):
- var s=StyleBoxFlat.new()
- s.bg_color=color
- s.set_corner_radius_all(7)
- s.set_content_margin_all(12)
- return s
+ return Tema.caja(color,Color(Tema.BORDE,.25),8,10,0)
 
-func texto(valor,n=18,color=MARFIL):
+func texto(valor,n=18,color=MARFIL,fuente=null):
  var l=Label.new()
  l.text=str(valor)
  l.add_theme_font_size_override("font_size",n)
  l.add_theme_color_override("font_color",color)
+ if fuente:l.add_theme_font_override("font",fuente)
+ elif color==ORO:l.add_theme_font_override("font",Tema.negrita())
  l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  cuerpo.add_child(l)
  return l
@@ -43,37 +42,53 @@ func boton(label,fn,imagen=""):
    b.add_theme_constant_override("icon_max_width",36)
    b.alignment=HORIZONTAL_ALIGNMENT_LEFT
  b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- b.add_theme_stylebox_override("normal",estilo(Color("322738")))
- b.add_theme_stylebox_override("hover",estilo(Color("64423d")))
- b.add_theme_font_size_override("font_size",17)
  b.pressed.connect(fn)
  cuerpo.add_child(b)
 
 func cerrar():
  if datos.get("tipo")=="Charla":pedido.emit({"accion":"end","token":datos.token})
+ if not visible:return
+ # Se desliza hacia la derecha antes de ocultarse.
+ var base=get_child(0) if get_child_count() else null
+ if base and not quieto.call():
+  var t=base.create_tween().set_parallel()
+  t.tween_property(base,"position:x",base.position.x+40,.14).set_ease(Tween.EASE_IN)
+  t.tween_property(base,"modulate:a",0.0,.14)
+  await t.finished
  hide()
 
 func mostrar(d):
  for c in get_children():
   remove_child(c)
   c.queue_free()
+ var antes=visible
  visible=d!=null
  if not visible:return
+ # Mismo panel con datos nuevos: sin animación. Recién abierto: entra deslizándose.
+ var mismo=antes and datos.get("tipo")==d.get("tipo")
  datos=d
  var base=PanelContainer.new()
+ base.theme=Tema.tema()
  base.position=Vector2(684,85)
  base.size=Vector2(560,590)
- var fondo=estilo(Color("14101ff9"))
- fondo.border_color=Color("a88956")
- fondo.set_border_width_all(2)
- fondo.shadow_size=12
- base.add_theme_stylebox_override("panel",fondo)
  add_child(base)
+ if not mismo and not quieto.call():
+  base.modulate.a=0
+  base.position.x+=48
+  var t=base.create_tween().set_parallel()
+  t.tween_property(base,"position:x",684.0,.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+  t.tween_property(base,"modulate:a",1.0,.18)
  var col=VBoxContainer.new()
+ col.add_theme_constant_override("separation",6)
  base.add_child(col)
  cuerpo=col
- texto("✦   "+d.tipo.to_upper()+"    /    "+str(d.get("name","")),23,ORO)
- aviso=texto("",15,Color("ff9886"))
+ texto(d.tipo.to_upper(),13,Tema.ORO_SUAVE,Tema.cifras())
+ texto(str(d.get("name","")),25,ORO,Tema.titulo())
+ var raya=ColorRect.new()
+ raya.color=Color(Tema.BORDE,.55)
+ raya.custom_minimum_size=Vector2(0,1)
+ col.add_child(raya)
+ aviso=texto("",15,Tema.PELIGRO)
  var sc=ScrollContainer.new()
  sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
  sc.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -208,6 +223,16 @@ func rango(letra,fila):
  l.material.set_shader_parameter("movimiento",mueve)
  caja.add_child(l)
 
+# Barra de vida bajo cada luchador: verde los tuyos, roja los rivales.
+func vida(pv,maximo,aliado):
+ var barra=Control.new()
+ barra.custom_minimum_size=Vector2(0,5)
+ barra.draw.connect(func():
+  var r=Rect2(Vector2(4,0),Vector2(barra.size.x-8,5))
+  barra.draw_rect(r,Color("2c2436"))
+  barra.draw_rect(Rect2(r.position,Vector2(r.size.x*clampf(float(pv)/maxf(1,maximo),0,1),5)),Color("6bcd96") if aliado else Color("e65c65")))
+ cuerpo.add_child(barra)
+
 func pelea(d):
  celdas=[]
  if d.fighters.is_empty():
@@ -224,7 +249,7 @@ func pelea(d):
   revision=d.rev
  # El objetivo se conserva entre golpes mientras siga en pie.
  if d.fighters.any(func(a):return a.fid==objetivo and (a.dead or a.fled)):objetivo=""
- texto("RONDA %d      ·      %d PA      %d PM      %d PMA"%[d.round,yo.pa,yo.pm,yo.pma],16,ORO)
+ texto("RONDA %d      ·      %d PA      %d PM      %d PMA"%[d.round,yo.pa,yo.pm,yo.pma],15,ORO,Tema.cifras())
  if d.log.size():texto(d.log.back().text,16)
  for a in d.fighters:
   var nombre=("▶  " if a.fid==d.turn else "")+a.name+"     %d / %d PV"%[a.pv,a.maxPv]
@@ -238,6 +263,7 @@ func pelea(d):
   else:texto(nombre,15)
   if cuerpo!=lista:cuerpo.get_child(-1).size_flags_horizontal=Control.SIZE_EXPAND_FILL
   cuerpo=lista
+  if not a.dead and not a.fled:vida(a.pv,a.maxPv,a.side==yo.side)
  if d.status!="combat" or d.mode!="tactica":
   texto("Continúa en F2 para el reparto o la declaración.")
  elif d.pending:

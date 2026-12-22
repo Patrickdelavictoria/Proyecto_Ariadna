@@ -18,14 +18,14 @@ var intento:=0.5
 var pausa:=0.0
 var latido:=0.0
 var conectado:=false
-var modo:="mapa"
 var mensaje:="Preparando el Lobby…"
 var estado:={}
 var atlas:Texture2D
 var piezas:={}
 var arte:={}
-var pantalla:ImageTexture
-var esperando:=0.0
+var directo=null
+var ropa=null
+var web:=""
 var cam:=Vector2.ZERO
 var lugar:=Vector2.ZERO
 var posiciones:={}
@@ -51,6 +51,10 @@ var mesa:=""
 var como:="kael"
 var rumbos:={}
 var captura:="--capturas" in OS.get_cmdline_user_args()
+# Con --mesa, --prueba y --pelea: toca una casilla azul, ataca y espera a ver los golpes en el escenario.
+var prueba_pelea:="--pelea" in OS.get_cmdline_user_args()
+var fase_pelea:=0
+var casilla_pedida=null
 var guardadas:={}
 var correr:=0.0
 var intentado:=Vector2.ZERO
@@ -91,8 +95,12 @@ func iluminar(v):
 
 
 var panel=preload("res://Panel.gd").new()
+var golpes=preload("res://Golpes.gd").new()
+var pelea_vista=-1
 func _ready():
  add_child(escenario)
+ golpes.j=self
+ add_child(golpes)
  # El mismo aparato de la interacción web, en una textura de 36 píxeles.
  var img=Image.create(36,38,false,Image.FORMAT_RGBA8)
  for i in 15:img.fill_rect(Rect2i(25+i/2,14-i,2,2),ORO)
@@ -145,71 +153,110 @@ func _ready():
  hud.draw.connect(dibujar_hud.bind(hud))
  hud.name="HUD"
  interfaz_hud=hud
+ hornadas()
+ ropa=preload("res://Ropa.gd").new(null)
+ add_child(ropa)
+ ropa.lista.connect(func(k,tex):arte[k]=tex)
+ ropa.vestir("defecto",null)
+ # Con --mesa Godot entra solo, como la web. Sin ella abre la Llegada de prueba en un servidor de este equipo.
+ if mesa:
+  entrar_directo()
+  return
  var node="node.exe" if OS.get_name()=="Windows" else "node"
- proceso=OS.create_process(node,[ProjectSettings.globalize_path("res://servidor.mjs"),str(puerto),clave,"prueba" if prueba else "normal"]+([mesa,como] if mesa else []))
+ proceso=OS.create_process(node,[ProjectSettings.globalize_path("res://servidor.mjs"),str(puerto),clave,"prueba" if prueba else "normal"])
  if proceso<0: mensaje="Falta Node.js en PATH. Revisa los requisitos del README."
+
+# Piezas y sonidos ya hechos por godot/hornear.mjs. Sin navegador ni Node.
+func hornadas():
+ var dir=ProjectSettings.globalize_path("res://../media/godot/")
+ var img=Image.load_from_file(dir+"piezas.png")
+ var datos=JSON.parse_string(FileAccess.get_file_as_string(dir+"piezas.json"))
+ if img==null or not datos is Dictionary:
+  mensaje="Faltan las piezas horneadas. Ejecuta: node godot/hornear.mjs"
+  return
+ atlas=ImageTexture.create_from_image(img)
+ for i in datos.claves.size():piezas[datos.claves[i]]=Rect2(i%16*T,int(i/16)*T,T,T)
+ opacas=datos.opacas
+ audio.cargar_carpeta(dir+"sonidos/")
+ if prueba:print("Muestras de audio ",audio.muestras.size())
+
+var opacas={}
+func entrar_directo():
+ directo=preload("res://Mesa.gd").new(opacas)
+ add_child(directo)
+ directo.llega.connect(atender)
+ var fallo=await directo.entrar(mesa,como)
+ if fallo:
+  mensaje=fallo
+  return
+ ropa.mesa=directo
+ ropa.kit=null
+ ropa.hechas.clear()
+ ropa.vestir("defecto",null)
+ conectado=true
+ web=directo.origen+("/dev/login?as="+como.uri_encode() if directo.es_local(directo.origen) else "")
+ directo.pide({})
+
+# El aspecto de cada personaje llega como piezas y colores. Ropa.gd arma su hoja una sola vez.
+func vestir(v):
+ if ropa==null:return
+ for t in [v]+v.get("actores",[]):
+  if t.get("look")==null:continue
+  t.aspecto=JSON.stringify(t.look)
+  ropa.vestir(t.aspecto,t.look)
+  t.erase("look")
 
 func cargar(k,ruta):
  var img=Image.load_from_file(ProjectSettings.globalize_path("res://").path_join("../media/"+ruta).simplify_path())
  if img: arte[k]=ImageTexture.create_from_image(img)
 
 func enviar(datos):
+ if directo:
+  directo.pide(datos)
+  return
  if ws.get_ready_state()==WebSocketPeer.STATE_OPEN:
   ws.send_text(JSON.stringify(datos))
 
+# F2 abre la mesa web en el navegador de este equipo, aparte de Godot.
+func abrir_web():
+ if web:OS.shell_open(web)
+
 func _exit_tree():
+ if directo:
+  directo.cerrar()
+  return
  enviar({"op":"salir"})
  ws.poll()
  ws.close()
  if not conectado and proceso>0 and OS.is_process_running(proceso): OS.kill(proceso)
 
 func recibir():
- var bytes=ws.get_packet()
- if not ws.was_string_packet():
-  esperando=0
-  if modo=="mapa": return
-  var img=Image.new()
-  if img.load_jpg_from_buffer(bytes)==OK:
-   if pantalla: pantalla.update(img)
-   else: pantalla=ImageTexture.create_from_image(img)
-   if prueba and fase_test==1:
-    fase_test=2
-    enviar({"op":"modo","valor":"mapa"})
+ var d=JSON.parse_string(ws.get_packet().get_string_from_utf8())
+ if d is Dictionary:atender(d)
+
+func atender(d):
+ if d.has("pelea"):
+  golpes.recibir(d.pelea)
+  if panel.visible and panel.datos.get("tipo")=="Pelea" and d.pelea.get("rev",-1)!=panel.revision:panel.mostrar(d.pelea)
   return
- var d=JSON.parse_string(bytes.get_string_from_utf8())
  if d.has("panel"):
-  if d.panel and d.panel.tipo=="Pelea" and d.panel.get("rev",0)>panel.revision and panel.visible:
-   audio.sonar("golpe")
+  if d.panel is Dictionary and d.panel.get("tipo")=="Pelea":
+   golpes.recibir(d.panel)
+   if prueba_pelea:probar_pelea.call_deferred(d.panel)
   panel.mostrar(d.panel)
   if captura and panel.visible and panel.datos.tipo=="Pelea":verificar_turno()
   return
  if d.has("error"):
+  # Un rechazo del servidor es parte del juego («No llegas a ese objetivo»): se avisa en pantalla, no en la consola.
   soltar_paso()
-  mensaje=d.error
-  if panel.visible:panel.aviso.text=mensaje
-  push_error(mensaje)
- if d.has("audio"):
-  audio.cargar(d.audio)
-  if prueba:print("Muestras de audio ",audio.muestras.size())
- if d.has("atlas"):
-  var img=Image.new()
-  img.load_png_from_buffer(Marshalls.base64_to_raw(d.atlas.png))
-  atlas=ImageTexture.create_from_image(img)
-  for i in d.atlas["keys"].size(): piezas[d.atlas["keys"][i]]=Rect2(i%16*T,int(i/16)*T,T,T)
- if d.has("ropa"):
-  for k in d.ropa:
-   var hoja=Image.new()
-   if hoja.load_png_from_buffer(Marshalls.base64_to_raw(d.ropa[k]))==OK:arte[k]=ImageTexture.create_from_image(hoja)
- if d.has("modo"):
-  modo=d.modo
-  if modo!="mapa":audio.sucesos({})
-  if modo!="mapa":panel.hide()
-  esperando=0
-  pantalla=null
+  avisar(d.error)
+  if panel.visible:panel.aviso.text=d.error
+ if d.has("web"):web=d.web
  if d.has("estado"):
   var v=d.estado
   if not v.has("fuera"):
    if v.zona.is_empty(): v.zona=estado.zona
+   vestir(v)
    var nuevo=Vector2(v.x,v.y)*T
    if not estado.has("x") or confirmado.distance_to(nuevo)>100 or estado.get("nivel","")!=v.get("nivel",""):
     visual=nuevo
@@ -234,8 +281,10 @@ func recibir():
   if v.get("pelea")!=estado.get("pelea"):
    audio.cambiar("batalla" if v.get("pelea") else "lobby")
    if v.get("pelea") and not prueba:enviar({"op":"panel","accion":"pelea"})
-  if panel.visible and panel.datos.get("tipo")=="Pelea" and v.get("peleaRev",-1)!=panel.revision and v.get("pelea"):
-   enviar({"op":"panel","accion":"pelea"})
+  # Cada cambio de la pelea trae sus golpes, con el panel abierto o cerrado.
+  if v.get("pelea") and v.get("peleaRev")!=null and int(v.peleaRev)!=pelea_vista:
+   pelea_vista=int(v.peleaRev)
+   enviar({"op":"panel","accion":"pelea","fondo":true})
   estado=v
   if v.get("compartida"):
    mundo_vivo(v)
@@ -245,19 +294,19 @@ func recibir():
     panel.cerrar()
 
   if v.get("escenas",[]).size()>0:cine.agregar(v.escenas)
-  if prueba and not cine.ocupado:avanzar_prueba(v)
+  if prueba and not cine.ocupado:
+   if prueba_pelea:
+    if v.get("pelea") and not panel.visible and fase_pelea==0:enviar({"op":"panel","accion":"pelea"})
+   elif directo:prueba_mesa(v)
+   else:avanzar_prueba(v)
 
 func avanzar_prueba(v):
   if prueba and fase_test==0:
    foto("Llegada")
    print("Motor ",v.nombre," ",v.x," ",v.y," atlas ",piezas.size())
-   fase_test=1
-   enviar({"op":"modo","valor":"mesa"})
-  elif prueba and fase_test>=2 and ultimo_test!=v.rev:
+   fase_test=3
+  if prueba and fase_test>=2 and ultimo_test!=v.rev:
    ultimo_test=int(v.rev)
-   if fase_test==2:
-    print("Interfaz web recibida y vuelta al mapa")
-    fase_test=3
    if v.fin:
     fase_test=-1
     print("Llegada completada en ",pasos_test," acciones")
@@ -278,11 +327,32 @@ func avanzar_prueba(v):
     enviar({"op":"andar","rev":v.rev,"dx":v.dx,"dy":v.dy})
     pasos_test+=1
 
-func _process(dt):
- reloj+=dt
- intento-=dt
- pausa-=dt
- esperando-=dt
+# Con --mesa y --prueba: entra, se viste, da unos pasos y sale. Comprueba la vía directa sin Node local.
+var inicio_mesa=Vector2.INF
+func prueba_mesa(v):
+ if v.has("fuera") or inicio_mesa==Vector2(-9,-9):return
+ if inicio_mesa==Vector2.INF:
+  inicio_mesa=Vector2(v.x,v.y)
+  print("Mesa directa ",v.nombre," ",v.x," ",v.y," actores ",v.actores.size()," zona ",v.zona.size())
+ var listos=arte.has(v.get("aspecto",""))
+ if Vector2(v.x,v.y)!=inicio_mesa and listos:
+  inicio_mesa=Vector2(-9,-9)
+  print("Paso confirmado por la mesa en ",v.x," ",v.y,"  ·  hojas vestidas ",ropa.hechas.size(),"  ·  tiempo real ",directo.en_vivo)
+  await get_tree().create_timer(.4).timeout
+  foto("Mesa directa")
+  get_tree().quit(0)
+  return
+ pasos_test+=1
+ if pasos_test>40:
+  push_error("La mesa no confirmó ningún paso")
+  get_tree().quit(1)
+  return
+ await get_tree().create_timer(.3).timeout
+ var d=[Vector2i(1,0),Vector2i(0,1),Vector2i(-1,0),Vector2i(0,-1)][pasos_test%4]
+ enviar({"op":"andar","rev":estado.rev,"dx":d.x,"dy":d.y})
+
+# Conexión con godot/servidor.mjs, que solo existe para la Llegada de prueba.
+func puente():
  ws.poll()
  var status=ws.get_ready_state()
  if status==WebSocketPeer.STATE_CLOSED:
@@ -293,23 +363,99 @@ func _process(dt):
    ws.handshake_headers=PackedStringArray(["Authorization: Bearer "+clave])
    ws.connect_to_url("ws://127.0.0.1:%d"%puerto)
    intento=0.45
-  elif reloj>15: mensaje="No se pudo iniciar Node. Instala las dependencias en la raíz y en godot."
+  elif reloj>15: mensaje="No se pudo iniciar Node. Instala las dependencias de la raíz con npm ci."
  elif status==WebSocketPeer.STATE_OPEN:
   conectado=true
   if reloj>latido:
    enviar({"op":"presente"})
    latido=reloj+10
   while ws.get_available_packet_count(): recibir()
- escenario.visible=modo=="mapa" and estado.has("x")
- luz.visible=modo=="mapa" and estado.has("x")
+
+func probar_pelea(d):
+ if fase_pelea==3:return
+ var yo=null
+ for a in d.fighters:
+  if a.get("seat")!=null and int(a.seat)==int(d.seat):yo=a
+ if yo==null or d.turn!=yo.fid:
+  await get_tree().create_timer(.5).timeout
+  enviar({"op":"panel","accion":"pelea"})
+  return
+ await get_tree().create_timer(.4).timeout
+ if fase_pelea==0 and not panel.celdas.is_empty():
+  # La casilla azul más cerca de un rival y, a la par, la que más se aleja en diagonal: ahí se notaría un corrimiento.
+  var col=int(estado.cols)
+  var rivales=[]
+  for t in estado.actores:
+   if t.clase=="enemy" and not t.get("caido"):rivales.append(Vector2(t.x,t.y))
+  var nota=func(c):
+   var cerca=INF
+   for r in rivales:cerca=minf(cerca,maxf(absf(r.x-c.x),absf(r.y-c.y)))
+   return cerca*100-absf(c.x-estado.x)-absf(c.y-estado.y)
+  var mejor=null
+  for id in panel.celdas:
+   var c=Vector2(id%col,int(id/col))
+   var en=escenario.pantalla(c)
+   if en.x>=660 or en.x<20 or en.y<80 or en.y>690:continue
+   if mejor==null or nota.call(c)<nota.call(mejor):mejor=c
+  if mejor!=null:
+   fase_pelea=1
+   casilla_pedida=mejor
+   var clic=InputEventMouseButton.new()
+   clic.button_index=MOUSE_BUTTON_LEFT
+   clic.pressed=true
+   # Como un clic real: en píxeles de la ventana, que no mide lo mismo que la pantalla de 1280 × 720.
+   clic.position=get_viewport().get_final_transform()*escenario.pantalla(mejor)
+   print("Casilla pedida ",mejor," desde ",Vector2(estado.x,estado.y))
+   Input.parse_input_event(clic)
+   return
+ if fase_pelea<=1:
+  if casilla_pedida!=null:
+   await get_tree().create_timer(.3).timeout
+   print("Clic en la casilla ",casilla_pedida," · Node la dejó en ",Vector2(estado.x,estado.y))
+  fase_pelea=2
+  var rival=null
+  var habilidad=null
+  for a in yo.abilities:
+   if habilidad==null and a.usable and not a.manual and not a.get("pide") and a.get("lado")!="yo":
+    for x in d.fighters:
+     if x.fid in a.get("targets",[]) and x.side!=yo.side and not x.dead:
+      habilidad=a
+      rival=x
+  if rival==null or habilidad==null:
+   push_error("Sin rival o sin habilidad para probar")
+   get_tree().quit(1)
+   return
+  panel.objetivo=rival.fid
+  panel.mostrar(d)
+  await get_tree().create_timer(.5).timeout
+  foto("Pelea objetivo")
+  print("Ataque ",habilidad.name," contra ",rival.name)
+  panel.turno(d,"use",{"ab":habilidad.i,"target":rival.fid})
+  return
+ if fase_pelea==2:
+  fase_pelea=3
+  for i in 30:
+   await get_tree().create_timer(.05).timeout
+   if golpes.actual and golpes.actual.e.type in ["hit","miss","dodge"]:
+    await get_tree().create_timer(.12).timeout
+    foto("Pelea golpe")
+    break
+  await get_tree().create_timer(1.2).timeout
+  print("Golpes animados ",golpes.vistos," · en cola ",golpes.cola.size())
+  foto("Pelea despues")
+  get_tree().quit(0)
+
+func _process(dt):
+ reloj+=dt
+ intento-=dt
+ pausa-=dt
+ if not directo:puente()
+ escenario.visible=estado.has("x")
+ luz.visible=estado.has("x")
  if prueba and reloj>145:
   push_error("Tiempo agotado "+mensaje)
   get_tree().quit(1)
- if modo!="mapa":
-  if esperando<=0:
-   enviar({"op":"cuadro"})
-   esperando=1
- elif estado.has("x"):
+ if estado.has("x"):
   correr-=dt
   visual=visual.move_toward(lugar,dt*velocidad)
   cam=cam.lerp(visual+visual.direction_to(lugar)*minf(22,visual.distance_to(lugar)),1-exp(-10*dt))
@@ -317,6 +463,7 @@ func _process(dt):
   luz.material.set_shader_parameter("radio",radio)
   total=move_toward(total,1.0 if estado.get("total") else 0.0,dt*2.5)
   luz.material.set_shader_parameter("total",total)
+  luz.material.set_shader_parameter("movimiento",0.0 if cine.reducir else 1.0)
   escenario.mirar(cam/T,dt,panel.visible and not cine.ocupado)
   var cero=escenario.mapa(Vector2.ZERO)
   luz.material.set_shader_parameter("inicio",cero-confirmado/T)
@@ -345,34 +492,36 @@ func elegir(n):
  if estado.has("opciones") and estado.opciones.size()>n: enviar({"op":"elegir","rev":estado.rev,"n":n})
 
 func _input(e):
- if prueba:return
+ if prueba and not (prueba_pelea and e is InputEventMouseButton):return
  if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F9:
   cine.cambiar()
   return
  if cine.ocupado:return
  if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F3:rendimiento=not rendimiento
- if modo=="mapa" and e is InputEventMouseButton and e.pressed and e.button_index in [4,5] and not panel.visible:
+ if e is InputEventMouseButton and e.pressed and e.button_index in [4,5] and not panel.visible:
   escenario.zoom=clampf(escenario.zoom+(-.8 if e.button_index==4 else .8),6.,10.)
   return
  if e is InputEventKey and e.pressed and e.keycode in [KEY_F6,KEY_F7,KEY_F8]:
   if e.keycode==KEY_F6:audio.silencio=not audio.silencio
   audio.ajustar(0 if e.keycode==KEY_F6 else -5 if e.keycode==KEY_F7 else 5)
+  avisar("Sonido apagado" if audio.silencio else "Volumen   %d %%"%audio.volumen,1.4)
   audio.sonar("click")
   return
  if panel.visible and e is InputEventKey and e.pressed and e.keycode==KEY_F2:panel.cerrar()
  if panel.visible:
   if panel.datos.tipo=="Pelea" and e is InputEventMouseButton and e.pressed and e.button_index==1 and e.position.x<680:
    var pos=escenario.mapa(e.position).round()
+   if prueba_pelea:print("Clic en pantalla ",e.position," → casilla ",pos," · en la lista ",int(pos.y*estado.cols+pos.x) in panel.celdas)
    if pos.x<0 or pos.x>=estado.cols or pos.y<0:return
    if not estado.get("pelea"):return
    if int(pos.y*estado.cols+pos.x) in panel.celdas:
     panel.turno(panel.datos,"move",{"x":pos.x,"y":pos.y})
   if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:panel.cerrar()
   return
- if e is InputEventKey and e.keycode in [KEY_F1,KEY_F2]:
-  if e.pressed and not e.echo: enviar({"op":"modo","valor":{KEY_F1:"mapa",KEY_F2:"mesa"}[e.keycode]})
+ if e is InputEventKey and e.keycode==KEY_F2:
+  if e.pressed and not e.echo:abrir_web()
   return
- if modo=="mapa":
+ if true:
   if e is InputEventKey and e.pressed and not e.echo:
    if estado.get("compartida") and not estado.get("pelea"):
     if e.keycode==KEY_J:
@@ -391,34 +540,13 @@ func _input(e):
    if e.keycode==KEY_E and estado.get("npc") and estado.opciones.is_empty():enviar({"op":"panel","accion":"open","token":estado.npc})
    if e.keycode in [KEY_E,KEY_1,KEY_ENTER]: elegir(0)
    if e.keycode==KEY_2: elegir(1)
-   if e.keycode in [KEY_N,KEY_T]:
-    enviar({"op":"modo","valor":"mesa"})
-    enviar({"op":"entrada","tipo":"tecla","key":OS.get_keycode_string(e.keycode).to_lower()})
-    enviar({"op":"entrada","tipo":"soltar","key":OS.get_keycode_string(e.keycode).to_lower()})
+   if e.keycode in [KEY_N,KEY_T]:abrir_web()
   if e is InputEventMouseButton and e.pressed and e.button_index==1:
    if estado.has("dx") and e.position.distance_to(escenario.pantalla(visual/T)+proyectar(Vector2(estado.dx,estado.dy))*74)<32 and not estado.fin:
     caminar(estado.dx,estado.dy)
    elif e.position.y>645 and e.position.x>=160 and e.position.x<1120: elegir(int((e.position.x-160)/480))
-   elif e.position.y<65 and e.position.x>910: enviar({"op":"modo","valor":"mesa"})
+   elif e.position.y<65 and e.position.x>910:abrir_web()
   return
- if e is InputEventMouse:
-  var info={"op":"entrada","tipo":"mover","x":e.position.x,"y":e.position.y}
-  if e is InputEventMouseButton:
-   if e.button_index in [4,5]:
-    if not e.pressed:return
-    info.tipo="rueda"
-    info.delta=-125 if e.button_index==4 else 125
-   elif e.button_index==1: info.tipo="bajar" if e.pressed else "subir"
-   else:return
-  enviar(info)
- if e is InputEventKey:
-  var k=OS.get_keycode_string(e.keycode)
-  k={"Left":"ArrowLeft","Right":"ArrowRight","Down":"ArrowDown","Up":"ArrowUp","Ctrl":"Control","Space":"Space"}.get(k,k)
-  if k.length()==1:k=k.to_lower()
-  if e.unicode>127 and e.pressed:
-   enviar({"op":"entrada","tipo":"texto","key":String.chr(e.unicode)})
-  elif k.length()==1 or k in ["ArrowUp","ArrowLeft","ArrowDown","ArrowRight","Shift","Control","Escape","Tab","Enter","Space","Backspace","Delete","Alt","Home","End"]:
-   enviar({"op":"entrada","tipo":"tecla" if e.pressed else "soltar","key":k})
 
 func pj_dir(p):
  var d=visual-p
@@ -448,12 +576,21 @@ func persona(p,fila,cuadro):
   figura(hoja,p,fila,cuadro,68)
 
 func representar():
+ var marcado=panel.visible and panel.datos.get("tipo")=="Pelea" and panel.objetivo!=""
+ golpes.objetivo_token=golpes.token_de(panel.objetivo) if marcado else ""
  escenario.inicio(self)
  escenario.marcar(panel.celdas if panel.visible and panel.datos.tipo=="Pelea" and estado.get("pelea") else [],int(estado.cols))
  etiquetas.clear()
  for t in estado.actores:
   var p=posiciones.get(t.id,Vector2(t.x,t.y)*T)
+  escenario.efecto={}
   escenario.huella(sombra,p,.48 if t.tipo=="viruta" else .8*(1+2*t.get("radio",0)))
+  var ajuste=golpes.ajuste(t.id)
+  # Contorno dorado bajo el cursor: con quién se puede hablar o qué se puede abrir.
+  if not estado.get("pelea") and t.get("clase","") in ["npc","player","object"] and (escenario.pantalla(p/T)-Vector2(0,25)).distance_to(get_viewport().get_mouse_position())<27:
+   ajuste.contorno=.9
+  p+=ajuste.empuje
+  escenario.efecto=ajuste
   if t.get("enEscena"):etiquetas.append([p,"▶ En escena"])
   if t.id=="tablon" and piezas.has("pt"):
    escenario.sprite(atlas,p-Vector2(12,6),Vector2(65,65),piezas.pt)
@@ -493,7 +630,9 @@ func representar():
     if t.get("clase")=="enemy" or t.tipo.begins_with("enemigo_"):enemigo(t,p)
     elif arte.has(t.tipo):escenario.sprite(arte[t.tipo],p,Vector2(68,68))
     elif t.get("aspecto","") in arte:figura(t.aspecto,p,rumbos.get(t.id,0),1,68)
-    elif t.get("clase")=="npc":persona(p,0,1)
+    elif t.get("clase")=="npc":
+     if arte.has("defecto"):figura("defecto",p,rumbos.get(t.id,0),1,68)
+     else:persona(p,0,1)
     else:escenario.sprite(arte.bolsa,p,Vector2(24,24))
  if cine.decorado.efecto.get("tipo")=="anda_a":
   var fx=cine.decorado.efecto
@@ -503,84 +642,148 @@ func representar():
   var pos=visual+a.lerp(b,u)*T
   escenario.huella(sombra,pos,.48)
   figura("combate/enemigo_21_hoja",pos,2 if b.x>a.x else 1,int(u*11)%3,36)
+ escenario.efecto={}
  var pj=visual
  escenario.huella(sombra,pj,.92)
+ var propio=golpes.ajuste("yo")
+ pj+=propio.empuje
+ escenario.efecto=propio
  var clave_actor=estado.get("aspecto",estado.nombre.to_lower()+"/cuerpo")
  var cuadro=1 if correr<=0 else [0,1,2,1][int(reloj*10)%4]
  if arte.has(clave_actor):figura(clave_actor,pj,estado.direccion,cuadro,68)
  else:persona(pj,estado.direccion,cuadro)
-
+ escenario.efecto={}
  escenario.fin()
 
-func rotulo(h,s,x,y,n=16,color=Color.WHITE):
- h.draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,color)
+const Tema=preload("res://Tema.gd")
+func rotulo(h,s,x,y,n=16,color=Tema.MARFIL,fuente=null):
+ h.draw_string(fuente if fuente else Tema.texto(),Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,color)
+
+# Avisos breves al pie: rechazos del servidor, volumen, cambios de la mesa.
+var aviso_texto:=""
+var aviso_hasta:=0.0
+func avisar(texto,segundos=4.0):
+ aviso_texto=str(texto)
+ aviso_hasta=reloj+segundos
+
+func placa(h,r,fondo=Tema.NOCHE,borde=Color(Tema.BORDE,.7),radio=9):
+ Tema.caja(fondo,borde,radio,0,8).draw(h.get_canvas_item(),r)
+
+# Las barras se acercan a su valor nuevo en lugar de saltar, como en la web.
+var barras_vistas=[-1.0,-1.0,-1.0]
+func ficha_hud(h,pos,compacta):
+ var ancho=250.0 if not compacta else 340.0
+ var alto=124.0 if not compacta else 66.0
+ placa(h,Rect2(pos,Vector2(ancho,alto)),Color(Tema.NOCHE,.9 if compacta else .94))
+ h.draw_rect(Rect2(pos+Vector2(14,0),Vector2(ancho-28,2)),Color(Tema.ORO,.75))
+ if not compacta:h.draw_string(Tema.titulo(),pos+Vector2(16,32),estado.nombre,HORIZONTAL_ALIGNMENT_LEFT,ancho-32,21,Tema.ORO)
+ for i in 3:
+  var v=float(estado.cur[["pv","pma","pe"][i]])
+  var m=maxf(1,float(estado.max[i]))
+  barras_vistas[i]=v if barras_vistas[i]<0 else lerpf(barras_vistas[i],v,1-exp(-get_process_delta_time()*7))
+  var y=(52.0+i*24) if not compacta else (14.0+i*17)
+  var x=16.0
+  var largo=(ancho-122) if not compacta else 150.0
+  if compacta:
+   if i==0:h.draw_string(Tema.titulo(),pos+Vector2(16,24),estado.nombre,HORIZONTAL_ALIGNMENT_LEFT,96,15,Tema.ORO)
+   x=118
+  Tema.icono(h,i,pos+Vector2(x+6,y+4),Tema.BARRAS[i])
+  var barra=Rect2(pos+Vector2(x+18,y),Vector2(largo,8 if not compacta else 7))
+  Tema.caja(Color("332a3d"),Color(0,0,0,0),4,0,0).draw(h.get_canvas_item(),barra)
+  var lleno=Rect2(barra.position,Vector2(barra.size.x*clampf(barras_vistas[i]/m,0,1),barra.size.y))
+  if lleno.size.x>1:
+   Tema.caja(Tema.BARRAS[i],Color(0,0,0,0),4,0,0).draw(h.get_canvas_item(),lleno)
+   h.draw_rect(Rect2(lleno.position+Vector2(2,1),Vector2(maxf(0,lleno.size.x-4),1)),Color(1,1,1,.28))
+  h.draw_string(Tema.cifras(),pos+Vector2(x+26+largo,y+9),"%d/%d"%[int(v),int(m)],HORIZONTAL_ALIGNMENT_LEFT,-1,13,Tema.MARFIL)
 
 func dibujar_hud(h):
  if cine.ocupado:return
- if modo!="mapa":
-  h.draw_rect(Rect2(0,0,1280,720),NOCHE)
-  if pantalla:h.draw_texture(pantalla,Vector2.ZERO)
-  if not pantalla:rotulo(h,"Abriendo la mesa…    F1 para volver",470,360)
-  return
  if not estado.has("x"):
-  rotulo(h,"ARIADNA     /     EL LOBBY",490,300,22,ORO)
-  h.draw_multiline_string(ThemeDB.fallback_font,Vector2(160,350),"Regresa al Nivel 0 desde F2" if estado.has("fuera") else mensaje,HORIZONTAL_ALIGNMENT_CENTER,960,16,6)
+  h.draw_string(Tema.titulo(),Vector2(0,300),"ARIADNA",HORIZONTAL_ALIGNMENT_CENTER,1280,42,Tema.ORO)
+  h.draw_string(Tema.cifras(),Vector2(0,334),"E L    L O B B Y",HORIZONTAL_ALIGNMENT_CENTER,1280,15,Tema.ORO_SUAVE)
+  h.draw_multiline_string(Tema.texto(),Vector2(240,384),"Regresa al Nivel 0 desde F2" if estado.has("fuera") else mensaje,HORIZONTAL_ALIGNMENT_CENTER,800,17,6,Tema.MARFIL)
+  # Tres puntos que laten mientras se abre la mesa.
+  for i in 3:h.draw_circle(Vector2(626+i*14,430),3.5,Color(Tema.ORO,.35+.65*absf(sin(reloj*3-i*.6))))
   return
  for par in etiquetas:
   var pos=escenario.pantalla(par[0]/T)-Vector2(100,74)
-  h.draw_string_outline(ThemeDB.fallback_font,pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,4,NOCHE)
-  h.draw_string(ThemeDB.fallback_font,pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,ORO)
- if rendimiento:rotulo(h,"%d FPS  ·  %.1f MiB (Godot)"%[Engine.get_frames_per_second(),OS.get_static_memory_usage()/1048576.],22,245,16)
- h.draw_rect(Rect2(20,18,235,154),NOCHE)
- rotulo(h,"F6   ♪  %d%%    F7 −   F8 +"%(0 if audio.silencio else audio.volumen),30,164,14,ORO)
- rotulo(h,estado.nombre,38,46,20,ORO)
- for i in 3:
-  var v=int(estado.cur[["pv","pma","pe"][i]])
-  var m=int(estado.max[i])
-  var y=66+i*25
-  rotulo(h,["PV","PM","PE"][i],38,y+4,13)
-  h.draw_rect(Rect2(68,y-6,100,9),Color("37303f"))
-  h.draw_rect(Rect2(68,y-6,100*clampf(float(v)/max(1,m),0,1),9),[Color("e65c65"),Color("75c1fc"),Color("6bcd96")][i])
-  rotulo(h,"%d / %d"%[v,m],178,y+4,13)
- h.draw_rect(Rect2(912,18,348,46),NOCHE)
- rotulo(h,"F2   Mesa      I   Mochila      C   Ficha",934,47,17,ORO)
- h.draw_rect(Rect2(495,18,290,46),NOCHE)
- rotulo(h,"NIVEL %s      ·      %d, %d"%[estado.nivel,estado.x,estado.y],511,47,15,ORO)
- if estado.get("pelea"):
-  h.draw_rect(Rect2(20,180,260,36),NOCHE)
-  rotulo(h,"P    Combate     ·     F2    Mesa",35,205,17,ORO)
-  return
- if panel.visible:return
+  h.draw_string_outline(Tema.negrita(),pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,5,Color("100b18"))
+  h.draw_string(Tema.negrita(),pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,Tema.ORO)
+ golpes.dibujar(h,Tema.negrita())
+ if rendimiento:
+  placa(h,Rect2(20,646 if estado.get("pelea") else 156,270,30),Tema.NOCHE,Color(0,0,0,0),6)
+  rotulo(h,"%d FPS   ·   %.1f MiB"%[Engine.get_frames_per_second(),OS.get_static_memory_usage()/1048576.],32,(666 if estado.get("pelea") else 176),14,Tema.ORO,Tema.cifras())
+ var pelea=estado.get("pelea")
+ # En pelea la ficha baja a una franja: arriba quedan libres los jefes grandes.
+ ficha_hud(h,Vector2(20,640) if pelea else Vector2(20,18),pelea)
+ var nivel="NIVEL %s    ·    %d, %d"%[estado.nivel,estado.x,estado.y]
+ var ancho_nivel=Tema.cifras().get_string_size(nivel,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+40
+ placa(h,Rect2(640-ancho_nivel/2,18,ancho_nivel,38),Color(Tema.NOCHE,.88),Color(Tema.BORDE,.45),19)
+ rotulo(h,nivel,640-ancho_nivel/2+20,43,15,Tema.ORO,Tema.cifras())
+ var lista=[["F2","Mesa web"],["I","Mochila"],["C","Ficha"]]
+ if estado.get("compartida") and not pelea:lista.insert(1,["J","Encargos"])
+ if pelea:lista=[["P","Combate"],["F2","Mesa web"]]
+ if not panel.visible:
+  var largo=Tema.atajos(h,Vector2(0,0),lista,13,true)
+  placa(h,Rect2(1260-largo-28,18,largo+28,38),Color(Tema.NOCHE,.88),Color(Tema.BORDE,.45),19)
+  Tema.atajos(h,Vector2(1260-largo-14,43),lista,13)
+ if reloj<aviso_hasta and aviso_texto:
+  var a=clampf((aviso_hasta-reloj)*2.5,0,1)
+  var w=Tema.texto().get_string_size(aviso_texto,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+48
+  placa(h,Rect2(640-w/2,72,w,40),Color(Color("3a1d26"),.94*a),Color(Tema.PELIGRO,.7*a),20)
+  h.draw_string(Tema.texto(),Vector2(640-w/2,98),aviso_texto,HORIZONTAL_ALIGNMENT_CENTER,w,16,Color(Tema.MARFIL,a))
+ if pelea or panel.visible:return
  if reloj<hasta:
-  h.draw_rect(Rect2(281,84,718,64),NOCHE)
-  h.draw_multiline_string(ThemeDB.fallback_font,Vector2(300,110),noticia,HORIZONTAL_ALIGNMENT_CENTER,680,16,2,ORO)
- if (not estado.get("acciones",[]).is_empty() or estado.get("puerta") or estado.get("npc")) and estado.opciones.is_empty():h.draw_rect(Rect2(540,402,210,34),NOCHE)
- if not estado.get("acciones",[]).is_empty():rotulo(h,"E    Examinar",575,425,17,ORO)
- elif estado.get("junto") and not estado.get("puerta"):rotulo(h,"J    Ver encargos",568,425,17,ORO)
- elif estado.get("puerta") and estado.opciones.is_empty():rotulo(h,"E    Cruzar puerta",565,425,17,ORO)
- elif estado.get("npc") and estado.opciones.is_empty():rotulo(h,"E    Hablar",585,425,17,ORO)
+  var a=clampf((hasta-reloj)*1.5,0,1)*clampf((reloj-(hasta-6))*4,0,1)
+  placa(h,Rect2(281,124,718,64),Color(Tema.NOCHE,.94*a),Color(Tema.ORO,.6*a))
+  h.draw_multiline_string(Tema.texto(),Vector2(300,150),noticia,HORIZONTAL_ALIGNMENT_CENTER,680,16,2,Color(Tema.ORO,a))
+ var accion=""
+ if not estado.get("acciones",[]).is_empty():accion="Examinar"
+ elif estado.get("junto") and not estado.get("puerta"):accion="Ver encargos"
+ elif estado.get("puerta") and estado.opciones.is_empty():accion="Cruzar puerta"
+ elif estado.get("npc") and estado.opciones.is_empty():accion="Hablar"
+ if accion and estado.opciones.is_empty():
+  var tecla="J" if accion=="Ver encargos" else "E"
+  var w=Tema.atajos(h,Vector2.ZERO,[[tecla,accion]],15,true)+36
+  var centro=escenario.pantalla(visual/T)+Vector2(0,-112+3*sin(reloj*3))
+  placa(h,Rect2(centro.x-w/2,centro.y-20,w,38),Color(Tema.NOCHE,.92),Color(Tema.ORO,.55),19)
+  Tema.atajos(h,Vector2(centro.x-w/2+18,centro.y+5),[[tecla,accion]],15)
  if estado.opciones.is_empty() and not estado.fin:
   var rumbo=Vector2(estado.dx,estado.dy)
   if rumbo!=Vector2.ZERO:
    rumbo=proyectar(rumbo)
    var p=escenario.pantalla(visual/T)+rumbo*(74+4*sin(reloj*3))
    var n=rumbo.orthogonal()
-   h.draw_colored_polygon(PackedVector2Array([p+rumbo*12,p-rumbo*5+n*8,p-rumbo*5-n*8]),ORO)
+   h.draw_colored_polygon(PackedVector2Array([p+rumbo*14,p-rumbo*6+n*9,p-rumbo*6-n*9]),Color("100b18"))
+   h.draw_colored_polygon(PackedVector2Array([p+rumbo*11,p-rumbo*4+n*7,p-rumbo*4-n*7]),Tema.ORO)
  # Sin misión en marcha basta una línea: el mapa queda libre.
  if estado.get("compartida"):
-  h.draw_rect(Rect2(300,672,680,36),NOCHE)
-  h.draw_string(ThemeDB.fallback_font,Vector2(300,696),mensaje if mensaje else "WASD   Caminar     J   Encargos     I   Mochila     C   Ficha     F2   Mesa",HORIZONTAL_ALIGNMENT_CENTER,680,15,ORO if mensaje else Color("cebfdc"))
+  var linea=mensaje if mensaje else ""
+  if linea:
+   var w=Tema.texto().get_string_size(linea,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+48
+   placa(h,Rect2(640-w/2,666,w,36),Color(Tema.NOCHE,.9),Color(Tema.PELIGRO,.5),18)
+   rotulo(h,linea,640-w/2+24,690,15,Tema.PELIGRO)
+  else:
+   var ayuda=[["WASD","Caminar"],["Rueda","Acercar"],["F3","Rendimiento"]]
+   var w=Tema.atajos(h,Vector2.ZERO,ayuda,13,true)
+   placa(h,Rect2(640-w/2-18,668,w+36,38),Color(Tema.NOCHE,.82),Color(Tema.BORDE,.35),19)
+   Tema.atajos(h,Vector2(640-w/2,694),ayuda,13)
   return
- h.draw_rect(Rect2(146,548,988,160),NOCHE)
- h.draw_rect(Rect2(146,548,988,2),ORO)
- rotulo(h,estado.titulo,170,580,19,ORO)
- h.draw_multiline_string(ThemeDB.fallback_font,Vector2(170,607),estado.linea,HORIZONTAL_ALIGNMENT_LEFT,938,16,2)
+ var caja=Rect2(146,540,988,166)
+ placa(h,caja,Color(Tema.NOCHE,.95),Color(Tema.BORDE,.8),12)
+ h.draw_rect(Rect2(caja.position+Vector2(22,0),Vector2(caja.size.x-44,2)),Tema.ORO)
+ h.draw_string(Tema.titulo(),Vector2(172,576),estado.titulo,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Tema.ORO)
+ h.draw_multiline_string(Tema.texto(),Vector2(172,604),estado.linea,HORIZONTAL_ALIGNMENT_LEFT,936,17,2,Tema.MARFIL)
  if estado.opciones.is_empty():
-  rotulo(h,mensaje if mensaje else "WASD   Caminar       I   Inventario       C   Ficha       F1   Regresar desde la mesa",170,679,15,Color("cebfdc"))
+  if mensaje:rotulo(h,mensaje,172,684,15,Tema.PELIGRO)
+  else:Tema.atajos(h,Vector2(172,686),[["WASD","Caminar"],["I","Inventario"],["C","Ficha"],["F2","Mesa web"]],13)
  for i in estado.opciones.size():
   var x=160+i*480
-  h.draw_rect(Rect2(x,646,466,47),ORO if i==0 else Color("473654"))
-  rotulo(h,("E   " if i==0 else "2   ")+estado.opciones[i],x+18,676,17,NOCHE if i==0 else Color.WHITE)
+  var r=Rect2(x,644,466,48)
+  var sobre=r.has_point(get_viewport().get_mouse_position())
+  placa(h,r,Tema.ORO if i==0 else (Color("4a3858") if sobre else Color("33283f")),Color(Tema.ORO,.9 if sobre else .35),9)
+  Tema.tecla(h,Vector2(x+16,674),"E" if i==0 else "2",14)
+  rotulo(h,estado.opciones[i],x+52,675,17,Color("1a1226") if i==0 else Tema.MARFIL,Tema.negrita())
 
 var luces_mundo={}
 var relatos={}
@@ -589,7 +792,7 @@ var hasta=0.0
 
 func mundo_vivo(v):
  var m=v.get("mundo",{})
- audio.sucesos(m if modo=="mapa" else {})
+ audio.sucesos(m)
  luces_mundo.clear()
  for evento in m.get("eventos",[]):
   for fx in evento.efectos:
