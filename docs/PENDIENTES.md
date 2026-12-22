@@ -12,7 +12,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Sin Chromium (22/12). Godot entra en una mesa por `/api` y `/live` (`godot/Mesa.gd`), viste a cada personaje con `godot/Ropa.gd` y lee piezas y sonidos horneados en `media/godot` (`node godot/hornear.mjs`). La Llegada sigue abriendo su servidor de prueba en Node, que ya no usa navegador. F2 abre la mesa web en el navegador del equipo.
 - [x] Pelea visible (22/12): golpes, daño, críticos, esquivas, curas, defensas, caídas y proyectiles con el color de cada familia (`godot/Golpes.gd`, a partir de `fx` de Node). Clic en diagonal revisado con una pelea real: la casilla tocada fue la que Node confirmó.
 - [x] Interfaz y shaders (22/12): fuentes libres, teclas, ficha con barras, panel con transición, avisos en pantalla, paredes con el arte de la web, destello de golpe, contorno, niebla, viñeta y parpadeo de fluorescentes. La ficha baja a una franja en pelea para no tapar a los jefes. Un NPC sin aspecto propio usa el aspecto de partida del juego de piezas.
-- [ ] Entrar con Discord desde Godot. Propuesta mínima: un botón «Vincular Godot» en la web genera un código de un solo uso de dos minutos (`/api` kind `enlace`). Godot lo cambia por su propia sesión en `POST /godot/enlace` y desde ahí usa la cookie como ahora. Sin contraseñas ni cookies copiadas a mano. Hoy Godot solo entra en mesas de este equipo.
+- [x] Entrar con Discord desde Godot (22/12). Menú → «Vincular Godot» en la web da un código de un solo uso de dos minutos (`/api` kind `enlace`, uno por cuenta). Godot lo canjea en `POST /godot/enlace` por su propia sesión de 12 horas ligada a la misma cuenta de Discord (`src/enlace.js`, `godot/Entrada.gd`). Se guarda solo la huella del código; tras 30 canjes fallidos en 10 minutos el canje se cierra para todos un rato. Probado con Godot 4.5 en Linux contra la demo: Vincere entra con el código y camina. Falta: probarlo con Discord real y HTTPS desde otro equipo, y la pantalla de entrada vista en Windows. En la mesa privada (`npm run privada`) no aplica.
 - [ ] La niebla y el parpadeo nuevos no se han visto en una GPU integrada. Comprobar con F3 que siguen en 60 FPS.
 
 ## Mundo vivo · 22 de diciembre de 2026
@@ -122,7 +122,8 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 - [x] Godot. Técnica contra Pudercerdos y rechazo de revisión repetida. Prueba local con 223 pruebas y misión de Dranx.
 - [x] Mesa compartida en Godot (22/12): dos clientes a la vez, pasos y pelea en común, partida guardada y reconexión tras una caída del servidor. Probado en la laptop de Patrick con Vincere y Dranx.
-- [ ] Mesa compartida: entrar con Discord y desde otro equipo, misión de llegada dentro de ella, invocaciones dibujadas en Godot y prueba con más de dos clientes.
+- [ ] Mesa compartida: entrar con Discord desde otro equipo (el código ya existe, falta probarlo en el servidor real), misión de llegada dentro de ella, invocaciones dibujadas en Godot y prueba con más de dos clientes.
+- [ ] En la demo (`npm run dev`), `godot --headless --path godot -- --prueba --mesa=http://localhost:PUERTO --como=kael` entra con Dranx pero ninguno de sus 40 pasos se confirma; con `--como=lyra` (Vincere) sí. Visto el 22/12, antes del cambio del código de Godot. Revisar si Dranx queda encerrado o si falla `andar`.
 - [x] Teléfono (22/12): botones de 44 px, «Usar» y «Terminar turno» siempre a la vista en pelea y aviso de charla sin tapar la cruceta. Medido en un iPhone 13 simulado, vertical y horizontal. Falta un teléfono real.
 - [ ] Probar todos los tipos de objetivo en Godot. Migrar la pelea declarada, el botín y técnicas de selección especial de F2. Medir tiempos de fotograma en la laptop.
 

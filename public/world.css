@@ -85,6 +85,7 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 #wCustom .item2 .row{flex-wrap:wrap}
 #wCustom button{margin:5px 0}
 #wCustom .wCoins{color:#f2d494}
+#wCustom .wCodigo b{font:700 1.6em ui-monospace,monospace;letter-spacing:.12em;user-select:all;color:#f2d494}
 #wCustom .wList{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
 #wCustom .wList button{padding:12px 6px}
 .inWorld:has(#wShade:not([hidden])) #tray{visibility:hidden}

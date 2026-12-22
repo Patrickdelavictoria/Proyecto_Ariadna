@@ -10,7 +10,7 @@ const world = (() => {
   }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const names = { mesa:"Narración", sheet:"Ficha de personaje", bag:"Inventario", npcs:"Relaciones",
-    nearby:"Interactuar", fight:"Pelea", gacha:"Gachas", cine:"Cinemática", doors:"Puertas del nivel", audit:"Registro general", places:"Niveles", menu:"Menú" };
+    nearby:"Interactuar", fight:"Pelea", gacha:"Gachas", cine:"Cinemática", doors:"Puertas del nivel", godot:"Vincular Godot", audit:"Registro general", places:"Niveles", menu:"Menú" };
   const glyphs = {
     drop:"M12 2Q5 11 5 15A7 7 0 0 0 19 15Q19 11 12 2ZM8 15Q8 18 11 18",
     sheet:"M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 6 0 0 1 16 0v2Z",
@@ -26,7 +26,7 @@ const world = (() => {
     center:"M12 2V7M12 17V22M2 12H7M17 12H22M19 12A7 7 0 1 1 5 12A7 7 0 1 1 19 12",
     audit:"M4 2H20V22H4ZM8 7H16M8 12H16M8 17H13", places:"M2 5L9 2L15 5L22 2V19L15 22L9 19L2 22ZM9 2V19M15 5V22"
   };
-  const CUSTOM = ["menu","nearby","bag","cine","doors"]; // ventanas propias del mundo; las demás muestran páginas de la mesa
+  const CUSTOM = ["menu","nearby","bag","cine","doors","godot"]; // ventanas propias del mundo; las demás muestran páginas de la mesa
   const glyph = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`;
   const btn = (k, title, key = "") => `<button data-do="${k}" aria-label="${title}" title="${title}${key ? ' ('+key+')' : ''}">${glyph(k)}${key ? '<kbd>'+key+'</kbd><span>'+title+'</span>' : ''}</button>`;
   function html(id, content) {
@@ -346,6 +346,8 @@ const world = (() => {
         (list.map(d=>`<article><h3>Puerta en ${d.x+1}, ${d.y+1}</h3><label>Lleva a <select data-door="${d.x},${d.y}" data-k="to"><option value="">Sin destino</option>${places.filter(p=>p.id!==worldMap.place).map(p=>`<option value="${p.id}" ${p.id===d.to?"selected":""}>${esc(placeLabel(p))}</option>`).join("")}</select></label>
           <label class="inline"><input type="checkbox" data-door="${d.x},${d.y}" data-k="locked" ${d.locked?"checked":""}> Cerrada con llave</label> <button data-look="${d.x},${d.y}">Ver en el mapa</button></article>`).join("") ||
         "<p>Este nivel no tiene puertas. Pon la pieza «Puerta a otro nivel» o el suelo «Salida» con el constructor.</p>"));
+    } else if (panel === "godot") {
+      html("wCustom", godotPanel());
     } else if (panel === "menu") {
       const list = director ? [["mesa","Revisar acciones"],["sheet","Mis jugadores"],["places","Niveles"],["map","Constructor del mapa"],["audit","Registro y relevos"],["fight","Peleas"],["catalog","Catálogo"],["npcs","Relaciones"],["gacha","Máquinas de gacha"],["cine","Lanzar cinemática"],["doors","Puertas del nivel"]] :
         [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["npcs","Relaciones"],["cineauto","Cinemáticas: "+(cine.auto()?"sí":"no")],["motor",pilot ? "Gráficos: Phaser · usar los sencillos" : "Gráficos: sencillos · usar Phaser"]];
@@ -353,12 +355,32 @@ const world = (() => {
       if($("labBar"))list.unshift(["laboratorio","Laboratorio · Cambiar de raza"]);
       const lado=$("labBar")?.querySelector(".labGo");
       if(lado)list.unshift(["lado",lado.textContent]);
+      if (!director) list.push(["godot","Vincular Godot"]);
       list.push(["audio","Sonido"],["fullscreen","Pantalla completa"]);
       if (director) list.push(["classic","Volver a la mesa clásica"]);
       if ($("demoRole")) list.push(["role",$("demoRole").textContent]);
       list.push(["logout","Salir de la sesión"]);
       html("wCustom", `<div class="wList">${list.map(([k,v])=>'<button data-do="'+k+'">'+v+'</button>').join("")}</div><p class="muted">${esc($("role").textContent)} · ${esc($("presence").textContent)}</p>`);
     }
+  }
+  // Vincular Godot (src/enlace.js): un código de un solo uso que Godot cambia por su propia sesión.
+  let godot = null;
+  function godotPanel() {
+    const g = godot || {};
+    const vivo = g.codigo && g.expira > Date.now();
+    return `<p>Abre Ariadna en Godot, pega la dirección de esta mesa y este código. Sirve una sola vez durante dos minutos.</p>
+      ${vivo ? `<p class="wCodigo"><b>${esc(g.codigo)}</b></p><p class="muted">Dirección: ${esc(location.origin)}</p>` : ""}
+      ${g.error ? `<p role="alert">${esc(g.error)}</p>` : g.codigo && !vivo ? `<p class="muted">El código venció.</p>` : ""}
+      <div class="row"><button data-do="godotcode" ${g.pidiendo ? "disabled" : ""}>${g.codigo ? "Otro código" : "Generar código"}</button></div>`;
+  }
+  async function pedirGodot() {
+    godot = { ...godot, pidiendo: true, error: "" }; html("wCustom", godotPanel());
+    try {
+      const r = await fetch("/api", { method: "POST", headers: { "Content-Type": "application/json", "X-Mesa": "1" }, body: JSON.stringify({ kind: "enlace", activeSeat: seat }), signal: AbortSignal.timeout(10000) });
+      const d = await r.json();
+      godot = r.ok ? { codigo: d.codigo, expira: d.expira } : { error: d.error || "No se pudo generar el código." };
+    } catch { godot = { error: "Sin conexión con la mesa." }; }
+    if (panel === "godot") html("wCustom", godotPanel());
   }
   function desk() {
     const queue = turns.filter(t=>t.roll&&!t.final).length;
@@ -625,6 +647,8 @@ const world = (() => {
       case "newfight": formOpen = true; return open("fight");
       case "nearby": if (!choices.length) return; if (choices.length===1 && (choices[0].gacha||choices[0].kind==="npc") && panel!=="nearby") return interact(0); return open(k);
       case "logout": return document.querySelector("header form").requestSubmit();
+      case "godot": godot = null; open("godot"); return pedirGodot();
+      case "godotcode": return pedirGodot();
       case "role": return $("demoRole")?.click();
       case "audio": close(); return $("sndBtn").click();
       case "fullscreen":

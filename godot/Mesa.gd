@@ -59,9 +59,33 @@ func entrar(direccion_mesa,como):
  origen=direccion_mesa.trim_suffix("/")
  if not es_local(origen):return "Entrar sin Discord solo funciona en una mesa de este equipo."
  var r=await http(HTTPClient.METHOD_GET,"/dev/login?as="+como.uri_encode(),"",[],false)
+ tomar_cookie(r)
+ if r.estado!=303 or not cookie:return "La mesa no reconoce a «"+como+"»."
+ return await abrir()
+
+# Mesa real: el código de un solo uso de la web («Vincular Godot») se cambia por una sesión propia de Godot
+# en POST /godot/enlace (src/enlace.js). Fuera de este equipo solo por https, para que la sesión no viaje a la vista.
+static func origen_valido(o):
+ return str(o).begins_with("https://") or es_local(o)
+
+func vincular(direccion_mesa,codigo):
+ origen=direccion_mesa.strip_edges().trim_suffix("/")
+ cookie=""
+ if not origen_valido(origen):return "La dirección de la mesa debe empezar con https://"
+ var r=await http(HTTPClient.METHOD_POST,"/godot/enlace",JSON.stringify({"codigo":codigo.strip_edges()}),["Origin: "+origen,"X-Mesa: 1","Content-Type: application/json"],false)
+ if r.estado==0:return "No se pudo llegar a la mesa. Revisa la dirección."
+ tomar_cookie(r)
+ if r.estado!=200 or not cookie:
+  cookie=""
+  var d=JSON.parse_string(r.cuerpo.get_string_from_utf8())
+  return str(d.error) if d is Dictionary and d.has("error") else "La mesa no aceptó el código."
+ return await abrir()
+
+func tomar_cookie(r):
  for c in r.cabeceras:
   if c.to_lower().begins_with("set-cookie:"):cookie=c.substr(11).strip_edges().get_slice(";",0)
- if r.estado!=303 or not cookie:return "La mesa no reconoce a «"+como+"»."
+
+func abrir():
  var e=await pedir({"kind":"state"})
  if e.has("error"):return e.error
  if mapa==null or not mesa.get("sheets",{}).has(str(seat)) or seat>18:return "Ese acceso no es de un jugador con personaje."
