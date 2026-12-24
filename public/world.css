@@ -85,6 +85,7 @@ body.inWorld #notice:not(:empty){position:fixed;z-index:65;top:22%;left:50%;tran
 #wCustom .item2 .row{flex-wrap:wrap}
 #wCustom button{margin:5px 0}
 #wCustom .wCoins{color:#f2d494}
+#wCustom .wCodigo b{font:700 1.6em ui-monospace,monospace;letter-spacing:.12em;user-select:all;color:#f2d494}
 #wCustom .wList{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
 #wCustom .wList button{padding:12px 6px}
 .inWorld:has(#wShade:not([hidden])) #tray{visibility:hidden}
@@ -339,6 +340,15 @@ body.inWorld:has(#wRoot.cinema) :is(#tray,#notice){visibility:hidden}
  #wTalk h2{font-size:23px}#wTalk .tkLog{max-height:27vh}#wTalk .tkSay button{padding:8px 10px;font-size:14px}
 }
 @media(max-height:560px){#wTalk .tkArt{height:80vh}#wTalk .tkBox{max-height:96dvh;overflow:auto;padding-block:10px}#wTalk .tkLog{max-height:34vh}}
+/* Tsundere: voltea la cara y te mira de reojo. Con «reducir movimiento» queda solo el sello. */
+#wTalk .tkArt{position:relative}
+#wTalk .tkArt[data-cara=tsundere]::after{content:'';position:absolute;top:4%;right:4%;width:clamp(76px,38%,112px);aspect-ratio:120/84;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 84'%3E%3Cg fill='none' stroke='%23ff5a5a' stroke-width='7' stroke-linecap='round'%3E%3Cpath d='M22 8q0 14-14 14M34 8q0 14 14 14M22 48q0-14-14-14M34 48q0-14 14-14'/%3E%3C/g%3E%3Cpath d='M86 46C60 28 66 8 79 10q6 1 7 8 1-7 7-8c13-2 19 18-7 36Z' fill='%23ff8fb1' stroke='%23601f38' stroke-width='3'/%3E%3Ctext x='60' y='78' text-anchor='middle' font-family='Georgia,serif' font-size='25' font-style='italic' font-weight='700' fill='%23ffe3ec' stroke='%23601f38' stroke-width='5' paint-order='stroke'%3E¡Hmph!%3C/text%3E%3C/svg%3E") center/contain no-repeat}
+@media(prefers-reduced-motion:no-preference){
+ #wTalk .tkArt[data-cara=tsundere]>*{animation:tkVoltea 1.5s ease-in-out}
+ #wTalk .tkArt[data-cara=tsundere]::after{animation:tkSello .45s 1s cubic-bezier(.3,1.6,.6,1) backwards}
+}
+@keyframes tkVoltea{0%{transform:none}18%,62%{transform:translateX(-5%) scaleX(-1)}80%{transform:translateY(-2%)}100%{transform:none}}
+@keyframes tkSello{0%{opacity:0;transform:scale(.3) rotate(-14deg)}}
 /* editor */
 #dlgForm .dlgBar{position:sticky;top:0;z-index:3;background:#16131c;box-shadow:0 -24px 0 #16131c;padding:8px 0;flex-wrap:wrap;gap:8px;justify-content:flex-start}
 #dlgForm label{display:grid;gap:4px;min-width:0}#dlgForm .dlgBar label,#dlgForm .dlgPart>.row label{display:flex;align-items:center;gap:8px}
@@ -429,3 +439,41 @@ body.inWorld:has(#wRoot.cinema) :is(#tray,#notice){visibility:hidden}
  #wRoot.soloMapa #wBoss{left:5px;right:120px}
  #wRoot.soloMapa #wHud #wMapaLibre{right:8px;top:6px}
 }
+
+/* Teléfono: botones que se aciertan con el dedo y acciones de pelea siempre a la vista. */
+@media(max-width:600px){
+ #wTools button,#wZoom button{width:44px;height:44px;padding:9px}
+ #wTools{top:10px}#wZoom{top:58px}
+ #wIdentity{width:min(246px,calc(100vw - 164px))}
+ #wHud #wMapaLibre{top:108px}
+ #wEvent{left:146px;right:12px;bottom:86px;width:auto;max-width:none;transform:none}
+ #wEvent button{max-width:100%}
+}
+@media(max-width:600px),(max-height:560px){
+ .fichaSaltos{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
+ #wScroll .fichaSaltos button{width:100%;min-height:44px;margin:0;padding:6px 4px;font-size:13px;border:1px solid #7d654b88;border-radius:8px}
+ #wFight .afBlancos{order:1}
+ #wFight .afBody>.afRow{order:2;position:sticky;bottom:-10px;z-index:2;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px -10px;padding:6px 10px 10px;background:#14121b}
+ #wHud #wFight .afBody>.afRow button{flex:none;min-height:44px;max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(max-width:600px) and (min-height:561px){
+ #wRoot.fighting #wHud #wFight{max-height:46dvh}
+ #wFight .afBody{display:flex;flex-direction:column;align-items:stretch}
+}
+@media(max-height:560px){
+ /* En horizontal el alto es para el tablero: cada habilidad muestra nombre y coste. */
+ #wRoot.fighting #wHud #wFight{max-height:52dvh}
+ #wFight .afSkills,#wFight .afBlancos{flex:1 1 100%}
+ #wHud .afSkills button>span:last-of-type:not(:first-of-type){display:none}
+ #wHud .afSkills b{-webkit-line-clamp:1}
+ #wHud .afSkills button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #wFight .afBody>.afRow{flex:1 1 100%;bottom:-6px;margin:0 -8px -6px;padding:4px 8px 6px}
+}
+dialog.editor.mundoVivo{width:min(490px,93vw);max-height:84dvh;box-sizing:border-box;padding:24px;background:#181420;color:#f8efdf;border:1px solid #ab8552;border-radius:12px;box-shadow:0 24px 75px #000b}
+.mundoVivo :is(h2,h3,strong){color:#ffda90}
+.mundoVivo h3{border-top:1px solid #665339;padding-top:14px}
+.mundoVivo strong{display:block;margin-top:20px}
+.mundoVivo button:not(.cerrarVivo),.mundoVivo select{display:block;width:100%;margin:8px 0;min-height:42px;text-align:left}
+.mundoVivo .cerrarVivo{float:right}
+.mundoVivo label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.mundoVivo input{width:55%;min-width:0}

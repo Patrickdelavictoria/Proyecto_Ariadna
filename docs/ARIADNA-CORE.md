@@ -1,6 +1,6 @@
 # Ariadna Core · Auditoría del combate
 
-Fase 0 · 18 de diciembre de 2026 · Base `cb0f70cf25d92856fa92099477449ebc0c589aa9`
+Fase 0 · 18 de diciembre de 2026 · Fase 1 al final · Base `cb0f70cf25d92856fa92099477449ebc0c589aa9`
 
 **Nota del 21 de diciembre de 2026.** El motor ya está partido: `src/motor.js` es un índice y `engine()` se arma con las piezas de `src/motor/`. Las referencias a `motor.js` de este documento apuntan ahora a esas piezas (las evaluaciones y `M.rolls` están en `src/motor/base.js`).
 
@@ -87,3 +87,23 @@ La fase 0 termina con pruebas y documentación. Conserva las reglas, las tablas 
 Con Node 24.24.0 y dependencias del archivo de bloqueo, pasaron 192 de 192 pruebas antes del cambio y 197 de 197 después, sin omisiones. Las cinco nuevas pasaron en 20 ejecuciones consecutivas del grupo, 100 comprobaciones de prueba en total. Esta repetición mide estabilidad de los casos elegidos, no determinismo general.
 
 `npm run razas` recorrió 50 razas en 207 segundos con los niveles predeterminados 1 y 20. El informe registró cero fallos, cero avisos y ninguna habilidad sin usar. Usar una habilidad no demuestra que todas sus combinaciones estén bien balanceadas. No se probó carga concurrente, recuperación física de SQLite ni un segundo cliente.
+
+## Fase 1 · 22 de diciembre de 2026
+
+**Hecho.** El azar de las fórmulas viaja con cada evaluación. `evaluate(src, ctx, rolls, azar)` acepta una fuente `azar(n)` que devuelve un entero de 0 a n − 1. Sin ella se usa `crypto.randomInt`, como antes. La fórmula compilada sigue en caché y se comparte entre mesas. La fuente no se guarda en ella, así que dos mesas intercaladas no se roban tiradas. Una fórmula no puede leer la fuente ni el registro, porque sus variables van en mayúsculas.
+
+En el motor, `engine(f, lore, field, { azar })` guarda la fuente en `M.azar`. La usan `ev`, `ev0` (`src/motor/base.js`) y las dos evaluaciones de `src/motor/decisiones.js`. `combat.js` no pasa ninguna, así que el juego tira igual que antes.
+
+`src/formula.js` trae dos fuentes para ensayos. `azarDeLista([caras])` entrega caras fijas y falla si se pide un dado de más o una cara no cabe. `azarDeSemilla(n)` da una secuencia reproducible (mulberry32), que no sirve para nada secreto.
+
+| Prueba | Qué comprueba |
+| --- | --- |
+| `test/formula-azar.test.js` | Dados literales, `d` y `dd` toman su cara en orden. Las ramas no evaluadas no gastan dados. Dos mesas con la misma fórmula compilada consumen solo lo suyo. La fuente se valida. La misma semilla repite la secuencia |
+| «Core fase 1» en `test/razas.test.js` | Dos peleas con la misma semilla dan el mismo registro aunque otra tire en medio. Con caras fijas, un 3d6 quita 3 o 18 y el registro lo muestra. Un dado que no cuenta para el daño se detecta igual |
+| `test/conflictos.test.js` | Conflictos de revisión entre mapa, pelea y fichas (ver abajo) |
+
+**Conflictos de revisión.** Se simuló un escritor ajeno justo antes de cada guardado. Si alguien cambia el mapa antes de que la pelea lo guarde, la jugada se repite entera: un solo cobro de PM y se conserva el cambio ajeno. Si el jugador cambia su ficha durante el reparto, la experiencia llega una vez y su cambio se conserva. Había un fallo. Si la ficha se guardaba y la pelea no llegaba a apuntarlo, volver a cerrar premiaba otra vez: Vincere recibía 60 XP en lugar de 30. Ahora cada ficha guarda la marca `cierres` con las últimas 20 peleas que la premiaron, y `close` la salta.
+
+Queda un riesgo sin cambiar. Una jugada en el mapa guarda el mapa y después la pelea. Si la pelea falla entre ambos guardados, el paso queda hecho sin cobrar PM. Hoy solo puede pasar con otro proceso que escriba peleas o con una caída del servidor, porque `fightAdmin` atiende las jugadas de una en una. Antes de correr varios procesos hace falta guardar mapa y pelea juntos.
+
+**Fase 2.** Pasar la misma fuente al azar directo del motor (`crypto.randomInt` directo en `comun.js`, `recibir.js`, `turnos.js` y `usar.js` de `src/motor/`), después al reloj y a los identificadores. Probar dos ejecuciones con las mismas órdenes y localizar la primera divergencia.

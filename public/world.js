@@ -10,7 +10,7 @@ const world = (() => {
   }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const names = { mesa:"Narración", sheet:"Ficha de personaje", bag:"Inventario", npcs:"Relaciones",
-    nearby:"Interactuar", fight:"Pelea", gacha:"Gachas", cine:"Cinemática", doors:"Puertas del nivel", audit:"Registro general", places:"Niveles", menu:"Menú" };
+    nearby:"Interactuar", fight:"Pelea", gacha:"Gachas", cine:"Cinemática", doors:"Puertas del nivel", godot:"Vincular Godot", audit:"Registro general", places:"Niveles", menu:"Menú" };
   const glyphs = {
     drop:"M12 2Q5 11 5 15A7 7 0 0 0 19 15Q19 11 12 2ZM8 15Q8 18 11 18",
     sheet:"M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 6 0 0 1 16 0v2Z",
@@ -26,7 +26,7 @@ const world = (() => {
     center:"M12 2V7M12 17V22M2 12H7M17 12H22M19 12A7 7 0 1 1 5 12A7 7 0 1 1 19 12",
     audit:"M4 2H20V22H4ZM8 7H16M8 12H16M8 17H13", places:"M2 5L9 2L15 5L22 2V19L15 22L9 19L2 22ZM9 2V19M15 5V22"
   };
-  const CUSTOM = ["menu","nearby","bag","cine","doors"]; // ventanas propias del mundo; las demás muestran páginas de la mesa
+  const CUSTOM = ["menu","nearby","bag","cine","doors","godot"]; // ventanas propias del mundo; las demás muestran páginas de la mesa
   const glyph = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`;
   const btn = (k, title, key = "") => `<button data-do="${k}" aria-label="${title}" title="${title}${key ? ' ('+key+')' : ''}">${glyph(k)}${key ? '<kbd>'+key+'</kbd><span>'+title+'</span>' : ''}</button>`;
   function html(id, content) {
@@ -99,10 +99,12 @@ const world = (() => {
   function stopPad() { padDir=null; scene?.lift(); }
   function ready() {
     init();
-    $("enterWorld").hidden = !worldMap && !director;
+    // Primer ingreso: quien aún crea su personaje no entra al mundo hasta terminar (src/creacion.js).
+    const creando = !director && !!sheets[seat]?.creacion;
+    $("enterWorld").hidden = !worldMap && !director || creando;
     $("enterWorld").textContent = director ? "Consola en vivo" : "Entrar al mundo";
     // El jugador vive en el mundo siempre que esté en un nivel. Solo dirección alterna con la mesa clásica.
-    if (!director) { owner = seat; if (worldMap) enter(); return; }
+    if (!director) { owner = seat; if (worldMap && !creando) enter(); return; }
     if (owner !== seat) {
       owner = seat;
       let classic = false;
@@ -111,7 +113,7 @@ const world = (() => {
     }
   }
   function enter() {
-    if (active || (!director && !worldMap)) return;
+    if (active || (!director && (!worldMap || sheets[seat]?.creacion))) return;
     active = true; panel = ""; mode = "mirar"; zoom = 1; previousMap = null;
     oldParent = $("book").parentElement;
     page = "mesa"; bookKey = ""; dirty.clear();
@@ -137,6 +139,7 @@ const world = (() => {
     updateSound({});
   }
   function leave() {
+    vidaLobby.actualizar(null)
     lastMeters = null;
     if (!active) return;
     stopPilot();
@@ -345,18 +348,41 @@ const world = (() => {
         (list.map(d=>`<article><h3>Puerta en ${d.x+1}, ${d.y+1}</h3><label>Lleva a <select data-door="${d.x},${d.y}" data-k="to"><option value="">Sin destino</option>${places.filter(p=>p.id!==worldMap.place).map(p=>`<option value="${p.id}" ${p.id===d.to?"selected":""}>${esc(placeLabel(p))}</option>`).join("")}</select></label>
           <label class="inline"><input type="checkbox" data-door="${d.x},${d.y}" data-k="locked" ${d.locked?"checked":""}> Cerrada con llave</label> <button data-look="${d.x},${d.y}">Ver en el mapa</button></article>`).join("") ||
         "<p>Este nivel no tiene puertas. Pon la pieza «Puerta a otro nivel» o el suelo «Salida» con el constructor.</p>"));
+    } else if (panel === "godot") {
+      html("wCustom", godotPanel());
     } else if (panel === "menu") {
       const list = director ? [["mesa","Revisar acciones"],["sheet","Mis jugadores"],["places","Niveles"],["map","Constructor del mapa"],["audit","Registro y relevos"],["fight","Peleas"],["catalog","Catálogo"],["npcs","Relaciones"],["gacha","Máquinas de gacha"],["cine","Lanzar cinemática"],["doors","Puertas del nivel"]] :
         [["sheet","Ficha y equipo"],["bag","Inventario"],["mesa","Narración e historial"],["npcs","Relaciones"],["cineauto","Cinemáticas: "+(cine.auto()?"sí":"no")],["motor",pilot ? "Gráficos: Phaser · usar los sencillos" : "Gráficos: sencillos · usar Phaser"]];
+      list.unshift(["vida",director?"Mundo vivo":"Expediciones · J"])
       if($("labBar"))list.unshift(["laboratorio","Laboratorio · Cambiar de raza"]);
       const lado=$("labBar")?.querySelector(".labGo");
       if(lado)list.unshift(["lado",lado.textContent]);
+      if (!director) list.push(["godot","Vincular Godot"]);
       list.push(["audio","Sonido"],["fullscreen","Pantalla completa"]);
       if (director) list.push(["classic","Volver a la mesa clásica"]);
       if ($("demoRole")) list.push(["role",$("demoRole").textContent]);
       list.push(["logout","Salir de la sesión"]);
       html("wCustom", `<div class="wList">${list.map(([k,v])=>'<button data-do="'+k+'">'+v+'</button>').join("")}</div><p class="muted">${esc($("role").textContent)} · ${esc($("presence").textContent)}</p>`);
     }
+  }
+  // Vincular Godot (src/enlace.js): un código de un solo uso que Godot cambia por su propia sesión.
+  let godot = null;
+  function godotPanel() {
+    const g = godot || {};
+    const vivo = g.codigo && g.expira > Date.now();
+    return `<p>Abre Ariadna en Godot, pega la dirección de esta mesa y este código. Sirve una sola vez durante dos minutos.</p>
+      ${vivo ? `<p class="wCodigo"><b>${esc(g.codigo)}</b></p><p class="muted">Dirección: ${esc(location.origin)}</p>` : ""}
+      ${g.error ? `<p role="alert">${esc(g.error)}</p>` : g.codigo && !vivo ? `<p class="muted">El código venció.</p>` : ""}
+      <div class="row"><button data-do="godotcode" ${g.pidiendo ? "disabled" : ""}>${g.codigo ? "Otro código" : "Generar código"}</button></div>`;
+  }
+  async function pedirGodot() {
+    godot = { ...godot, pidiendo: true, error: "" }; html("wCustom", godotPanel());
+    try {
+      const r = await fetch("/api", { method: "POST", headers: { "Content-Type": "application/json", "X-Mesa": "1" }, body: JSON.stringify({ kind: "enlace", activeSeat: seat }), signal: AbortSignal.timeout(10000) });
+      const d = await r.json();
+      godot = r.ok ? { codigo: d.codigo, expira: d.expira } : { error: d.error || "No se pudo generar el código." };
+    } catch { godot = { error: "Sin conexión con la mesa." }; }
+    if (panel === "godot") html("wCustom", godotPanel());
   }
   function desk() {
     const queue = turns.filter(t=>t.roll&&!t.final).length;
@@ -392,9 +418,10 @@ const world = (() => {
     sync({kind:"map",op:"fight",place:worldMap.place,mode:"tactica",tokens:foes.map(t=>t.id),name:"Encuentro en "+(placeOf(worldMap.place)?.name||"el mapa")});
   }
   function update() {
+    vidaLobby.actualizar(active&&!director?worldMap?.mundo:null)
     if (!active) return;
     const sh = sheets[seat];
-    if (!director && (!worldMap || !sh)) { leave(); page = "mesa"; return; }
+    if (!director && (!worldMap || !sh || sh.creacion)) { leave(); page = "mesa"; return; }
     if (director && !places.some(p=>p.id===worldMap?.place) && places.length && mapPlace!==places[0].id) switchLevel(places[0].id);
     if (worldMap) {
       const arrived = worldMap.place !== previousMap;
@@ -589,12 +616,14 @@ const world = (() => {
   }
   // Lo que el juego no resuelve solo: una acción para que conteste el DM.
   function askDM(t) {
+    if(vidaLobby.examinar(t))return
     const last = turns.at(-1);
     if (last && !last.final) { open("mesa"); return; }
     sync({kind:"act",last:last?.seq||0,interact:{place:worldMap.place,token:t.id,x:t.x,y:t.y}});
     open("mesa");
   }
   function command(k) {
+    if(k==="vida"){close();return director?vidaLobby.dirigir():vidaLobby.diario()}
     switch (k) {
       case "mapalibre":
         const overview=bossView(scene);
@@ -620,6 +649,8 @@ const world = (() => {
       case "newfight": formOpen = true; return open("fight");
       case "nearby": if (!choices.length) return; if (choices.length===1 && (choices[0].gacha||choices[0].kind==="npc") && panel!=="nearby") return interact(0); return open(k);
       case "logout": return document.querySelector("header form").requestSubmit();
+      case "godot": godot = null; open("godot"); return pedirGodot();
+      case "godotcode": return pedirGodot();
       case "role": return $("demoRole")?.click();
       case "audio": close(); return $("sndBtn").click();
       case "fullscreen":
@@ -662,6 +693,7 @@ const world = (() => {
   function key(e) {
     if (active && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest?.("input,textarea,select,[contenteditable]") && !document.querySelector("dialog[open],#diceFx:not([hidden])") && steer(e)) return;
     if (!active || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.repeat || document.querySelector("dialog[open],#diceFx:not([hidden])")) return;
+    if(!director&&e.key.toLowerCase()==="j"&&!panel&&!e.target.closest?.("input,textarea,select,[contenteditable]"))return vidaLobby.diario()
     if (e.key==="Escape") {
       for (const id of ["sndPanel","trayPanel"]) if ($(id) && !$(id).hidden) { $(id).hidden=true; return; }
       return panel ? close() : open("menu");
@@ -762,7 +794,7 @@ const world = (() => {
     const pt=s.at(pos,now), x=(pt.x+.5)*cell, y=(pt.y+.6)*cell;
     const lit=sheets[seat]?.lit, time=reduced.matches?0:now;
     // En pelea hay algo más de claridad: hace falta ver bien las casillas.
-    luz.draw(s,c,cell,time,pt,pos.dir,{lit,globe:arena.glow(),ambient:arena.combat?.4:s.data.cols===300&&s.data.rows===300?.44:.56});
+    luz.draw(s,c,cell,time,pt,pos.dir,{lit,globe:arena.glow(),total:s.vistaTotal(),ambient:s.vistaTotal()?.1:s.data.cols===300&&s.data.rows===300?.44:.56});
     c.save();
     // El degradado de la sombra es igual para todas: se crea una vez por cuadro y cada ficha lo pinta ya trasladado.
     const shadow=c.createRadialGradient(0,0,0,0,0,cell*.54);
@@ -791,7 +823,7 @@ const world = (() => {
       fade.addColorStop(0,"#09091100");fade.addColorStop(.45,"#0909113d")
       fade.addColorStop(.84,"#090911e6");fade.addColorStop(1,"#090911")
       c.fillStyle=fade;c.fillRect(0,0,s.w,s.h)
-    } else {
+    } else if(!s.vistaTotal()) {
       const v=c.createRadialGradient(s.w/2,s.h/2,Math.min(s.w,s.h)*.26,s.w/2,s.h/2,Math.hypot(s.w,s.h)*.55);
       v.addColorStop(0,"#08071500");v.addColorStop(1,"#120f24b3");
       c.fillStyle=v;c.fillRect(0,0,s.w,s.h);

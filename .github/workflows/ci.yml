@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main, desarrollo]
+  # Sin filtro de rama: también se prueban los PR encadenados, que apuntan a otro PR.
   pull_request:
-    branches: [main, desarrollo]
 
 jobs:
   test:

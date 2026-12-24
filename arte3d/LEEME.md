@@ -1,0 +1,55 @@
+# Personajes 3D
+
+## Ver y editar
+
+1. Doble clic en `Ver personajes.bat`. Se abre en el navegador. Arrastra para girar, rueda para acercar.
+2. Elige a alguien y pulsa «Abrir en Blockbench». También puedes abrir a mano `personajes/alice/alice.bbmodel`.
+3. Cambia lo que quieras y guarda con Ctrl+S. El visor se actualiza solo y el modelo pasa al juego: lo ves al volver a abrir Godot.
+
+Si guardas con el visor cerrado, pásalo al juego con `node arte3d/taller/a_glb.mjs alice`. Una prueba avisa si se olvida.
+
+| Quieres cambiar | En Blockbench |
+| --- | --- |
+| Colores | Pestaña Paint. Están todos en una sola imagen. Si el modelo se ve gris, es la cuadrícula: tecla G. |
+| Cara | Se pinta de frente, como un dibujo, en esa misma imagen. |
+| Pelo | Cada mechón usa la misma tira pintada, de la raíz a la punta. |
+| Forma | Pestaña Edit: elige la pieza y mueve sus vértices. |
+| Movimientos | Pestaña Animate. |
+| Pieza nueva | Que sea malla (Mesh) y vaya dentro de «esqueleto». Sin pesos, se pega sola a la parte del cuerpo más cercana. |
+
+En Blender sirve el `.glb` para ver y sacar piezas, pero el juego sale del `.bbmodel`.
+
+## Qué hay aquí
+
+- `personajes/<quien>/` — el proyecto de Blockbench y un `.json` con sombras, grosor de línea y velocidad de paso. La lámina de referencia y el `.glb` se quedan en el equipo, fuera del repositorio.
+- `taller/` — el código que los construye, el visor y las herramientas de prueba.
+- `../media/3d/` — lo que lee Godot.
+
+## Cómo los encuentra el juego
+
+Por el nombre: «Shiro Lin» usa `media/3d/shiro-lin.glb`. Vale para NPC y para fichas de jugador. Quien no tenga archivo se ve en 2D. En el juego, F10 cambia entre 3D y 2D. El código está en `godot/Gente3D.gd` (quién se ve) y `godot/Personaje3D.gd` (cómo se mueve).
+
+## Lo que cumplen todos
+
+- Hasta 6000 vértices y una sola imagen de 1024 × 1024.
+- Movimientos `pose`, `reposo`, `caminar`, `correr` y `golpe`. Opcionales: `parpadeo`, `saludo` y `risa`.
+- La altura de su ficha, medida hasta la cabeza sin gorra, orejas ni adornos. Alice (1,40 m) y Brando (1,95 m) no la dicen: es un supuesto.
+
+`test/personajes-3d.test.js` lo comprueba.
+
+## Hacer uno nuevo
+
+Necesita Blender 5.1 y Node. Cada personaje es un guion en `taller/` (`alice.py` y sus movimientos en `alice_mueve.py`) que usa las piezas comunes: `personaje.py`, `malla.py`, `partes.py`, `rostro.py`, `cara.py`, `pose.py` y `andar.py`.
+
+- `sh taller/haz.sh alice` rehace el proyecto y el `.glb`. Si alguien editó el `.bbmodel` a mano, se detiene y no lo pisa.
+- Uno nuevo nace como borrador: su carpeta lleva un `.gitignore` y ni git ni el juego lo ven. Llama a la carpeta como su archivo del juego, por ejemplo `kaien-arashi`. Cuando Patrick lo apruebe: `node taller/a_glb.mjs --aprueba kaien-arashi`.
+- Fotos: `mira.mjs` (cualquier ángulo y movimiento), `tira.mjs` (un movimiento en cuadros), `encima.mjs` (la cara encimada con su lámina, con regla) y `patina.mjs` (cuánto resbalan los pies).
+
+## Verlo dentro del juego
+
+`taller/rodaje.gd` maneja Godot desde fuera y saca fotos; las órdenes están al principio del archivo. Con `--borradores` enseña también los que aún no se aprueban. `taller/mesa.mjs` dirige una mesa de prueba con más gente o en pelea.
+
+## Lo que no es nuestro
+
+- `taller/visor/three.min.js` y `GLTFLoader.js`: three.js r147, licencia MIT.
+- `taller/base/`: dos cabezas de muestra de VRoid Studio, licencia CC0. De ahí sale el volumen de las caras de Alice, Dranx y Shiro Lin.

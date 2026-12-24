@@ -91,7 +91,9 @@ export function attachLive(server, app, origin) {
     }
   }, 20000);
   heartbeat.unref();
-  return { notify, close() {
+  // Plazas con una conexión abierta. Godot no manda el pulso de presencia de la web, pero sí mantiene su socket.
+  const seats = () => [...new Set([...hub.clients].filter((ws) => ws.readyState === WebSocket.OPEN && ws.seat).map((ws) => ws.seat))];
+  return { notify, seats, close() {
     closed = true;
     clearInterval(heartbeat);
     clearTimeout(refresh);

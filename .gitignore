@@ -11,3 +11,11 @@ accesos.privados.json
 accesos-privados/
 Ariadna-accesos*.zip
 dist/
+godot/.godot/
+__pycache__/
+
+# Taller 3D: lo que se genera, las láminas de referencia y las copias de seguridad
+arte3d/pagina/
+arte3d/personajes/*/*.glb
+arte3d/personajes/*/lamina*
+arte3d/personajes/*/*-a-mano-*.bbmodel

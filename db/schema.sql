@@ -70,6 +70,14 @@ CREATE TABLE IF NOT EXISTS sessions (
  expires INTEGER NOT NULL
 );
 
+-- Códigos de un solo uso para vincular Godot con la cuenta de la web (src/enlace.js). Solo se guarda su huella.
+CREATE TABLE IF NOT EXISTS godot_links (
+ digest TEXT PRIMARY KEY,
+ discord_id TEXT NOT NULL,
+ email TEXT NOT NULL UNIQUE,
+ expires INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS turns (
  seq INTEGER PRIMARY KEY AUTOINCREMENT,
  id INTEGER NOT NULL,
@@ -319,4 +327,105 @@ CREATE TABLE IF NOT EXISTS content (
  updated INTEGER NOT NULL,
  by INTEGER,
  PRIMARY KEY(type, key)
+);
+
+-- Mundo vivo (src/mundo/). Cada vez que ocurre un acontecimiento de lore/eventos.json. «datos» guarda dónde está cada
+-- efecto: el mapa no se modifica. jugador: dueño de uno personal. termina NULL = en pausa porque su dueño se fue.
+CREATE TABLE IF NOT EXISTS mundo_eventos (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ evento TEXT NOT NULL,
+ place INTEGER NOT NULL,
+ sector TEXT NOT NULL,
+ alcance TEXT NOT NULL,
+ jugador INTEGER,
+ causa TEXT NOT NULL,
+ estado TEXT NOT NULL,
+ datos TEXT NOT NULL,
+ empezo INTEGER NOT NULL,
+ termina INTEGER,
+ acabo INTEGER,
+ resultado TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS mundo_activos ON mundo_eventos(estado,place);
+CREATE INDEX IF NOT EXISTS mundo_acabados ON mundo_eventos(place,acabo);
+CREATE INDEX IF NOT EXISTS mundo_lugar ON mundo_eventos(place,empezo);
+-- Quién vivió cada uno, qué decidió y qué cobró. La clave impide decidir o cobrar dos veces.
+CREATE TABLE IF NOT EXISTS mundo_vividos (
+ suceso INTEGER NOT NULL,
+ jugador INTEGER NOT NULL,
+ evento TEXT NOT NULL,
+ visto INTEGER NOT NULL,
+ decision TEXT,
+ premio TEXT,
+ PRIMARY KEY(suceso,jugador)
+);
+CREATE INDEX IF NOT EXISTS mundo_vividos_jugador ON mundo_vividos(jugador,evento);
+-- Lo vivido hace más de un mes se resume aquí (src/mundo/mundo.js, podar): cuántas veces y cuándo fue la última.
+CREATE TABLE IF NOT EXISTS mundo_vividos_cuenta (
+ jugador INTEGER NOT NULL,
+ evento TEXT NOT NULL,
+ veces INTEGER NOT NULL,
+ ultimo INTEGER NOT NULL,
+ PRIMARY KEY(jugador,evento)
+);
+-- Bandadas de Virutas (src/ecologia.js): qué hacen, dónde viven y cuánto confían en cada jugador (-100 a 100).
+CREATE TABLE IF NOT EXISTS mundo_bandadas (
+ place INTEGER NOT NULL,
+ bandada TEXT NOT NULL,
+ datos TEXT NOT NULL,
+ PRIMARY KEY(place,bandada)
+);
+CREATE TABLE IF NOT EXISTS mundo_confianza (
+ place INTEGER NOT NULL,
+ bandada TEXT NOT NULL,
+ jugador INTEGER NOT NULL,
+ confianza INTEGER NOT NULL,
+ ganado INTEGER NOT NULL,
+ dia TEXT NOT NULL,
+ motivo TEXT NOT NULL,
+ visto INTEGER NOT NULL,
+ PRIMARY KEY(place,bandada,jugador)
+);
+-- Tablón de expediciones (src/expediciones/). estado: ofrecida, en_curso, cumplida, pagada, fallida, caducada o retirada.
+-- «datos» lleva el texto, la paga y los objetivos con su avance: cambiar la plantilla no altera un encargo ya escrito.
+CREATE TABLE IF NOT EXISTS expediciones (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ place INTEGER NOT NULL,
+ plantilla TEXT NOT NULL,
+ origen TEXT NOT NULL,
+ creador INTEGER,
+ estado TEXT NOT NULL,
+ datos TEXT NOT NULL,
+ creada INTEGER NOT NULL,
+ caduca INTEGER,
+ aceptada INTEGER,
+ acabo INTEGER,
+ resultado TEXT NOT NULL DEFAULT '',
+ rev INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS expediciones_estado ON expediciones(estado,place);
+CREATE INDEX IF NOT EXISTS expediciones_acabo ON expediciones(place,acabo);
+-- Quién va en cada una. La clave impide aceptar o cobrar dos veces. salio: cuándo la dejó.
+CREATE TABLE IF NOT EXISTS expedicion_gente (
+ expedicion INTEGER NOT NULL,
+ jugador INTEGER NOT NULL,
+ entro INTEGER NOT NULL,
+ salio INTEGER,
+ premio TEXT,
+ cobro INTEGER,
+ PRIMARY KEY(expedicion,jugador)
+);
+CREATE INDEX IF NOT EXISTS expedicion_gente_jugador ON expedicion_gente(jugador);
+-- Ritmo que lleva el director con cada jugador (calma, tensión, peligro, recuperación) y marcas de lo que decidió.
+CREATE TABLE IF NOT EXISTS mundo_ritmo (
+ jugador INTEGER PRIMARY KEY,
+ datos TEXT NOT NULL,
+ visto INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mundo_marcas (
+ jugador INTEGER NOT NULL,
+ marca TEXT NOT NULL,
+ valor TEXT NOT NULL,
+ creado INTEGER NOT NULL,
+ PRIMARY KEY(jugador,marca)
 );

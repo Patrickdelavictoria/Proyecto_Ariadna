@@ -2,11 +2,50 @@
 
 Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lore), luego lo que falta construir.
 
+## Godot 2.5D · 22 de diciembre de 2026
+
+- [x] Un solo escenario en el cliente. Llegada por el mapa de Node, F2, cámara 3D, zoom, puertas, actores, combate y diario. DM en navegador.
+- [x] Prueba táctica con dos Pudercerdos. Los 112 centros de casilla volvieron a su coordenada al proyectarlos con el panel abierto.
+- [ ] Recorrer las puertas de los niveles 4 y 6 en ambos sentidos en pantalla. Revisar dobles hojas, paredes interpuestas, portales, agujeros y todos los jefes.
+- [ ] Validar F9, omisión por ratón y teclado, mezcla de eventos, opciones simultáneas y esquiva con dos personas. Comprobar cámara al borde del mapa y en peleas extensas.
+- [x] Medido por Patrick (22/12) en su laptop con RTX 2050: 60 FPS fijos explorando y en pelea, 1080p incluido. Falta gráfica integrada y Android.
+- [x] Sin Chromium (22/12). Godot entra en una mesa por `/api` y `/live` (`godot/Mesa.gd`), viste a cada personaje con `godot/Ropa.gd` y lee piezas y sonidos horneados en `media/godot` (`node godot/hornear.mjs`). La Llegada sigue abriendo su servidor de prueba en Node, que ya no usa navegador. F2 abre la mesa web en el navegador del equipo.
+- [x] Pelea visible (22/12): golpes, daño, críticos, esquivas, curas, defensas, caídas y proyectiles con el color de cada familia (`godot/Golpes.gd`, a partir de `fx` de Node). Clic en diagonal revisado con una pelea real: la casilla tocada fue la que Node confirmó.
+- [x] Interfaz y shaders (22/12): fuentes libres, teclas, ficha con barras, panel con transición, avisos en pantalla, paredes con el arte de la web, destello de golpe, contorno, niebla, viñeta y parpadeo de fluorescentes. La ficha baja a una franja en pelea para no tapar a los jefes. Un NPC sin aspecto propio usa el aspecto de partida del juego de piezas.
+- [x] Entrar con Discord desde Godot (22/12). Menú → «Vincular Godot» en la web da un código de un solo uso de dos minutos (`/api` kind `enlace`, uno por cuenta). Godot lo canjea en `POST /godot/enlace` por su propia sesión de 12 horas ligada a la misma cuenta de Discord (`src/enlace.js`, `godot/Entrada.gd`). Se guarda solo la huella del código; tras 30 canjes fallidos en 10 minutos el canje se cierra para todos un rato. Probado con Godot 4.5 en Linux contra la demo: Vincere entra con el código y camina. Falta: probarlo con Discord real y HTTPS desde otro equipo, y la pantalla de entrada vista en Windows. En la mesa privada (`npm run privada`) no aplica.
+- [x] Unidos en `desarrollo` los PR #24 a #44 (22/12) y medidos juntos en la laptop de Patrick (RTX 2050, Windows): 60 FPS en el tutorial, la mesa compartida y la pelea, 1080p incluido. De ahí salió el arreglo de `localhost` en `godot/Mesa.gd`.
+- [x] En pelea, la franja de la ficha en Godot muestra los PV, PMA y PE del combate (24/12).
+- [x] Personajes 3D (24/12). Alice, Brando, Dranx y Shiro Lin, aprobados por Patrick. Caminan, corren, pegan, caen y reaccionan a los golpes en la mesa compartida y en la misión. Guía en `arte3d/LEEME.md`.
+- [ ] Personajes 3D: faltan 18 NPC y las fichas de los demás jugadores. Medir con 21 personajes a la vez y en gráfica integrada. Mientras tanto conviven con las criaturas en 2D.
+- [ ] Un movimiento de «lanzar magia» para los personajes 3D. Hoy pegan igual de cerca que de lejos.
+- [ ] La niebla y el parpadeo nuevos no se han visto en una GPU integrada. Comprobar con F3 que siguen en 60 FPS.
+
+## Mundo vivo · 22 de diciembre de 2026
+
+Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUNDO.md). Un PR por fase.
+
+- [x] Fase 1. Director de eventos: ritmo por jugador, eventos como datos en `lore/eventos.json`, alcances, enfriamientos, exclusiones, persistencia, cancelación, semilla y dirección del DM por `/api`. Con dos eventos de muestra, pasos y apagón.
+- [x] Fase 2. Los diez eventos, con sus efectos nuevos: puerta temporal, patrulla que anda y conversa, migración de Virutas y sala alterada. Vistos en la web real sin tocarla.
+- [x] Fase 3. Ecología de Virutas: ocho estados por bandada, zona propia, confianza con cada jugador que se guarda, reacción a sonidos y peleas, y movimiento por turnos lejos de la gente. Vista en la web real sin tocarla. Arregla el temblor ante las cajas y las rezagadas que se quedaban tras una pared.
+- [ ] Godot distingue Virutas en reposo y huida. Revisar curiosidad, seguimiento y migración en partida.
+- [x] Fase 4. Tablón de expediciones: siete tipos de encargo, diez plantillas en `lore/expediciones.json`, encargos escritos por un DM, avance y plazo que se guardan, grupos con cupo y una sola paga por persona. Visto en la web real sin tocarla, del tablón al cobro.
+- [x] Godot compartido. E ofrece las decisiones ante un objeto del mundo. J abre el diario.
+- [x] Diario en web y Godot con avance, rumbo, plazo, aceptación y cobro junto al tablón.
+- [x] Fase 5. Contrato de comunicación con los diez casos pedidos. Los ejemplos JSON salen de una mesa real (`npm run contrato`) y una prueba falla si el servidor deja de mandar esa forma o si a un jugador le llega algo secreto o bajo la niebla. Al final del contrato está lo que le falta a cada cliente.
+- [x] Director web con pausa, lanzamiento y cancelación. Publicación de recuperaciones y validación de encargos. El historial distingue al mundo del DM.
+- [ ] Seis sonidos sintetizados. Falta comprobar la mezcla en equipo real y el balance estéreo de Godot.
+- [x] Cámara en los avisos compartidos y abandono desde el diario en Godot (22/12).
+- [ ] Edición de más tipos de encargo para DM.
+- [x] El historial de `mundo_eventos` y `mundo_vividos` ya no crece sin límite (22/12, `podar` en `src/mundo/mundo.js`). Lo terminado y lo vivido se guarda 30 días. Lo vivido más viejo queda resumido en `mundo_vividos_cuenta` (cuántas veces y la última), así el máximo y la novedad de cada evento siguen contando igual. Nunca se borra lo activo ni lo que un encargo en curso aún puede contar. Patrick confirmó los 30 días (22/12).
+- [ ] Probar en teléfono real y en el servidor real.
+
 ## Ariadna Core · 18 de diciembre de 2026
 
 - [x] Fase 0. Auditar las dependencias y probar cinco cortes de partida en memoria. Ver [Ariadna Core](ARIADNA-CORE.md).
-- [ ] Fase 1. Aislar los dados por evaluación sin cambiar resultados por defecto. Probar dos mesas con una misma fórmula compilada.
-- [ ] Simular un conflicto de revisión entre el guardado de mapa y pelea, y otro durante el reparto. Comprobar que no se repitan gastos ni premios.
+- [x] Fase 1 (22/12). `evaluate` y `engine` aceptan una fuente de dados por evaluación o por pelea; sin ella todo sigue con `crypto.randomInt`. Dos mesas con la misma fórmula compilada no se roban tiradas (`test/formula-azar.test.js`, «Core fase 1» en `test/razas.test.js`).
+- [x] Conflictos de revisión simulados (22/12, `test/conflictos.test.js`). Un cambio de mapa ajeno repite la jugada entera y cobra los PM una vez. Un cambio de ficha durante el reparto conserva el cambio y premia una vez. Fallaba un caso: si la pelea no llegaba a apuntar una ficha ya premiada (conflicto o caída entre los dos guardados), volver a cerrar la premiaba otra vez. Ahora la ficha lleva la marca `cierres` y no se repite.
+- [ ] Riesgo que queda: una jugada en el mapa guarda primero el mapa y luego la pelea. Si la pelea falla en medio (otro proceso escribiendo peleas o una caída del servidor), el paso queda en el mapa sin cobrar PM. Con un solo proceso no pasa, porque `fightAdmin` hace las jugadas de una en una. Hace falta un guardado conjunto (transacción) antes de usar varios procesos.
+- [ ] Fase 2. Pasar la fuente al azar directo del motor (`crypto.randomInt` directo en `comun.js`, `recibir.js`, `turnos.js` y `usar.js` de `src/motor/`), al reloj y a los identificadores, y localizar la primera divergencia entre dos ejecuciones.
 
 ## Jefes · 18 de diciembre de 2026
 
@@ -17,9 +56,9 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 Corregido en la revisión de código (ver `test/correcciones.test.js`). Queda sin tocar:
 - [ ] Decidir: una ficha oculta por el DM ocupa su casilla y el jugador recibe «Esa casilla está ocupada», lo que delata que hay algo. ¿Debe dejarle pasar o seguir bloqueando?
-- [ ] Optimizar: pincel, niebla, rótulos y puertas del constructor avisan `refresh` a toda la mesa en vez de mandar solo el mapa de ese nivel (`src/app.js`, `ctx.change = {}`).
+- [x] Pincel, niebla, rótulos y puertas del constructor avisan solo a quien mira ese nivel (22/12, `src/api/mapa.js`).
 - [ ] Optimizar: el cliente pinta y prepara todas las fichas del nivel, también las que quedan fuera de la pantalla (`tokenViews` en `public/stage.js`).
-- [ ] Optimizar: `tacticalFlow` vuelve a calcular el plan del enemigo que `advance` ya dejó en `S.plan`.
+- [ ] Optimizar: `tacticalFlow` vuelve a calcular el plan del enemigo que `advance` ya dejó en `S.plan`. Sin tocar (22/12): entre los dos, `settle` puede resolver golpes y cambiar el tablero, así que reutilizar el plan pide marcar cuándo se calculó, dentro del motor.
 - [ ] Menores: `dialogos.js` responde con un error interno si llega un índice que no es número; una invocación sin ataque básico deja un error en el registro.
 
 ## Interfaz · 17 de diciembre de 2026
@@ -33,7 +72,7 @@ Corregido en la revisión de código (ver `test/correcciones.test.js`). Queda si
 - [ ] Comprobar menú, cambio de lado y luces de la cripta en teléfono, y sesiones con HTTPS y WebSocket tras el proxy.
 - [x] 400 peleas en niveles 1 y 20, sin errores ni avisos. Ensayos por separado de las 194 cartas. Solo se marca una raza en verde cuando todas sus habilidades muestran efecto y no queda ninguna nota o variante pendiente en el ensayo.
 - [ ] Ver con Diana las 14 cartas sin efecto aislado y las 17 parciales que desglosa `/dev/razas`. La única activa sin efecto automático demostrado es Invocación de Pesadillas de Phantasma. Ryūzoku aún no tiene cartas.
-- [x] Radio corporal cuadrado según la distancia de ocho direcciones del tablero. Jefes de 9 × 9 y semijefes de 5 × 5. Si una ficha antigua no cabe al iniciar una pelea, el DM debe recolocarla. Las peleas guardadas no se migran.
+- [x] Radio corporal cuadrado según la distancia de ocho direcciones del tablero. Desde el 22/12 (Patrick): jefes de 3 × 3, semijefes de 1,5 × 1,5 y solo el rango S (Coffe-Kraken) conserva 9 × 9. Si una ficha antigua no cabe al iniciar una pelea, el DM debe recolocarla. Las peleas guardadas no se migran.
 - [ ] Revisar en teléfono real el pad de ocho direcciones, el encuadre de los jefes en Canvas y Phaser y los giros al mantener pulsadas dos teclas.
 
 ## Camino a la 1.0
@@ -46,20 +85,21 @@ Propuesta del 16 de diciembre de 2026, tras jugar una sesión de prueba (móvil 
 - [x] La respuesta del DM se quita de la pantalla al abrirla o a los 30 segundos; sigue en el historial.
 
 **Fallos encontrados al jugar el 17 de diciembre de 2026** (demo en navegador sin pantalla, con Phaser y Canvas; el balance de daños y habilidades queda como está por decisión de Patrick)
-- [ ] Virutas: los NPC con raíz Bestia no las atraen. `rondar` (`src/virutas.js`) solo cuenta fichas con `kind === "player"`, y la regla de Patrick incluye a jugadores y NPC con raíz Bestia. Falta definir de dónde sale el cupo de un NPC.
-- [ ] Virutas: cuando otras cajas ocupan las casillas alrededor de una caja de cartón, las que danzan ante ella tiemblan de ida y vuelta en el mismo sitio.
+- [ ] Virutas: los NPC con raíz Bestia no las atraen. `rondar` (`src/virutas.js`) solo cuenta fichas con `kind === "player"`, y la regla de Patrick incluye a jugadores y NPC con raíz Bestia. Falta el dato: la ficha de un NPC no guarda raíz espiritual, y hay que definir de dónde sale su cupo.
+- [x] Virutas: cuando otras cajas ocupan las casillas alrededor de una caja de cartón, las que danzan ante ella tiemblan de ida y vuelta en el mismo sitio.
 - [x] Calles del campamento (pieza `s`, tablones): las juntas alternadas se leen como pared de ladrillo en Canvas y en Phaser, y no se nota que se puede caminar por ellas.
 - [x] En pelea, el panel de vida y el aviso de turno pueden tapar a los enemigos: el Gorirā quedó debajo y no se le podía tocar. Mover la cámara o el panel.
 - [x] El aviso pide «toca una casilla azul», pero en Phaser las casillas a las que se puede mover no se distinguen bien.
 - [x] Laboratorio: su etiqueta tapa el título de la ventana de Pelea, y el retrato del personaje sale como un cubo.
 
 Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con «Ver tablero» y también se puede atacar por nombre. Las rutas usan tablones continuos y el movimiento lleva contorno y punto celestes.
-- [ ] Laboratorio: las peleas viejas se acumulan como pestañas «terminada».
-- [ ] Botín: dos «Patas de Pudercerdo ×1» en vez de una línea con ×2.
+- [x] Laboratorio: las peleas viejas se acumulaban como pestañas «terminada». Ahora solo se lista la última terminada, hasta que empieza otra (22/12, `fightsFor` en `src/combat.js`).
+- [x] Botín: lo mismo de varias criaturas va en una línea («Patas de Pudercerdo ×2»). El reparto sortea cada parte por separado, como cuando eran líneas distintas (22/12, `meter` en `src/motor/turnos.js`).
 - [ ] Esc no cerró el menú en la prueba sin pantalla. Comprobar en un navegador real.
 
 **Decisión de la junta del 16 de diciembre de 2026:** la partida actual sigue en Discord y Ariadna será su sucesor. Todos crearán su personaje desde cero: llegan como humanos, eligen su apariencia al terminar el tutorial y lo demás sale por dados y por la manzana racial. Las 12 fichas importadas se quedan como personajes para pruebas (`/dev/razas`).
-- [ ] Al entrar por primera vez, crear el personaje antes de jugar (hoy la creación solo está en la ficha).
+- [x] Al entrar por primera vez en la web se abre la creación del personaje. Hasta terminarla, la mesa solo ofrece ir a crearlo y no se entra al mundo (22/12, `public/app.js` y `public/world.js`).
+- [ ] Que el servidor también rechace jugar con una ficha por crear. Bloquearlo rompe 21 pruebas, la demo (Mira escribe una acción al precargarse) y una prueba de Godot que usan fichas nuevas sin crear: hay que adaptarlas antes. Godot también necesita su pantalla de creación o enviar a la web.
 - [x] Humano básico hasta que el DM marca el fin del tutorial. Las fichas anteriores ya creadas conservan su acceso.
 - [ ] Vincular el desbloqueo a la misión cuando esté definida.
 - [ ] Quitar la partida de Discord de la demo cuando estorbe (Vincere y Dranx como fichas de ejemplo).
@@ -73,7 +113,50 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [ ] Construir los niveles que se usen en el estreno y sus puertas de vuelta. Hechos el 17/12/2026: Nivel 4 (144 × 96, `lore/niveles/4.json`) y Nivel 6 (126 × 51, `lore/niveles/6.json`), cada uno con puerta de vuelta al Nivel 0. Las partidas que ya guardaron mapa de esos niveles siguen con el viejo hasta que el DM cargue el plano oficial. Faltan los demás niveles del estreno.
 - [x] Objetos con efecto escrito que no se aplicaba (sección 2 bis).
 
+- [ ] Comprobar volumen, fluidez a 60 FPS y controles de Godot en una laptop Windows con GPU real.
+
+- [x] Godot reproduce siete escenas y el destello opcional de la caja. Recorrido completo en 140 acciones y 220 pruebas verdes.
+- [ ] Verificar sonido físico y 60 fps en Windows. El ensayo detiene las pistas antes de salir.
+
+- [x] Web integrada. Chromium reprodujo ocho guiones con omisión mantenida, sin excepciones y sin dejar la cámara ocupada. Falta comprobar paridad visual en móvil y con varios jugadores.
+
+- [x] Conversación con Jojaro y presentación, mochila y atributos en Godot. 220 pruebas y recorrido en 140 acciones.
+- [x] Lanzador del DM probado en Windows. `explorer.exe` no abría la dirección y se cambió por `rundll32`.
+- [x] Revisión del 22/12 en la laptop de Patrick: moverse en combate tocando casillas azules, escenas en cada partida nueva, tamaño de los jefes, Papa Jhons y NPC invisibles, puertas del campamento y personaje congelado tras un error.
+- [x] Visión total en pelea y en la Alianza, y círculo de luz solo al explorar (Patrick, 22/12). En un Lobby sin remodelar no hay campamento octagonal y se sigue viendo con círculo.
+- [x] La charla de Godot muestra el retrato y la expresión de cada parte (22/12).
+- [ ] Verificar comercio y opciones especiales de objetos por F2.
+
+- [x] Puertas a 4 y 6 verificadas con Dranx. 222 pruebas verdes. Falta revisar todas las texturas de otros niveles y puertas de mapas personalizados.
+
+- [x] Godot. Técnica contra Pudercerdos y rechazo de revisión repetida. Prueba local con 223 pruebas y misión de Dranx.
+- [x] Mesa compartida en Godot (22/12): dos clientes a la vez, pasos y pelea en común, partida guardada y reconexión tras una caída del servidor. Probado en la laptop de Patrick con Vincere y Dranx.
+- [ ] Mesa compartida: entrar con Discord desde otro equipo (el código ya existe, falta probarlo en el servidor real), misión de llegada dentro de ella, invocaciones dibujadas en Godot y prueba con más de dos clientes.
+- [x] En la demo (`npm run dev`) Dranx no camina con `--prueba --mesa`. No es un fallo: empieza dentro de la pelea «Prueba: Pudercerdos» de `src/dev.js`, y en pelea no se camina con las teclas. La mesa compartida no la crea (24/12).
+- [x] Teléfono (22/12): botones de 44 px, «Usar» y «Terminar turno» siempre a la vista en pelea y aviso de charla sin tapar la cruceta. Medido en un iPhone 13 simulado, vertical y horizontal. Falta un teléfono real.
+- [ ] Probar todos los tipos de objetivo en Godot. Migrar la pelea declarada, el botín y técnicas de selección especial de F2. Medir tiempos de fotograma en la laptop.
+
 ## Para la junta con Diana
+
+- [ ] **Mundo vivo (22/12/2026).** Todo se cambia en `lore/eventos.json`, sin tocar código:
+  - Peligro de cada sector del Lobby, de 0 a 3. Hoy: Pasillos anómalos 3, Depósitos y Garaje interior 2, Campamento 0 y los demás 1. Los niveles 4 y 6 tienen 2, aunque aún no tienen eventos.
+  - Ritmo. Hoy un jugador vive unos 10 acontecimientos por hora, con unos 5 minutos entre uno y otro. ¿Más o menos?
+  - El apagón resta 2 casillas de vista mientras dura (de 60 a 110 segundos). ¿Debe afectar a la vista o ser solo ambiente?
+  - Los textos de los diez eventos, sobre todo lo que dice la radio, lo que se oye al descolgar el teléfono y lo que cuenta la patrulla.
+  - La puerta anómala lleva al Nivel 4 o al 6, porque son los que tienen puerta abierta desde el Lobby. ¿Debe poder llevar a otros?
+  - La mochila da de 2 a 9 de cobre, una vez al día por jugador. ¿Está bien, o mejor un objeto?
+  - La patrulla son dos personas sin nombre vestidas de azul. ¿Uniforme, raza o personajes concretos?
+  - Virutas (valores al principio de `src/ecologia.js`). El bestiario dice que no se domestican, así que la confianza solo hace que no se escondan, curioseen y sigan a alguien hasta un minuto. ¿Está bien o es demasiado? ¿Deben recordar 60 puntos en contra tras una pelea, y dejar de rodear a quien tiene raíz Bestia si les hizo daño?
+  - Las Virutas huyen del apagón y de la puerta temporal, van hacia la radio y no notan los sonidos que solo oye un jugador. ¿Encaja con lo que son?
+  - ¿El Carisma debe influir también en la confianza? Hoy solo decide cuántas rodean a quien tiene raíz Bestia.
+  - Tablón de expediciones (se cambia en `lore/expediciones.json`). ¿Existe en la historia? ¿Quién lo atiende? Hoy es una persona sin nombre, vestida de marrón, que se llama como el tablón.
+  - Los textos y las pagas de los diez encargos: de 5 a 22 de cobre por persona. ¿Deben dar también experiencia, objetos o reputación con la Alianza?
+  - Cuatro encargos al día por jugador y dos a la vez. ¿Más o menos? Si alguien abandona o falla uno, hoy no pierde nada.
+  - ¿La Alianza paga por observar Virutas, o es un encargo de alguien en particular?
+  - Tirada de los eventos que la piden: 1d20 + (característica − 10) / 2, el 1 falla y el 20 acierta siempre. Es la misma de convencer a un NPC.
+- [ ] **Visión y tamaño (22/12/2026).** ¿En pelea se descubre también lo que hay detrás de las paredes (hoy, 20 casillas alrededor de cada jugador)? ¿Coffe-Kraken, único jefe de rango S, sigue en 9 × 9?
+- [ ] **Supuesto (22/12/2026):** mientras alguien crea su personaje no entra al mundo ni escribe acciones al DM. ¿Debe poder escribirle al DM durante la creación?
+- [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.
 
 - [ ] Confirmar la equivalencia de Percepción con Sabiduría base. Mientras se decide, el radio automático es 3 + un punto por cada 5 de SAB, hasta 8 casillas. Una luz en la casilla añade 2. En bruma se garantizan 2 si no hay muros. El terreno ya explorado se conserva.
 
@@ -85,6 +168,8 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [ ] Precisar las habilidades por elemento de Ryūzoku y la forma y potencia de las Pesadillas antes de automatizarlas.
 
 - [ ] Revisar las siluetas, los atuendos y colores iniciales de las razas y NPC. Las vistas son ejemplos artísticos. Ningún accesorio concede objetos ni bonificaciones.
+- [ ] Personajes 3D: la estatura de los NPC no está escrita. Hoy Alice mide 1,40 m y Brando 1,95 m. Confirmar esas dos y decir la de los otros 18. Los jugadores usan la de su ficha.
+- [ ] Personajes 3D: ¿Shiro Lin pelea con un arma en la mano? Su modelo va sin ninguna.
 
 Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nada bloquea el juego mientras tanto. Al decidirse, se cambia el código si hace falta y se borra de aquí.
 
@@ -221,7 +306,7 @@ Diana es la DM y quien decide las reglas.
   - Qué hay dentro de cada distrito del campamento (sobre todo Evolución y Adaptación e Investigación y Anomalías): hoy solo hay carpas, mesas y objetos genéricos; faltan NPCs a cargo y servicios.
   - Los habitantes del campamento (multitudes, criaturas correteando) son decorado: solo los NPCs del catálogo aparecen como fichas.
   - Arte propio para suelos y paredes, si se quiere reemplazar el pixel art generado.
-  - **Quest tutorial introductoria** para jugadores nuevos (pedida por Patrick): ahí irá el lore para los jugadores. En ella la Alianza entrega el Libro de Magia Básica (id 84). Sin diseñar.
+  - **Quest tutorial introductoria** para jugadores nuevos (pedida por Patrick): ahí irá el lore para los jugadores. La prueba en Godot usa Dranx, el anillo 78 y el Libro de Magia Básica 84. Falta guardar el avance y garantizar una sola entrega por ficha en la mesa persistente, enlazar la creación y confirmar con Diana el descanso y el desbloqueo de apariencia. La misión de prueba no modifica estadísticas al descansar.
 
 - [x] Taller por capas y validación de hojas, paleta y fotogramas de muestra.
 - [ ] Reemplazar los sprites y vistas de ejemplo de Dranx, Vincere, Sakury y Shiro Lin (generados con IA y reducidos) por los definitivos, y hacer los de las otras 8 fichas: Maple, Blue the Star, Richard, Mirec, tapsy, Wallers, Yanj y Kitzuri Devil.
@@ -341,7 +426,7 @@ Aquí sigue el trabajo de razas. Todo lo que se podía programar sin la DM está
 ## Diálogos con NPC
 
 - [ ] **Textos provisionales** para Brando, Raegar, Jojaro, Edwin, Lycoris, Noire y Kairo (`lore/dialogos.json`), escritos a partir de sus descripciones. La DM los corrige desde Relaciones → Diálogo. Los otros 13 NPC no tienen y les responde el DM.
-- [ ] Arte por expresión (alegre, serio, enojado, triste, sorprendido): se sube en el mismo editor; mientras tanto se usa el retrato normal.
+- [ ] Arte por expresión (alegre, serio, enojado, triste, sorprendido y tsundere): se sube en el mismo editor; mientras tanto se usa el retrato normal.
 - [ ] Los diálogos pueden cambiar la relación, pero no dan objetos, misiones ni recuerdan respuestas anteriores. Decidir si hace falta.
 
 ## Gráficos y cinemáticas

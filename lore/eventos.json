@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "nota": "Acontecimientos del mundo vivo. Aquí solo hay datos: quien los ejecuta es src/mundo/. Las duraciones van en segundos. Los textos y los niveles de peligro son propuestas por confirmar con Diana (docs/PENDIENTES.md).",
+  "ritmo": {
+    "pulso_s": 7,
+    "quieto_s": 40,
+    "descanso_min": 10,
+    "sube_min": 10,
+    "baja_quieto_min": 6,
+    "baja_campamento_min": 40,
+    "umbral_tension": 35,
+    "umbral_peligro": 70,
+    "herido": 0.35,
+    "novedad": 0.75,
+    "novedad_minima": 0.3,
+    "respiro_s": 60,
+    "por_nivel": 4,
+    "fases": {
+      "calma": { "dura_s": [120, 240], "espera_s": [150, 360], "intensidad": [0, 1] },
+      "tension": { "dura_s": [120, 240], "espera_s": [110, 270], "intensidad": [0, 2] },
+      "peligro": { "dura_s": [90, 180], "espera_s": [50, 140], "intensidad": [1, 3] },
+      "recuperacion": { "dura_s": [120, 240], "espera_s": null, "intensidad": [0, 0] }
+    }
+  },
+  "lugares": {
+    "0": {
+      "peligro": 1,
+      "sectores": {
+        "pasillos-anomalos": 3, "galeria-de-columnas": 1, "archivo-sin-tinta": 1,
+        "salas-de-espera": 1, "campamento-central": 0, "oficinas-vacias": 1,
+        "depositos": 2, "cruces-de-moqueta": 1, "garaje-interior": 2
+      }
+    },
+    "4": { "peligro": 2 },
+    "6": { "peligro": 2 }
+  },
+  "eventos": [
+    {
+      "id": "pasos-desconocidos",
+      "nombre": "Pasos de origen desconocido",
+      "nota": "Alguien anda cerca y no se ve a nadie. Solo lo oye un jugador.",
+      "tipo": "ambiental", "alcance": "personal", "intensidad": 1, "tension": 6, "prioridad": 10, "probabilidad": 0.6,
+      "duracion_s": [25, 45], "enfriamiento_s": 900, "grupo": "ruido",
+      "condiciones": { "niveles": ["0"], "campamento": [8, null], "explorado_s": [60, null], "sin_pelea_s": 120, "enemigos_cerca": [0, 0] },
+      "efectos": [{ "tipo": "sonido", "clave": "pasos-moqueta", "volumen": 0.5, "distancia": [6, 14], "cada_s": [2, 5] }],
+      "presentacion": { "cine": "revelacion", "titulo": "Pasos", "texto": [
+        "Alguien camina cerca. Cuando te detienes, tarda un segundo de más en detenerse.",
+        "Pasos {rumbo}. Van despacio, como quien no quiere que lo oigan.",
+        "Algo arrastra los pies {rumbo}. Se para. Vuelve a empezar."
+      ] },
+      "termina_si": ["campamento"], "al_desconectar": "pausar"
+    },
+    {
+      "id": "apagon-parcial",
+      "nombre": "Apagón parcial de fluorescentes",
+      "nota": "Se apaga buena parte de las lámparas de alrededor y se ve menos lejos. Lo ven todos los que estén cerca.",
+      "tipo": "ambiental", "alcance": "compartido", "radio": 16, "intensidad": 2, "tension": 10, "prioridad": 20, "probabilidad": 0.45,
+      "duracion_s": [60, 110], "enfriamiento_s": 1500, "enfriamiento_lugar_s": 600, "grupo": "luz",
+      "condiciones": { "niveles": ["0"], "fases": ["tension", "peligro"], "campamento": [18, null], "luz": true, "sin_pelea_s": 180 },
+      "efectos": [
+        { "tipo": "luces", "radio": 16, "parte": 0.85, "vision": -2, "parpadeo": 0.4 },
+        { "tipo": "sonido", "clave": "fluorescente-corte", "volumen": 0.6, "virutas": "susto" }
+      ],
+      "presentacion": { "cine": "apagon", "titulo": "Se van las luces", "texto": [
+        "El zumbido se corta por tramos. Quedan unas pocas lámparas encendidas.",
+        "Las lámparas se apagan una detrás de otra, y la última es la tuya."
+      ], "fin": "Los fluorescentes vuelven a encenderse, uno detrás de otro." },
+      "al_desconectar": "seguir"
+    },
+    {
+      "id": "migracion-virutas",
+      "nombre": "Migración de Virutas",
+      "nota": "Una o varias bandadas que ya estaban en el mapa se van juntas a otra parte y pasan cerca. Solo ocurre si hay Virutas a 40 casillas o menos.",
+      "tipo": "ambiental", "alcance": "compartido", "radio": 14, "intensidad": 1, "tension": -5, "prioridad": 25, "probabilidad": 0.5,
+      "duracion_s": [110, 170], "enfriamiento_s": 3600, "enfriamiento_lugar_s": 1800, "grupo": "virutas",
+      "condiciones": { "niveles": ["0"], "campamento": [6, null] },
+      "efectos": [
+        { "tipo": "migracion", "grupos": [1, 3], "distancia": 40 },
+        { "tipo": "sonido", "clave": "virutas-trote", "volumen": 0.4, "distancia": [4, 10], "cada_s": [3, 6] }
+      ],
+      "presentacion": { "cine": "revelacion", "titulo": "Virutas en marcha", "texto": [
+        "Se oye un trote menudo. Las Virutas se van todas hacia el mismo lado y ninguna se entretiene.",
+        "Las Virutas han decidido irse. Lo han decidido todas a la vez."
+      ] },
+      "al_desconectar": "terminar"
+    },
+    {
+      "id": "mochila-abandonada",
+      "nombre": "Mochila abandonada",
+      "nota": "Aparece sin aviso: se descubre al verla. Quien la revisa primero se queda lo que haya. Da cobre una vez al día por jugador.",
+      "tipo": "interactivo", "alcance": "compartido", "radio": 12, "intensidad": 0, "prioridad": 10, "probabilidad": 0.35,
+      "duracion_s": [180, 300], "enfriamiento_s": 2700, "enfriamiento_lugar_s": 3600, "grupo": "hallazgo",
+      "condiciones": { "niveles": ["0"], "campamento": [12, null], "explorado_s": [180, null], "sin_pelea_s": 60 },
+      "efectos": [{ "tipo": "ficha", "nombre": "Mochila abandonada", "distancia": [3, 8] }],
+      "interaccion": { "opciones": [
+        { "id": "revisar", "texto": "Revisarla", "resultado": { "marca": "reviso-la-mochila", "premio": { "cobre": [2, 9], "por_dia": 1 }, "texto": [
+          "Papeles pegados por la humedad, una linterna sin pilas y poco más. La tela se deshace al soltarla.",
+          "Quien la llenó tenía prisa: ropa hecha una bola y un bolsillo abierto. La cremallera se te queda en la mano."
+        ] } },
+        { "id": "dejar", "texto": "Dejarla donde está", "resultado": { "marca": "respeto-la-mochila", "termina": false, "texto": "La dejas cerrada. Quien la perdió quizá vuelva a por ella." } }
+      ] },
+      "al_desconectar": "pausar"
+    },
+    {
+      "id": "radio-extrana",
+      "nombre": "Radio con transmisiones extrañas",
+      "nota": "Una radio encendida que nadie dejó ahí. Se puede escuchar las veces que se quiera; sintonizarla pide una tirada.",
+      "tipo": "narrativo", "alcance": "compartido", "radio": 14, "intensidad": 1, "tension": 4, "prioridad": 10, "probabilidad": 0.4,
+      "duracion_s": [150, 240], "enfriamiento_s": 2700, "enfriamiento_lugar_s": 2400, "grupo": "ruido",
+      "condiciones": { "niveles": ["0"], "campamento": [10, null], "explorado_s": [120, null], "sin_pelea_s": 120 },
+      "efectos": [
+        { "tipo": "ficha", "nombre": "Radio encendida", "distancia": [4, 9] },
+        { "tipo": "sonido", "clave": "radio-estatica", "volumen": 0.5, "continuo": true, "junto": "ficha", "virutas": "curiosidad" }
+      ],
+      "presentacion": { "cine": "revelacion", "titulo": "Una radio", "texto": [
+        "Una voz se cuela entre la estática, {rumbo}.",
+        "Se oye una radio {rumbo}. Alguien la dejó encendida."
+      ], "fin": "La radio se calla a mitad de una palabra." },
+      "interaccion": { "opciones": [
+        { "id": "escuchar", "texto": "Escuchar", "libre": true, "resultado": { "texto": [
+          "«…sin novedad. Repito, sin novedad…» La misma frase, cada vez más lenta.",
+          "Alguien lee números en voz baja. Siempre se salta el mismo.",
+          "Una canción a medias. Cuando estás a punto de reconocerla, vuelve a empezar.",
+          "Estática. Debajo, muy al fondo, alguien respira al mismo ritmo que tú."
+        ] } },
+        { "id": "sintonizar", "texto": "Buscar la señal", "prueba": { "stat": "INT", "dif": 12 },
+          "exito": { "marca": "sintonizo-la-radio", "termina": false, "texto": "La voz se aclara un momento: «…si suena un teléfono, no tardes en contestar…». Después, otra vez ruido." },
+          "fallo": { "termina": false, "texto": "Mueves el dial de punta a punta. Solo consigues otra clase de ruido." } },
+        { "id": "apagar", "texto": "Apagarla", "resultado": { "marca": "apago-la-radio", "texto": "Giras la rueda hasta el clic. Al dejarla en el suelo ya no pesa, y al volver a mirar ya no está." } }
+      ] },
+      "al_desconectar": "pausar"
+    },
+    {
+      "id": "rastros-alfombra",
+      "nombre": "Rastros sobre la alfombra",
+      "nota": "Un rastro húmedo que solo ve un jugador. Al final hay algo que examinar. No da premio.",
+      "tipo": "narrativo", "alcance": "personal", "intensidad": 1, "tension": 4, "prioridad": 10, "probabilidad": 0.45,
+      "duracion_s": [150, 240], "enfriamiento_s": 2400, "grupo": "suelo",
+      "condiciones": { "niveles": ["0"], "suelo": ["a", "u", "m"], "campamento": [8, null], "explorado_s": [90, null], "sin_pelea_s": 120 },
+      "efectos": [
+        { "tipo": "rastro", "pieza": "W", "largo": [8, 14], "cada": 2 },
+        { "tipo": "ficha", "nombre": "Final del rastro", "junto": "rastro" }
+      ],
+      "presentacion": { "cine": "revelacion", "titulo": "Rastros", "texto": [
+        "Hay marcas húmedas en el suelo, una cada dos pasos. Van {rumbo}.",
+        "Algo pasó por aquí goteando. El rastro sigue {rumbo}."
+      ], "fin": "La alfombra se ha secado. No queda ninguna marca." },
+      "interaccion": { "opciones": [
+        { "id": "examinar", "texto": "Mirar dónde acaba", "resultado": { "marca": "siguio-el-rastro", "texto": [
+          "La última marca está a medio hacer, como si quien la dejó hubiera levantado el pie y no lo hubiera vuelto a bajar.",
+          "El rastro termina en una marca más honda que las demás. Aquí alguien estuvo parado mucho rato.",
+          "Pones el pie al lado de la última marca. Es de tu talla."
+        ] } }
+      ] },
+      "termina_si": ["campamento"], "al_desconectar": "pausar"
+    },
+    {
+      "id": "puerta-anomala",
+      "nombre": "Puerta temporal anómala",
+      "nota": "Una puerta que dura un par de minutos. Solo lleva a un nivel al que este ya tenga una puerta abierta: si el DM las cierra todas, no aparece. Se vuelve por la puerta normal del otro nivel.",
+      "tipo": "narrativo", "alcance": "compartido", "radio": 12, "intensidad": 2, "tension": 12, "prioridad": 15, "probabilidad": 0.3,
+      "duracion_s": [80, 130], "enfriamiento_s": 5400, "enfriamiento_lugar_s": 3600, "grupo": "puerta", "excluye": ["patrulla-alianza"],
+      "condiciones": { "niveles": ["0"], "fases": ["tension", "peligro"], "campamento": [20, null], "salud": [0.4, 1], "tutorial": true, "sin_pelea_s": 180 },
+      "efectos": [
+        { "tipo": "puerta", "distancia": [3, 7] },
+        { "tipo": "sonido", "clave": "puerta-zumbido", "volumen": 0.5, "continuo": true, "junto": "puerta", "virutas": "susto" }
+      ],
+      "presentacion": { "cine": "anomalia", "titulo": "Una puerta que no estaba", "texto": [
+        "Hay una puerta {rumbo}. Hace un momento ahí no había nada.",
+        "Una puerta de pie, sin pared, {rumbo}. Está entornada."
+      ], "fin": "La puerta ya no está. En el suelo no ha quedado ni la marca." },
+      "al_desconectar": "seguir"
+    },
+    {
+      "id": "telefono-distante",
+      "nombre": "Sonido de teléfono distante",
+      "nota": "Un teléfono suena lejos y solo lo oye un jugador. Se puede llegar hasta él siguiendo el sonido y descolgar.",
+      "tipo": "narrativo", "alcance": "personal", "intensidad": 1, "tension": 6, "prioridad": 10, "probabilidad": 0.4,
+      "duracion_s": [160, 240], "enfriamiento_s": 3000, "grupo": "ruido",
+      "condiciones": { "niveles": ["0"], "campamento": [15, null], "explorado_s": [150, null], "sin_pelea_s": 120, "enemigos_cerca": [0, 0] },
+      "efectos": [
+        { "tipo": "ficha", "nombre": "Teléfono", "distancia": [11, 18] },
+        { "tipo": "sonido", "clave": "telefono-timbre", "volumen": 0.5, "junto": "ficha", "cada_s": [4, 4] }
+      ],
+      "presentacion": { "cine": "revelacion", "titulo": "Un teléfono", "texto": [
+        "Suena un teléfono, lejos, {rumbo}. Nadie contesta.",
+        "Otra vez un teléfono {rumbo}. Suena como si supiera que estás aquí."
+      ], "fin": "El teléfono deja de sonar." },
+      "interaccion": { "opciones": [
+        { "id": "descolgar", "texto": "Descolgar", "resultado": { "marca": "contesto-el-telefono", "texto": [
+          "Nadie habla. Se oye una sala grande, un zumbido de fluorescentes y, al fondo, un teléfono que suena. Cuelgas. El aparato ya no tiene cable.",
+          "«¿Sigues ahí?», pregunta alguien, y cuelga antes de que contestes. La línea no da tono.",
+          "Una grabación repite la hora. No coincide con ningún reloj que hayas visto. Al colgar, el teléfono se queda en silencio para siempre."
+        ] } },
+        { "id": "dejar", "texto": "Dejarlo sonar", "resultado": { "marca": "ignoro-el-telefono", "texto": "Esperas a su lado. Da siete timbres más y se rinde." } }
+      ] },
+      "termina_si": ["campamento"], "al_desconectar": "terminar"
+    },
+    {
+      "id": "patrulla-alianza",
+      "nombre": "Patrulla de la Alianza",
+      "nota": "Dos personas pasan de largo cerca del campamento. Si alguien se les acerca, esperan un poco y contestan. Calman la tensión.",
+      "tipo": "narrativo", "alcance": "compartido", "radio": 14, "intensidad": 0, "tension": -30, "prioridad": 10, "probabilidad": 0.45,
+      "duracion_s": [120, 170], "enfriamiento_s": 2400, "enfriamiento_lugar_s": 900, "grupo": "patrulla",
+      "condiciones": { "niveles": ["0"], "campamento": [5, 70], "explorado_s": [60, null], "enemigos_cerca": [0, 0] },
+      "efectos": [{ "tipo": "patrulla", "nombre": "Patrulla de la Alianza", "cuantos": 2, "ropa": "azul", "distancia": [9, 14] }],
+      "presentacion": { "cine": "revelacion", "titulo": "Patrulla de la Alianza", "texto": [
+        "Dos personas de la Alianza hacen su ronda. Vienen {rumbo}.",
+        "Una patrulla de la Alianza {rumbo}. Levantan la mano al verte."
+      ] },
+      "interaccion": {
+        "saludo": ["*Bajan el paso al verte.* «¿Todo bien por aquí?»", "*Se detienen un momento.* «Buenas. Vamos de ronda, no tenemos mucho rato.»"],
+        "opciones": [
+          { "id": "novedades", "texto": "¿Hay novedades?", "libre": true, "resultado": { "texto": [
+            "«Si las luces se van, no corras. Espera a que vuelvan.»",
+            "«¿Un teléfono? Nosotros no hemos instalado ninguno.»",
+            "«De aquí a la muralla, despejado. Más allá no prometemos nada.»",
+            "«Las Virutas no hacen nada. Si se van todas a la vez, eso ya no nos gusta tanto.»"
+          ] } },
+          { "id": "zona", "texto": "¿Qué hay más allá?", "libre": true, "resultado": { "texto": [
+            "«En los Pasillos anómalos hay agujeros. Mira dónde pisas.»",
+            "«Los Depósitos y el garaje, mejor con la vida completa.»",
+            "«Si ves una puerta que ayer no estaba, piénsatelo dos veces. Cierra sola.»"
+          ] } },
+          { "id": "despedirse", "texto": "Seguir mi camino", "resultado": { "marca": "hablo-con-la-patrulla", "termina": false, "texto": "«Cuídate. Si algo va mal, vuelve a la muralla.»" } }
+        ]
+      },
+      "al_desconectar": "terminar"
+    },
+    {
+      "id": "habitacion-alterada",
+      "nombre": "Habitación alterada",
+      "nota": "Una sala cercana, fuera de la vista, cambia de suelo y de muebles un rato. No cambia por dónde se pasa. Dentro hay un reloj que examinar.",
+      "tipo": "narrativo", "alcance": "compartido", "radio": 18, "intensidad": 1, "tension": 8, "prioridad": 10, "probabilidad": 0.4,
+      "duracion_s": [180, 280], "enfriamiento_s": 3600, "enfriamiento_lugar_s": 2400, "grupo": "suelo",
+      "condiciones": { "niveles": ["0"], "campamento": [12, null], "explorado_s": [150, null], "sin_pelea_s": 120 },
+      "efectos": [
+        { "tipo": "alterar", "distancia": [8, 15], "radio": 5, "suelo": "u", "pone": ["S", "5"], "cantidad": [4, 8] },
+        { "tipo": "ficha", "nombre": "Reloj en el suelo", "junto": "alterar" }
+      ],
+      "presentacion": { "cine": "anomalia", "titulo": "Algo ha cambiado", "texto": [
+        "Se oye arrastrar muebles {rumbo}. Cuando para, nadie sale.",
+        "La luz tiene otro color {rumbo}. Allí la alfombra no era así."
+      ], "fin": "Un golpe seco, y todo vuelve a estar donde estaba." },
+      "interaccion": { "opciones": [
+        { "id": "examinar", "texto": "Mirar el reloj", "resultado": { "marca": "vio-la-sala-alterada", "termina": false, "texto": [
+          "Las agujas van hacia atrás hasta que lo tocas. Entonces se paran.",
+          "Marca la hora a la que entraste en esta sala. Sigue marcándola.",
+          "No tiene maquinaria. Aun así, hace tictac."
+        ] } }
+      ] },
+      "al_desconectar": "seguir"
+    }
+  ]
+}

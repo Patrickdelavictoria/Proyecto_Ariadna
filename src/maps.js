@@ -4,7 +4,7 @@
 // Cada jugador mueve su ficha; el DM mueve todo, coloca enemigos y objetos, y revela la niebla.
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
 import { trazarAgujero } from "./agujeros.js";
-import { campamento, esPlaza, MAQUINAS } from "./campamento.js";
+import { abrirAlianza, campamento, descubrir, enAlianza, esPlaza, MAQUINAS } from "./campamento.js";
 import { poblar, rondar, cupo } from "./virutas.js";
 import { expandirLobby, ORIGEN } from "./sectores.js";
 import crypto from "node:crypto";
@@ -12,6 +12,9 @@ import { CAIDO, upgradeSheet } from "./rules.js";
 import fs from "node:fs";
 import { openGachas } from "./gachas.js";
 import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt } from "./tiles.js";
+import { destinosDe } from "./mundo/efectos.js";
+import { capaDe, penumbra, puertaDe, rutasDe, sucesosDe } from "./mundo/vista.js";
+import { capaExpediciones, expedicionesDe } from "./expediciones/vista.js";
 
 export const MOVE = 6;      // casillas por movimiento de un jugador
 export const VISION = 2;    // radio que se revela alrededor de los jugadores (si la visión automática está activa)
@@ -37,18 +40,21 @@ function veil(src, fog) {
   return out.join("");
 }
 // Quienes miran el mismo nivel ven el mismo plano: se calcula una vez por cambio, no una por persona.
-const PLANOS = new Map();
+// «firma» separa a quien tiene encima algo del mundo vivo (un apagón, un rastro que solo ve su dueño).
+const PLANOS = new Map(), PLANOS_MAX = 40;
 // Huella del plano (medidas, suelos y objetos). No cambia cuando solo se mueven fichas, así que sirve para
 // saber si el DM remodela sobre el mismo plano que vio aunque las Virutas sigan andando.
 export const huellaPlano = (m) => fnv(m.cols + "x" + m.rows + "|" + (m.tiles || "") + "|" + (m.props || ""));
-function planOf(m, dm) {
-  const id = m.place + (dm ? "d" : "j"), was = PLANOS.get(id), tiles = m.tiles || "", props = m.props || "";
+function planOf(m, dm, firma = "") {
+  const id = m.place + (dm ? "d" : "j") + firma, was = PLANOS.get(id), tiles = m.tiles || "", props = m.props || "";
   if (was && was.src[0] === tiles && was.src[1] === props && was.src[2] === m.fog) return was;
   const shape = (s) => (/^\.*$/.test(s) ? "" : dm ? s : veil(s, m.fog));
   const plan = { src: [tiles, props, m.fog], tiles: shape(tiles), props: shape(props), fog: m.fog };
   plan.hash = fnv(plan.tiles + "|" + plan.props + "|" + plan.fog);
   if (dm) plan.huella = huellaPlano(m);
+  PLANOS.delete(id);
   PLANOS.set(id, plan);
+  if (PLANOS.size > PLANOS_MAX) PLANOS.delete(PLANOS.keys().next().value);
   return plan;
 }
 // Últimos planos entregados, para mandar al siguiente solo la diferencia.
@@ -110,7 +116,7 @@ async function load(sql, place) {
   // spawn: dónde aparecen los recién llegados al nivel (si el plano oficial lo indica).
   const doors = await doorsOf(sql, t, row);
   const spawn = row?.spawn ? JSON.parse(row.spawn) : t?.spawn && row && t.cols === row.cols && t.rows === row.rows ? t.spawn : !row ? t?.spawn : null;
-  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), doors, rawDoors: row.doors || "", rawSpawn: row.spawn || "", spawn, code, fresh: false };
+  if (row) return { ...row, tiles: row.tiles || "", props: row.props || "", labels: row.labels ? JSON.parse(row.labels) : [], tokens: JSON.parse(row.tokens), doors, rawDoors: row.doors || "", rawSpawn: row.spawn || "", spawn, code, fresh: false, sucesos: await sucesosDe(sql, place), expediciones: await expedicionesDe(sql, place) };
   if (t) {
     const m = { place, cols: t.cols, rows: t.rows, fog: "0".repeat(t.cols * t.rows), tiles: t.tiles, props: t.props, labels: t.labels || [], tokens: [], doors, rawDoors: "", spawn, code, locked: 0, vision: 1, rev: 0, fresh: true };
     await templateTokens(sql, m, t);
@@ -157,9 +163,16 @@ export const revealed = (m, x, y) => m.fog[y * m.cols + x] === "1";
 export function radioVision(m,t) {
   const base = Number.isFinite(t.sab) ? Math.max(3,Math.min(8,3+Math.floor(t.sab/5)))
     : m.code==="0" && m.cols>=300 && m.rows>=300 ? 5 : VISION;
-  return base + (propAt(m,t.x,t.y).light ? 2 : 0);
+  const { menos, apagada } = penumbra(m,t); // un apagón del mundo vivo acorta la vista, sin dejar a nadie a ciegas
+  return Math.max(Math.min(base,VISION), base + menos) + (propAt(m,t.x,t.y).light && !apagada ? 2 : 0);
 }
+// La vista limitada es solo para explorar (Patrick, 22 de diciembre de 2026). En la Alianza se ve todo el
+// campamento y en una pelea, todo lo que rodea a cada jugador.
+export const VISTA_PELEA = 20;
+export const verPelea = (m,t) => descubrir(m,null,t.x-VISTA_PELEA,t.y-VISTA_PELEA,t.x+VISTA_PELEA,t.y+VISTA_PELEA);
+export const vistaTotal = enAlianza;
 export function explorar(m,cx,cy) {
+  if(enAlianza(m,{x:cx,y:cy})) abrirAlianza(m);
   const t=m.tokens?.find(k=>k.kind==="player"&&k.x===cx&&k.y===cy);
   reveal(m,cx,cy,radioVision(m,t||{x:cx,y:cy}),true);
 }
@@ -214,9 +227,14 @@ export function steps(m, from, to, { limit = Infinity, except = null, fogged = f
 }
 // «ignora» deja fuera fichas que no estorban: en una pelea, las de los caídos.
 export const occupied = (m, x, y, except, ignora) => m.tokens.some((t) => t.id !== except && !ignora?.(t) && Math.max(Math.abs(t.x-x), Math.abs(t.y-y)) <= (t.radio || 0));
-export const radioDe = cr => /semi[- ]?boss/i.test(cr.tipo) ? 2 : /\bboss\b/i.test(cr.tipo) ? 4 : 0;
-export const separacion = (a,b) => Math.max(0, dist(a,b) - (a.radio || 0) - (b.radio || 0));
-export function cabe(m, x, y, radio, except, ignora) {
+// Tamaño del cuerpo, 2 × radio + 1 casillas por lado (Patrick, 22 de diciembre de 2026): jefe 3 × 3 y semijefe 1,5 × 1,5.
+// Solo un jefe de rango S (amenaza extrema) llega a 9 × 9.
+export const radioDe = cr => /semi[- ]?boss/i.test(cr.tipo) ? .25 : /\bboss\b/i.test(cr.tipo) ? (/extrema/i.test(cr.clasificacion) ? 4 : 1) : 0;
+// Casillas enteras que ocupa hacia cada lado. El medio cuerpo de un semijefe solo se dibuja: para las reglas pisa una.
+export const huella = t => Math.floor(t.radio || 0);
+export const separacion = (a,b) => Math.max(0, dist(a,b) - huella(a) - huella(b));
+export function cabe(m, x, y, cuerpo, except, ignora) {
+  const radio = Math.floor(cuerpo);
   if (!inside(m,x-radio,y-radio) || !inside(m,x+radio,y+radio)) return false;
   if (m.tokens.some(t => t.id !== except && !ignora?.(t) && separacion(t,{x,y,radio}) === 0)) return false;
   for (let j=y-radio;j<=y+radio;j++) for (let i=x-radio;i<=x+radio;i++)
@@ -260,7 +278,7 @@ const WANDER_SIGHT = 8;          // más lejos ya no cuentan como su grupo: una 
 // esquinas ni pisar puertas o agujeros, y sin alejarse más de WANDER_GROUP casillas de su grupo (las que tiene a
 // WANDER_SIGHT o menos). Si se separó, vuelve hacia la más cercana. No pelean ni hacen daño: solo deambulan.
 // Devuelve si alguna se movió.
-export function wander(m, isRoamer, rnd = Math.random, capacidades=new Map()) {
+export function wander(m, isRoamer, rnd = Math.random, capacidades=new Map(), eco) {
   if(m.code==="0"){
     const grupo=m.tokens.filter(t=>t.kind==="enemy"&&!t.hidden&&isRoamer(t));
     const libres=grupo.filter(t=>!t.bandada);
@@ -271,7 +289,7 @@ export function wander(m, isRoamer, rnd = Math.random, capacidades=new Map()) {
       libres.sort((a,b)=>dist(a,primera)-dist(b,primera));
       for(const t of libres.splice(0,4))t.bandada=primera.id;
     }
-    return rondar(m,grupo,capacidades,rnd,lineOfSight);
+    return rondar(m,grupo,capacidades,rnd,lineOfSight,rutasDe(m),eco);
   }
   const herd = m.tokens.filter((t) => t.kind === "enemy" && isRoamer(t));
   let moved = false;
@@ -300,30 +318,48 @@ export function wander(m, isRoamer, rnd = Math.random, capacidades=new Map()) {
 }
 
 // Da un paso en cada nivel donde hay jugadores, el mapa no está bloqueado y no hay pelea. Devuelve los niveles que cambiaron.
-export async function wanderAll(sql, isRoamer, rnd, lore) {
+// ecologia: los recuerdos de las bandadas (src/ecologia.js). presentes: quién está conectado; sin él, cuentan todos.
+export async function wanderAll(sql, isRoamer, rnd, lore, { ecologia, presentes, batch, now = Date.now() } = {}) {
+  ecologia?.paso();
   const rows = (await sql("SELECT place FROM maps m WHERE locked=0 AND EXISTS(SELECT 1 FROM json_each(m.tokens) t WHERE json_extract(t.value,'$.kind')='enemy') AND EXISTS(SELECT 1 FROM json_each(m.tokens) t WHERE json_extract(t.value,'$.kind')='player') AND NOT EXISTS(SELECT 1 FROM fights f WHERE f.place=m.place AND f.status IN ('combat','loot'))").all()).results;
   const changed = [];
   for (const { place } of rows) {
     const m = await readMap(sql, place);
     if (!m || m.locked || !m.tokens.some((t) => t.kind === "player")) continue;
-    const capacidades=new Map();
-    if(lore&&m.code==="0"){
-      for(const t of m.tokens.filter(t=>t.kind==="player")){
-        const row=await sql("SELECT sheet FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1",t.seat).first();
-        if(row)capacidades.set(t.seat,cupo(upgradeSheet(JSON.parse(row.sheet),lore,0),lore));
-      }
-    }
-    if(!wander(m,isRoamer,rnd,capacidades))continue;
+    // Si todos los de este nivel se fueron y no hay un DM mirando, nada se mueve ni se escribe.
+    if (presentes && !m.tokens.some((t) => t.kind === "player" && presentes.has(t.seat)) && ![...presentes].some((s) => s > 18)) continue;
+    const capacidades=lore&&m.code==="0"?await cuposDe(sql,m,lore,ecologia?.cupos,now):new Map();
+    const eco=ecologia&&m.code==="0"?await ecologia.abrir(sql,m,{now,presentes}):undefined;
+    const movio=wander(m,isRoamer,rnd,capacidades,eco),recuerdos=eco?ecologia.guardar(sql,m,eco):[];
+    if(!movio){if(recuerdos.length)await batch(recuerdos);continue;}
     try {
       // Un paso de las criaturas solo mueve fichas: no hace falta reescribir el plano entero (90 000 casillas por capa en el Lobby).
       const r = await sql("UPDATE maps SET tokens=?,rev=rev+1,updated=? WHERE place=? AND rev=?", JSON.stringify(m.tokens), Date.now(), m.place, m.rev).run();
       if (!r.meta.changes) fail("El mapa cambió. Vuelve a intentarlo.", 409);
+      if (recuerdos.length) await batch(recuerdos);
       changed.push(place);
     } catch (error) {
       if (error.status !== 409) throw error; // alguien movió algo a la vez: lo intentan en el siguiente paso
     }
   }
   return changed;
+}
+
+// Cuántas Virutas atrae cada jugador del nivel. La ficha solo se vuelve a leer si cambió o al minuto: el Carisma
+// también depende de estados que caducan y del catálogo.
+async function cuposDe(sql, m, lore, guardados = new Map(), now) {
+  const seats = m.tokens.filter((t) => t.kind === "player").map((t) => t.seat), out = new Map();
+  if (!seats.length) return out;
+  const revs = (await sql("SELECT player,max(rev) rev FROM character_events WHERE player IN (" + seats.map(() => "?").join(",") + ") GROUP BY player", ...seats).all()).results;
+  for (const { player, rev } of revs) {
+    let c = guardados.get(player);
+    if (!c || c.rev !== rev || now - c.leido > 60e3 || now < c.leido) {
+      const row = await sql("SELECT sheet FROM character_events WHERE player=? AND rev=?", player, rev).first();
+      guardados.set(player, c = { rev, leido: now, n: cupo(upgradeSheet(JSON.parse(row.sheet), lore, 0), lore) });
+    }
+    out.set(player, c.n);
+  }
+  return out;
 }
 
 // Las fichas de jugador siguen a las fichas de personaje: quien está en este nivel aparece; quien se fue, desaparece.
@@ -444,15 +480,19 @@ export async function readMap(sql, place) {
 }
 
 // Lo que recibe cada quien. Jugadores: solo fichas visibles en zonas reveladas; de los enemigos, nombre e imagen.
-export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown }) {
+export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown, tablon }) {
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, danza:t.danza||undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, danza:t.danza||undefined, animo:t.animo||undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, enEscena:t.seat!==seat&&t.enEscenaHasta>Date.now()||undefined, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
     // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
     .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
+  // Mundo vivo (src/mundo/): lo que pasa ahora se pinta encima de esta vista. El mapa guardado no cambia.
+  const capa = capaDe(m, { dm, seat }), encargos = capaExpediciones(m, { dm, seat, tablon });
+  for (const t of [...(capa?.tokens || []), ...(encargos?.tokens || [])]) if (dm || revealed(m, t.x, t.y)) tokens.push({ ...t, seat: null, img: "", mine: false, container: null });
+  const pintado = capa?.suelo === undefined && capa?.plano === undefined ? m : { ...m, tiles: capa.suelo ?? m.tiles, props: capa.plano ?? m.props };
   // El plano (niebla, suelos, objetos, rótulos y módulos) solo viaja cuando cambió, y entonces solo lo que cambió.
   // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
-  const plan = planOf(m, dm), labels = (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), template = dm ? !!levelTemplate(code) : undefined;
+  const plan = planOf(pintado, dm, capa?.firma), labels = (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), template = dm ? !!levelTemplate(code) : undefined;
   const mods = modules ? fnv(JSON.stringify(modules)) : "", base = m.place + ":" + m.cols + "x" + m.rows + ":" + (dm ? "d" : "j");
   const key = base + ":" + plan.hash + fnv(JSON.stringify(labels) + "|" + mods + "|" + template), old = SENT.get(shapeKnown);
   SENT.delete(key);
@@ -467,9 +507,10 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
     if (small) Object.assign(body, { packed: true, fog: pack(plan.fog), tiles: pack(plan.tiles), props: pack(plan.props) });
   }
   // El jugador solo sabe si una puerta ya explorada se abre, no a dónde lleva.
-  const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y }));
+  const doors = (m.doors || []).filter((d) => dm || (d.to && !d.locked && revealed(m, d.x, d.y))).map((d) => (dm ? d : { x: d.x, y: d.y })).concat((capa?.doors || []).filter((d) => revealed(m, d.x, d.y)));
   const me = !dm && m.vision && m.tokens.find(t=>t.kind==="player"&&t.seat===seat);
-  return { sight:me ? radioVision(m,me) : undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, plano: dm ? plan.huella : undefined, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) };
+  const total = !!me && vistaTotal(m,me);
+  return { sight:me && !total ? radioVision(m,me) : undefined, total:total || undefined, doors, place: m.place, cols: m.cols, rows: m.rows, shape: key, ...body, tokens, plano: dm ? plan.huella : undefined, spawn: dm ? m.spawn || undefined : undefined, locked: !!m.locked, vision: !!m.vision, rev: m.rev, move: MOVE, cine: cineOf(m.place) || encargos?.cine || capa?.cine, mundo: capa?.mundo, expediciones: encargos?.datos };
 }
 
 export async function mapAction(sql, ctx) {
@@ -802,10 +843,11 @@ async function mapActionOnce(sql, { seat, dm, b, lore, types }) {
 }
 
 // Cruzar una puerta abierta: el jugador pasa solo al otro nivel. Aparece junto a la puerta de vuelta, si la hay.
+// Si es una del mundo vivo devuelve su suceso. Esas solo llevan a donde el nivel ya tiene una puerta abierta.
 export async function crossDoor(sql, { seat, b, email, readSheet, writeSheet }) {
   const m = await readMap(sql, b.place);
   const me = m?.tokens.find((t) => t.kind === "player" && t.seat === seat) || fail("No estás en ese nivel.", 403);
-  const door = m.doors.find((d) => d.x === b.x && d.y === b.y && d.to && !d.locked);
+  const rara = puertaDe(m, seat, b), door = m.doors.find((d) => d.x === b.x && d.y === b.y && d.to && !d.locked) || (rara && destinosDe(m).includes(rara.to) ? rara : null);
   if (dist(me, b) > 1 || !revealed(m, b.x, b.y)) fail("Acércate primero a la puerta.");
   if (!door) fail("La puerta no se abre.", 409);
   if (m.locked) fail("El DM bloqueó el mapa por ahora.");
@@ -818,7 +860,7 @@ export async function crossDoor(sql, { seat, b, email, readSheet, writeSheet }) 
   if (!(await writeSheet(sql, { p: seat, rev, sheet, message: "Cruzó una puerta · " + (await name(m.place)) + " → " + target, seat, email, dm: false }))) fail("La ficha cambió. Vuelve a intentarlo.", 409);
   for (let attempt = 0; attempt < 5; attempt++) {
     const d = await readMap(sql, door.to), t = d.tokens.find((x) => x.kind === "player" && x.seat === seat), back = d.doors.find((x) => x.to === m.place);
-    if (!t || !back) return;
+    if (!t || !back) return door.suceso;
     t.x = t.y = -9;
     const side = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([x, y]) => ({ x: back.x + x, y: back.y + y })).find((c) => inside(d, c.x, c.y) && walkable(d, c.x, c.y) && !occupied(d, c.x, c.y));
     const friends = d.tokens.filter((k) => k.sigue === seat);
@@ -826,8 +868,9 @@ export async function crossDoor(sql, { seat, b, email, readSheet, writeSheet }) 
     Object.assign(t, side || freeCell(d, back));
     for (const k of friends) Object.assign(k, beside(d, t, t));
     if (d.vision) explorar(d, t.x, t.y);
-    try { return await save(sql, d); } catch (error) { if (error.status !== 409) throw error; }
+    try { await save(sql, d); break; } catch (error) { if (error.status !== 409) throw error; }
   }
+  return door.suceso;
 }
 
 // Una interacción inicia el turno habitual. Solo el DM puede resolverla o trasladar al personaje.

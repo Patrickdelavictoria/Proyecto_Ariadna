@@ -28,9 +28,10 @@ test("El laboratorio cubre el catálogo y no da por buenas cartas ausentes o man
 });
 test("Los seis jefes del catálogo tienen huella y los demás ocupan una casilla",()=>{
   assert.deepEqual([...lore.creatures.values()].filter(radioDe).map(c=>[c.id,radioDe(c)]),
-    [[1011,2],[1012,2],[1013,4],[1014,4],[1015,4],[1016,4]]);
-  for(const r of [2,4]){
-    const {m,p,t,x,y,F}=tablero(r);
+    [[1011,.25],[1012,.25],[1013,1],[1014,1],[1015,4],[1016,1]]);
+  // 1015 es el único jefe de rango S. Un semijefe mide 1,5 y pisa una sola casilla.
+  for(const cuerpo of [.25,1,4]){
+    const {m,p,t,x,y,F}=tablero(cuerpo), r=Math.floor(cuerpo);
     p.x=t.x-r-1;
     assert.equal([...m.tiles].filter((_,k)=>occupied(m,k%16,k>>4,p.id)).length,(r*2+1)**2);
     assert.equal(F.gap(x,y),1);

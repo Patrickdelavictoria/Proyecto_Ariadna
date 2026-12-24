@@ -5,6 +5,45 @@ Incluye fichas con inventario, catálogo de 50 razas, tiradas de D20, cola de re
 que el DM apruebe cada narración, relevo de partidas entre DM y un registro general de auditoría.
 El acceso estándar usa Discord. El modo privado permite usar cuentas locales.
 
+## Prueba de Godot · Bajo los fluorescentes
+
+En Windows instala Node.js 22 o 24 y ten a mano Godot 4.8 estándar. No hace falta navegador para jugar. Abre **Jugar Godot.bat** en la raíz de la copia de desarrollo. La primera ejecución instala las dependencias que falten. Si el lanzador no encuentra Godot selecciona su ejecutable. También puedes arrastrarlo sobre el BAT. El lanzador web anterior sigue disponible.
+
+| Control | Acción |
+| --- | --- |
+| WASD o flechas | Andar en ocho direcciones. También puedes pulsar la flecha dorada para dar un paso |
+| E o 1, 2 | Elegir una respuesta o usar los botones con el ratón |
+| F2 | Abre la mesa web en tu navegador, aparte de Godot |
+| F3 | Cuadros por segundo y memoria |
+| I, C | Inventario y ficha. T y N abren la mesa web |
+| P | Turno de combate: objetivo, habilidad y casillas azules |
+| F6, F7, F8 | Silenciar, bajar y subir el volumen |
+| F9 | Reducir el movimiento de las cinemáticas |
+| F10 | Ver a los personajes en 3D o en 2D |
+
+Para dirigir la partida abre **DM Godot.bat** cuando ya se vea el mapa. El panel del DM se abre en tu navegador.
+
+Es una partida de demostración en memoria. El progreso se pierde al cerrar. Usa una copia de Dranx, sin Discord, claves ni acceso a partidas guardadas. El nivel, movimiento, objetos y virutas usan las reglas de Node. Godot y la mesa web comparten la posición. En Godot avanza la misión. Para comprar o usar lo que Godot aún no muestra usa F2. Vuelve al Lobby antes de retomar la misión. El escenario de la misión presupone el trazado original del campamento.
+
+El mapa se dibuja en Godot con los recursos del proyecto. Las piezas del mapa y los sonidos están ya hechos en `media/godot`. Si cambian `public/tiles.js` o `public/sound.js`, ejecuta `npm --prefix godot install` y `node godot/hornear.mjs` y guarda lo que escribe. Los integrantes de la patrulla usan figuras provisionales. No se incluye un ejecutable exportado.
+
+Los personajes que tienen modelo en `media/3d` se ven en 3D: por ahora Alice, Brando, Dranx y Shiro Lin. Los demás siguen en 2D. Los modelos se editan en Blockbench y están en `arte3d/`, con su guía en [`arte3d/LEEME.md`](arte3d/LEEME.md).
+
+### Jugar varios en la misma mesa
+
+Abre **Jugar Godot juntos.bat** una vez por cada jugador y elige Vincere, Dranx o Mira. La opción 4 abre el panel del DM en el navegador. Todos comparten mapa, turnos y pelea, y la partida se guarda en `.ariadna/mesa-compartida.db`, dentro de tu carpeta de usuario. La primera vez se abre también una ventana minimizada con el servidor: si la cierras, los clientes avisan y vuelven a entrar solos cuando se abra otra vez. Godot habla directamente con ese servidor por `/api` y `/live`, como la web: no abre Node ni navegador propios. Por ahora entra solo en mesas de este equipo, sin Discord. La misión de llegada sigue solo en **Jugar Godot.bat**.
+
+Para entrar con tu cuenta de Discord en la mesa real, abre la mesa web, ve a Menú → **Vincular Godot** y copia el código. Después abre **Entrar en la mesa con Godot.bat** (o `godot --path godot -- --entrar`), escribe la dirección de la mesa (con `https://`) y pega el código. El código sirve una sola vez durante dos minutos; si vence, pide otro. Godot recuerda la dirección, no el código.
+
+Para arrancar desde el editor, conserva la carpeta completa del repositorio. Ejecuta desde la raíz con Node instalado y Godot en PATH.
+
+```sh
+npm ci
+godot --path godot
+```
+
+También puedes importar `godot/project.godot` y usar F5. Para probar el recorrido automáticamente ejecuta `godot --headless --path godot -- --prueba`. Con una mesa compartida abierta, `godot --path godot -- --prueba --mesa=http://localhost:3010 --como=kael` comprueba la entrada directa, y si hay una pelea de Dranx en el mapa, `--pelea` toca una casilla azul y ataca.
+
 ## Inicio privado sin Discord
 
 Instala Node 22 o 24 y ejecuta `npm ci` en la raíz del proyecto. Coloca únicamente `accesos.privados.json` junto a `package.json`, o apunta `PRIVATE_ACCOUNTS_FILE` al archivo fuera del repositorio. El proceso de Node debe poder leerlo. Mantén los TXT y el ZIP fuera de la carpeta del proyecto.
@@ -69,6 +108,7 @@ Edita `.env`:
 | `ADMIN_EMAIL` | Correo **verificado en Discord** de quien administra la mesa. |
 | `HOST` / `PORT` | Dónde escucha el servidor (por defecto `127.0.0.1:3000`). |
 | `DATABASE_FILE` | Archivo SQLite (por defecto `data/mesa.db`; se crea solo). |
+| `ARIADNA_MUNDO` | Opcional: `0` apaga el mundo vivo: acontecimientos al explorar, costumbres de las Virutas y tablón de expediciones (ver [Mundo vivo](docs/MUNDO-VIVO.md)). |
 | `OPENAI_API_KEY`, `ARIADNA_MODEL`, `ARIADNA_ENABLE_AI`, `ARIADNA_DAILY_LIMIT` | Opcionales: borradores de narración con OpenAI. Sin ellas se usan plantillas locales. |
 
 ## 3. Ejecutar
@@ -333,7 +373,8 @@ src/sound.js       Pistas de audio subidas por los DM y configuración de sonido
 src/chibi.js       Chibis en pixel art por piezas, avatar de cada ficha y animaciones de jefes
 src/catalog.json   Catálogo de razas
 lore/              Lore del grupo importado del proyecto de Maple
-media/             Logo (estandarte), niveles iniciales y gachas
+media/             Logo (estandarte), niveles iniciales, gachas y modelos 3D (media/3d)
+arte3d/            Personajes 3D editables en Blockbench y el taller que los construye
 docs/              Pendientes, formato de efectos, chibis y Phaser
 db/schema.sql      Esquema de la base de datos
 public/            Interfaz web (HTML, CSS y JavaScript sin dependencias)

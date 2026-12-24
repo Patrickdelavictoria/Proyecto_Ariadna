@@ -41,7 +41,7 @@ const core = createApp({ DB, env, notify: (change) => live?.notify(change), asse
 const app = privada ? await portal({DB,core,origin:publicUrl.origin,cuentas}) : core;
 // Copias automáticas de data/ (no en el modo demostración). BACKUP_HOURS=0 las desactiva.
 const backups = demo ? null : scheduleBackups({ sqlite: DB.db, dataDir: path.dirname(dbFile), env });
-const dev = demo ? await setupDemo({ DB, app, origin: publicUrl.origin, adminEmail: env.ADMIN_EMAIL }) : null;
+const dev = demo ? await setupDemo({ DB, app, origin: publicUrl.origin, adminEmail: env.ADMIN_EMAIL, tutorial: env.DEMO_LIMPIA === "1" }) : null;
 
 // Las imágenes de niveles (/api/imagen) admiten hasta 4 MB; el resto de solicitudes, 1 MB.
 async function readBody(req, maxBody) {
@@ -92,7 +92,8 @@ let paseando = false;
 const roaming = setInterval(() => {
   if (paseando) return;
   paseando = true;
-  app.wander().catch((error) => console.error(error)).finally(() => { paseando = false; });
+  // Después, el mundo vivo (src/mundo/): acontecimientos sin que nadie los dirija. ARIADNA_MUNDO=0 lo apaga.
+  app.wander(undefined, { conectados: live.seats() }).then(() => app.latido({ conectados: live.seats() })).catch((error) => console.error(error)).finally(() => { paseando = false; });
 }, WANDER_MS);
 roaming.unref();
 server.listen(port, host, () => {

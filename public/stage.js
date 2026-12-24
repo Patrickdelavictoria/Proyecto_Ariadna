@@ -543,8 +543,18 @@ class MapScene extends Stage{
    const near=free&&d.tokens.some(t=>{if(t.kind==='object')return false;const p=this.pos[t.id],q=p?this.at(p,now):t;return Math.max(Math.abs(q.x-x),Math.abs(q.y-y))<1.3})
    const was=D.get(i)??+near,k=Math.max(0,Math.min(1,was+(near?1:-1)*dt/260));D.set(i,k)
    if(near&&!was&&dt&&!this.dm)sfx('puerta')
-   if(inner&&k)doorLeaf(c,'d',x*s,y*s,s,ease(k));else if(gate)doorLeaf(c,'J',x*s,y*s,s,ease(k))
+   if(inner)doorLeaf(c,'d',x*s,y*s,s,ease(k),this.vano(x,y));else if(gate)doorLeaf(c,'J',x*s,y*s,s,ease(k))
   }
+ }
+ // Hacia dónde mira una puerta interior, según las paredes que la sostienen, y qué piso se ve al abrirla.
+ vano(x,y){
+  const firme=(a,b)=>{const k=this.chr('tiles',a,b);return k==='d'||!!this.walkT?.[k]?.wall}
+  const eje=!(firme(x-1,y)&&firme(x+1,y))&&firme(x,y-1)&&firme(x,y+1)?'v':'h'
+  const lados=eje==='v'?[[1,0],[-1,0]]:[[0,1],[0,-1]]
+  const [a,b]=lados.map(([i,j])=>[x+i,y+j]).find(([i,j])=>this.inside(i,j)&&this.open(i,j)&&!firme(i,j)&&this.walkable(i,j))||[]
+  const k=a===undefined?'a':this.chr('tiles',a,b)
+  const igual=(i,j)=>this.chr('tiles',x+i,y+j)==='d',otra=eje==='v'?igual(0,-1)&&!igual(0,1):igual(-1,0)&&!igual(1,0)
+  return{eje,otra,piso:tileImg(k==='j'?'a':k,x,y)}
  }
  drawGhost(c,s){
   const h=this.hover;if(!h||!this.dm)return
@@ -589,6 +599,8 @@ class MapScene extends Stage{
  }
  // Los métodos de dibujo usan this.ctx: se cambia solo mientras dura fn.
  paintOn(c,fn){const own=this.ctx;this.ctx=c;try{fn(c)}finally{this.ctx=own}}
+ // Sin círculo de luz: en pelea y dentro de la Alianza. La vista limitada es solo para explorar.
+ vistaTotal(){return !!this.immersive&&!!(arena.combat||this.data?.total)}
  lightingOnly(){
   return this.immersive&&!this.dm&&this.data.vision&&this.data.sight&&!this.bg&&!arena.combat&&!cine.view()&&this.data.tokens.some(t=>t.mine)
  }
@@ -606,8 +618,8 @@ class MapScene extends Stage{
   }
   if(d.tiles||d.props)this.drawLayers(c,s,x0,y0,x1,y1,now,{anim:true})
   if(this.immersive)world.light(this,c,s,now)
-  // rótulos de zona
-  for(const l of d.labels||[]){if(this.immersive&&s<16||l.x<x0-8||l.x>x1+8||l.y<y0-1||l.y>y1+1)continue;c.save();c.font='bold '+Math.round(Math.max(10,Math.min(15,s*.34)))+'px Arial,sans-serif';const tw=c.measureText(l.text).width+12,cx=(l.x+.5)*s,cy=(l.y+.5)*s;c.fillStyle='rgba(15,28,59,.78)';c.fillRect(cx-tw/2,cy-s*.28,tw,s*.56);c.strokeStyle='#d4af37';c.lineWidth=1;c.strokeRect(cx-tw/2+.5,cy-s*.28+.5,tw-1,s*.56-1);c.restore();this.text(l.text,cx,cy+1,{size:Math.round(Math.max(10,Math.min(15,s*.34))),color:'#f3dd86',weight:'bold',stroke:false})}
+  // Rótulos de zona: solo para quien dirige. Al jugador le quitan inmersión (Patrick, 22/12/2026).
+  if(this.dm)for(const l of d.labels||[]){if(this.immersive&&s<16||l.x<x0-8||l.x>x1+8||l.y<y0-1||l.y>y1+1)continue;c.save();c.font='bold '+Math.round(Math.max(10,Math.min(15,s*.34)))+'px Arial,sans-serif';const tw=c.measureText(l.text).width+12,cx=(l.x+.5)*s,cy=(l.y+.5)*s;c.fillStyle='rgba(15,28,59,.78)';c.fillRect(cx-tw/2,cy-s*.28,tw,s*.56);c.strokeStyle='#d4af37';c.lineWidth=1;c.strokeRect(cx-tw/2+.5,cy-s*.28+.5,tw-1,s*.56-1);c.restore();this.text(l.text,cx,cy+1,{size:Math.round(Math.max(10,Math.min(15,s*.34))),color:'#f3dd86',weight:'bold',stroke:false})}
   // cuadrícula
   if(!this.immersive||this.dm){
   c.strokeStyle=d.tiles?'rgba(255,240,200,.07)':'rgba(255,240,200,.14)';c.lineWidth=1;c.beginPath()
@@ -716,7 +728,7 @@ class MapScene extends Stage{
    }
    const q=this.sunk(P,now);if(q<1){if(q<.04)pieces.length=0;for(const piece of pieces)piece.fit={q,x:cx,y:top+s*.62}}
    const hovered=this.hover&&this.tokenAt(this.hover)===t
-   const named=this.immersive ? hovered || (t.gacha && s>=36) || (s>=36 && t.kind==="player" && !t.mine && !d.tokens.some(o=>o!==t && o.y===t.y && Math.abs(o.x-t.x)<=1 && (o.kind==="player" || o.x===this.hover?.x))) : s>=26||chosen||hovered
-   return{id:t.id,pieces,label:named&&[t.name,cx,top+s+8,{size:Math.max(10,Math.min(13,s*.26)),color:t.kind==='enemy'?'#ffb3b3':t.kind==='npc'?'#dcc8ff':t.gacha?'#ffd98a':'#fff3cf'}]}
+   const named=this.immersive ? hovered || (s>=36 && t.kind==="player" && !t.mine && !d.tokens.some(o=>o!==t && o.y===t.y && Math.abs(o.x-t.x)<=1 && (o.kind==="player" || o.x===this.hover?.x))) : s>=26||chosen||hovered
+   return{id:t.id,pieces,label:(named||t.enEscena)&&[t.enEscena?"▶ En escena":t.name,cx,top+s+8,{size:Math.max(10,Math.min(13,s*.26)),color:t.kind==='enemy'?'#ffb3b3':t.kind==='npc'?'#dcc8ff':t.gacha?'#ffd98a':'#fff3cf'}]}
  }
 }

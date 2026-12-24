@@ -7,7 +7,7 @@ import { readMap, huellaPlano, mapAction, fightFromMap, crossDoor } from "../map
 import { placeAdmin } from "../places.js";
 import { json, fail } from "./respuestas.js";
 
-export async function map({ sql, b, seat, dm, group, email, ctx, mundo, readSheet, writeSheet, visibleMap }) {
+export async function map({ sql, b, seat, dm, group, email, ctx, mundo, vivo, readSheet, writeSheet, visibleMap }) {
   try {
     if(b.op==="previewSectores"){
       if(!dm)return fail("Solo el DM puede ver el plano completo.",403);
@@ -22,9 +22,12 @@ export async function map({ sql, b, seat, dm, group, email, ctx, mundo, readShee
     } else if (b.op === "cross") {
       if (dm) return fail("Las puertas las cruzan los jugadores.", 403);
       if (await activeFightOf(sql, seat)) return fail("Termina primero la pelea.", 409);
-      await crossDoor(sql, { seat, b, email, readSheet, writeSheet });
+      const suceso = await crossDoor(sql, { seat, b, email, readSheet, writeSheet });
+      if (suceso) await vivo.cruzar(seat, suceso);
     } else {
       await mapAction(sql, { seat, dm, b, lore: mundo.lore, types: mundo.lootTypes });
+      // Pincel, niebla, rótulos y puertas del constructor solo cambian el plano de ese nivel: se avisa solo a quien lo mira.
+      if (["paint", "fog", "label", "door"].includes(b.op)) ctx.change = { place: b.place };
       if (b.op === "move") {
         ctx.change = { place: b.place };
         if (b.mapOnly === true) return json({ map: await visibleMap(sql, seat, b.place, b.mapShape) });

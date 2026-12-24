@@ -16,7 +16,7 @@
 //   usar.js           usar una habilidad (use) y repartir sus golpes (strike); lo que aprenden los demás
 //   recibir.js        recibir o esquivar el golpe pendiente (react, settle), contraataques, huir
 //
-// Cada pieza recibe M, lo que comparte esta pelea (S, f, lore, field, formulas, rules, rolls, ticking),
+// Cada pieza recibe M, lo que comparte esta pelea (S, f, lore, field, formulas, rules, rolls, azar, ticking),
 // y le añade sus funciones. Lo que usa de otras piezas lo pide al principio con enlaces(M):
 // esa lista dice de qué otras partes depende. Para buscar dónde vive una función: grep "Object.assign(M" src/motor.
 import { base } from "./motor/base.js";
@@ -36,11 +36,13 @@ export { MAX_FIGHTERS, FightError, fail, norm, isBasic, claveDe, duradero } from
 
 const PIEZAS = [base, modificadores, habilidades, vida, efectos, invocar, zonas, turnos, decisiones, usar, recibir];
 
-export function engine(f, lore, field = null) {
+// opciones.azar: fuente de dados de esta pelea, azar(n) → entero en [0, n) (ver src/formula.js).
+// Sin ella las fórmulas tiran con crypto.randomInt, como siempre.
+export function engine(f, lore, field = null, { azar } = {}) {
   const S = f.state;
   S.zones ||= []; S.tarde ||= []; S.ambiente ||= [];
   // rolls: tiradas del golpe en curso (se vacía en cada acción). ticking: se están aplicando estados de turno.
-  const M = { f, lore, field, S, formulas: lore.formulas, rules: lore.rules, rolls: [], ticking: false };
+  const M = { f, lore, field, S, formulas: lore.formulas, rules: lore.rules, rolls: [], azar, ticking: false };
   for (const pieza of PIEZAS) pieza(M);
   comprobarEnlaces(M);
   const { byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, canDodge, counter, spawn, checkEnd, truce, canPay, blocked, opciones, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn, summons } = M;

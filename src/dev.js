@@ -60,11 +60,11 @@ export function fichaDePrueba(raza, nivel, lore) {
 }
 
 export const PRUEBA = "discord:900000000000000005", RIVAL = "discord:900000000000000006";
-export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false }) {
+export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false, tutorial = false }) {
   habilitarPruebas(cripta());
   const people = {
     patrick: { email: adminEmail, id: "900000000000000001", username: "Patrick", label: "Patrick" },
-    // Plaza que Patrick deja libre cuando cambia de papel (nadie entra con ella).
+    // Plaza que Patrick deja libre cuando cambia de papel. Solo se entra con ella mientras lleve a Vincere.
     lyra: { email: "discord:900000000000000002", id: "900000000000000002", username: "plaza-de-reserva", seat: 1, template: "Vincere" },
     kael: { email: "discord:900000000000000003", id: "900000000000000003", username: "kael", seat: 2, template: "Dranx", label: "Jugador · Dranx (Explorador 02)" },
     mira: { email: "discord:900000000000000004", id: "900000000000000004", username: "mira", seat: 3, character: "Mira Soto", notes: "Ficha nueva: todavía no usa su manzana.", label: "Jugadora · Mira (Explorador 03, ficha nueva)" },
@@ -158,6 +158,7 @@ export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false }
       }
       await call(admin, { kind: "sheet", player: seat, rev: (await call(admin, { kind: "state" })).sheets[seat].rev, op: "give", item: "dado_segunda", cant: 1 });
     }
+    if (tutorial) return;
     // El DM pide iniciativa a Lyra (que ya tiró) y a Mira (que la tiene pendiente).
     const asked = await call(admin, { kind: "dice", op: "request", players: [1, 3], count: 1, sides: 20, label: "Iniciativa" });
     await call(tokens.lyra, { kind: "dice", request: asked.diceRequests.find((r) => r.player === 1).id });
@@ -226,7 +227,7 @@ export async function setupDemo({ DB, app, origin, adminEmail, soloLab = false }
     await call(dm, otra ? { ...base, rivals: [rival.seat], bots: manual ? [] : [rival.seat] } : { ...base, enemies: [{ creature: jefe?.id ?? pud.id, n: jefe ? 1 : 2, nivel }] });
   }
   const razas = () => [...app.lore.races.values()].map((r) => r.name);
-  const jefes = () => [...app.lore.creatures.values()].filter(radioDe).map(c=>`<option value="jefe-${c.id}">${radioDe(c)===4?"Jefe":"Semijefe"} · ${escLab(c.nombre)}</option>`).join("");
+  const jefes = () => [...app.lore.creatures.values()].filter(radioDe).map(c=>`<option value="jefe-${c.id}">${radioDe(c)>=1?"Jefe":"Semijefe"} · ${escLab(c.nombre)}</option>`).join("");
   const pageRazas = () => new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Probar razas y personajes · Ariadna</title>
 <style>body{margin:0;background:#101110;color:#f4f1e8;font:16px/1.5 system-ui}main{max-width:760px;margin:auto;padding:24px 16px}h1{margin:0 0 6px}label{display:inline-block;margin:10px 14px 10px 0}select{display:block;font:inherit;min-height:44px;background:#24251f;color:inherit;border:1px solid #534b30;border-radius:8px;padding:0 10px}div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}button{min-height:48px;font:600 16px system-ui;background:#f3cf64;color:#161715;border:0;border-radius:8px;cursor:pointer}a{color:#f3cf64}
 .verificada{--tono:#80e3b0}.parcial{--tono:#ffcf78}.pendiente{--tono:#ffa599}
@@ -269,6 +270,9 @@ b,details small:first-of-type{color:var(--tono)}select{max-width:100%}label{max-
         const raza = personaje?.name || app.lore.raceByName.get(norm(url.searchParams.get("raza")))?.name, nivel = Number(url.searchParams.get("nivel") || 5);
         if (!raza || !Number.isInteger(nivel) || nivel < 1 || nivel > 100) return new Response("Elige una raza en /dev/razas", { status: 400 });
         await probarRaza({ raza, nivel, personaje, contra: url.searchParams.get("contra") || "criaturas", manual: url.searchParams.get("rival") === "manual" });
+      } else if (person === people.lyra) {
+        // Vincere en la mesa compartida (godot/compartida.mjs). Solo si su plaza no la tiene Patrick.
+        if (!(await DB.prepare("SELECT 1 FROM seats WHERE seat=1 AND email=?").bind(person.email).first())) return new Response("Vincere está ocupado", { status: 409 });
       } else if (!lado && !person?.label) return new Response("Perfil desconocido", { status: 404 });
       // Patrick cambia de papel: su cuenta pasa a la plaza de Vincere (1) o a la de DM 1 (19), y la otra queda en reserva.
       const papel = url.searchParams.get("papel");

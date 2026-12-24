@@ -150,6 +150,12 @@ test("el Lobby nace con su plano oficial (campamentos de la Alianza, NPCs y cont
   assert.ok(raegar, "Raegar está en el campamento principal");
   assert.equal(m.tokens.filter((t) => t.container?.key === "caja-carton").length, plan.tokens.filter((t) => t.container === "caja-carton").length);
 
+  // El jugador solo ve los rótulos de lo que ya exploró. Va antes de la caída, que lo deja en un sitio al azar.
+  let pm = (await api(p1, { kind: "state" })).data.map;
+  assert.equal(pm.template, undefined);
+  assert.ok(pm.labels.every((l) => pm.fog[l.y * pm.cols + l.x] === "1"));
+  assert.equal(pm.labels.some((l) => l.text === "Registro de llegadas"), false);
+
   // Agujero de desplazamiento: el DM deja caer al jugador en uno y aparece en otra parte del nivel.
   const hole = [...plan.props].findIndex((k) => k === "6");
   let r0 = await api(dm, { kind: "map", place: 1, op: "move", token: me.id, x: hole % plan.cols, y: Math.floor(hole / plan.cols) });
@@ -158,12 +164,6 @@ test("el Lobby nace con su plano oficial (campamentos de la Alianza, NPCs y cont
   assert.ok(fell.fell, "quedó marcado que cayó");
   assert.notDeepEqual([fell.x, fell.y], [hole % plan.cols, Math.floor(hole / plan.cols)]);
   await api(dm, { kind: "map", place: 1, op: "move", token: me.id, x: plan.spawn.x, y: plan.spawn.y });
-
-  // El jugador solo ve los rótulos de lo que ya exploró.
-  let pm = (await api(p1, { kind: "state" })).data.map;
-  assert.equal(pm.template, undefined);
-  assert.ok(pm.labels.every((l) => pm.fog[l.y * pm.cols + l.x] === "1"));
-  assert.equal(pm.labels.some((l) => l.text === "Registro de llegadas"), false);
 
   // Rótulos: poner, cambiar y quitar.
   let r = await api(p1, { kind: "map", place: 1, op: "label", x: 3, y: 24, text: "Aquí" });

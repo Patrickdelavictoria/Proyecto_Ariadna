@@ -3,14 +3,20 @@
 // por un DM no puede ejecutar código. Admite números, dados (1d6, d20), + - * / %,
 // comparaciones, && || ! ?:, funciones d(), dd(), min(), max(), floor(), round(),
 // ceil(), abs() y variables en mayúsculas (FUE, PV, NIVEL, DMG, A.AGI, B.DEFF…).
+//
+// Azar por evaluación (Ariadna Core, fase 1): evaluate() acepta una fuente de enteros
+// opcional, azar(n) → entero en [0, n). Sin ella se usa crypto.randomInt como siempre.
+// La fórmula compilada se comparte entre mesas, pero el azar viaja con cada evaluación,
+// así dos mesas que usan la misma fórmula nunca se roban tiradas.
 import crypto from "node:crypto";
 
 const MAX_LEN = 300;
 const ident = /^[A-Z][A-Z0-9_]{0,11}$/;
 
+// Cada función recibe primero el contexto de la evaluación (c.rolls, c.azar).
 const funcs = {
-  d: (rolls, n) => roll(rolls, 1, n),
-  dd: (rolls, k, n) => roll(rolls, k, n),
+  d: (c, n) => roll(c, 1, n),
+  dd: (c, k, n) => roll(c, k, n),
   min: (_, ...v) => Math.min(...v),
   max: (_, ...v) => Math.max(...v),
   floor: (_, x) => Math.floor(x),
@@ -19,13 +25,52 @@ const funcs = {
   abs: (_, x) => Math.abs(x)
 };
 
-function roll(rolls, k, n) {
+// Fuente por defecto: la de siempre.
+export const azarDelSistema = (n) => crypto.randomInt(n);
+
+function roll(c, k, n) {
   k = Math.max(1, Math.min(100, Math.floor(k) || 1));
   n = Math.max(1, Math.min(1000, Math.floor(n) || 1));
-  const each = Array.from({ length: k }, () => 1 + crypto.randomInt(n));
+  const azar = c.azar || azarDelSistema;
+  const each = Array.from({ length: k }, () => {
+    const v = azar(n);
+    if (!Number.isInteger(v) || v < 0 || v >= n) throw Error(`la fuente de azar dio ${v} para un d${n}`);
+    return 1 + v;
+  });
   const total = each.reduce((a, b) => a + b, 0);
-  rolls?.push(k === 1 ? `d${n}=${total}` : `${k}d${n}=${each.join("+")}`);
+  c.rolls?.push(k === 1 ? `d${n}=${total}` : `${k}d${n}=${each.join("+")}`);
   return total;
+}
+
+// Fuente que entrega una lista fija de caras (1..n), para ensayos y repeticiones.
+// Falla si se pide un dado de más o si una cara no cabe en el dado pedido.
+// consumidas() dice cuántas se usaron; quedan() cuántas sobran.
+export function azarDeLista(caras) {
+  const lista = [...caras];
+  let i = 0;
+  const azar = (n) => {
+    if (i >= lista.length) throw Error(`se pidió un d${n} de más (había ${lista.length} preparados)`);
+    const cara = lista[i++];
+    if (!Number.isInteger(cara) || cara < 1 || cara > n) throw Error(`la tirada ${i} preparada (${cara}) no cabe en un d${n}`);
+    return cara - 1;
+  };
+  azar.consumidas = () => i;
+  azar.quedan = () => lista.length - i;
+  return azar;
+}
+
+// Fuente reproducible a partir de una semilla entera (mulberry32). Dos fuentes con la misma
+// semilla dan la misma secuencia; no sirve para nada que deba ser secreto.
+export function azarDeSemilla(semilla) {
+  let t = Number(semilla) >>> 0;
+  return (n) => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let x = t;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    const u = ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    return Math.floor(u * n);
+  };
 }
 
 function tokenize(src) {
@@ -64,7 +109,7 @@ function parse(src) {
     const tk = tokens[pos++];
     if (!tk) throw Error(`fórmula incompleta: ${src}`);
     if (tk.t === "num") return () => tk.v;
-    if (tk.t === "dice") return (ctx) => roll(ctx.rolls, tk.k, tk.n);
+    if (tk.t === "dice") return (ctx) => roll(ctx, tk.k, tk.n);
     if (tk.t === "op" && tk.v === "(") {
       const e = expr();
       take(")");
@@ -78,7 +123,7 @@ function parse(src) {
         const args = [];
         if (!peek(")")) do args.push(expr()); while (peek(",") && ++pos);
         take(")");
-        return (ctx) => fn(ctx.rolls, ...args.map((a) => a(ctx)));
+        return (ctx) => fn(ctx, ...args.map((a) => a(ctx)));
       }
       if (peek(".")) {
         pos++;
@@ -142,9 +187,11 @@ export function compile(src) {
   return cache.get(src);
 }
 
-// Evalúa una fórmula. ctx: variables (FUE, A, B, DMG…); rolls: lista donde se anotan los dados.
-export function evaluate(src, ctx = {}, rolls) {
-  const v = compile(src)({ ...ctx, rolls });
+// Evalúa una fórmula. ctx: variables (FUE, A, B, DMG…); rolls: lista donde se anotan los dados;
+// azar: fuente de enteros opcional, azar(n) → [0, n). Sin ella, crypto.randomInt.
+// rolls y azar van en minúsculas: ninguna fórmula puede leerlos (las variables son en mayúsculas).
+export function evaluate(src, ctx = {}, rolls, azar) {
+  const v = compile(src)({ ...ctx, rolls, azar });
   if (typeof v === "boolean") return v;
   if (!Number.isFinite(v)) throw Error(`la fórmula no dio un número: ${src}`);
   return v;

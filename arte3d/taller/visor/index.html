@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Personajes 3D de Ariadna</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--noche:#15111e;--panel:#241c30;--borde:#5d4b58;--oro:#f3cf64;--marfil:#f4eedf;--tenue:#bfb4cf;--mal:#ff9d8a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--noche);color:var(--marfil);font:16px/1.5 "Segoe UI",Arial,sans-serif}
+main{height:100%;min-height:600px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:16px}
+.escena{position:relative;display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--borde);border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 50% 30%,#4a3a5e 0,#2a2138 48%,#181322 100%)}
+.escena.con-lamina{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.lado{position:relative;min-width:0;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+canvas:active{cursor:grabbing}
+#lamina{display:none;overflow:auto;background:#111;border-right:1px solid var(--borde)}
+.con-lamina #lamina{display:block}
+#lamina img{display:block;width:100%}
+#aviso{position:absolute;left:12px;right:12px;bottom:12px;margin:0;text-align:center;color:var(--tenue);font-size:14px;pointer-events:none}
+aside{display:grid;gap:18px;align-content:start;overflow:auto;padding-right:4px}
+h1{font:600 24px/1.2 Georgia,serif;color:var(--oro);margin:0}
+fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
+legend{padding:0;margin-bottom:6px;color:var(--tenue);font-size:14px}
+button{font:600 15px/1 inherit;font-family:inherit;color:var(--marfil);background:var(--panel);border:1px solid var(--borde);border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--oro)}
+button[aria-pressed=true]{background:var(--oro);border-color:var(--oro);color:#241a08}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+.datos{margin:0;color:var(--tenue);font-size:14px}
+.datos b{color:var(--marfil)}
+.barra{height:6px;border-radius:3px;background:var(--panel);overflow:hidden;margin:6px 0}
+.barra i{display:block;height:100%;background:var(--oro)}
+.estado{border:1px solid var(--borde);border-radius:8px;padding:10px 12px;font-size:14px}
+.estado.mal{border-color:var(--mal);color:var(--mal)}
+@media (max-width:760px){main{height:auto;grid-template-columns:minmax(0,1fr)}.escena{height:62vh}}
+</style>
+</head>
+<body>
+<main>
+  <section class="escena" id="escena">
+    <div class="lado" id="lamina"></div>
+    <div class="lado"><canvas id="lienzo" tabindex="0" aria-label="Personaje en 3D. Usa las flechas izquierda y derecha para girarlo."></canvas><p id="aviso" role="status">Cargando…</p></div>
+  </section>
+  <aside>
+    <h1>Personajes 3D</h1>
+    <fieldset id="quien"><legend>Personaje</legend></fieldset>
+    <fieldset id="movimiento"><legend>Movimiento</legend></fieldset>
+    <fieldset id="camara"><legend>Cámara</legend></fieldset>
+    <fieldset><legend>Editar</legend>
+      <button type="button" id="editar">Abrir en Blockbench</button>
+      <button type="button" id="carpeta">Abrir su carpeta</button>
+      <button type="button" id="ver-lamina" aria-pressed="false">Ver lámina</button>
+    </fieldset>
+    <div class="datos" id="datos"></div>
+    <div class="estado" id="estado" role="status">Edita en Blockbench y guarda con Ctrl+S: aquí se actualiza solo.</div>
+    <p class="datos">Arrastra para girar e inclinar. Rueda: acercar. Clic derecho y arrastra: subir o bajar.</p>
+  </aside>
+</main>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script src="motor3d.js"></script>
+<script src="suelo.js"></script>
+<script src="visor.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), num = (x) => x.toLocaleString('es-MX')
+let gente = [], tope = 6000
+const visor = crearVisor({ lienzo: $('lienzo'), suelo: SUELO, libre: true, alCargar: datos,
+  traer: async (id) => { const r = await fetch('/personajes/' + id + '/' + id + '.glb?' + Date.now()); if (!r.ok) throw Error('sin modelo'); return r.arrayBuffer() } })
+const de = (id) => gente.find((x) => x.id === id)
+function datos() {
+  const x = de(visor.estado.quien), p = visor.visto; if (!x) return
+  $('datos').innerHTML = x.vertices ? `<b>${num(x.vertices)}</b> de ${num(tope)} vértices<div class="barra"><i style="width:${Math.min(100, x.vertices / tope * 100)}%"></i></div>${num(x.triangulos)} triángulos · ${x.piezas} piezas · ${x.huesos} huesos<br>${x.kb} KB${p ? ' · ' + (FICHAS[x.id]?.mide ? FICHAS[x.id].mide.toFixed(2) + ' m en su ficha, ' + p.alto.toFixed(2) + ' m con todo' : p.alto.toFixed(2) + ' m de alto') : ''}` : ''
+  $('lamina').replaceChildren(...x.laminas.map((l) => { const i = new Image(); i.src = '/personajes/' + x.id + '/' + l; i.alt = 'Lámina de ' + x.nombre; return i }))
+  $('ver-lamina').disabled = !x.laminas.length; if (x.error) dice(x.error, true); else if (x.avisos?.length) dice(x.avisos.join('. '), true)
+}
+function dice(t, mal) { $('estado').textContent = t; $('estado').classList.toggle('mal', !!mal) }
+async function ver(id, otra) {
+  $('aviso').textContent = 'Cargando…'
+  try { await visor.ver(id, otra); $('aviso').textContent = ''; history.replaceState(null, '', '#' + id); datos() } catch (e) { $('aviso').textContent = 'No se pudo cargar el modelo.'; console.error(e) }
+}
+async function lista() { const r = await (await fetch('/lista')).json(); gente = r.gente; tope = r.tope; visor.mandos({ quien: $('quien'), movimiento: $('movimiento'), camara: $('camara'), gente: () => gente.map((x) => [x.id, x.nombre]), alVer: (id) => { dice('Edita en Blockbench y guarda con Ctrl+S: aquí se actualiza solo.'); ver(id) } }) }
+const pide = async (que) => { const r = await fetch('/' + que + '/' + visor.estado.quien, { method: 'POST' }); if (!r.ok) dice(await r.text() || 'No se pudo abrir.', true); else if (que === 'editar') dice('Blockbench se está abriendo. Guarda con Ctrl+S y aquí se actualiza solo.') }
+$('editar').onclick = () => pide('editar'); $('carpeta').onclick = () => pide('carpeta')
+$('ver-lamina').onclick = () => { const s = $('escena').classList.toggle('con-lamina'); $('ver-lamina').setAttribute('aria-pressed', s) }
+;(async () => {
+  await lista(); if (!gente.length) { $('aviso').textContent = 'No hay personajes en la carpeta.'; return }
+  await ver(de(location.hash.slice(1)) ? location.hash.slice(1) : gente[0].id)
+  const oye = new EventSource('/avisos')
+  oye.addEventListener('cambio', async (e) => { const x = JSON.parse(e.data); await lista(); if (x.error) { if (x.id === visor.estado.quien) dice(x.error, true); return } const mio = x.id === visor.estado.quien; await visor.ver(visor.estado.quien, mio).catch(() => {}); datos(); if (!(x.avisos?.length && mio)) dice(`${x.nombre} se actualizó a las ${new Date().toLocaleTimeString('es-MX', { hourCycle: 'h23' })}.`) })
+  oye.onerror = () => dice('Se cerró «Ver personajes». Vuelve a abrirlo para seguir viendo los cambios.', true); oye.onopen = () => { if ($('estado').classList.contains('mal')) dice('Conectado de nuevo.') }
+  self.VISOR = visor
+})()
+</script>
+</body>
+</html>

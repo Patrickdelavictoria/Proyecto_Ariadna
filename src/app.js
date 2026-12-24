@@ -11,6 +11,7 @@ import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, rollGacha, recentDice, pendingDice, logPull } from "./gachas.js";
 import { readMap, mapView, requireMachine, listModules, roams, wanderAll } from "./maps.js";
+import { ecologia } from "./ecologia.js";
 import { PRUEBA, RIVAL } from "./dev.js";
 import { CARAS } from "./dialogos.js";
 import { readLoot, buildLoot, lootSummary } from "./loot.js";
@@ -29,6 +30,11 @@ import * as pelea from "./api/pelea.js";
 import * as catalogo from "./api/catalogo.js";
 import * as npc from "./api/npc.js";
 import * as turnos from "./api/turnos.js";
+import { mundo as apiMundo } from "./api/mundo.js";
+import { expedicion } from "./api/expediciones.js";
+import { mundoVivo } from "./mundo/mundo.js";
+import { tablonDeExpediciones } from "./expediciones/tablon.js";
+import * as enlace from "./enlace.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = JSON.parse(fs.readFileSync(path.join(here, "catalog.json"), "utf8"));
@@ -45,6 +51,7 @@ let lootTypes;
 let baseLore;
 let baseLoot;
 let contentEntry;
+let tablonVisible; // quien atiende el tablón de expediciones. Vacío con el mundo vivo apagado.
 
 const mimeTypes = { ".html": "text/html;charset=utf-8", ".css": "text/css;charset=utf-8", ".js": "text/javascript;charset=utf-8" };
 
@@ -57,7 +64,7 @@ function loadAssets(dir) {
   return loaded;
 }
 
-export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json"), invocacionesDir = path.join(here, "..", "media", "invocaciones") }) {
+export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = path.join(here, "..", "media", "niveles"), uploadsDir, loreFile = path.join(here, "..", "lore", "maple.json"), lootFile = path.join(here, "..", "lore", "loot.json"), kitFile = path.join(here, "..", "media", "chibi", "kit.json"), eventosFile = path.join(here, "..", "lore", "eventos.json"), expedicionesFile = path.join(here, "..", "lore", "expediciones.json"), invocacionesDir = path.join(here, "..", "media", "invocaciones") }) {
   adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   assets = loadAssets(assetsDir);
   lore = baseLore = loadLore(loreFile, catalog);
@@ -68,7 +75,13 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
   images = imageStore({ mediaDir, uploadsDir: uploadsDir || path.join(here, "..", "data", "niveles") });
   audio = audioStore(path.join(path.dirname(uploadsDir || path.join(here, "..", "data", "niveles")), "sonidos"));
 
-  const config = { ...env, DB };
+  // Las reglas y objetos originales se leen al usarlos: otra mesa del mismo proceso puede recargarlos.
+  const miLore = baseLore, miLoot = baseLoot;
+  const vivo = mundoVivo({ DB, file: eventosFile, base: () => miLore, baseLoot: () => miLoot, encendido: env.ARIADNA_MUNDO !== "0" });
+  const tablon = tablonDeExpediciones({ DB, file: expedicionesFile, base: () => miLore, baseLoot: () => miLoot, vivo, encendido: env.ARIADNA_MUNDO !== "0" });
+  tablonVisible = tablon.encendido ? tablon.cfg : undefined;
+  const virutas = env.ARIADNA_MUNDO === "0" ? undefined : ecologia();
+  const config = { ...env, DB, vivo, tablon };
   const sql = (q, ...args) => DB.prepare(q).bind(...args);
   async function liveSeat(req) {
     const email = await authenticate(req, config);
@@ -83,10 +96,20 @@ export function createApp({ DB, env, notify = () => {}, assetsDir, mediaDir = pa
       return visibleMap(sql, seat, watch.place, watch.shape);
     },
     // Un paso de las criaturas sueltas (server.js lo llama cada WANDER_MS) y aviso a quien mira esos niveles.
-    async wander(rnd) {
+    // opciones: { conectados } de la mesa en vivo, para no mover ni contar a quien ya se fue; { now } para las simulaciones.
+    async wander(rnd, { conectados, now = Date.now() } = {}) {
       const mundo = (await effective(DB, baseLore, baseLoot)).lore;
       const { creatures } = mundo;
-      const places = await wanderAll(sql, (t) => roams(creatures.get(t.creature)), rnd, mundo);
+      const presentes = conectados && new Set([...await vivo.presentes(conectados, now), ...conectados]);
+      const places = await wanderAll(sql, (t) => roams(creatures.get(t.creature)), rnd, mundo, { ecologia: virutas, presentes, batch: (l) => DB.batch(l), now });
+      for (const place of places) notify({ place });
+      return places;
+    },
+    // Mundo vivo (src/mundo/): cierra lo que venció y deja que el director piense en unos pocos jugadores.
+    // Después, el tablón (src/expediciones/) sigue los encargos en marcha.
+    async latido(opciones) {
+      const pedido = { ...opciones, mapas: new Map() }; // los dos miran los mismos mapas: se leen una vez
+      const places = [...new Set([...await vivo.latido(pedido), ...await tablon.latido(pedido)])];
       for (const place of places) notify({ place });
       return places;
     },
@@ -197,6 +220,7 @@ async function authenticate(req, env) {
     return redirect("/", cookie("mesa", "", 0));
   }
   if (url.pathname === "/invitar") return invitationPage();
+  if (url.pathname === "/godot/enlace") return enlace.canjear(req, db, { cookie, limite: env.enlaces ??= enlace.limitador() });
   if (enabled2 && ["/login", "/jugador", "/aceptar"].includes(url.pathname)) {
     const guest = url.pathname !== "/login";
     let key = "";
@@ -546,7 +570,7 @@ async function visibleMap(sql, seat, mapPlace, shape) {
   }
   const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
   const knownNpcs = !dm && mapRow?.tokens.some((t) => t.kind === "npc") ? new Set((await sql("SELECT npc FROM npc_links WHERE player=?", seat).all()).results.map((r) => r.npc)) : void 0;
-  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0, code: dm ? (await sql("SELECT code FROM places WHERE id=?", mapRow.place).first())?.code : void 0, shapeKnown: typeof shape === "string" ? shape : void 0 }) : null;
+  const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0, code: dm ? (await sql("SELECT code FROM places WHERE id=?", mapRow.place).first())?.code : void 0, shapeKnown: typeof shape === "string" ? shape : void 0, tablon: tablonVisible }) : null;
   if(map&&!dm)map.compras=ofertas(mapRow,seat);
   if (map) await dressTokens(sql, map, mapRow);
   return map;
@@ -569,6 +593,8 @@ async function dressTokens(sql, map, mapRow) {
     const n = await sql("SELECT img FROM npcs WHERE id=?", t.npc).first();
     if (n?.img?.startsWith("seed:")) t.look = lore.chibi.npc[t.name];
   }
+  // Gente del mundo vivo: el aspecto básico con el color de su ropa.
+  for (const t of map.tokens) if (t.ropa) { t.look = { ...lore.chibi.default, colors: { ...lore.chibi.default.colors, ropa: t.ropa } }; delete t.ropa; }
   const raw = new Map(mapRow.tokens.map((t) => [t.id, t]));
   for (const t of map.tokens) if (t.kind === "enemy" || t.kind === "ally") t.sprite = criaturaVisual(raw.get(t.id)?.creature, lore.creatures.get(raw.get(t.id)?.creature)?.sprite) || lore.invocaciones?.get(raw.get(t.id)?.inv)?.sprite || null;
 }
@@ -678,7 +704,7 @@ const API = new Map([
   ["fight", pelea.fight], ["companion", pelea.companion], ["attack", pelea.companion],
   ["content", catalogo.content], ["gacha", catalogo.gacha], ["gachaLog", catalogo.gachaLog],
   ["npc", npc.npc], ["talk", npc.talk],
-  ["dice", turnos.dice]
+  ["dice", turnos.dice], ["mundo", apiMundo], ["expedicion", expedicion]
 ]);
 
 // Lo que las piezas de /api usan de este archivo.
@@ -735,7 +761,7 @@ async function handle(req, env, ctx) {
   if (!b || typeof b !== "object") return fail("Datos inválidos");
   if (env.PRIVADA === true && ["assign","invite","revoke"].includes(b.kind)) return fail("Plazas privadas fijas.",403);
   // Solo se avisa tras confirmar una escritura. Nunca se transmite el cuerpo de una petición.
-  if (!["state", "audit", "gachaLog", "talk"].includes(b.kind) && !(b.kind === "content" && b.op === "get") && b.op !== "dialogGet") ctx.change = {};
+  if (!["state", "audit", "gachaLog", "talk", "enlace"].includes(b.kind) && !(b.kind === "content" && b.op === "get") && b.op !== "dialogGet") ctx.change = {};
   const admin = await owner(email), sql = (q, ...args) => DB.prepare(q).bind(...args);
   contentEntry = await effective(DB, baseLore, baseLoot);
   lore = contentEntry.lore;
@@ -749,10 +775,11 @@ async function handle(req, env, ctx) {
   const dm = seat > 18, now = Date.now();
   if (!["state", "assign", "route"].includes(b.kind) && b.activeSeat !== void 0 && b.activeSeat !== seat) return fail("Tu plaza cambió. Actualiza la mesa.", 409);
   if (["audit", "take", "return"].includes(b.kind)) return direction(sql, email, seat, b);
+  if (b.kind === "enlace") return env.PRIVADA === true ? fail("En la mesa privada Godot entra desde este equipo.", 403) : enlace.emitir(DB, email);
   // Cada tipo de petición vive en su pieza de src/api/. Devuelve una respuesta para terminar, o nada para seguir con el estado.
   const accion = API.get(b.kind) || (!["state", "assign", "route"].includes(b.kind) ? turnos.turno : null);
   if (accion) {
-    const respuesta = await accion({ ...piezas, DB, env, ctx, sql, b, email, admin, seat, group, routes, dm, mundo: mundoActual });
+    const respuesta = await accion({ ...piezas, DB, env, ctx, sql, b, email, admin, seat, group, routes, dm, mundo: mundoActual, vivo: env.vivo, tablon: env.tablon });
     if (respuesta) return respuesta;
   }
   const ids = group.join(",") || "0";

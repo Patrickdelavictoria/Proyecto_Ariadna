@@ -10,6 +10,21 @@ const puestos = {Brando:[46,67],Raegar:[65,63],Edwin:[35,55],Jojaro:[47,33],Noir
 const pos=(x,y)=>({x:100+x,y:100+y});
 const index=(x,y)=>(y+100)*300+x+100;
 export const esPlaza=m=>m.code==="0" && m.cols===300 && m.rows===300 && m.props?.[index(50,50)]==="s";
+// Muralla octagonal del campamento, contando el propio muro. Fuera de ella se vuelve a explorar.
+const octagono=(x,y)=>{const a=Math.abs(x-150),b=Math.abs(y-150);return Math.max(a,b,a+b-16)<=23;};
+export const enAlianza=(m,p)=>esPlaza(m)&&octagono(p.x,p.y);
+export const abrirAlianza=m=>descubrir(m,octagono,127,127,173,173);
+// Descubre un rectángulo del mapa sin contar paredes. «cual» deja solo parte de sus casillas.
+export function descubrir(m,cual,x0,y0,x1,y1){
+  x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(m.cols-1,x1);y1=Math.min(m.rows-1,y1);
+  const out=[];let desde=0;
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    const i=y*m.cols+x;
+    if(m.fog[i]==="1"||cual&&!cual(x,y))continue;
+    out.push(m.fog.slice(desde,i),"1");desde=i+1;
+  }
+  if(desde)m.fog=out.join("")+m.fog.slice(desde);
+}
 
 // Redibuja exclusivamente A0 B0. El resto de la partida, puertas y fichas conservan su identidad.
 export function campamento(base){

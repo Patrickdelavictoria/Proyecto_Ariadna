@@ -126,10 +126,13 @@ function view(f, lore, { seat, dm, field }) {
   };
 }
 
+// Una pelea terminada solo se lista mientras sea la última: al empezar otra deja de salir como pestaña «terminada»
+// (en el laboratorio cada prueba cancela la anterior y se acumulaban).
 export async function fightsFor(sql, { seat, dm, lore }) {
-  const rows = dm
-    ? (await sql("SELECT * FROM fights WHERE director=? AND (status IN ('combat','loot') OR updated>?) ORDER BY id DESC LIMIT 5", seat, Date.now() - 36e5).all()).results
-    : (await sql("SELECT f.* FROM fights f, json_each(f.state,'$.seats') s WHERE s.value=? AND (f.status IN ('combat','loot') OR f.updated>?) ORDER BY f.id DESC LIMIT 3", seat, Date.now() - 36e5).all()).results;
+  const todas = dm
+    ? (await sql("SELECT * FROM fights WHERE director=? AND (status IN ('combat','loot') OR updated>?) ORDER BY id DESC LIMIT 20", seat, Date.now() - 36e5).all()).results
+    : (await sql("SELECT f.* FROM fights f, json_each(f.state,'$.seats') s WHERE s.value=? AND (f.status IN ('combat','loot') OR f.updated>?) ORDER BY f.id DESC LIMIT 20", seat, Date.now() - 36e5).all()).results;
+  const rows = todas.filter((r, i) => r.status !== "end" || i === 0).slice(0, dm ? 5 : 3);
   const out = [], maps = new Map();
   for (const r of rows) {
     const state = JSON.parse(r.state);
@@ -377,6 +380,7 @@ async function create(sql, { seat, dm, group, b, lore, readSheet }) {
     }
   }
   if (f.state.fighters.length > MAX_FIGHTERS) fail("Demasiados luchadores.");
+  field?.abrir();
   f.place = place;
   eng.log("¡Empieza la pelea! " + (f.mode === "declarada" ? "Modo declarado: cada quien declara su acción y el DM resuelve la ronda." : "Modo táctico: cada quien actúa en su turno."));
   if (f.state.amistoso) eng.log("Es un duelo amistoso: quien caiga queda a 1 PV.");
@@ -485,7 +489,8 @@ function resolveRound(eng, f) {
 
 // Reparte el botín (sorteo entre quienes lo marcaron), da experiencia y guarda las fichas.
 // Es repetible: el sorteo y la experiencia se fijan en el primer intento y cada ficha guardada queda apuntada,
-// así un reintento tras un fallo termina el reparto sin premiar dos veces a nadie.
+// así un reintento tras un fallo termina el reparto sin premiar dos veces a nadie. La ficha también lleva la
+// marca (sheet.cierres): si se guardó pero la pelea no llegó a apuntarlo (conflicto o caída en medio), no se repite.
 async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
   const S = f.state, eng = engine(f, lore);
   const players = S.fighters.filter((x) => x.seat);
@@ -500,10 +505,12 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
       }
       const voters = l.votes.filter((v) => gains[v]);
       if (!voters.length) { eng.log("Nadie quiso " + l.nombre); continue; }
-      const w = voters[crypto.randomInt(voters.length)];
-      gains[w].items.push(l);
-      const name = players.find((x) => x.seat === w).e.name;
-      eng.log(l.nombre + " ×" + l.cant + " → " + name + (voters.length > 1 ? " (sorteo entre " + voters.length + ")" : ""));
+      // Cada parte de una línea agrupada se sortea aparte (src/motor/turnos.js, meter).
+      const toca = new Map();
+      for (const n of l.partes || [l.cant]) { const w = voters[crypto.randomInt(voters.length)]; toca.set(w, (toca.get(w) || 0) + n); }
+      for (const [w, n] of toca) gains[w].items.push({ ...l, cant: n });
+      const name = (w) => players.find((x) => x.seat === w).e.name;
+      eng.log(l.nombre + " ×" + l.cant + " → " + [...toca].map(([w, n]) => name(w) + (toca.size > 1 ? " ×" + n : "")).join(", ") + (voters.length > 1 ? " (sorteo entre " + voters.length + ")" : ""));
     }
     if (b.xp) eng.log("Cada participante recibe " + b.xp + " XP");
     S.reparto = { gains, xp: b.xp, hechos: [] };
@@ -520,6 +527,7 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
     }
     for (let attempt = 0; ; attempt++) {
       const { rev, sheet } = await readSheet(sql, x.seat);
+      if ((sheet.cierres || []).includes(f.id)) { hechos.push(x.seat); break; } // ya recibió este reparto
       present(sheet, lore, { dm: true });
       const learned = (x.e.aprendido || []).map((a) => ({ ...a, id: uid() }));
       sheet.abilities.push(...learned);
@@ -559,6 +567,7 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
       if (xp) {
         ganarXp(sheet, xp);
       }
+      sheet.cierres = [...(sheet.cierres || []).filter((k) => k !== f.id), f.id].slice(-20);
       const message = "Fin de «" + f.name + "» · PV " + sheet.cur.pv + (got.length ? " · Botín: " + got.join(", ") : "") + (g.money ? " · +" + g.money + " C" : "") + (xp ? " · +" + xp + " XP" : "") + (learned.length ? " · Aprende " + learned.map((a) => a.name).join(", ") : "");
       if (await writeSheet(sql, { p: x.seat, rev, sheet, message, seat, email, dm: true })) {
         hechos.push(x.seat);

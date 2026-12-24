@@ -196,6 +196,15 @@ export function turnos(M) {
     f.status = "loot";
   }
 
+  // Lo mismo que sueltan varias criaturas va en una sola línea: dos «×1» pasan a ser «×2». «partes» guarda lo que soltó
+  // cada una, porque el reparto sortea cada parte por separado, como cuando eran líneas distintas.
+  function meter(l) {
+    const igual = S.loot.find((k) => k.nombre === l.nombre && (k.item ?? null) === (l.item ?? null) && !k.money === !l.money);
+    if (!igual) return void S.loot.push(l);
+    (igual.partes ||= [igual.cant]).push(l.cant);
+    igual.cant += l.cant;
+    if (l.money) igual.money += l.money;
+  }
   function rollLoot() {
     S.loot = [];
     for (const x of S.fighters.filter((y) => y.side === "B" && y.creature && !y.fled && !y.summon)) {
@@ -205,9 +214,9 @@ export function turnos(M) {
         const cant = l.max > l.cantidad ? l.cantidad + crypto.randomInt(l.max - l.cantidad + 1) : l.cantidad;
         const coin = /^monedas?\s+de\s+(\w+)/i.exec(l.objeto.normalize("NFD").replace(/[̀-ͯ]/g, ""));
         const value = coin && { cobre: 1, bronce: 1, plata: 100, oro: 10000, platino: 1e6 }[coin[1].toLowerCase()];
-        if (value) { S.loot.push({ uid: uid(), nombre: l.objeto, cant, money: value * cant, votes: [] }); continue; }
+        if (value) { meter({ uid: uid(), nombre: l.objeto, cant, money: value * cant, votes: [] }); continue; }
         const item = findItemByName(lore, l.objeto) || findItemByName(lore, l.objeto + " de " + cr.nombre);
-        S.loot.push({ uid: uid(), nombre: item?.nombre || l.objeto, item: item?.id ?? null, img: item?.img || "", rareza: item?.rareza || l.rareza, cant, prob: l.probabilidad, votes: [] });
+        meter({ uid: uid(), nombre: item?.nombre || l.objeto, item: item?.id ?? null, img: item?.img || "", rareza: item?.rareza || l.rareza, cant, prob: l.probabilidad, votes: [] });
       }
     }
   }

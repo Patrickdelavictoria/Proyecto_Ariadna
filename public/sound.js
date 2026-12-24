@@ -82,7 +82,7 @@ function sfx(name,arg,grupo){
  if(!sndSet.on||!efectoOn(grupo||SFX_GRUPO[name]||'combate')||!audioReady())return
  switch(name){
   case 'pisoton':{
-   const grave=arg>=4?1:.78
+   const grave=arg>=1?1:.78
    tone(146,.36,{type:'sine',to:39,vol:.52*grave})
    tone(86,.25,{type:'triangle',to:44,vol:.23*grave,when:.025})
    noise(.27,{vol:.48*grave,freq:530,to:85,kind:'lowpass'})
@@ -334,4 +334,14 @@ async function sndSave(){
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify({kind:'content',op:'save',type:'sound',data:sndDraft,updated:SND.cfg.updated??0,activeSeat:seat})}),d=await r.json().catch(()=>({error:'Error de conexión'}))
  if(!r.ok){$('sndState').textContent=d.error;return}
  SND.cfg=d.sound;SND.playing=null;updateSound(d);bookKey='';$('notice').textContent='Sonido guardado.'
+}
+
+// Las seis recetas se comparten con el banco PCM de Godot.
+const timbresMundo={
+ 'pasos-moqueta':d=>{for(const when of [0,.39])noise(.24,{freq:460,to:100,when,dest:d,vol:.45})},
+ 'fluorescente-corte':d=>{tone(120,.65,{to:42,type:'sawtooth',dest:d});noise(.18,{freq:4400,dest:d})},
+ 'virutas-trote':d=>{for(let i=0;i<9;i++)noise(.08,{freq:1200+i%3*370,when:.08*i,dest:d})},
+ 'radio-estatica':d=>{for(let i=0;i<8;i++)noise(.38,{freq:i%2?1900:1050,when:.125*i,dest:d,vol:.19})},
+ 'puerta-zumbido':d=>{for(const f of [76,79,152])tone(f,1,{type:'sine',vol:.14,attack:.24,dest:d})},
+ 'telefono-timbre':d=>{for(const when of [0,.35])for(const f of [440,480])tone(f,.29,{type:'sine',vol:.32,attack:.05,when,dest:d})}
 }

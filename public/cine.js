@@ -69,7 +69,7 @@ const cine=(()=>{
  // La puerta se queda a oscuras hasta que el otro nivel responde.
  function release(){if(now?.K.hold){finish();next()}}
  function next(){const q=queue.shift();if(q)play(...q)}
- function reset(){queue=[];shakes=[];lastSent=null;finish()}
+ function reset(){pendientes=[];toma?.cerrar();queue=[];shakes=[];lastSent=null;finish()}
  function frame(t){
   if(!now)return
   let k=(performance.now()-now.t0)/now.ms
@@ -171,6 +171,7 @@ const cine=(()=>{
  // ---------- cámara ----------
  // Recorrido y acercamiento en curso. Lo consultan MapScene.follow y world.scale.
  function view(){
+  if(plano)return plano
   if(!now?.camera)return null
   const k=Math.min(1,(performance.now()-now.t0)/now.ms),path=now.camera;let i=0;while(i<path.length-2&&k>path[i+1].at)i++
   const a=path[i],b=path[i+1]||a,q=ease(Math.max(0,Math.min(1,(k-a.at)/((b.at-a.at)||1))))
@@ -215,5 +216,101 @@ const cine=(()=>{
   if(busyScreen())return false
   return play('caida',{text:'El suelo cede. Apareces en otra parte del nivel.',run:()=>{run();setTimeout(()=>now?.kind==='caida'&&shake(.13,420),620)},camera:[{...from,zoom:1,at:0},{...from,zoom:1.7,at:.5},{...to,zoom:1.45,at:.5},{...to,zoom:1,at:1}]})
  }
- return{play,fall,release,skip,reset,shake,offset,view,arrive,battle,outcome,receive,auto,setAuto,get active(){return !!now},get kind(){return now?.kind||''},get crossing(){return !!now?.K.cut}}
+ // Guiones personales emitidos por llegada.mjs. No ejecutan órdenes de juego.
+ let toma=null,pendientes=[],plano=null
+ function personales(datos){
+  if(director||!world.active||!Array.isArray(datos))return
+  pendientes.push(...datos)
+  if(!toma)rodar()
+ }
+ function rodar(){
+  const guion=pendientes.shift(),me=worldMap?.tokens.find(t=>t.mine)
+  if(!guion||!me||director)return
+  finish()
+  const capa=document.createElement('canvas')
+  capa.width=1280;capa.height=720
+  Object.assign(capa.style,{position:'fixed',inset:'0',width:'100%',height:'100%',zIndex:'9999',touchAction:'none'})
+  document.body.append(capa)
+  const g=capa.getContext('2d'),inicio=performance.now(),tocados=new Set(),control=new AbortController()
+  const sinMovimiento=still.matches||localStorage.getItem('ariadna-cine-reducido')==='1'
+  let mantener=null,raf=0
+  const cerrar=()=>{
+   cancelAnimationFrame(raf);control.abort();capa.remove()
+   plano=null;toma=null;shakes=[]
+   if(world.scene){world.scene.canvas.style.filter='';world.scene.snap=false}
+   if(pendientes.length)rodar()
+  }
+  toma={cerrar}
+  const guardar=e=>{e.preventDefault();e.stopImmediatePropagation()
+   if(e.type==='pointerdown'||e.code==='Space'&&e.type==='keydown')mantener??=performance.now()
+   if(['pointerup','pointercancel','keyup'].includes(e.type))mantener=null
+  }
+  for(const k of ['pointerdown','pointerup','pointercancel','keydown','keyup'])window.addEventListener(k,guardar,{signal:control.signal,capture:true})
+  function texto(s,y,n=34){
+   g.textAlign='center';g.font='bold '+n+'px sans-serif';g.lineWidth=7;g.strokeStyle='#100b19';g.fillStyle='#fff3d0'
+   g.strokeText(s,640,y,1160);g.fillText(s,640,y,1160)
+  }
+  function pintar(ts){
+   const t=(ts-inicio)/1000
+   if(!world.active||t>(sinMovimiento?2.8:guion.duracion)||(mantener!==null&&ts-mantener>=720))return cerrar()
+   g.clearRect(0,0,1280,720)
+   let x=0,y=0,zoom=1,barras=0,frase=''
+   for(const p of guion.pasos){
+    if(sinMovimiento){if(p.tipo==='dice')frase=p.texto;continue}
+    if(p.t>t)continue
+    const u=p.d?Math.min(1,(t-p.t)/p.d):1,k=ease(u)
+    if(p.tipo==='camara'){x=lerp(x,p.x,k);y=lerp(y,p.y,k);zoom=lerp(zoom,p.zoom,k)}
+    if(p.tipo==='barras')barras=72*Math.min(1,t*3,(guion.duracion-t)*3)
+    if(p.tipo==='sonido'&&!tocados.has(p)){
+     tocados.add(p)
+     if(['s','a'].includes(p.clave))sfx('paso',p.clave)
+     else if(p.clave==='risa')arp([81,78,83,80],.13,{type:'triangle',vol:.08})
+     else if(p.clave==='zumbido')tone(120,2,{type:'sine',vol:.08})
+     else if(p.clave==='plaza')noise(3,{freq:500,vol:.12})
+     else sfx(p.clave)
+    }
+    if(p.tipo==='sacudida'&&!tocados.has(p)){tocados.add(p);shake(p.fuerza/48,p.d*1000)}
+    if(p.tipo==='enfoque'&&world.scene)world.scene.canvas.style.filter=u<1?'blur('+((1-u)*10)+'px)':''
+    if(p.tipo==='fundido'){g.fillStyle='#'+p.color;g.globalAlpha=lerp(p.desde,p.hasta,u);g.fillRect(0,0,1280,720);g.globalAlpha=1}
+    if(p.tipo==='dice'&&u<1)frase=p.descifrar?[...p.texto].map((c,i)=>i<u*1.5*p.texto.length||c===' '?c:'ΔΩ◆ϟ'[i%4]).join(''):p.texto
+    if(p.tipo==='origen'){
+     g.fillStyle='#090716';g.fillRect(0,0,1280,720)
+     g.save();g.translate(640,320-280*k);g.scale(1-k,1-k)
+     for(let i=-8;i<=8;i++)for(let j=-5;j<=5;j++)if(k<.05||Math.abs(i)>1||Math.abs(j)>1)g.drawImage(tileImg('o',i,j),86*i-43,86*j-43,87,87)
+     g.restore()
+    }
+    if(p.tipo==='anda_a'){
+     const a=p.desde,b=p.hasta
+     if(pelusa.naturalWidth)g.drawImage(pelusa,48,0,48,48,620+lerp(a[0],b[0],k)*65,320+lerp(a[1],b[1],k)*65,42,42)
+    }
+    if(p.tipo==='puertas'){
+     for(const lado of [-1,1]){
+      for(let i=-1;i<=1;i++)g.drawImage(tentImg(i+1),580+lado*200,258+i*138,114,114)
+      g.fillStyle='#211925';g.fillRect(lado===1?1280:0,0,-lado*640*Math.max(0,1-u*3),720)
+     }
+    }
+    if(p.tipo==='premio'){
+     g.fillStyle='#110c22da';g.fillRect(0,0,1280,720)
+     g.strokeStyle='#ffd870';g.lineWidth=5;g.beginPath();g.arc(640,320,115,0,Math.PI*2);g.stroke()
+     for(let i=0;i<42;i++){const a=i*2.4+u,r=70+(i*13+u*325)%180;g.fillStyle='#ffe595';g.fillRect(640+r*Math.cos(a),320+r*Math.sin(a),4,4)}
+     if(bolsa.naturalWidth)g.drawImage(bolsa,572,300,136,136)
+     if(u>.24&&libro.naturalWidth)g.drawImage(libro,580,190,120,120)
+    }
+   }
+   if(!sinMovimiento&&guion.id==='Patrulla')grupo.forEach((im,i)=>{
+    if(im.naturalWidth)g.drawImage(im,48,0,48,48,440+i*142,215+Math.sin(4*t+i)*4,124,124)
+   })
+   if(!sinMovimiento)plano={x:me.x+x,y:me.y+y,zoom}
+   g.fillStyle='#07050e';g.fillRect(0,0,1280,barras);g.fillRect(0,720-barras,1280,barras)
+   texto(frase,610);texto(mantener===null?'Mantén pulsado para omitir':'Omitiendo…',696,18)
+   raf=requestAnimationFrame(pintar)
+  }
+  const pelusa=new Image(),bolsa=new Image(),libro=new Image()
+  pelusa.src='/media/chibi/combate/enemigo_21_hoja.png';bolsa.src='/media/items/bag.webp';libro.src='/lore/3c55d1ac879bb42e.webp'
+  const grupo=['13','24','01'].map(id=>{
+   const img=new Image();img.src='/media/chibi/combate/raza_'+id+'.png';return img
+  })
+  raf=requestAnimationFrame(pintar)
+ }
+ return{personales,play,fall,release,skip,reset,shake,offset,view,arrive,battle,outcome,receive,auto,setAuto,get active(){return !!now||!!toma},get kind(){return now?.kind||''},get crossing(){return !!now?.K.cut}}
 })()

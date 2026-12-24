@@ -4,7 +4,7 @@ import { walkable } from "./tiles.js";
 
 export const ORIGEN = { x: 102, y: 118 };
 export const SEMILLA = 1701;
-const nombres = [
+export const NOMBRES = [
   "Pasillos anómalos", "Galería de columnas", "Archivo sin tinta",
   "Salas de espera", "Campamento central", "Oficinas vacías",
   "Depósitos", "Cruces de moqueta", "Garaje interior"
@@ -94,7 +94,7 @@ export function expandirLobby(m, seed=SEMILLA) {
       for(let y=41;y<=51;y++)for(const x of [1,98])ruta(x,y);
       for(const [x,y] of [[50,5],[66,15],[50,86],[50,94],[1,42],[98,42]])props[at(x,y)]="O";
     }
-    labels.push({x:ox+50,y:oy+(k===4?5:50),text:"A"+(1-oy/100)+" B"+(ox/100-1)+" · "+nombres[k]});
+    labels.push({x:ox+50,y:oy+(k===4?5:50),text:"A"+(1-oy/100)+" B"+(ox/100-1)+" · "+NOMBRES[k]});
   }
   for(let y=0;y<64;y++)for(let x=0;x<96;x++){
     const i=idx(x+102,y+118), a=y*96+x;

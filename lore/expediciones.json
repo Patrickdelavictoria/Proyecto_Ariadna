@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "tablon": {
+    "nombre": "Tablón de expediciones",
+    "saludo": "Papeles clavados unos sobre otros. Quien lo atiende levanta la vista. «¿Buscas algo que hacer?»",
+    "vacio": "Solo quedan las chinchetas. «Vuelve en un rato.»",
+    "tope": "«Por hoy ya has hecho bastante. Deja algo para los demás.»",
+    "ropa": "#7a5a2e",
+    "ofertas": 5,
+    "cada_s": 60,
+    "caduca_min": [40, 90],
+    "activas_max": 2,
+    "por_dia": 4
+  },
+  "plantillas": [
+    {
+      "id": "herramientas-perdidas", "tipo": "recuperacion", "titulo": "Herramientas perdidas",
+      "nota": "Un objeto en un sector tranquilo. El encargo más sencillo.",
+      "texto": "Una cuadrilla salió deprisa y dejó atrás su caja de herramientas. La última vez que la vieron estaba en {sector}.",
+      "sectores": ["salas-de-espera", "oficinas-vacias", "cruces-de-moqueta", "galeria-de-columnas"],
+      "cupo": 2, "peso": 3,
+      "objetivos": [{ "tipo": "recuperar", "nombre": "Caja de herramientas", "distancia": [40, 120], "texto": "Pesa más de lo que parece. Todo sigue dentro." }],
+      "premio": { "cobre": [5, 9] },
+      "al_cumplir": "«Ya la dábamos por perdida.»"
+    },
+    {
+      "id": "carpetas-del-archivo", "tipo": "recuperacion", "titulo": "Carpetas del archivo",
+      "nota": "Tres objetos separados en un mismo sector.",
+      "texto": "Alguien necesita tres carpetas que quedaron repartidas por {sector}. No abras ninguna.",
+      "sectores": ["archivo-sin-tinta", "oficinas-vacias", "depositos"],
+      "cupo": 3, "peso": 2,
+      "objetivos": [{ "tipo": "recuperar", "nombre": "Carpeta sellada", "cantidad": 3, "distancia": [50, 170], "texto": "El sello está intacto. El papel, tibio." }],
+      "premio": { "cobre": [9, 15] },
+      "al_cumplir": "Las cuenta dos veces y las guarda bajo llave."
+    },
+    {
+      "id": "anotar-anomalias", "tipo": "investigacion", "titulo": "Anotar lo que no encaja",
+      "nota": "Se cumple viviendo acontecimientos del mundo y decidiendo ante ellos.",
+      "texto": "Radios sin dueño, timbres, marcas en la moqueta, salas que cambian. Acércate a dos de esas cosas, mira qué pasa y vuelve para contarlo.",
+      "cupo": 1, "peso": 3,
+      "objetivos": [{ "tipo": "investigar", "eventos": ["radio-extrana", "rastros-alfombra", "telefono-distante", "habitacion-alterada", "puerta-anomala"], "cantidad": 2 }],
+      "premio": { "cobre": [10, 16] },
+      "al_cumplir": "Escribe todo lo que dices sin hacer una sola pregunta."
+    },
+    {
+      "id": "balizas-apagadas", "tipo": "exploracion", "titulo": "Balizas apagadas",
+      "nota": "Tres puntos que reconocer en un sector.",
+      "texto": "Tres balizas dejaron de responder en {sector}. Llega hasta cada una y confirma que siguen en su sitio.",
+      "cupo": 3, "peso": 3,
+      "objetivos": [{ "tipo": "explorar", "nombre": "Baliza apagada", "puntos": 3, "distancia": [40, 160] }],
+      "premio": { "cobre": [8, 14] },
+      "al_cumplir": "Marca tres cruces en el plano."
+    },
+    {
+      "id": "pasillos-sin-plano", "tipo": "exploracion", "titulo": "Pasillos sin plano",
+      "nota": "Igual que las balizas, en el sector más peligroso y mejor pagado.",
+      "texto": "Nadie ha dibujado bien {sector}. Buscamos a quien llegue a cuatro puntos y sepa volver. Cuidado con los agujeros.",
+      "sectores": ["pasillos-anomalos"],
+      "cupo": 3, "peso": 1,
+      "objetivos": [{ "tipo": "explorar", "nombre": "Estaca de medición", "puntos": 4, "distancia": [40, 220] }],
+      "premio": { "cobre": [14, 22] },
+      "al_cumplir": "Extiende un plano en blanco y te da el lápiz."
+    },
+    {
+      "id": "relevo-de-guardia", "tipo": "escolta", "titulo": "Relevo de guardia",
+      "nota": "Una persona camina desde el tablón. Solo avanza con alguien a 6 casillas y se vuelve si pasa 3 minutos sola.",
+      "texto": "Hay que relevar un puesto en {sector} y nadie quiere ir sin compañía. No la dejes atrás.",
+      "sectores": ["salas-de-espera", "oficinas-vacias", "cruces-de-moqueta", "galeria-de-columnas"],
+      "cupo": 2, "peso": 2,
+      "objetivos": [{ "tipo": "escoltar", "nombre": "Guardia de relevo", "ropa": "#3f5f7f", "distancia": [40, 90], "paciencia_s": 180, "frases": ["«No corras. O corre, pero avísame.»", "«Cuento las lámparas. Me ayuda.»", "«El anterior dijo que ahí no pasa nada. Lo dijo muchas veces.»", "«¿Tú también oyes el zumbido o ya no?»"] }],
+      "premio": { "cobre": [8, 14] },
+      "al_cumplir": "«Llegó bien. Eso ya es noticia.»"
+    },
+    {
+      "id": "no-ha-vuelto", "tipo": "localizacion", "titulo": "No ha vuelto",
+      "nota": "Encontrar a alguien en un sector y hablarle. Vuelve por su cuenta.",
+      "texto": "Salió hacia {sector} y ya debería estar aquí. Encuéntralo y dile que lo esperan.",
+      "cupo": 2, "peso": 3,
+      "objetivos": [{ "tipo": "localizar", "nombre": "Explorador rezagado", "ropa": "#5b7a58", "distancia": [45, 170], "frase": "Está sentado contra la pared, con los zapatos al lado. «¿Ya es la hora? Aquí nunca parece que sea la hora.»", "texto": "Se calza despacio. «Dile que ya voy. Conozco el camino.»" }],
+      "premio": { "cobre": [8, 14] },
+      "al_cumplir": "«Entró hace un momento. No dijo nada, pero entró.»"
+    },
+    {
+      "id": "cuaderno-de-virutas", "tipo": "observacion", "titulo": "Cuaderno de Virutas",
+      "nota": "Un minuto a la vista de una bandada, a 8 casillas o menos, sin que huya.",
+      "texto": "Alguien está escribiendo sobre las Virutas y le faltan notas de campo. Obsérvalas un minuto. Si huyen, no sirve.",
+      "cupo": 1, "peso": 3,
+      "objetivos": [{ "tipo": "observar", "criatura": "Viruta", "segundos": 60 }],
+      "premio": { "cobre": [5, 9] },
+      "al_cumplir": "Copia tus notas palabra por palabra, también las tachadas."
+    },
+    {
+      "id": "virutas-a-lo-suyo", "tipo": "observacion", "titulo": "Virutas a lo suyo",
+      "nota": "Solo cuenta mientras descansan o juegan.",
+      "texto": "Todo el mundo las ha visto correr. Casi nadie las ha visto descansar o jugar. Tráenos medio minuto de eso.",
+      "cupo": 1, "peso": 2,
+      "objetivos": [{ "tipo": "observar", "criatura": "Viruta", "animos": ["descansa", "juega"], "segundos": 30 }],
+      "premio": { "cobre": [8, 13] },
+      "al_cumplir": "Lee tus notas y sonríe por primera vez en el día."
+    },
+    {
+      "id": "suministros-de-avanzada", "tipo": "entrega", "titulo": "Suministros de avanzada",
+      "nota": "El paquete lo da el tablón. Se pierde si el encargo se abandona.",
+      "texto": "Un puesto en {sector} se quedó sin agua ni pilas. El paquete ya está preparado. Solo falta quien lo lleve.",
+      "cupo": 2, "peso": 3,
+      "objetivos": [{ "tipo": "entregar", "nombre": "Vigía de avanzada", "paquete": "Paquete de suministros", "ropa": "#4f6f8f", "distancia": [40, 150], "frase": "Baja la linterna al verte. «¿Traes lo que pedimos?»", "texto": "Abre el paquete, cuenta en voz baja y te tiende la mano. «Diles que aguantamos.»" }],
+      "premio": { "cobre": [8, 14] },
+      "al_cumplir": "Tacha una línea de una lista muy larga."
+    }
+  ]
+}

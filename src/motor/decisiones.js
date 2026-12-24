@@ -37,7 +37,7 @@ export function decisiones(M) {
       if (a.tipo === "cura") { t = valid.filter((y) => hp(y) < 0.6).sort((p, q) => hp(p) - hp(q))[0]; score = 1000; }
       else {
         t = [...valid].sort((p, q) => p.e.cur.pv - q.e.cur.pv)[0];
-        try { score = evaluate(baseOf(a), { A: D(e), B: D(t.e), N: 1 }) * (["todos", "fila"].includes(a.objetivo) ? valid.length : 1); } catch { score = 1; }
+        try { score = evaluate(baseOf(a), { A: D(e), B: D(t.e), N: 1 }, undefined, M.azar) * (["todos", "fila"].includes(a.objetivo) ? valid.length : 1); } catch { score = 1; }
       }
       if (t && (!best || score > best.score)) best = { ab: i, target: t.fid, score, to: posts ? spot(posts.get(t.fid)) : null, self: a.lado === "yo" };
     });
@@ -62,7 +62,7 @@ export function decisiones(M) {
     const t = byId(p.tgt), A = D((byId(p.atk) || t).e), B = D(t.e);
     if (deadly(p, t)) return true; // no hay nada que perder
     let meta;
-    try { meta = evaluate(rules.esquivaMeta, { A, B, DMG: p.bruto }); } catch { return false; }
+    try { meta = evaluate(rules.esquivaMeta, { A, B, DMG: p.bruto }, undefined, M.azar); } catch { return false; }
     const bonus = Math.floor(B.ESQ / 10), k = Math.max(1, ...traits(t.e, "esq")), need = meta / k - bonus;
     const one = Math.min(1, Math.max(0, (100 - need) / 100)), pDodge = 1 - (1 - one) ** (t.e.dadosEsq || 1);
     return (1 - pDodge) * (p.lleno ?? p.bruto) < p.final;

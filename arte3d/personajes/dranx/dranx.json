@@ -1,0 +1,1677 @@
+{
+ "nombre": "Dranx",
+ "frente": "norte",
+ "linea": 0.0085,
+ "tinte": 0.8,
+ "andar": {
+  "caminar": 1.274,
+  "correr": 5.01
+ },
+ "pie": {
+  "tal": 0.117,
+  "bola": 0.1307,
+  "pun": 0.2764,
+  "alto": 0.1245,
+  "yaw": 18,
+  "apoyo": {
+   "caminar": 0.62,
+   "correr": 0.29
+  }
+ },
+ "colores": {
+  "morado": {
+   "lugar": [
+    896,
+    512,
+    912,
+    528
+   ],
+   "sombra": "morado"
+  },
+  "ambar": {
+   "lugar": [
+    912,
+    512,
+    928,
+    528
+   ],
+   "sombra": "ambar"
+  },
+  "blanco": {
+   "lugar": [
+    928,
+    512,
+    944,
+    528
+   ],
+   "sombra": "blanco"
+  },
+  "crema": {
+   "lugar": [
+    944,
+    512,
+    960,
+    528
+   ],
+   "sombra": "crema"
+  },
+  "piel": {
+   "lugar": [
+    960,
+    512,
+    976,
+    528
+   ],
+   "sombra": "piel"
+  },
+  "piel_bajo": {
+   "lugar": [
+    976,
+    512,
+    992,
+    528
+   ],
+   "sombra": "piel"
+  },
+  "piel_cuello": {
+   "lugar": [
+    992,
+    512,
+    1008,
+    528
+   ],
+   "sombra": "piel_cuello"
+  },
+  "ojo": {
+   "lugar": [
+    1008,
+    512,
+    1024,
+    528
+   ],
+   "sombra": "ojo"
+  },
+  "tinta": {
+   "lugar": [
+    896,
+    528,
+    912,
+    544
+   ],
+   "sombra": "fija"
+  },
+  "ceja": {
+   "lugar": [
+    912,
+    528,
+    928,
+    544
+   ],
+   "sombra": "ceja"
+  },
+  "plata": {
+   "lugar": [
+    928,
+    528,
+    944,
+    544
+   ],
+   "sombra": "plata"
+  },
+  "pelo": {
+   "lugar": [
+    944,
+    528,
+    960,
+    544
+   ],
+   "sombra": "pelo"
+  },
+  "pelo_raiz": {
+   "lugar": [
+    960,
+    528,
+    976,
+    544
+   ],
+   "sombra": "pelo_raiz"
+  },
+  "mochila": {
+   "lugar": [
+    976,
+    528,
+    992,
+    544
+   ],
+   "sombra": "mochila"
+  },
+  "forro": {
+   "lugar": [
+    992,
+    528,
+    1008,
+    544
+   ],
+   "sombra": "forro"
+  },
+  "oro": {
+   "lugar": [
+    1008,
+    528,
+    1024,
+    544
+   ],
+   "sombra": "oro"
+  },
+  "peluche": {
+   "lugar": [
+    896,
+    544,
+    912,
+    560
+   ],
+   "sombra": "peluche"
+  },
+  "negro": {
+   "lugar": [
+    912,
+    544,
+    928,
+    560
+   ],
+   "sombra": "negro"
+  }
+ },
+ "pinturas": {
+  "manga": {
+   "lugar": [
+    768,
+    0,
+    1024,
+    256
+   ],
+   "sombra": "rayas"
+  },
+  "insignia": {
+   "lugar": [
+    320,
+    512,
+    448,
+    640
+   ],
+   "sombra": "ambar"
+  },
+  "tenis": {
+   "lugar": [
+    192,
+    640,
+    448,
+    768
+   ],
+   "sombra": "rayas"
+  },
+  "cara": {
+   "lugar": [
+    0,
+    0,
+    512,
+    512
+   ],
+   "sombra": "cara"
+  },
+  "ojo": {
+   "lugar": [
+    704,
+    512,
+    832,
+    640
+   ],
+   "sombra": "ojo"
+  },
+  "iris": {
+   "lugar": [
+    576,
+    512,
+    704,
+    640
+   ],
+   "sombra": "ojo"
+  },
+  "boca_risa": {
+   "lugar": [
+    512,
+    0,
+    768,
+    192
+   ],
+   "sombra": "ojo"
+  },
+  "boca_grunido": {
+   "lugar": [
+    448,
+    640,
+    640,
+    768
+   ],
+   "sombra": "ojo"
+  },
+  "mechones": {
+   "lugar": [
+    0,
+    768,
+    512,
+    1024
+   ],
+   "sombra": "mechas"
+  },
+  "capucha": {
+   "lugar": [
+    512,
+    256,
+    896,
+    512
+   ],
+   "sombra": "rayas"
+  },
+  "peluche": {
+   "lugar": [
+    192,
+    512,
+    320,
+    640
+   ],
+   "sombra": "peluche"
+  }
+ },
+ "sombras": {
+  "ambar": {
+   "tonos": [
+    "#9c612e",
+    "#b97c33",
+    "#d19b41",
+    "#e3b257",
+    "#f2cf80"
+   ],
+   "cortes": [
+    0,
+    0.08,
+    0.27,
+    0.68,
+    0.92
+   ],
+   "vista": 2
+  },
+  "blanco": {
+   "tonos": [
+    "#a8979a",
+    "#c8bab4",
+    "#ddd4cc",
+    "#ebe5de",
+    "#f8f4ee"
+   ],
+   "cortes": [
+    0,
+    0.08,
+    0.24,
+    0.5,
+    0.92
+   ],
+   "vista": 2
+  },
+  "cara": {
+   "tonos": [
+    "#dba48c",
+    "#e0ac92",
+    "#e4b298",
+    "#e8b89d",
+    "#ebbda1",
+    "#edc2a5",
+    "#f0c7a9",
+    "#f1cbad",
+    "#f3cfb1",
+    "#f5d3b6",
+    "#f7d7ba",
+    "#f8dabf",
+    "#fadec4",
+    "#fce2ca",
+    "#fee6d0",
+    "#ffe9d4"
+   ],
+   "cortes": [
+    0.0,
+    0.0625,
+    0.125,
+    0.1875,
+    0.25,
+    0.3125,
+    0.375,
+    0.4375,
+    0.5,
+    0.5625,
+    0.625,
+    0.6875,
+    0.75,
+    0.8125,
+    0.875,
+    0.9375
+   ],
+   "vista": 8
+  },
+  "ceja": {
+   "tonos": [
+    "#2e1712",
+    "#472519",
+    "#633722"
+   ],
+   "cortes": [
+    0,
+    0.3,
+    0.62
+   ],
+   "vista": 1
+  },
+  "crema": {
+   "tonos": [
+    "#a69389",
+    "#c2b2a5",
+    "#d6cabe",
+    "#e4dcd2",
+    "#f3ede4"
+   ],
+   "cortes": [
+    0,
+    0.1,
+    0.3,
+    0.54,
+    0.92
+   ],
+   "vista": 2
+  },
+  "fija": {
+   "tonos": [
+    "#ffffff"
+   ],
+   "cortes": [
+    0
+   ],
+   "vista": 0
+  },
+  "forro": {
+   "tonos": [
+    "#1d0f1b",
+    "#2a192a",
+    "#3c2740"
+   ],
+   "cortes": [
+    0,
+    0.2,
+    0.52
+   ],
+   "vista": 1
+  },
+  "mechas": {
+   "tonos": [
+    "#7b5a60",
+    "#b5928c",
+    "#ebe3da",
+    "#f6f0e6",
+    "#ffffff"
+   ],
+   "cortes": [
+    0,
+    0.06,
+    0.2,
+    0.74,
+    0.93
+   ],
+   "vista": 2
+  },
+  "mochila": {
+   "tonos": [
+    "#1e1128",
+    "#2f1f3a",
+    "#433050",
+    "#574063",
+    "#74597d"
+   ],
+   "cortes": [
+    0,
+    0.1,
+    0.34,
+    0.72,
+    0.93
+   ],
+   "vista": 2
+  },
+  "morado": {
+   "tonos": [
+    "#2b1a34",
+    "#41294c",
+    "#5a4067",
+    "#6e547b",
+    "#8a7094"
+   ],
+   "cortes": [
+    0,
+    0.1,
+    0.34,
+    0.72,
+    0.93
+   ],
+   "vista": 2
+  },
+  "negro": {
+   "tonos": [
+    "#1a0f1c",
+    "#2b1c2d",
+    "#403043"
+   ],
+   "cortes": [
+    0,
+    0.3,
+    0.7
+   ],
+   "vista": 1
+  },
+  "ojo": {
+   "tonos": [
+    "#cdbcc6",
+    "#ffffff"
+   ],
+   "cortes": [
+    0,
+    0.1
+   ],
+   "vista": 1
+  },
+  "oro": {
+   "tonos": [
+    "#8a5622",
+    "#b9792c",
+    "#e0a93c",
+    "#f3cf6a",
+    "#fbe6a0"
+   ],
+   "cortes": [
+    0,
+    0.12,
+    0.36,
+    0.74,
+    0.93
+   ],
+   "vista": 2
+  },
+  "pelo": {
+   "tonos": [
+    "#532f2a",
+    "#7f4e34",
+    "#a87245",
+    "#c59457",
+    "#e2ba78"
+   ],
+   "cortes": [
+    0,
+    0.1,
+    0.34,
+    0.72,
+    0.93
+   ],
+   "vista": 2
+  },
+  "pelo_raiz": {
+   "tonos": [
+    "#2a1b33",
+    "#3a2745",
+    "#4b3459",
+    "#5d446c"
+   ],
+   "cortes": [
+    0,
+    0.1,
+    0.34,
+    0.74
+   ],
+   "vista": 2
+  },
+  "peluche": {
+   "tonos": [
+    "#98603a",
+    "#c28846",
+    "#dfb064",
+    "#eec786"
+   ],
+   "cortes": [
+    0,
+    0.08,
+    0.3,
+    0.7
+   ],
+   "vista": 2
+  },
+  "piel": {
+   "tonos": [
+    "#c1836c",
+    "#cd9177",
+    "#d59c81",
+    "#dba589",
+    "#dfac8f",
+    "#e3b395",
+    "#e6ba9b",
+    "#e9c0a1",
+    "#ecc5a6",
+    "#eec9aa",
+    "#f0cdae",
+    "#f2d1b2",
+    "#f4d6b8",
+    "#f7dabf",
+    "#f9dfc5",
+    "#fae0c6"
+   ],
+   "cortes": [
+    0.0,
+    0.0625,
+    0.125,
+    0.1875,
+    0.25,
+    0.3125,
+    0.375,
+    0.4375,
+    0.5,
+    0.5625,
+    0.625,
+    0.6875,
+    0.75,
+    0.8125,
+    0.875,
+    0.9375
+   ],
+   "vista": 8
+  },
+  "piel_cuello": {
+   "tonos": [
+    "#a96a53",
+    "#ba7c63",
+    "#c98d72"
+   ],
+   "cortes": [
+    0,
+    0.15,
+    0.45
+   ],
+   "vista": 1
+  },
+  "plata": {
+   "tonos": [
+    "#7d7389",
+    "#bfb7c6",
+    "#f6f2f4"
+   ],
+   "cortes": [
+    0,
+    0.15,
+    0.45
+   ],
+   "vista": 1
+  },
+  "rayas": {
+   "tonos": [
+    "#6a5260",
+    "#a07f78",
+    "#d8c0ab",
+    "#eddfcc",
+    "#ffffff"
+   ],
+   "cortes": [
+    0,
+    0.08,
+    0.28,
+    0.68,
+    0.92
+   ],
+   "vista": 3
+  }
+ },
+ "piezas": {
+  "playera": {
+   "linea": 1.0
+  },
+  "cuello": {
+   "linea": 1.0,
+   "limpia": true,
+   "suave": true
+  },
+  "cuello_playera": {
+   "linea": 0.7
+  },
+  "chaqueta": {
+   "linea": 1.0
+  },
+  "vivo": {
+   "linea": 0.5
+  },
+  "manga_izq": {
+   "linea": 1.0
+  },
+  "mano_izq": {
+   "linea": 1.0,
+   "puntos": {
+    "0": [
+     "v0",
+     "v1",
+     "v2",
+     "v3",
+     "v4",
+     "v5",
+     "v6",
+     "v7"
+    ]
+   }
+  },
+  "manga_der": {
+   "linea": 1.0
+  },
+  "mano_der": {
+   "linea": 1.0,
+   "puntos": {
+    "0": [
+     "v0",
+     "v1",
+     "v2",
+     "v3",
+     "v4",
+     "v5",
+     "v6",
+     "v7"
+    ]
+   }
+  },
+  "pantalon": {
+   "linea": 1.0
+  },
+  "tenis_izq": {
+   "linea": 1.0
+  },
+  "suela_izq": {
+   "linea": 1.0
+  },
+  "lengueta_izq": {
+   "linea": 0.8,
+   "puntos": {
+    "0.6": [
+     "vk",
+     "vl",
+     "vm",
+     "vn",
+     "vo",
+     "vp",
+     "vq",
+     "vr",
+     "vs",
+     "vt",
+     "vu",
+     "vv",
+     "vw",
+     "vx",
+     "vy",
+     "vz",
+     "v10",
+     "v11",
+     "v12"
+    ]
+   }
+  },
+  "agujetas_izq": {
+   "linea": 0.6
+  },
+  "tenis_der": {
+   "linea": 1.0
+  },
+  "suela_der": {
+   "linea": 1.0
+  },
+  "lengueta_der": {
+   "linea": 0.8,
+   "puntos": {
+    "0.6": [
+     "vk",
+     "vl",
+     "vm",
+     "vn",
+     "vo",
+     "vp",
+     "vq",
+     "vr",
+     "vs",
+     "vt",
+     "vu",
+     "vv",
+     "vw",
+     "vx",
+     "vy",
+     "vz",
+     "v10",
+     "v11",
+     "v12"
+    ]
+   }
+  },
+  "agujetas_der": {
+   "linea": 0.6
+  },
+  "cara": {
+   "linea": 0.42,
+   "limpia": true,
+   "suave": true,
+   "redondo": {
+    "centro": [
+     0.0,
+     1.743,
+     0.0374
+    ],
+    "radio": [
+     0.122,
+     0.1681,
+     0.1432
+    ],
+    "cuanto": 0.76
+   },
+   "puntos": {
+    "0": [
+     "v0",
+     "v1",
+     "v2",
+     "v3",
+     "v4",
+     "v5",
+     "v6",
+     "v7",
+     "v8",
+     "v9",
+     "v1x",
+     "v1y",
+     "v1z",
+     "v20",
+     "v27",
+     "v28",
+     "v29",
+     "v2a",
+     "v31",
+     "v32",
+     "v3b",
+     "v3c",
+     "v3h",
+     "v3i",
+     "v3n",
+     "v3o",
+     "v3p",
+     "v3q",
+     "v3r",
+     "v3s",
+     "v6g",
+     "v6h",
+     "v6q",
+     "v6r",
+     "v6s",
+     "v6t",
+     "v9m",
+     "v9n",
+     "v9o",
+     "v9p",
+     "v9q",
+     "v9r",
+     "v9s",
+     "v9t",
+     "v9u",
+     "v9v",
+     "v9w",
+     "v9x",
+     "v9y",
+     "v9z",
+     "va0",
+     "va1",
+     "va2",
+     "va3",
+     "va4",
+     "va5",
+     "va8",
+     "va9",
+     "vaa",
+     "vab",
+     "vac",
+     "vad",
+     "vae",
+     "vaf",
+     "vag",
+     "vah",
+     "vai",
+     "vaj",
+     "vak",
+     "val",
+     "vam",
+     "van",
+     "vao",
+     "vap",
+     "vaq",
+     "var",
+     "vas",
+     "vat",
+     "vau",
+     "vav",
+     "vaw",
+     "vax",
+     "vay",
+     "vaz",
+     "vb0",
+     "vb1",
+     "vb2",
+     "vb3",
+     "vcs",
+     "vct",
+     "vcu",
+     "vcv",
+     "vcw",
+     "vcx",
+     "vcy",
+     "vcz",
+     "vd0",
+     "vd1",
+     "vd2",
+     "vd3",
+     "vd4",
+     "vd5",
+     "vd6",
+     "vd7",
+     "vd8",
+     "vd9",
+     "vda",
+     "vdb",
+     "vdc",
+     "vdd",
+     "vde",
+     "vdf",
+     "vdg",
+     "vdh",
+     "vdi",
+     "vdj",
+     "vdk",
+     "vdl",
+     "vdm",
+     "vdn",
+     "vdo",
+     "vdp",
+     "vdq",
+     "vdr",
+     "vds",
+     "vdt",
+     "vdu",
+     "vdv",
+     "vdw",
+     "vdx",
+     "vdy",
+     "vdz",
+     "ve0",
+     "ve1",
+     "ve2",
+     "ve3",
+     "ve4",
+     "ve5",
+     "ve6",
+     "ve7",
+     "ve8",
+     "ve9",
+     "vea",
+     "veb",
+     "vec",
+     "ved",
+     "vee",
+     "vef",
+     "veg",
+     "veh",
+     "vei",
+     "vej",
+     "vek",
+     "vel"
+    ]
+   }
+  },
+  "ojos": {
+   "linea": 0,
+   "limpia": true,
+   "suave": true
+  },
+  "iris": {
+   "linea": 0,
+   "limpia": true,
+   "suave": true
+  },
+  "pestanas": {
+   "linea": 0,
+   "limpia": true
+  },
+  "cejas": {
+   "linea": 0,
+   "limpia": true
+  },
+  "boca_risa": {
+   "linea": 0,
+   "limpia": true,
+   "redondo": {
+    "centro": [
+     0.0,
+     1.6614,
+     0.0
+    ],
+    "radio": [
+     11.205,
+     11.205,
+     0.0623
+    ],
+    "cuanto": 1
+   }
+  },
+  "boca_grunido": {
+   "linea": 0,
+   "limpia": true,
+   "redondo": {
+    "centro": [
+     0.0,
+     1.6512,
+     0.0
+    ],
+    "radio": [
+     11.205,
+     11.205,
+     0.0623
+    ],
+    "cuanto": 1
+   }
+  },
+  "orejas_persona": {
+   "linea": 0.45,
+   "puntos": {
+    "0": [
+     "vm",
+     "vn",
+     "vo",
+     "vp",
+     "vq",
+     "vr",
+     "vs",
+     "vt",
+     "vu",
+     "vv",
+     "vw",
+     "vx",
+     "vy",
+     "vz",
+     "v10",
+     "v11",
+     "v12",
+     "v13",
+     "v1q",
+     "v1r",
+     "v1s",
+     "v1t",
+     "v1u",
+     "v1v",
+     "v1w",
+     "v1x",
+     "v1y",
+     "v1z",
+     "v20",
+     "v21",
+     "v22",
+     "v23",
+     "v24",
+     "v25",
+     "v26",
+     "v27"
+    ]
+   }
+  },
+  "pelo_base": {
+   "linea": 0
+  },
+  "pelo_lado": {
+   "linea": 0.3,
+   "redondo": {
+    "centro": [
+     0.0,
+     1.8239,
+     0.0374
+    ],
+    "radio": [
+     0.2054,
+     0.1867,
+     0.2366
+    ],
+    "cuanto": 0.72
+   },
+   "puntos": {
+    "0.03": [
+     "v0",
+     "v1",
+     "v2",
+     "v3",
+     "vh",
+     "vi",
+     "vj",
+     "vk",
+     "vy",
+     "vz",
+     "v10",
+     "v11",
+     "v1n",
+     "v1o",
+     "v1p",
+     "v1q",
+     "v2c",
+     "v2d",
+     "v2e",
+     "v2f",
+     "v2x",
+     "v2y",
+     "v2z",
+     "v30",
+     "v3i",
+     "v3j",
+     "v3k",
+     "v3l",
+     "v47",
+     "v48",
+     "v49",
+     "v4a",
+     "v4s",
+     "v4t",
+     "v4u",
+     "v4v",
+     "v59",
+     "v5a",
+     "v5b",
+     "v5c",
+     "v5q",
+     "v5r",
+     "v5s",
+     "v5t",
+     "v67",
+     "v68",
+     "v69",
+     "v6a",
+     "v6o",
+     "v6p",
+     "v6q",
+     "v6r",
+     "v75",
+     "v76",
+     "v77",
+     "v78",
+     "v7m",
+     "v7n",
+     "v7o",
+     "v7p",
+     "v83",
+     "v84",
+     "v85",
+     "v86",
+     "v8k",
+     "v8l",
+     "v8m",
+     "v8n",
+     "v91",
+     "v92",
+     "v93",
+     "v94",
+     "v9i",
+     "v9j",
+     "v9k",
+     "v9l"
+    ],
+    "0.18": [
+     "v4",
+     "v5",
+     "v6",
+     "v7",
+     "vl",
+     "vm",
+     "vn",
+     "vo",
+     "v12",
+     "v13",
+     "v14",
+     "v15",
+     "v1r",
+     "v1s",
+     "v1t",
+     "v1u",
+     "v2g",
+     "v2h",
+     "v2i",
+     "v2j",
+     "v31",
+     "v32",
+     "v33",
+     "v34",
+     "v3m",
+     "v3n",
+     "v3o",
+     "v3p",
+     "v4b",
+     "v4c",
+     "v4d",
+     "v4e",
+     "v4w",
+     "v4x",
+     "v4y",
+     "v4z",
+     "v5d",
+     "v5e",
+     "v5f",
+     "v5g",
+     "v5u",
+     "v5v",
+     "v5w",
+     "v5x",
+     "v6b",
+     "v6c",
+     "v6d",
+     "v6e",
+     "v6s",
+     "v6t",
+     "v6u",
+     "v6v",
+     "v79",
+     "v7a",
+     "v7b",
+     "v7c",
+     "v7q",
+     "v7r",
+     "v7s",
+     "v7t",
+     "v87",
+     "v88",
+     "v89",
+     "v8a",
+     "v8o",
+     "v8p",
+     "v8q",
+     "v8r",
+     "v95",
+     "v96",
+     "v97",
+     "v98",
+     "v9m",
+     "v9n",
+     "v9o",
+     "v9p"
+    ]
+   }
+  },
+  "pelo": {
+   "linea": 0.3,
+   "redondo": {
+    "centro": [
+     0.0,
+     1.8239,
+     0.0374
+    ],
+    "radio": [
+     0.2054,
+     0.1867,
+     0.2366
+    ],
+    "cuanto": 0.72
+   },
+   "puntos": {
+    "0.03": [
+     "v0",
+     "v1",
+     "v2",
+     "v3",
+     "v4",
+     "vl",
+     "vm",
+     "vn",
+     "vo",
+     "vp",
+     "v16",
+     "v17",
+     "v18",
+     "v19",
+     "v1a",
+     "v1r",
+     "v1s",
+     "v1t",
+     "v1u",
+     "v28",
+     "v29",
+     "v2a",
+     "v2b",
+     "v2t",
+     "v2u",
+     "v2v",
+     "v2w",
+     "v3a",
+     "v3b",
+     "v3c",
+     "v3d",
+     "v3v",
+     "v3w",
+     "v3x",
+     "v3y",
+     "v4c",
+     "v4d",
+     "v4e",
+     "v4f",
+     "v4t",
+     "v4u",
+     "v4v",
+     "v4w",
+     "v5e",
+     "v5f",
+     "v5g",
+     "v5h",
+     "v67",
+     "v68",
+     "v69",
+     "v6a",
+     "v70",
+     "v71",
+     "v72",
+     "v73",
+     "v7t",
+     "v7u",
+     "v7v",
+     "v7w",
+     "v8i",
+     "v8j",
+     "v8k",
+     "v8l",
+     "v97",
+     "v98",
+     "v99",
+     "v9a",
+     "v9w",
+     "v9x",
+     "v9y",
+     "v9z",
+     "vap",
+     "vaq",
+     "var",
+     "vas",
+     "vbe",
+     "vbf",
+     "vbg",
+     "vbh",
+     "vc3",
+     "vc4",
+     "vc5",
+     "vc6",
+     "vco",
+     "vcp",
+     "vcq",
+     "vcr"
+    ],
+    "0.18": [
+     "v5",
+     "v6",
+     "v7",
+     "v8",
+     "v9",
+     "vq",
+     "vr",
+     "vs",
+     "vt",
+     "vu",
+     "v1b",
+     "v1c",
+     "v1d",
+     "v1e",
+     "v1f",
+     "v1v",
+     "v1w",
+     "v1x",
+     "v1y",
+     "v2c",
+     "v2d",
+     "v2e",
+     "v2f",
+     "v2x",
+     "v2y",
+     "v2z",
+     "v30",
+     "v3e",
+     "v3f",
+     "v3g",
+     "v3h",
+     "v3z",
+     "v40",
+     "v41",
+     "v42",
+     "v4g",
+     "v4h",
+     "v4i",
+     "v4j",
+     "v4x",
+     "v4y",
+     "v4z",
+     "v50",
+     "v5i",
+     "v5j",
+     "v5k",
+     "v5l",
+     "v6b",
+     "v6c",
+     "v6d",
+     "v6e",
+     "v74",
+     "v75",
+     "v76",
+     "v77",
+     "v7x",
+     "v7y",
+     "v7z",
+     "v80",
+     "v8m",
+     "v8n",
+     "v8o",
+     "v8p",
+     "v9b",
+     "v9c",
+     "v9d",
+     "v9e",
+     "va0",
+     "va1",
+     "va2",
+     "va3",
+     "vat",
+     "vau",
+     "vav",
+     "vaw",
+     "vbi",
+     "vbj",
+     "vbk",
+     "vbl",
+     "vc7",
+     "vc8",
+     "vc9",
+     "vca",
+     "vcs",
+     "vct",
+     "vcu",
+     "vcv"
+    ]
+   }
+  },
+  "capucha": {
+   "linea": 1.0
+  },
+  "orejas": {
+   "linea": 1.0
+  },
+  "insignia_capucha": {
+   "linea": 0.7
+  },
+  "cuello_capucha": {
+   "linea": 1.0
+  },
+  "solapas": {
+   "linea": 1.0
+  },
+  "cordones": {
+   "linea": 0.6
+  },
+  "colgante": {
+   "linea": 0.8
+  },
+  "tirante_izq": {
+   "linea": 0.8,
+   "puntos": {
+    "0.6": [
+     "vw",
+     "vx",
+     "vy",
+     "vz",
+     "v10",
+     "v11",
+     "v12",
+     "v13",
+     "v14",
+     "v15",
+     "v16",
+     "v17",
+     "v18",
+     "v19",
+     "v1a",
+     "v1b",
+     "v2b",
+     "v2c",
+     "v2d",
+     "v2e",
+     "v2f",
+     "v2g",
+     "v2h",
+     "v2i",
+     "v2j",
+     "v2k",
+     "v2l",
+     "v2m",
+     "v2n",
+     "v2o",
+     "v2p",
+     "v2q"
+    ]
+   }
+  },
+  "tirante_der": {
+   "linea": 0.8,
+   "puntos": {
+    "0.6": [
+     "vw",
+     "vx",
+     "vy",
+     "vz",
+     "v10",
+     "v11",
+     "v12",
+     "v13",
+     "v14",
+     "v15",
+     "v16",
+     "v17",
+     "v18",
+     "v19",
+     "v1a",
+     "v1b",
+     "v2b",
+     "v2c",
+     "v2d",
+     "v2e",
+     "v2f",
+     "v2g",
+     "v2h",
+     "v2i",
+     "v2j",
+     "v2k",
+     "v2l",
+     "v2m",
+     "v2n",
+     "v2o",
+     "v2p",
+     "v2q"
+    ]
+   }
+  },
+  "mochila": {
+   "linea": 1.0
+  },
+  "mochila_tapa": {
+   "linea": 1.0
+  },
+  "mochila_bolsas": {
+   "linea": 0.8
+  },
+  "mochila_correas": {
+   "linea": 0.7
+  },
+  "mochila_oro": {
+   "linea": 0.55
+  },
+  "mochila_adornos": {
+   "linea": 0.7,
+   "puntos": {
+    "0.8": [
+     "v0",
+     "v1",
+     "v2",
+     "v3",
+     "v4",
+     "v5",
+     "v6",
+     "v7",
+     "v8",
+     "v9",
+     "va",
+     "vb",
+     "vc",
+     "vd",
+     "ve",
+     "vf"
+    ],
+    "0.5": [
+     "vg",
+     "vh",
+     "vi",
+     "vj",
+     "vk",
+     "vl",
+     "vm",
+     "vn",
+     "vo",
+     "vp",
+     "vq",
+     "vr",
+     "vs",
+     "vt",
+     "vu",
+     "vv",
+     "vw",
+     "vx",
+     "vy",
+     "vz",
+     "v10",
+     "v11",
+     "v12",
+     "v13",
+     "v14",
+     "v15",
+     "v16",
+     "v17",
+     "v18",
+     "v19",
+     "v1a",
+     "v1b",
+     "v1c",
+     "v1d",
+     "v1e",
+     "v1f",
+     "v1g",
+     "v1h",
+     "v1i",
+     "v1j",
+     "v1k",
+     "v1l",
+     "v1m",
+     "v1n",
+     "v1o",
+     "v1p",
+     "v1q",
+     "v1r",
+     "v1s",
+     "v1t",
+     "v1u",
+     "v1v",
+     "v1w",
+     "v1x"
+    ]
+   }
+  },
+  "mochila_cintas": {
+   "linea": 0.7
+  },
+  "peluche_lisa": {
+   "linea": 0.8
+  },
+  "peluche_plana": {
+   "linea": 0.8
+  },
+  "bolsa_izq": {
+   "linea": 1.0,
+   "puntos": {
+    "0.6": [
+     "vg",
+     "vh",
+     "vi",
+     "vj",
+     "vk",
+     "vl",
+     "vm",
+     "vn",
+     "vo",
+     "vp",
+     "vq",
+     "vr",
+     "vs",
+     "vt"
+    ]
+   }
+  },
+  "correa_lado_izq": {
+   "linea": 0.8
+  },
+  "correa_izq": {
+   "linea": 0.8
+  },
+  "cordon_cadera_izq": {
+   "linea": 0.6
+  },
+  "cintas_izq": {
+   "linea": 0.8
+  },
+  "bolsa_der": {
+   "linea": 1.0,
+   "puntos": {
+    "0.6": [
+     "vg",
+     "vh",
+     "vi",
+     "vj",
+     "vk",
+     "vl",
+     "vm",
+     "vn",
+     "vo",
+     "vp",
+     "vq",
+     "vr",
+     "vs",
+     "vt"
+    ]
+   }
+  },
+  "correa_lado_der": {
+   "linea": 0.8
+  },
+  "correa_der": {
+   "linea": 0.8
+  },
+  "cordon_cadera_der": {
+   "linea": 0.6
+  },
+  "cintas_der": {
+   "linea": 0.8
+  },
+  "cola": {
+   "linea": 1.0
+  }
+ }
+}

@@ -1,0 +1,6 @@
+Fuentes de la interfaz de Godot, con licencia SIL Open Font License 1.1 (textos junto a cada una):
+- Gelasio (títulos, la misma forma que Georgia en la web): https://github.com/SorkinType/Gelasio
+- Arimo (texto, las mismas medidas que Arial en la web): https://github.com/googlefonts/arimo
+- Inconsolata (cifras y teclas, como Consolas en la web): https://github.com/googlefonts/Inconsolata
+Se descargaron de https://github.com/google/fonts. El archivo .gdignore evita que el editor de Godot las importe:
+el juego las lee directamente con FontFile.load_dynamic_font.
