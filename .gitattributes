@@ -1,2 +1,5 @@
 *.bat text eol=crlf
+*.sh text eol=lf
+*.bbmodel -text -diff
+*.glb binary
 docs/DEMO-WINDOWS.txt text eol=crlf

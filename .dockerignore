@@ -6,6 +6,8 @@ data
 *.db-shm
 *.db-wal
 test
+arte3d
+media/3d
 
 accesos.privados.json
 accesos-privados/

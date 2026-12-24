@@ -19,12 +19,15 @@ En Windows instala Node.js 22 o 24 y ten a mano Godot 4.8 estándar. No hace fal
 | P | Turno de combate: objetivo, habilidad y casillas azules |
 | F6, F7, F8 | Silenciar, bajar y subir el volumen |
 | F9 | Reducir el movimiento de las cinemáticas |
+| F10 | Ver a los personajes en 3D o en 2D |
 
 Para dirigir la partida abre **DM Godot.bat** cuando ya se vea el mapa. El panel del DM se abre en tu navegador.
 
 Es una partida de demostración en memoria. El progreso se pierde al cerrar. Usa una copia de Dranx, sin Discord, claves ni acceso a partidas guardadas. El nivel, movimiento, objetos y virutas usan las reglas de Node. Godot y la mesa web comparten la posición. En Godot avanza la misión. Para comprar o usar lo que Godot aún no muestra usa F2. Vuelve al Lobby antes de retomar la misión. El escenario de la misión presupone el trazado original del campamento.
 
 El mapa se dibuja en Godot con los recursos del proyecto. Las piezas del mapa y los sonidos están ya hechos en `media/godot`. Si cambian `public/tiles.js` o `public/sound.js`, ejecuta `npm --prefix godot install` y `node godot/hornear.mjs` y guarda lo que escribe. Los integrantes de la patrulla usan figuras provisionales. No se incluye un ejecutable exportado.
+
+Los personajes que tienen modelo en `media/3d` se ven en 3D: por ahora Alice, Brando, Dranx y Shiro Lin. Los demás siguen en 2D. Los modelos se editan en Blockbench y están en `arte3d/`, con su guía en [`arte3d/LEEME.md`](arte3d/LEEME.md).
 
 ### Jugar varios en la misma mesa
 
@@ -370,7 +373,8 @@ src/sound.js       Pistas de audio subidas por los DM y configuración de sonido
 src/chibi.js       Chibis en pixel art por piezas, avatar de cada ficha y animaciones de jefes
 src/catalog.json   Catálogo de razas
 lore/              Lore del grupo importado del proyecto de Maple
-media/             Logo (estandarte), niveles iniciales y gachas
+media/             Logo (estandarte), niveles iniciales, gachas y modelos 3D (media/3d)
+arte3d/            Personajes 3D editables en Blockbench y el taller que los construye
 docs/              Pendientes, formato de efectos, chibis y Phaser
 db/schema.sql      Esquema de la base de datos
 public/            Interfaz web (HTML, CSS y JavaScript sin dependencias)

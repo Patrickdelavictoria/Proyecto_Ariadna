@@ -49,7 +49,11 @@ func _draw():
     var t=Vector2.from_angle(i*2.4)
     var a=centro+t*(103+fmod(i*61+u*640,600))*escala
     draw_line(a,a+t*38*u,Color(1,.9,.66,.48*u),2)
-   sprite(juego.estado.get("aspecto",juego.estado.nombre.to_lower()+"/cuerpo"),c+Vector2(0,u*176),110+48*u)
+   var foto=juego.gente.retrato(juego.mi_nombre())
+   if foto:
+    juego.gente.caer(u)
+    draw_texture_rect(foto,Rect2(c+Vector2(0,u*176)-Vector2.ONE*(150+50*u),Vector2.ONE*(300+100*u)),false)
+   else:sprite(juego.estado.get("aspecto",juego.estado.nombre.to_lower()+"/cuerpo"),c+Vector2(0,u*176),110+48*u)
   "puertas":
    # Cortinilla sobre el campamento real. Las paredes y carpas vienen de Node.
    var ancho=643*(1-smoothstep(0,.37,u))

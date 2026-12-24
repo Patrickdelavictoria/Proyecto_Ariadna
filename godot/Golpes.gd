@@ -8,6 +8,9 @@ var actual=null
 var flotantes:=[]
 var estados:={}
 var luchadores:={}
+var pelea=null
+var rev:=0
+var suelo:={}      # a quién se ve ya caído
 var seat:=0
 var proyectil:MeshInstance3D
 var objetivo_token:=""
@@ -42,6 +45,9 @@ func color_de(e):
 func recibir(f):
  if not f is Dictionary or not f.has("fighters") or not f.has("id"):return
  if f.get("seat")!=null:seat=int(f.seat)
+ if str(f.id)!=str(pelea):luchadores.clear()
+ pelea=f.id
+ rev=int(f.get("rev",0))
  for x in f.fighters:luchadores[x.fid]=x
  var id=str(f.id)
  var seq=int(f.get("fxSeq",0))
@@ -50,7 +56,8 @@ func recibir(f):
   return
  for e in f.get("fx",[]):
   if int(e.k)>ultimo[id]:cola.append(e)
- if cola.size()>12:cola=cola.slice(-12)
+ # De una ráfaga larga se ven el arranque y el final.
+ if cola.size()>12:cola=cola.slice(0,2)+cola.slice(-10)
  ultimo[id]=maxi(ultimo[id],seq)
 
 func token_de(fid):
@@ -58,6 +65,25 @@ func token_de(fid):
  if x==null:return ""
  if x.get("seat")!=null and int(x.seat)==seat and seat>0:return "yo"
  return str(x.get("token",""))
+
+# Lo que se sabe de alguien en la pelea en curso, o null si no está en ella.
+func luchador(token):
+ if j.estado.get("pelea")==null or str(j.estado.pelea)!=str(pelea):return null
+ for fid in luchadores:
+  if token_de(fid)==token:return luchadores[fid]
+ return null
+
+func vencido(token):
+ var x=luchador(token)
+ return x!=null and x.get("dead",false)
+
+# Node avisa de la caída antes de que se vea el golpe: hasta que le toca en pantalla, sigue de pie.
+func en_suelo(token,caido):
+ if caido and not suelo.get(token,false):
+  var falta=j.estado.get("peleaRev")
+  if falta!=null and rev<int(falta) or cola.any(func(e):return e.type=="fall" and token_de(e.get("to"))==token):return false
+ suelo[token]=caido
+ return caido
 
 func lugar(token):
  if token=="yo":return j.visual
@@ -95,8 +121,17 @@ func _process(dt):
   if actual.t>=actual.dur:
    proyectil.hide()
    actual=null
- if actual==null and cola.size() and not j.cine.ocupado:
+ # Primero termina de llegar quien va caminando, como en la web.
+ if actual==null and cola.size() and not j.cine.ocupado and not j.en_camino(token_de(cola[0].get("from"))) and not j.en_camino(token_de(cola[0].get("to"))):
   empezar(cola.pop_front())
+
+# Los que se ven en 3D se encaran y dan el golpe con el cuerpo.
+func encarar(de,a):
+ var desde=lugar(de) if de else null
+ var hacia=lugar(a) if a else null
+ if desde==null or hacia==null or desde==hacia:return
+ j.gente.mirar(de,hacia-desde)
+ j.gente.mirar(a,desde-hacia)
 
 var vistos:=0
 func empezar(e):
@@ -109,6 +144,10 @@ func empezar(e):
  if e.type=="hit" and e.get("crit"):s="golpeCritico"
  if e.type=="attack" and actual.lejos:s="magia"
  if s:j.audio.sonar(s)
+ if e.type=="attack":
+  encarar(de,a)
+  j.gente.gesto(de,"golpe")
+ alguien=a if a else de
  var p=lugar(a) if a else null
  var color=color_de(e)
  match e.type:
@@ -167,10 +206,11 @@ func avanzar(x,k):
   # Embestida corta hacia el objetivo y vuelta, como el «bump» de la web.
   estado_de(x.de).empuje=(hacia-desde).normalized()*sin(PI*k)*.45*j.T
 
+var alguien=""
 func flotar(p,texto,color,tam):
  # Si ya sube otro aviso sobre la misma figura, este sale un poco más arriba.
  var encima=flotantes.filter(func(f):return f.p.distance_to(p)<24 and f.t<.6).size()
- flotantes.append({"p":p,"texto":texto,"color":color,"tam":tam,"t":0.0,"alto":encima*22})
+ flotantes.append({"p":p,"quien":alguien,"texto":texto,"color":color,"tam":tam,"t":0.0,"alto":encima*22})
 
 func chispas(p,color,cantidad,vida,sube=false):
  var c=CPUParticles3D.new()
@@ -228,7 +268,7 @@ func anillo(p,color):
 func dibujar(h,fuente):
  for f in flotantes:
   var k=f.t/1.1
-  var pos=j.escenario.pantalla(f.p/j.T)-Vector2(100,78+f.alto+34*ease(k,.4))
+  var pos=j.sobre(f.quien,f.p,74)-Vector2(100,4+f.alto+34*ease(k,.4))
   var c=Color(f.color,1.0-smoothstep(.6,1.0,k))
   var tam=int(f.tam*(1.0+.35*(1.0-smoothstep(0.,.18,k))))
   h.draw_string_outline(fuente,pos,f.texto,HORIZONTAL_ALIGNMENT_CENTER,200,tam,6,Color(0.06,0.03,0.09,c.a))

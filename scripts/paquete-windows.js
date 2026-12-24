@@ -16,7 +16,7 @@ const obra = path.join(dist, "obra");
 const carpeta = path.join(obra, "Ariadna");
 const salida = path.join(dist, "Ariadna-demo-windows.zip");
 // Lo que no hace falta para jugar la demostración.
-const fuera = ["test", "deploy", "Dockerfile", "docker-compose.yml", ".github", ".gitattributes", ".gitignore"];
+const fuera = ["test", "arte3d", "deploy", "Dockerfile", "docker-compose.yml", ".github", ".gitattributes", ".gitignore"];
 
 const run = (cmd, args, cwd = root) => execFileSync(cmd, args, { cwd, stdio: "inherit", shell: process.platform === "win32" && cmd === "npm" });
 const tiene = (cmd) => { try { execFileSync(cmd, ["-h"], { stdio: "ignore" }); return true; } catch { return false; } };

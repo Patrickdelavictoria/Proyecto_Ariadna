@@ -14,7 +14,10 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Interfaz y shaders (22/12): fuentes libres, teclas, ficha con barras, panel con transición, avisos en pantalla, paredes con el arte de la web, destello de golpe, contorno, niebla, viñeta y parpadeo de fluorescentes. La ficha baja a una franja en pelea para no tapar a los jefes. Un NPC sin aspecto propio usa el aspecto de partida del juego de piezas.
 - [x] Entrar con Discord desde Godot (22/12). Menú → «Vincular Godot» en la web da un código de un solo uso de dos minutos (`/api` kind `enlace`, uno por cuenta). Godot lo canjea en `POST /godot/enlace` por su propia sesión de 12 horas ligada a la misma cuenta de Discord (`src/enlace.js`, `godot/Entrada.gd`). Se guarda solo la huella del código; tras 30 canjes fallidos en 10 minutos el canje se cierra para todos un rato. Probado con Godot 4.5 en Linux contra la demo: Vincere entra con el código y camina. Falta: probarlo con Discord real y HTTPS desde otro equipo, y la pantalla de entrada vista en Windows. En la mesa privada (`npm run privada`) no aplica.
 - [x] Unidos en `desarrollo` los PR #24 a #44 (22/12) y medidos juntos en la laptop de Patrick (RTX 2050, Windows): 60 FPS en el tutorial, la mesa compartida y la pelea, 1080p incluido. De ahí salió el arreglo de `localhost` en `godot/Mesa.gd`.
-- [ ] En pelea, la franja de la ficha en Godot sigue mostrando los PV de fuera de ella; los del combate solo están en el panel. Visto con Dranx a 0 / 93 en el panel y 83 / 93 en la franja.
+- [x] En pelea, la franja de la ficha en Godot muestra los PV, PMA y PE del combate (24/12).
+- [x] Personajes 3D (24/12). Alice, Brando, Dranx y Shiro Lin, aprobados por Patrick. Caminan, corren, pegan, caen y reaccionan a los golpes en la mesa compartida y en la misión. Guía en `arte3d/LEEME.md`.
+- [ ] Personajes 3D: faltan 18 NPC y las fichas de los demás jugadores. Medir con 21 personajes a la vez y en gráfica integrada. Mientras tanto conviven con las criaturas en 2D.
+- [ ] Un movimiento de «lanzar magia» para los personajes 3D. Hoy pegan igual de cerca que de lejos.
 - [ ] La niebla y el parpadeo nuevos no se han visto en una GPU integrada. Comprobar con F3 que siguen en 60 FPS.
 
 ## Mundo vivo · 22 de diciembre de 2026
@@ -129,7 +132,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [x] Godot. Técnica contra Pudercerdos y rechazo de revisión repetida. Prueba local con 223 pruebas y misión de Dranx.
 - [x] Mesa compartida en Godot (22/12): dos clientes a la vez, pasos y pelea en común, partida guardada y reconexión tras una caída del servidor. Probado en la laptop de Patrick con Vincere y Dranx.
 - [ ] Mesa compartida: entrar con Discord desde otro equipo (el código ya existe, falta probarlo en el servidor real), misión de llegada dentro de ella, invocaciones dibujadas en Godot y prueba con más de dos clientes.
-- [ ] En la demo (`npm run dev`), `godot --headless --path godot -- --prueba --mesa=http://localhost:PUERTO --como=kael` entra con Dranx pero ninguno de sus 40 pasos se confirma; con `--como=lyra` (Vincere) sí. Visto el 22/12, antes del cambio del código de Godot. Revisar si Dranx queda encerrado o si falla `andar`.
+- [x] En la demo (`npm run dev`) Dranx no camina con `--prueba --mesa`. No es un fallo: empieza dentro de la pelea «Prueba: Pudercerdos» de `src/dev.js`, y en pelea no se camina con las teclas. La mesa compartida no la crea (24/12).
 - [x] Teléfono (22/12): botones de 44 px, «Usar» y «Terminar turno» siempre a la vista en pelea y aviso de charla sin tapar la cruceta. Medido en un iPhone 13 simulado, vertical y horizontal. Falta un teléfono real.
 - [ ] Probar todos los tipos de objetivo en Godot. Migrar la pelea declarada, el botín y técnicas de selección especial de F2. Medir tiempos de fotograma en la laptop.
 
@@ -165,6 +168,8 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [ ] Precisar las habilidades por elemento de Ryūzoku y la forma y potencia de las Pesadillas antes de automatizarlas.
 
 - [ ] Revisar las siluetas, los atuendos y colores iniciales de las razas y NPC. Las vistas son ejemplos artísticos. Ningún accesorio concede objetos ni bonificaciones.
+- [ ] Personajes 3D: la estatura de los NPC no está escrita. Hoy Alice mide 1,40 m y Brando 1,95 m. Confirmar esas dos y decir la de los otros 18. Los jugadores usan la de su ficha.
+- [ ] Personajes 3D: ¿Shiro Lin pelea con un arma en la mano? Su modelo va sin ninguna.
 
 Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nada bloquea el juego mientras tanto. Al decidirse, se cambia el código si hace falta y se borra de aquí.
 

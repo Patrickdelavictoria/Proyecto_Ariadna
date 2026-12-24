@@ -34,7 +34,7 @@ func _ready():
  sol.light_energy=.38
  sol.light_color=Color("ffeac9")
  sol.shadow_enabled=true
- sol.directional_shadow_max_distance=45
+ sol.directional_shadow_max_distance=36 # lo justo para la vista: así la sombra de los personajes sale nítida
  sol.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
  add_child(sol)
  base.size=Vector2.ONE
