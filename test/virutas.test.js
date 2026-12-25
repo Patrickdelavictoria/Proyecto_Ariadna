@@ -121,7 +121,7 @@ test("Virutas · la radio las atrae; lo que solo oye un jugador, ellas no lo oye
 test("Virutas · confianza: se gana con compañía, tiene tope diario, es de cada jugador, sobrevive a un reinicio y se olvida", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ariadna-virutas-")), dbFile = path.join(dir, "mesa.db");
   let { mesa, rnd, sitio: [x, y], id } = await conBandada({ jugadores: 2, dbFile });
-  let now = Date.now();
+  let now = new Date().setHours(12, 0, 0, 0);      // a mediodía: si la cuenta cruza la medianoche, el tope del día vuelve a empezar
   // Se quedan quietas para medir solo el trato. El segundo jugador está lejos.
   const quietas = () => poner(mesa, id, { e: "descansar", foco: null, hasta: now + 9e6, casa: { x, y } });
   await mesa.colocar({ 1: [x, y - 3], 2: [150, 165] });
