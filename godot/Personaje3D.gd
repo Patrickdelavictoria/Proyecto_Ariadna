@@ -63,12 +63,42 @@ static func abrir(ruta):
  var a=n.find_children("*","AnimationPlayer",true,false)[0]
  for x in est.json.get("animations",[]):
   if a.has_animation(x.name):a.get_animation(x.name).loop_mode=Animation.LOOP_LINEAR if x.get("extras",{}).get("bucle",true) else Animation.LOOP_NONE
+ n.set_meta("ojos",completar(a,n.find_children("*","Skeleton3D",true,false)[0]))
  # La caja viene en el archivo: la malla con esqueleto no la da hasta que se dibuja.
  n.set_meta("alto",est.json.accessors[int(est.json.meshes[0].primitives[0].attributes.POSITION)].max[1])
  n.set_meta("andar",est.json.nodes[0].get("extras",{}).get("andar",{}))
  n.set_meta("alza",est.json.nodes[0].get("extras",{}).get("alza",12.))
  escenas[ruta]=n
  return n
+
+# Cada movimiento lleva todas las pistas: lo que no toca vuelve a su sitio, y si se corta un grito la boca no se queda abierta.
+# «deterministic» también lo hace, pero al pasar de un movimiento a otro enseña un poco la postura de armado: se abren los brazos y asoma lo que cada quien trae guardado.
+# Devuelve los que ya movían los párpados. El parpadeo se queda como está: va encima de los demás.
+static func completar(a,huesos):
+ var clips={}
+ var todas={}
+ var con_ojos={}
+ for k in a.get_animation_list():
+  if k=="parpadeo":continue
+  var x=a.get_animation(k)
+  clips[x]={}
+  for i in x.get_track_count():
+   var p=[x.track_get_type(i),x.track_get_path(i)]
+   clips[x][str(p)]=true
+   todas[str(p)]=p
+   if "parpado" in str(p[1]):con_ojos[k]=true
+ for x in clips:
+  for k in todas:
+   if clips[x].has(k):continue
+   var p=todas[k]
+   var sitio=huesos.get_bone_rest(huesos.find_bone(p[1].get_concatenated_subnames()))
+   var i=x.add_track(p[0])
+   x.track_set_path(i,p[1])
+   match p[0]:
+    Animation.TYPE_POSITION_3D:x.position_track_insert_key(i,0.,sitio.origin)
+    Animation.TYPE_ROTATION_3D:x.rotation_track_insert_key(i,0.,sitio.basis.get_rotation_quaternion())
+    Animation.TYPE_SCALE_3D:x.scale_track_insert_key(i,0.,sitio.basis.get_scale())
+ return con_ojos
 
 # rampas: una fila por color, con 16 pasos de la oscuridad a la luz.
 static func pintura(textura,x):
@@ -107,11 +137,7 @@ func poner(ruta):
  mirada.preparar(huesos)
  huesos.add_child(mirada)
  anim=modelo.find_children("*","AnimationPlayer",true,false)[0]
- anim.deterministic=true      # lo que un movimiento no toca vuelve a su sitio: si se corta un grito, la boca no se queda abierta
- for k in anim.get_animation_list():
-  var a=anim.get_animation(k)
-  for i in a.get_track_count():
-   if "parpado" in str(a.track_get_path(i)):con_ojos[k]=true
+ con_ojos=n.get_meta("ojos",{})
  if anim.has_animation("parpadeo"):
   ojos=AnimationPlayer.new()
   anim.get_parent().add_child(ojos)

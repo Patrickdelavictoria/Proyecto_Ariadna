@@ -17,7 +17,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] En pelea, la franja de la ficha en Godot muestra los PV, PMA y PE del combate (24/12).
 - [x] Personajes 3D (24/12). Alice, Brando, Dranx, Shiro Lin, Vincere, Sakury, Hoshika y Sebastián, aprobados por Patrick. Caminan, corren, pegan, caen y reaccionan a los golpes en la mesa compartida y en la misión. Guía en `arte3d/LEEME.md`.
 - [ ] Personajes 3D: faltan 16 NPC (Akari, Aphrodi, Astrid, Ciel, Edwin, Jojaro, Kaien Arashi, Kairo, Kanaria, Lucerian, Lycoris, Noire, Orion, Raegar, Thorgar y Ulfar) y 8 fichas (Blue the Star, Kitzuri Devil, Maple, Mirec, Richard, tapsy, Wallers Paco Armando Paredez Ikaza y Yanj). De cada uno falta su lámina de cuatro ángulos. Medir con 21 personajes a la vez y en gráfica integrada. Mientras tanto conviven con las criaturas en 2D.
-- [ ] Personajes 3D en cola: Caldemora. Su lámina llegó el 24/12 y está en `arte3d/personajes/caldemora`, fuera de git. Falta su estatura y si es jugador o NPC.
+- [ ] Personajes 3D: Caldemora, NPC de 1,75 m. Borrador terminado el 25/12, fuera de git, espera el visto bueno de Patrick. Lleva lo que él pidió: ropa gris mate (la lámina la trae morada), pecho y cadera con forma, y su gesto: mira redes, camina desconcertada y choca con un farol. Al aprobarla, darla de alta en `lore/npcs.json`, donde todavía no existe.
 - [ ] Personajes 3D: quien mira desde fuera una pelea ajena puede ver a un peleador hacer su gesto de descanso. El servidor no dice a los demás quién está peleando.
 - [ ] Un movimiento de «lanzar magia» para los personajes 3D. Hoy pegan igual de cerca que de lejos.
 - [ ] La niebla y el parpadeo nuevos no se han visto en una GPU integrada. Comprobar con F3 que siguen en 60 FPS.
