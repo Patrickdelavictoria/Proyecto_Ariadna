@@ -27,6 +27,26 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] Un movimiento de «lanzar magia» para los personajes 3D. Hoy pegan igual de cerca que de lejos.
 - [ ] La niebla y el parpadeo nuevos no se han visto en una GPU integrada. Comprobar con F3 que siguen en 60 FPS.
 
+## Documentos de Diana · 25 de diciembre de 2026
+
+Diana compartió con Patrick su carpeta de dirección. Es privada y trae secretos de la historia: aquí solo se anota qué le falta al juego, sin copiarla ni enlazarla. Hay que releer cada documento antes de programar lo suyo.
+
+- [ ] **Siete razas reescritas.** Los bonos por nivel ya coinciden, así que solo cambian habilidades. Ningún personaje actual las usa (Akari, NPC, es Neko). Tora también está terminada y ya es igual en el juego. A Ryūzoku le siguen faltando las suyas. Cada raza se cambia en `src/razas/a.js`, con su prueba en `test/razas.test.js`, y al acabar se corren `npm run efectos` y `npm run razas`.
+
+| Raza | Qué cambia |
+| --- | --- |
+| [ ] Neko's | Instinto del primer encuentro, Zarpazo felino y Postura de la Bestia |
+| [ ] Hebi | Las cuatro: Maestría del Veneno, Muda de Piel, Constricción Espiritual y Serpientes de Veneno |
+| [ ] Mamútida | Las cuatro: Cuerpo Titánico, Impacto Colosal, Pisotón Titánico y Embestida Titánica |
+| [ ] Gekkō Penguin | Las cuatro: Bendición lunar, Sello de Congelación Lunar, Pingüinos Imperiales y Escudo de los Pingüinos Reales |
+| [ ] Uma | Rueda del Corazón, Last Spurt (nueva), Patada del Trueno y la tacleada |
+| [ ] Kōmori | Las cuatro: Ecolocalización Activa, Ecos Resonantes, Chirrido de Alarido Sónico y Corte Oscuro Alado |
+| [ ] Inu | Territorio de Guardia, Mordida del Can Espectral y Ladrido Intimidatorio. Olfato del Rastreador queda igual |
+
+- [ ] **Nivel 0.** Le faltan al juego su regla sobre las caídas y lo que puede haber dentro de las cajas. Los agujeros, las puertas al 4 y al 6 y el campamento ya están.
+- [ ] **Virutas.** Cuántas veces golpean por turno, a quién atacan, qué hace la bandada, sus otros colores y quién puede domesticarlas.
+- [ ] **Entidades y fauna.** Al derrotarlas no dejan lo mismo unas que otras. Hoy todas dejan botín y desaparecen.
+
 ## Mundo vivo · 22 de diciembre de 2026
 
 Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUNDO.md). Un PR por fase.
@@ -152,6 +172,10 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
   - Lo que dice y los textos del evento. Se cambian en Relaciones y en `lore/eventos.json`.
   - Los Tenis Aquí No Pasó Nada. Hoy: Raros, casilla de botas, 15 % más rápido al andar por el mapa y 10 % menos de PA por acción. Lo ahorrado se junta y devuelve 1 PA cada 10 gastados. No cambian los PM ni la Agilidad. ¿Están bien el nombre y los números? ¿Qué letra de rango les toca?
   - Los da una vez a cada jugador, y a quien ya los tiene no le vuelve a salir por casualidad. ¿Está bien?
+- [ ] **Sus documentos de razas (25/12/2026).** Tres dudas de lectura:
+  - Uma, Last Spurt: ¿+1 PA por cada 10 de Momentum o por cada punto?
+  - Tora: ¿su Sangrado dura 3 o 4 turnos? El texto dice las dos cosas. Hoy son 4.
+  - Inu: ¿cuánto daño hace por turno el Sangrado de su mordida? No lo dice.
 - [ ] **Mundo vivo (22/12/2026).** Todo se cambia en `lore/eventos.json`, sin tocar código:
   - Peligro de cada sector del Lobby, de 0 a 3. Hoy: Pasillos anómalos 3, Depósitos y Garaje interior 2, Campamento 0 y los demás 1. Los niveles 4 y 6 tienen 2, aunque aún no tienen eventos.
   - Ritmo. Hoy un jugador vive unos 10 acontecimientos por hora, con unos 5 minutos entre uno y otro. ¿Más o menos?
@@ -182,7 +206,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [ ] Precisar las habilidades por elemento de Ryūzoku y la forma y potencia de las Pesadillas antes de automatizarlas.
 
 - [ ] Revisar las siluetas, los atuendos y colores iniciales de las razas y NPC. Las vistas son ejemplos artísticos. Ningún accesorio concede objetos ni bonificaciones.
-- [ ] Personajes 3D: la estatura de los NPC no está escrita. Hoy Alice mide 1,40 m, Brando 1,95 m, Hoshika 1,60 m y Sebastián 1,85 m (Caldemora 1,75 m, dicho por Patrick). Confirmar esas cuatro y decir la de los otros 16. Los jugadores usan la de su ficha.
+- [ ] Personajes 3D: la estatura de los NPC no está escrita. Hoy Alice mide 1,40 m, Brando 1,95 m, Hoshika 1,60 m y Sebastián 1,85 m (Caldemora 1,75 m, dicho por Patrick). Confirmar esas cuatro y decir la de los otros 14: Akari (1,65 m) y Kaien Arashi (1,78 m) ya la traen en su hoja. Los jugadores usan la de su ficha.
 - [ ] Personajes 3D: ¿Shiro Lin pelea con un arma en la mano? Su modelo va sin ninguna.
 
 Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nada bloquea el juego mientras tanto. Al decidirse, se cambia el código si hace falta y se borra de aquí.
