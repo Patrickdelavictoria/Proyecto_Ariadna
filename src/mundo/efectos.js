@@ -133,14 +133,15 @@ export const EFECTOS = {
   // Un NPC de «Relaciones» que aparece un rato a la vista de alguien. Se le habla con su propio diálogo
   // (src/dialogos.js), que los DM editan en la página. «gesto» es la animación 3D que hace cuando lo ven por primera vez.
   // «gente» trae a quién se puede encontrar: nunca a quien ya está en un mapa, acompaña a alguien o cayó.
+  // «otros» son los demás con quien se puede tratar. No sale pegado a ellos: con dos al lado no se sabría a cuál se le habla.
   visita: {
     limpiar: (e) => ({ npc: texto(e.npc, 60) || fail("la visita necesita el nombre del NPC"), distancia: rango(e.distancia, 2, 16, [3, 6]), gesto: e.gesto === undefined || e.gesto === "" ? "" : /^gesto_[a-z]{1,20}$/.test(e.gesto) ? e.gesto : fail("gesto inválido") }),
-    colocar(e, { m, centro, rnd, gente, ve }) {
+    colocar(e, { m, centro, rnd, gente, ve, otros = [] }) {
       const quien = gente?.get(e.npc);
       if (!quien) return null;
       // Con sitio alrededor para moverse y a la vista desde el primer momento.
       const hueco = (c) => { for (let y = c.y - 1; y <= c.y + 1; y++) for (let x = c.x - 1; x <= c.x + 1; x++) if (!pisable(m, x, y) || !vacia(m, { x, y }) || !libre(m, { x, y })) return false; return true; };
-      const sitios = alcanzables(m, centro, e.distancia[1]).filter((c) => lejos(c, centro) >= e.distancia[0] && abierta(m, c.x, c.y) && hueco(c) && (!ve || ve(centro, c)));
+      const sitios = alcanzables(m, centro, e.distancia[1]).filter((c) => lejos(c, centro) >= e.distancia[0] && abierta(m, c.x, c.y) && hueco(c) && otros.every((t) => lejos(t, c) > 2) && (!ve || ve(centro, c)));
       if (!sitios.length) return null;
       const sitio = elegir(rnd, sitios);
       return { npc: quien.id, nombre: quien.name, img: quien.img || "", ...(e.gesto ? { gesto: e.gesto } : {}), x: sitio.x, y: sitio.y };

@@ -87,8 +87,10 @@ test("los avisos llegan solos por /live, y el puente de Godot recibe las fichas 
   t.after(() => { cerca.close(); otro.close(); });
   const hasta = async (q, ver) => { for (let n = 0; n < 150; n++) { const e = await q.accion(), r = !e.aviso && ver(e); if (r) return r; await new Promise((ok) => setTimeout(ok, 40)); } assert.fail("No llegó a tiempo"); };
   const entrada = await fetch(a.origin + "/dev/login?as=patrick&papel=dm", { redirect: "manual" }), Cookie = entrada.headers.get("set-cookie").split(";")[0];
-  const lanzar = async (evento) => {
+  // El sitio sale al azar y alguna vez no cabe: se vuelve a pedir, como haría el DM.
+  const lanzar = async (evento, veces = 9) => {
     const r = await fetch(a.origin + "/api", { method: "POST", headers: { Cookie, Origin: a.origin, "X-Mesa": "1", "Content-Type": "application/json" }, body: JSON.stringify({ kind: "mundo", op: "lanzar", evento, jugador: cerca.seat }) }), d = await r.json();
+    if (r.status === 409 && veces) return lanzar(evento, veces - 1);
     assert.equal(r.status, 200, d.error);
     return { id: "mundo-" + d.mundo.suceso.id, ...d.mundo.suceso.efectos.find((e) => ["ficha", "visita"].includes(e.tipo)) };
   };

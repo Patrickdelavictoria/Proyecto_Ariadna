@@ -11,6 +11,8 @@ import { ajuste, limpiar, leerDefiniciones } from "../src/mundo/definiciones.js"
 import { openDatabase } from "../src/d1.js";
 import { mesaViva } from "../scripts/simular-mundo.js";
 import { claro } from "../scripts/ayuda-mundo.js";
+import { alcanzables, lejos } from "../src/mundo/lugar.js";
+import { tablonEn } from "../src/expediciones/vista.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVENTO = "caldemora-y-el-poste", TENIS = "tenis_no_paso_nada";
@@ -149,6 +151,20 @@ test("Visita · nadie está en dos sitios: no sale si está en un mapa, acompañ
   const dos = await Promise.all([0, 0].map(() => mesa.api(1, { kind: "talk", op: "choose", token: t.id, node: "trato", i: 0 })));
   assert.deepEqual(dos.map((r) => r.status).sort(), [200, 409]);
   assert.equal((await estado(mesa)).sheets[1].inv.filter((i) => i.id === TENIS).length, 1);
+  mesa.cerrar();
+});
+
+test("Visita · no sale pegada a otro personaje ni al tablón: siempre está claro a quién se le habla", async () => {
+  const mesa = await mesaViva({ jugadores: 1 }), { map } = (await mesa.api(19, { kind: "state", mapPlace: 1 })).data, m = await mesa.mapa();
+  const tablon = tablonEn({ ...m, spawn: map.spawn }), gente = map.tokens.filter((t) => t.kind === "npc"), cerca = alcanzables({ ...m, tokens: [] }, tablon, 4).find((c) => c.d === 4);
+  assert.ok(gente.length > 1 && gente.some((t) => t.x === tablon.x && t.y === tablon.y), "hay con quién chocar");
+  await mesa.colocar({ 1: [cerca.x, cerca.y] });
+  for (let n = 0; n < 15; n++) {
+    const r = await lanzar(mesa), s = r.data.mundo?.suceso;
+    assert.equal(r.status, 200, r.data.error);
+    for (const t of gente) assert.ok(lejos(t, s.efectos[0]) > 2, "a " + lejos(t, s.efectos[0]) + " de " + t.name);
+    assert.equal((await mesa.api(19, { kind: "mundo", op: "cancelar", id: s.id })).status, 200);
+  }
   mesa.cerrar();
 });
 

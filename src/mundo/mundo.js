@@ -12,6 +12,7 @@ import { pulso, ritmoNuevo, vivir } from "./director.js";
 import { ambienteEn, campamentoA, enZona, lejos, sectorDe, SECTORES } from "./lugar.js";
 import { EFECTOS } from "./efectos.js";
 import { bandadasDe } from "../ecologia.js";
+import { capaExpediciones } from "../expediciones/vista.js";
 import { alLado, avisar, cerrar, cruzar, decidir, empezar, guardarDatos, incompatibles, pausar, preparar, reanudar, sumar } from "./sucesos.js";
 import { activosTodos, existePara, paraDM, penumbra } from "./vista.js";
 
@@ -132,6 +133,8 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     }
     return gente;
   }
+  // Con quién más se puede tratar en un nivel: los NPC puestos en el mapa, el tablón y lo que piden los encargos.
+  const otrosEn = (m) => [...m.tokens.filter((t) => t.kind === "npc"), ...(capaExpediciones(m, { dm: true, tablon: {} })?.tokens || [])];
   // «a» ve a «b»: le alcanza la luz y no hay pared en medio.
   const seVen = (m) => (a, b) => lejos(a, b) <= radioVision(m, a) && lineOfSight(m, a.x, a.y, b.x, b.y);
   // Alguien le habló a quien está de visita: no se va a media charla. Cuando nadie de los que están tiene ya nada
@@ -146,7 +149,7 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
   }
 
   async function arrancar(def, { m, centro, jugador, presentes, causa, now, turno, activos, veces, sirve = () => true }) {
-    const listo = preparar(def, { m, centro, jugador, presentes, now, semilla: await semilla(), turno, veces, gente: await visitantes(def, activos, now), ve: seVen(m) });
+    const listo = preparar(def, { m, centro, jugador, presentes, now, semilla: await semilla(), turno, veces, gente: await visitantes(def, activos, now), ve: seVen(m), otros: otrosEn(m) });
     const s = listo && sirve(listo) && await empezar(DB, sql, listo, { causa, now });
     if (s) { activos.push(s); m.sucesos = [...(m.sucesos || []), s]; }
     return s;
@@ -251,7 +254,7 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     const quedan = activos.filter((s) => !chocan.includes(s)), gente = await visitantes(def, quedan, now);
     const falta = def.efectos.find((e) => e.tipo === "visita" && !gente.has(e.npc));
     if (falta) fail(falta.npc + " no puede aparecer: ya está en un mapa, acompaña a alguien, está fuera de combate o no existe en Relaciones.", 409);
-    if (!preparar(def, { m, centro, jugador, presentes, now, semilla: await semilla(), turno, gente, ve: seVen(m) })) fail("Ese acontecimiento no cabe ahí. Prueba en otra casilla.", 409);
+    if (!preparar(def, { m, centro, jugador, presentes, now, semilla: await semilla(), turno, gente, ve: seVen(m), otros: otrosEn(m) })) fail("Ese acontecimiento no cabe ahí. Prueba en otra casilla.", 409);
     for (const s of chocan) await cerrar(DB, sql, s, { now, resultado: "lo sustituye " + def.id, cancelado: true });
     const s = await arrancar(def, { m, centro, jugador, presentes, causa: "dm", now, turno, activos: quedan }) || fail("Ese acontecimiento ya está en marcha ahí.", 409);
     const raiz = await semilla(), ritmos = await ritmosDe(s.jugadores);

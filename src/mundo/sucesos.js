@@ -14,15 +14,15 @@ const DIA = 864e5;
 export const avisar = (sql, place, now) => sql("UPDATE maps SET rev=rev+1,updated=? WHERE place=?", now, place);
 
 // Prepara un suceso: decide dónde ocurre cada efecto. null si alguno no cabe (entonces no empieza).
-// gente y ve solo los usa «visita»: a qué NPC se puede encontrar y qué casillas se ven entre sí.
-export function preparar(def, { m, centro, jugador, presentes, now, semilla, turno, veces = 0, gente, ve }) {
+// gente, ve y otros solo los usa «visita»: a qué NPC se puede encontrar, qué casillas se ven entre sí y quién más hay.
+export function preparar(def, { m, centro, jugador, presentes, now, semilla, turno, veces = 0, gente, ve, otros }) {
   const sector = sectorDe(m, centro), rnd = azar(semilla, def.id, jugador ?? 0, turno), efectos = [];
   const zona = def.alcance === "nivel" ? { x0: 0, y0: 0, x1: m.cols - 1, y1: m.rows - 1 } : def.alcance === "sector" ? zonaDe(m, sector) : zonaRedonda(m, centro, def.radio);
   const dura = Math.round(entre(rnd, def.duracion_s) * 1000);
   // Entre varias versiones de un texto, cada vez toca la siguiente. La primera depende de la semilla y del jugador.
   const version = (t) => (Array.isArray(t) ? t[(Math.floor(azar(semilla, def.id, jugador ?? 0, "texto")() * t.length) + veces) % t.length] : t);
   for (const e of def.efectos) {
-    const d = EFECTOS[e.tipo].colocar(e, { m, centro, sector, rnd, previos: efectos, gente, ve });
+    const d = EFECTOS[e.tipo].colocar(e, { m, centro, sector, rnd, previos: efectos, gente, ve, otros });
     if (!d) return null;
     efectos.push({ tipo: e.tipo, ...d });
   }

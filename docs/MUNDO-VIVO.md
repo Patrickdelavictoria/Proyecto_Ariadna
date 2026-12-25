@@ -184,7 +184,7 @@ Condiciones disponibles: `niveles`, `sectores`, `fases`, `campamento`, `explorad
 | `ficha` | `nombre`, `distancia` | Un objeto que examinar. |
 | `puerta` | `distancia` | Elige entre los destinos de las puertas abiertas del nivel. Sin ninguna, el evento no empieza. |
 | `patrulla` | `nombre`, `cuantos`, `ropa`, `distancia` | Se puede hablar con ella. El evento acaba cuando llega al final de su ruta. |
-| `visita` | `npc`, `distancia`, `gesto` | Un NPC de «Relaciones» aparece a la vista de alguien. Se le habla con su propio diálogo, que los DM editan en la web. No sale si ya está en un mapa, acompaña a alguien o cayó. Se queda mientras le hablan y se va un minuto después de no tener nada que darle a nadie de los que están. `gesto` es el nombre de su animación 3D. |
+| `visita` | `npc`, `distancia`, `gesto` | Un NPC de «Relaciones» aparece a la vista de alguien. Se le habla con su propio diálogo, que los DM editan en la web. No sale si ya está en un mapa, acompaña a alguien o cayó, ni a menos de 3 casillas de otro personaje, del tablón o de lo de un encargo. Se queda mientras le hablan y se va un minuto después de no tener nada que darle a nadie de los que están. `gesto` es el nombre de su animación 3D. |
 | `migracion` | `grupos`, `distancia` | Mueve bandadas de `src/virutas.js`. No crea Virutas. |
 | `alterar` | `distancia`, `radio`, `suelo`, `muebles`, `pone`, `cantidad` | Nunca cambia por dónde se pasa ni lo que tapa la vista. |
 
