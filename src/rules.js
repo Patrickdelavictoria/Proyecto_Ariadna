@@ -467,8 +467,8 @@ export function subirNivel(s, n = 1) {
 const clampInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 // Operaciones sobre la ficha. Devuelve el mensaje para la actividad o lanza un Error con el motivo.
-// ctx: { dm, lore, inFight }
-export function applyOp(s, b, { dm, lore, inFight }) {
+// ctx: { dm, lore, inFight, nivel }. «nivel», el código de donde está, solo hace falta para la supervivencia.
+export function applyOp(s, b, { dm, lore, inFight, nivel }) {
   const fail = (m) => { throw Object.assign(Error(m), { status: 400 }); };
   const d = current(s, lore);
   const ref = (u) => s.inv.find((r) => r.uid === u) || fail("No tiene ese objeto.");
@@ -507,7 +507,7 @@ export function applyOp(s, b, { dm, lore, inFight }) {
   if (!dm && op === "crear") return crear(s, b, lore);
   if (op === "sobrevivir") {
     busy();
-    return sobrevivir(s, lore, Math.max(1, Math.min(d.PV, Math.floor(evaluate(lore.rules.supervivencia ?? "10", d)))));
+    return sobrevivir(s, lore, Math.max(1, Math.min(d.PV, Math.floor(evaluate(lore.rules.supervivencia ?? "10", d)))), undefined, nivel);
   }
   if (s.muerto && !(dm && op === "nuevaFicha")) fail("Este personaje murió definitivamente. El DM puede empezar una ficha nueva.");
   if (s.dead && !dm && op === "use" && s.intentos) fail("Está entre la vida y la muerte: primero, su tirada de supervivencia.");

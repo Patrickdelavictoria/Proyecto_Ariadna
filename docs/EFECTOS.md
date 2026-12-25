@@ -96,6 +96,16 @@ Formas especiales
 - `"dano_cac": 50`: % de daño extra en cuerpo a cuerpo · `"elem_cac": "electricidad"`: cambia el elemento de esos ataques.
 - `"del_golpe": 10`: pierde por turno ese % del daño que lo provocó (`"del_golpe_en"`, en energía).
 
+## Conducta de una especie (`especie`, en su ficha de `lore/maple.json`)
+
+El formulario del catálogo no la enseña, pero la conserva al editar la criatura. Hoy solo la usa la Viruta.
+
+- `"mansa": true`: no ataca hasta que la agreden, y entonces va solo contra quien empezó · `"golpes": 4`: hasta esos golpes básicos por turno, uno por PA y con una sola tirada.
+- `"manada": "bandada"`: atacar a una es atacarlas a todas. Entran en la pelea las de su bandada que estén a 20 casillas. La palabra es la que sale en el registro.
+- `"doma": "Bestia"`: raíz espiritual que hace falta para llevársela (`src/mascotas.js`).
+- `"colores": { "negra": 80, "blanca": 10 }`: cuántas hay de cada uno. El primero es el corriente. Cada color necesita su hoja (`docs/CHIBI.md`).
+- `"botin": { "pct": 1, "seguro": 1 }`: por cada nivel de más, sube ese % lo que puede soltar y esa cantidad lo que suelta siempre.
+
 ## Campos de los objetos (`src/objetos.js`)
 
 - Arma: `"alcance": 4` casillas · `"municion": 60` (id del objeto que gasta). Ese objeto lleva `"disparos": 67` (usos por unidad) y `"balas": true` (solo se gasta disparando).

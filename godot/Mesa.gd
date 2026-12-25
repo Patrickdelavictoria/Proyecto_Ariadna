@@ -267,17 +267,25 @@ static func apodo(s):
   for c in par[0]:t=t.replace(c,par[1])
  return RegEx.create_from_string("\\s+").sub(t,"-",true)
 
+# Dirección de la hoja con que el servidor dibuja a una criatura.
+static func hoja(t):
+ var s=t.get("sprite")
+ if s is Dictionary:
+  for a in s.get("anims",{}).values():return str(a.get("url",""))
+ return ""
+
+# Hay Virutas de otros colores, cada uno con su hoja: enemigo_21_blanca_hoja.
+static func color(t):
+ var r=RegEx.create_from_string("enemigo_\\d+_([a-z]+)_hoja").search(hoja(t))
+ return r.get_string(1) if r else ""
+
 static func tipo(t):
  if t.get("gacha"):return "gacha"+str(int(t.gacha)%5)
  if t.get("container"):return {"archivero":"archivo","maquina-expendedora":"maquina"}.get(t.container.get("key",""),"caja")
  # «figura» dice qué cuerpo tiene alguien a quien todavía no se conoce por su nombre.
  if t.get("kind")=="npc":return apodo(t.figura if t.get("figura") else t.name)
  if t.get("kind")=="player":return "jugador"
- var url=""
- for a in t.get("sprite",{}).get("anims",{}).values():
-  url=str(a.get("url",""))
-  break
- var r=RegEx.create_from_string("enemigo_(\\d+)_").search(url)
+ var r=RegEx.create_from_string("enemigo_(\\d+)_").search(hoja(t))
  if r==null:return "otro"
  return "viruta" if r.get_string(1)=="21" else "enemigo_"+r.get_string(1)
 
@@ -309,6 +317,11 @@ func entorno(m,p):
  var r={"mundo":mundo,"expediciones":expediciones,"acciones":acciones,"junto":cerca.call(expediciones.get("tablon"))}
  if m.get("cine"):r.relato=m.cine
  return r
+
+# A 0 PV fuera de una pelea: qué intento le toca. null si está en pie.
+static func caida(ficha):
+ if ficha.get("muerto"):return {"muerto":true}
+ return {"muerto":false,"intento":int(ficha.get("intentos",0))+1} if ficha.get("dead") else null
 
 func intenta(b):
  var aviso=""
@@ -364,17 +377,19 @@ func estado(b={}):
  var lugar=mesa.get("place") if mesa.get("place") and mesa.place.get("id")==m.place else null
  var actores=[]
  var npc=null
+ var domas=[]
  for t in m.tokens:
   if t==p or not visible.call(t):continue
   if t.get("kind")=="npc" and dist(p,t)<=1 and npc==null:npc=t.id
+  if t.get("doma"):domas.append(t.id)
   var especial=t.get("suceso") or t.get("expedicion") or t.id=="tablon"
   var a={"id":t.id,"x":t.x,"y":t.y,"clase":t.get("kind",""),"radio":t.get("radio",0),"enEscena":t.get("enEscena",false),
-   "tipo":tipo(t),"danza":t.get("danza",false),"caido":caidos.has(t.id),"animo":t.get("animo"),"gesto":t.get("gesto"),"especial":especial,"look":t.get("look")}
+   "tipo":tipo(t),"color":color(t),"danza":t.get("danza",false),"caido":caidos.has(t.id),"animo":t.get("animo"),"gesto":t.get("gesto"),"especial":especial,"look":t.get("look")}
   if t.get("kind")=="player" or especial:a.nombre=t.name
   actores.append(a)
  var v=entorno(m,p)
  v.merge({"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"cols":cols,"nivel":lugar.get("code","") if lugar else "",
-  "puerta":puerta,"npc":npc,"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
+  "puerta":puerta,"npc":npc,"domas":domas,"caida":caida(ficha) if pelea==null else null,"rescate":ficha.get("rescate"),"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
   "actores":actores,"look":p.get("look"),"x":p.x,"y":p.y,"dx":0,"dy":0,"rev":revision,"alcance":alcance,"total":total,"direccion":direccion,
   "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"velocidad":ficha.get("velocidad",0),"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"zona":zona,
   "web":origen})
@@ -416,6 +431,11 @@ func panel(b):
    c.merge(t.talk)
    return c
   return null
+ if op in ["caida","sobrevivir"]:return await supervivencia(op)
+ if op in ["llevar","soltar"]:
+  var r=await pedir({"kind":"mascota","op":op,"token":b.get("token")})
+  leer()
+  return r if r.has("error") else {"tipo":"Resultado","name":r.mascota.nombre,"text":r.mascota.texto}
  if op in ["equip","unequip","use"]:
   var r=await pedir({"kind":"sheet","op":op,"player":seat,"uid":b.get("uid"),"slot":b.get("slot"),"rev":b.get("rev")})
   if r.has("error"):return r
@@ -423,8 +443,26 @@ func panel(b):
  if e.has("error"):return e
  var s=e.sheets[str(seat)]
  var out={"tipo":"Ficha" if op=="ficha" else "Mochila"}
- for k in ["name","nivel","raza","raiz","xp","xpMax","dinero","stats","derived","equip","inv","rev","usable"]:out[k]=s.get(k)
+ for k in ["name","nivel","raza","raiz","xp","xpMax","dinero","stats","derived","equip","inv","rev","usable","mascota"]:out[k]=s.get(k)
  return out
+
+# El 1d100 lo tira el servidor. Si despierta en otro sitio lo cuenta la escena de Lobby.gd y aquí no hay nada que enseñar.
+func supervivencia(op):
+ var s=mesa.sheets[str(seat)]
+ var antes=s.get("rescate")
+ var salio=""
+ if op=="sobrevivir":
+  var r=await pedir({"kind":"sheet","op":op,"player":seat,"rev":s.rev})
+  if not r.has("error"):r=await pedir({"kind":"state"})
+  if r.has("error"):return r
+  s=mesa.sheets[str(seat)]
+  salio=s.log[0].message
+  actualizar({})
+  if s.get("rescate")!=antes:return null
+ var c=caida(s)
+ if c==null:return {"tipo":"Resultado","name":"Sigues con vida","text":salio} if salio else null
+ c.merge({"tipo":"Supervivencia","name":"Muerte definitiva" if c.muerto else "Entre la vida y la muerte","salio":salio})
+ return c
 
 func combate(b):
  if b.get("accion") in ["use","end","dodge","move","flee"]:

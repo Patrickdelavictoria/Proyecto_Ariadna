@@ -16,10 +16,12 @@ import { claveDe, engine, fail, FightError, isBasic, MAX_FIGHTERS } from "./moto
 import { codeOf } from "./raciales.js";
 import { visual } from "./visual.js";
 import { criaturaVisual, lookOf } from "./chibi.js";
+import { colorDe } from "./virutas.js";
 import { battlefield, rangeOfAbility } from "./battlefield.js";
-import { cabe, radioDe, loadMap, readMap, saveMap, separar } from "./maps.js";
+import { cabe, dist, radioDe, loadMap, readMap, saveMap, separar } from "./maps.js";
 import { slugDe } from "./invocaciones.js";
 import { companionsOf, npcSheet, readFicha } from "./companeros.js";
+import { herida, REPOSO } from "./mascotas.js";
 
 const ACTIVE = ["combat", "loot"];
 const httpFail = (error, status = 400) => Response.json({ error }, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -108,7 +110,7 @@ function view(f, lore, { seat, dm, field }) {
   }
   const fighters = S.fighters.map((x) => {
     const d = eng.D(x.e);
-    const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, bot: x.bot || undefined, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: criaturaVisual(x.creature, x.e.sprite), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), luz: Math.max(0, ...(x.e.st || []).map((s) => s.luz || 0)) || undefined, objeto: !!x.e.objeto, npc: !!x.npc, auto: !!x.e.auto, torreta: !!x.e.torreta, tiro: (x.summon && lore.invocaciones?.get(slugDe(x.e.tipoInv))?.tiro) || undefined };
+    const base = { fid: x.fid, token: field?.tokenOf(x)?.id, side: x.side, seat: x.seat || null, bot: x.bot || undefined, name: x.e.name, img: x.e.img, look: x.e.look || null, sprite: criaturaVisual(x.creature, x.e.sprite, colorDe({ id: x.token || x.fid, color: x.e.color }, lore.creatures.get(x.creature))), dead: !!x.e.dead, fled: !!x.fled, pv: x.e.cur.pv, maxPv: d.PV, st: (x.e.st || []).map((s) => s.nombre), luz: Math.max(0, ...(x.e.st || []).map((s) => s.luz || 0)) || undefined, objeto: !!x.e.objeto, npc: !!x.npc, auto: !!x.e.auto, torreta: !!x.e.torreta, tiro: (x.summon && lore.invocaciones?.get(slugDe(x.e.tipoInv))?.tiro) || undefined };
     const jefe = jefeVisible(lore.creatures.get(x.creature));
     if (jefe) base.jefe = jefe;
     if (!mine(x)) return base;
@@ -120,7 +122,7 @@ function view(f, lore, { seat, dm, field }) {
   const pending = S.pending[0] ? { ...eng.preview(S.pending[0]), mine: mine(eng.byId(S.pending[0].tgt)) } : null;
   return {
     id: f.id, rev: f.rev, name: f.name, mode: f.mode, status: f.status, director: f.director, place: f.place, grid: !!S.grid, round: S.round, auto: !!S.auto, sigue: !!S.sigue || undefined, ambiente: S.ambiente || [], ambientes: dm ? AMBIENTES : undefined, zonas: (S.zones || []).map((z) => ({ nombre: z.nombre, x: z.x, y: z.y, radio: z.radio, quedan: Math.max(0, z.hasta - S.round), side: eng.byId(z.de)?.side })),
-    turn: cur?.fid || null, order: S.order, fighters, pending, fx: (S.fx || []).slice(-30), fxSeq: S.fxSeq || 0, log: S.log.slice(-60), loot: S.loot || [], defeat: !!S.defeat, fled: !!S.fled, pvp: !!S.pvp, amistoso: !!S.amistoso, tregua: !!S.tregua, ganan: S.ganan,
+    turn: cur?.fid || null, order: S.order, fighters, pending, fx: (S.fx || []).slice(-60), fxSeq: S.fxSeq || 0, log: S.log.slice(-60), loot: S.loot || [], defeat: !!S.defeat, fled: !!S.fled, pvp: !!S.pvp, amistoso: !!S.amistoso, tregua: !!S.tregua, ganan: S.ganan,
     decl: dm ? S.decl : Object.fromEntries(Object.entries(S.decl || {}).filter(([fid]) => eng.byId(fid)?.seat === seat)),
     declared: Object.keys(S.decl || {}), plan: dm ? S.plan : undefined
   };
@@ -263,12 +265,19 @@ async function fightOnce(sql, { seat, dm, group, email, b, lore, readSheet, writ
       eng.log("El DM da por terminada la pelea.");
       // Con jugadores o personajes enfrente es una tregua: nadie muere porque el DM pare la pelea.
       if (S.fighters.some((x) => x.side === "B" && (x.seat || x.npc) && eng.alive(x))) eng.truce();
-      else { for (const x of S.fighters) if (x.side === "B") x.e.dead = true; eng.checkEnd(); }
+      else {
+        // Las criaturas mansas que siguen en pie no mueren porque el DM cierre la pelea: se van.
+        const mansas = S.fighters.filter((x) => x.side === "B" && eng.alive(x) && eng.agresor(x) !== undefined);
+        for (const x of S.fighters) if (x.side === "B" && !mansas.includes(x)) x.e.dead = true;
+        for (const x of mansas) x.fled = true;
+        if (mansas.length) eng.log(mansas.length > 1 ? "Las que siguen en pie se dispersan." : mansas[0].e.name + " se va.");
+        eng.checkEnd();
+      }
     } else if (b.op === "close") {
       if (!dm || f.status !== "loot") fail("Primero termina la pelea.");
       if (!Number.isInteger(b.xp) || b.xp < 0 || b.xp > 1e6) fail("Experiencia inválida.");
       await close(sql, f, { b, lore, seat, email, readSheet, writeSheet });
-      if (S.grid) await clearField(sql, f.place, S, (x) => x.summon || (x.side === "B" && x.e.dead && !x.npc));
+      if (S.grid) await clearField(sql, f.place, S, (x) => x.summon || (x.side === "B" && !x.npc && !x.mascota && (x.e.dead || x.made && x.fled)));
       return null;
     } else if (b.op === "cancel") {
       if (!dm || f.status === "end") fail("Esa pelea ya terminó.");
@@ -317,6 +326,21 @@ async function clearField(sql, place, S, gone) {
   }
 }
 
+// Una criatura a otro nivel: suma su crecimiento por cada nivel de más.
+function alNivel(cr, nivel) {
+  const n = Number.isInteger(nivel) && nivel >= 0 && nivel <= 9999 ? nivel : cr.nivel;
+  return { nivel: n, stats: Object.fromEntries(Object.entries(cr.stats).map(([k, v]) => [k, Math.max(1, v + (cr.crecimiento?.[k] || 0) * (n - cr.nivel))])) };
+}
+// «especie.manada»: atacar a una es atacarlas a todas, así que la bandada entra entera. Las sueltas, con las que tengan al lado.
+const JUNTAS = 20, AL_LADO = 8;
+async function conManada(sql, m, ids, lore) {
+  const elegidas = m.tokens.filter((t) => ids.includes(t.id) && t.kind === "enemy" && lore.creatures.get(t.creature)?.especie?.manada);
+  if (!elegidas.length) return ids;
+  const ocupadas = new Set((await sql("SELECT json_extract(s.value,'$.token') t FROM fights f, json_each(f.state,'$.fighters') s WHERE f.status IN ('combat','loot') AND f.place=?", m.place).all()).results.map((r) => r.t));
+  const suya = (t) => elegidas.some((e) => e.creature === t.creature && (e.bandada ? t.bandada === e.bandada && dist(e, t) <= JUNTAS : !t.bandada && dist(e, t) <= AL_LADO));
+  return [...new Set([...ids, ...m.tokens.filter((t) => t.kind === "enemy" && !t.hidden && !ocupadas.has(t.id) && suya(t)).map((t) => t.id)])];
+}
+
 async function create(sql, { seat, dm, group, b, lore, readSheet }) {
   if (!dm) return httpFail("Solo los DM crean peleas.", 403);
   const players = [...new Set(Array.isArray(b.players) ? b.players : [])];
@@ -334,10 +358,11 @@ async function create(sql, { seat, dm, group, b, lore, readSheet }) {
   if (!m && onMap.length) fail("Falta el nivel de esos enemigos.");
   for (const p of [...players, ...rivals]) if (await activeFightOf(sql, p)) fail("Explorador " + String(p).padStart(2, "0") + " ya está en otra pelea.");
   const f = { id: 0, rev: 1, director: seat, status: "combat", mode: b.mode === "declarada" ? "declarada" : "tactica", name: String(b.name || "").trim().slice(0, 60) || "Pelea", state: { fighters: [], seats: [...players, ...rivals], pvp: !!rivals.length, amistoso: !!b.amistoso, round: 0, order: [], turn: -1, pending: [], log: [], loot: [], decl: {}, seq: 0, auto: !!b.auto, grid: !!m, ambiente: (Array.isArray(b.ambiente) ? b.ambiente : []).filter((k) => AMBIENTES.includes(k)), emboscada: ["A", "B"].includes(b.emboscada) ? b.emboscada : "" } };
-  const field = m && battlefield(m, f.state), eng = engine(f, lore, field);
+  const field = m && battlefield(m, f.state), eng = engine(f, lore, field), mascotas = new Map();
   for (const p of [...players, ...rivals]) {
     const { sheet } = await readSheet(sql, p);
     const x = playerFighter(p, sheet, lore);
+    if (sheet.mascota) mascotas.set(p, sheet.mascota);
     if (rivals.includes(p)) x.side = "B";
     if (bots.has(p)) Object.assign(x, { bot: true }).e.auto = true;
     if (x.e.dead) fail(x.e.name + " está a 0 PV: cúralo antes de pelear.");
@@ -359,9 +384,19 @@ async function create(sql, { seat, dm, group, b, lore, readSheet }) {
     f.state.fighters.push(x);
     if (t) field.put(x, t);
   }
-  for (const tid of onMap) {
+  // La criatura que alguien domesticó pelea a su lado, salvo que esté recuperándose. También actúa sola.
+  for (const [p, mascota] of mascotas) {
+    const t = m?.tokens.find((k) => k.mascota === p), cr = lore.creatures.get(mascota.creature);
+    if (!cr || herida(mascota) || m && !t) continue;
+    const x = eng.spawn(cr, mascota.nombre, rivals.includes(p) ? "B" : "A", { ...alNivel(cr, mascota.nivel), meta: { token: t?.id, mascota: p } });
+    Object.assign(x.e, { auto: true, color: mascota.color });
+    f.state.fighters.push(x);
+    if (t) field.put(x, t);
+  }
+  for (const tid of m && onMap.length ? await conManada(sql, m, onMap, lore) : []) {
     const t = m.tokens.find((k) => k.id === tid && k.kind === "enemy") || fail("Ese enemigo ya no está en el mapa.");
-    const x = eng.spawn(lore.creatures.get(t.creature) || fail("«" + t.name + "» ya no está en el bestiario."), t.name, "B", { meta: { token: t.id } });
+    const cr = lore.creatures.get(t.creature) || fail("«" + t.name + "» ya no está en el bestiario.");
+    const x = eng.spawn(cr, t.name, "B", { ...(t.nivel == null ? {} : alNivel(cr, t.nivel)), meta: { token: t.id } });
     f.state.fighters.push(x);
     if (x.radio && !cabe(m,t.x,t.y,x.radio,t.id)) fail("Falta espacio para " + t.name + ". Reubica su ficha.");
     t.radio = x.radio;
@@ -370,8 +405,7 @@ async function create(sql, { seat, dm, group, b, lore, readSheet }) {
   for (const en of enemies) {
     const cr = lore.creatures.get(en.creature) || fail("Esa criatura no está en el bestiario.");
     const n = Number.isInteger(en.n) && en.n >= 1 && en.n <= 20 ? en.n : 1;
-    const lvl = Number.isInteger(en.nivel) && en.nivel >= 0 && en.nivel <= 9999 ? en.nivel : cr.nivel, up = lvl - cr.nivel;
-    const stats = Object.fromEntries(Object.entries(cr.stats).map(([k, v]) => [k, Math.max(1, v + (cr.crecimiento?.[k] || 0) * up)]));
+    const { nivel: lvl, stats } = alNivel(cr, en.nivel), up = lvl - cr.nivel;
     for (let i = 0; i < n; i++) {
       const same = f.state.fighters.filter((x) => x.creature === cr.id).length;
       const x = eng.spawn(cr, cr.nombre + (n > 1 || same ? " " + (same + 1) : "") + (up ? " Nv " + lvl : ""), "B", { nivel: lvl, stats, meta: { made: true } });
@@ -413,6 +447,7 @@ function tacticalFlow(eng, f, pasos = PASOS_SOLOS) {
     if (!eng.alive(x)) { eng.advance(); continue; }
     if (!suyo(x)) { S.plan = null; S.endAfter = null; return; }
     if (S.endAfter === x.fid || eng.blockedTurn(x)) { S.endAfter = null; eng.advance(); continue; }
+    if (eng.agresor(x) === null) { eng.advance(); continue; } // criatura mansa a la que nadie ha agredido: no hay nada que confirmar
     const plan = eng.aiPlan(x);
     if (!S.auto && !x.e.auto) { S.plan = plan; return; } // las invocaciones del grupo actúan solas
     if (plan) { try { eng.act(x, plan); S.endAfter = x.fid; continue; } catch {} }
@@ -421,12 +456,12 @@ function tacticalFlow(eng, f, pasos = PASOS_SOLOS) {
 }
 
 // Modo declarado: los enemigos proponen su acción para la ronda (el DM puede cambiarla).
+function propuesta(eng, x) {
+  const plan = eng.aiPlan(x);
+  return plan?.ab != null ? { accion: "atacar", ab: plan.ab, target: plan.target, esquivar: "auto", auto: true } : { accion: "nada", esquivar: "auto", auto: true };
+}
 function proposeEnemies(eng) {
-  for (const x of eng.S.fighters.filter((y) => suyo(y) && eng.alive(y))) {
-    if (eng.S.decl[x.fid]) continue;
-    const plan = eng.aiPlan(x);
-    eng.S.decl[x.fid] = plan?.ab != null ? { accion: "atacar", ab: plan.ab, target: plan.target, esquivar: "auto", auto: true } : { accion: "nada", esquivar: "auto", auto: true };
-  }
+  for (const x of eng.S.fighters.filter((y) => suyo(y) && eng.alive(y))) eng.S.decl[x.fid] ||= propuesta(eng, x);
 }
 
 function resolveRound(eng, f) {
@@ -439,10 +474,13 @@ function resolveRound(eng, f) {
   for (let guard = 0; guard < 200 && f.status === "combat"; guard++) {
     const step = eng.advance(true);
     if (step !== "turn") break;
-    const x = eng.current(), d = decl[x.fid];
+    const x = eng.current();
+    let d = decl[x.fid];
     eng.settle(decide); // golpes que salen solos al empezar el turno
     if (f.status !== "combat") break;
     if (!eng.alive(x) || eng.blockedTurn(x)) continue;
+    // Una criatura mansa decide al llegar su turno: en esta misma ronda pudieron agredirla, o caer quien la agredió.
+    if (suyo(x) && (!d || d.auto) && eng.agresor(x) !== undefined) { if (!eng.agresor(x)) continue; d = propuesta(eng, x); }
     try {
       const foe = suyo(x);
       if ((!d || d.accion === "nada") && foe && (!d || d.auto) && eng.closer(x)) eng.act(x, { ab: null, to: eng.closer(x) });
@@ -553,6 +591,9 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
         if (m) Object.assign(m, vivo);
         else if (sheet.monstruos.length < 80) sheet.monstruos.push({ id: uid(), ...vivo });
       }
+      // Su criatura domesticada, si cayó, tarda un rato en volver a pelear.
+      const mascota = !S.amistoso && S.fighters.find((y) => y.mascota === x.seat && y.e.dead);
+      if (mascota && sheet.mascota) sheet.mascota.herida = Date.now() + REPOSO;
       // Pociones de Medicina de Emergencia que no se bebieron.
       for (const c of x.e.creados || []) { const left = c.cant - (x.e.used?.[c.uid] || 0), it = lore.items.get(c.item); if (left > 0 && it) addItem(sheet, it, left); }
       for (const [k, n] of Object.entries(x.e.used || {})) { const [u, tipo] = k.split("#"), r = sheet.inv.find((i) => i.uid === u); if (r) gastarItem(sheet, r, itemOf(lore, r), n, tipo); }
@@ -568,7 +609,7 @@ async function close(sql, f, { b, lore, seat, email, readSheet, writeSheet }) {
         ganarXp(sheet, xp);
       }
       sheet.cierres = [...(sheet.cierres || []).filter((k) => k !== f.id), f.id].slice(-20);
-      const message = "Fin de «" + f.name + "» · PV " + sheet.cur.pv + (got.length ? " · Botín: " + got.join(", ") : "") + (g.money ? " · +" + g.money + " C" : "") + (xp ? " · +" + xp + " XP" : "") + (learned.length ? " · Aprende " + learned.map((a) => a.name).join(", ") : "");
+      const message = "Fin de «" + f.name + "» · PV " + sheet.cur.pv + (got.length ? " · Botín: " + got.join(", ") : "") + (g.money ? " · +" + g.money + " C" : "") + (xp ? " · +" + xp + " XP" : "") + (learned.length ? " · Aprende " + learned.map((a) => a.name).join(", ") : "") + (mascota ? " · " + mascota.e.name + " necesita descansar" : "");
       if (await writeSheet(sql, { p: x.seat, rev, sheet, message, seat, email, dm: true })) {
         hechos.push(x.seat);
         await saveFight(sql, f); f.rev++;

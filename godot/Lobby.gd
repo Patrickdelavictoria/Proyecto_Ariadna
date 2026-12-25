@@ -140,7 +140,7 @@ func _ready():
   if dato.begins_with("--codigo="):codigo=dato.trim_prefix("--codigo=")
   if dato.begins_with("--modelo="):modelo_propio=dato.trim_prefix("--modelo=")
  if mesa:mensaje="Entrando en la mesa…"
- for k in ["combate/raza_13","combate/raza_24","combate/raza_01","dranx/cuerpo","vincere/cuerpo","combate/enemigo_21_hoja","cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
+ for k in ["combate/raza_13","combate/raza_24","combate/raza_01","dranx/cuerpo","vincere/cuerpo","combate/enemigo_21_hoja","combate/enemigo_21_blanca_hoja","combate/enemigo_21_ceniza_hoja","cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
   cargar(k,"chibi/"+k+".png")
  cargar("bolsa","items/bag.webp")
  cargar("libro","../lore/img/3c55d1ac879bb42e.webp")
@@ -326,6 +326,9 @@ func atender(d):
    confirmado=nuevo
    iluminar(v)
    escenario.construir(v)
+   var r=v.get("rescate")
+   if rescate_visto!=null and r and rescate_visto!=r.at:cine.agregar([despertar(r)])
+   rescate_visto=r.at if r else 0
    if v.fin and not estado.get("fin",false) and not v.get("escenas",[]):audio.sonar("victoria")
    mensaje=v.aviso
   else:soltar_paso()
@@ -351,6 +354,13 @@ func atender(d):
     if v.get("pelea") and not panel.visible and fase_pelea==0:enviar({"op":"panel","accion":"pelea"})
    elif directo:prueba_mesa(v)
    else:avanzar_prueba(v)
+
+# Quien ya no tenía nada que hacer despierta: el servidor elige qué pasó y dónde. Al entrar en la mesa no se repite.
+var rescate_visto=null
+func despertar(r):
+ var negro=func(t,d,hasta):return {"tipo":"fundido","t":t,"d":d,"color":"05050b","desde":1.,"hasta":hasta}
+ return {"id":"rescate","duracion":7.4,"pasos":[negro.call(0,4.6,1.),{"tipo":"sonido","t":.15,"clave":"fluorescente-corte"},
+  {"tipo":"dice","t":.7,"d":6.,"texto":r.texto,"descifrar":false},{"tipo":"sonido","t":4.4,"clave":"zumbido"},negro.call(4.6,2.1,0.),{"tipo":"enfoque","t":4.6,"d":2.7}]}
 
 func avanzar_prueba(v):
   if prueba and fase_test==0:
@@ -539,13 +549,15 @@ func _process(dt):
    var pos=Vector2(t.x,t.y)*T
    var vieja=posiciones.get(t.id,pos)
    var tramo=pos-vieja
-   var lejos=90. if t.tipo=="viruta" else T*12.
+   # Las que van sueltas andan a su aire. La que acompaña a alguien, y todas en pelea, van al paso que traen.
+   var suelta=t.tipo=="viruta" and t.clase=="enemy" and not estado.get("pelea")
+   var lejos=90. if suelta else T*12.
    if tramo.length()>1 and tramo.length()<lejos:rumbos[t.id]=(1 if tramo.x<0 else 2) if abs(tramo.x)>=abs(tramo.y) else (3 if tramo.y<0 else 0)
    var va=pasos.get(t.id,[pos,64.,-9.])
    # Un NPC pasea si lo mueven de vez en cuando. Los jugadores, y todos en pelea, van al paso que traen.
    if va[0]!=pos:va=[pos,visita.PASO if t.get("sale") else ritmo_de(tramo,t.tipo!="jugador" and not estado.get("pelea") and reloj-va[2]>.6),reloj]
    siguen[t.id]=va
-   var ritmo=RITMOS.get(t.get("animo"),64) if t.tipo=="viruta" else va[1]
+   var ritmo=RITMOS.get(t.get("animo"),64) if suelta else va[1]
    presentes[t.id]=vieja.move_toward(pos,dt*ritmo) if tramo.length()<lejos else pos
   posiciones=presentes
   pasos=siguen
@@ -623,6 +635,9 @@ func _input(e):
     if e.keycode==KEY_J:
      abrir_diario()
      return
+    if e.keycode==KEY_E and estado.get("caida"):
+     enviar({"op":"panel","accion":"caida"})
+     return
     if e.keycode==KEY_E and not estado.acciones.is_empty():
      audio.sonar("click")
      panel.mostrar({"tipo":"Explorar","name":"Nivel "+str(estado.nivel),"acciones":estado.acciones})
@@ -634,6 +649,7 @@ func _input(e):
     enviar({"op":"cruzar","x":estado.puerta.x,"y":estado.puerta.y,"rev":estado.rev})
     return
    if e.keycode==KEY_E and estado.get("npc") and estado.opciones.is_empty():enviar({"op":"panel","accion":"open","token":estado.npc})
+   elif e.keycode==KEY_E and a_mano():enviar({"op":"panel","accion":"llevar","token":a_mano()})
    if e.keycode in [KEY_E,KEY_1,KEY_ENTER]: elegir(0)
    if e.keycode==KEY_2: elegir(1)
    if e.keycode in [KEY_N,KEY_T]:abrir_web()
@@ -643,6 +659,21 @@ func _input(e):
    elif e.position.y>645 and e.position.x>=160 and e.position.x<1120: elegir(int((e.position.x-160)/480))
    elif e.position.y<65 and e.position.x>910:abrir_web()
   return
+
+# De las criaturas que podrían irse con él, la que tiene más de frente. «» si no hay ninguna a mano.
+func a_mano():
+ var mejor=""
+ var nota=INF
+ for id in estado.get("domas",[]):
+  var v=(posiciones.get(id,visual)-visual)/T
+  var n=v.length()-1.5*v.normalized().dot(de_frente())
+  if n<nota:
+   nota=n
+   mejor=id
+ return mejor
+
+func de_frente():
+ return [Vector2(0,1),Vector2(-1,0),Vector2(1,0),Vector2(0,-1)][int(estado.get("direccion",0))]
 
 func pj_dir(p):
  var d=visual-p
@@ -679,6 +710,8 @@ func representar():
  etiquetas.clear()
  gestos.clear()
  var raton=get_viewport().get_mouse_position()
+ # A quién iría la mano se ve antes de pulsar la tecla.
+ var elegida=a_mano() if not estado.get("npc") and not estado.get("pelea") and not panel.visible else ""
  for t in estado.actores:
   var p=posiciones.get(t.id,Vector2(t.x,t.y)*T)
   escenario.efecto={}
@@ -690,6 +723,7 @@ func representar():
   # Contorno dorado bajo el cursor: con quién se puede hablar o qué se puede abrir.
   if not estado.get("pelea") and t.get("clase","") in ["npc","player","object"] and Geometry2D.get_closest_point_to_segment(raton,escenario.pantalla(p/T)-Vector2(0,25),sobre(t.id,p,25)).distance_to(raton)<27:
    ajuste.contorno=.9
+  if elegida==t.id:ajuste.contorno=.9
   p+=ajuste.empuje
   escenario.efecto=ajuste
   if t.get("enEscena"):etiquetas.append([p,"▶ En escena"])
@@ -754,7 +788,7 @@ func representar():
  var llevado=lugar-visual if correr<=0 else Vector2.ZERO
  var anda_pj=correr>0 or llevado.length()>1
  var otro=interlocutor()
- if not gente.poner("yo",mi_modelo,pj,intentado if correr>0 else llevado if anda_pj else otro-pj if otro!=null else Vector2.ZERO,anda_pj,"reposo",propio,golpes.en_suelo("yo",golpes.vencido("yo")),[0.,-PI*.5,PI*.5,PI][int(estado.direccion)]):
+ if not gente.poner("yo",mi_modelo,pj,intentado if correr>0 else llevado if anda_pj else otro-pj if otro!=null else Vector2.ZERO,anda_pj,"reposo",propio,golpes.en_suelo("yo",golpes.vencido("yo") or estado.get("caida")!=null or cine.actual.get("id")=="rescate" and cine.edad<6.2),[0.,-PI*.5,PI*.5,PI][int(estado.direccion)]):
   var clave_actor=estado.get("aspecto",estado.nombre.to_lower()+"/cuerpo")
   var cuadro=1 if correr<=0 else [0,1,2,1][int(reloj*10)%4]
   if arte.has(clave_actor):figura(clave_actor,pj,estado.direccion,cuadro,68)
@@ -866,10 +900,12 @@ func dibujar_hud(h):
   var cabe=Tema.texto().get_string_size(noticia,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x<680
   h.draw_multiline_string(Tema.texto(),Vector2(300,162 if cabe else 150),noticia,HORIZONTAL_ALIGNMENT_CENTER,680,16,2,Color(Tema.ORO,a))
  var accion=""
- if not estado.get("acciones",[]).is_empty():accion="Examinar"
+ if estado.get("caida"):accion="Muerte definitiva" if estado.caida.muerto else "Tirada de supervivencia"
+ elif not estado.get("acciones",[]).is_empty():accion="Examinar"
  elif estado.get("junto") and not estado.get("puerta"):accion="Ver encargos"
  elif estado.get("puerta") and estado.opciones.is_empty():accion="Cruzar puerta"
  elif estado.get("npc") and estado.opciones.is_empty():accion="Hablar"
+ elif a_mano():accion="Domesticar"
  if accion and estado.opciones.is_empty():
   var tecla="J" if accion=="Ver encargos" else "E"
   var w=Tema.atajos(h,Vector2.ZERO,[[tecla,accion]],15,true)+36
@@ -1010,7 +1046,8 @@ func viruta(t,p):
  if t.danza:salto=.14*absf(sin(fase*5))
  if cine.reducir:salto=0.
  var paso=int(fase*velocidad)%3 if anda or t.danza else 1
- var b=escenario.sprite(arte["combate/enemigo_21_hoja"],p,tam,Rect2(paso*48,fila*48,48,48))
+ var hoja=arte.get("combate/enemigo_21_%s_hoja"%t.get("color",""),arte["combate/enemigo_21_hoja"])
+ var b=escenario.sprite(hoja,p,tam,Rect2(paso*48,fila*48,48,48))
  b.position.y+=salto
  if GESTOS.has(animo) and not estado.get("pelea"):
   var marca=GESTOS[animo]

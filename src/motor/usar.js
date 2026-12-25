@@ -12,7 +12,7 @@ import { ATAQUES, DESVIO, MAX_FIGHTERS, afecta, arr, chance, claveDe, defensas, 
 export function usar(M) {
   const { S, rules, lore, field } = M;
   // De otras piezas:
-  const { D, active, alive, bank, baseOf, blocked, byId, checkEnd, contarPa, cost, doubled, drop, duel, energize, ev, ev0, factor, fits, flag, forge, fx, gap, gastarPa, giveSt, heal, int, join, like, log, melee, mineOf, near, openZone, rankOf, room, runEfectos, shape, spawn, spend, summons, table, tag, targetsFor, traits } = enlaces(M);
+  const { D, active, alive, bank, baseOf, blocked, byId, checkEnd, contarPa, cost, doubled, drop, duel, energize, ev, ev0, factor, fits, flag, forge, fx, gap, gastarPa, giveSt, heal, int, join, like, log, melee, mineOf, near, openZone, provoca, rankOf, room, runEfectos, shape, spawn, spend, summons, table, tag, targetsFor, traits } = enlaces(M);
   // ---------- usar una habilidad ----------
   // A quiénes alcanza un golpe dirigido a «chosen».
   function area(x, a, chosen, valid) {
@@ -115,6 +115,7 @@ export function usar(M) {
     const how = again ? " (se repite)" : a.objetivo === "aleatorio" ? " (" + hits.length + " golpes al azar)" : ["todos", "fila"].includes(a.objetivo) ? " (a todos)" : times > 1 ? " (" + times + " golpes" + (list?.length > 1 ? " repartidos" : "") + ")" : "";
     const shown = power * opener;
     log(e.name + " usa " + a.name + how + (crit ? " · ¡CRÍTICO!" : "") + (attack && Math.abs(shown - 1) > .001 ? " · daño ×" + +shown.toFixed(2) : "") + ": " + (parts.filter(Boolean).join(" · ") || "hecho") + tag());
+    if (attack || a.lado === "enemigo") for (const { t } of hits) provoca(x, t);
   }
 
   function use(x, abIndex, targetFid, opciones) {
@@ -205,6 +206,7 @@ export function usar(M) {
       table(a.tabla, x, chosen, { dmg: 0, a }, parts);
       if (a.domina && int("d(10)", {}) === 1) parts.push(giveSt(x, { nombre: "Dominado por el demonio", turnos: 5, malo: true, desvario: "azar" }));
       log(e.name + " usa " + a.name + ": " + parts.filter(Boolean).join(" · ") + tag());
+      if (a.lado === "enemigo") provoca(x, chosen);
       return checkEnd();
     }
     // Un golpe desviado puede caer sobre un aliado: ahí vale para cualquiera.

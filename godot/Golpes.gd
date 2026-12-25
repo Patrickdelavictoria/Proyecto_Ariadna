@@ -15,7 +15,8 @@ var seat:=0
 var proyectil:MeshInstance3D
 var objetivo_token:=""
 
-# Duración de cada efecto en segundos, como TIME en public/battle.js.
+# Duración de cada efecto en segundos, como TIME en public/battle.js. Con muchos en espera van más deprisa: una bandada
+# entera da veinte golpes en un turno.
 const DURACION={"passive":.21,"attack":.375,"guard":.375,"hit":.38,"dodge":.42,"miss":.3,"heal":.52,"fall":.42,"cast":.42,"summon":.42,"flee":.35,"rescue":.5}
 const SONIDO={"hit":"golpe","miss":"falla","dodge":"esquiva","heal":"cura","cast":"magia","summon":"invoca","fall":"cae","flee":"huye","rescue":"rescate"}
 # Color de cada familia de habilidades (estilo en src/visual.js).
@@ -56,9 +57,28 @@ func recibir(f):
   return
  for e in f.get("fx",[]):
   if int(e.k)>ultimo[id]:cola.append(e)
- # De una ráfaga larga se ven el arranque y el final.
- if cola.size()>12:cola=cola.slice(0,2)+cola.slice(-10)
+ cola=intercalar(cola)
+ # Quien vuelve tras un corte no se queda mirando una pelea atrasada: ve el arranque y el final.
+ if cola.size()>70:cola=cola.slice(0,2)+cola.slice(-40)
  ultimo[id]=maxi(ultimo[id],seq)
+
+# De varios golpes de una misma mano llegan primero todos los ataques y luego todos los resultados. Se cuentan de uno en uno.
+func intercalar(l):
+ var r=[]
+ var i=0
+ while i<l.size():
+  var n=1
+  var igual=func(e):return e.type=="attack" and e.get("from")==l[i].get("from") and e.get("to")==l[i].get("to")
+  while igual.call(l[i]) and i+n<l.size() and igual.call(l[i+n]):n+=1
+  var j=i+n
+  for k in n:
+   r.append(l[i+k])
+   while n>1 and j<l.size() and l[j].type in ["guard","hit","miss","dodge"] and l[j].get("to")==l[i].get("to"):
+    r.append(l[j])
+    j+=1
+    if r[-1].type!="guard":break
+  i=j
+ return r
 
 func token_de(fid):
  var x=luchadores.get(fid)
@@ -136,7 +156,7 @@ func encarar(de,a):
 var vistos:=0
 func empezar(e):
  vistos+=1
- var dur=DURACION.get(e.type,.3)*(1.35 if e.get("fuerte") else 1.0)
+ var dur=DURACION.get(e.type,.3)*(1.35 if e.get("fuerte") else 1.0)/clampf(cola.size()/8.,1.,3.)
  var de=token_de(e.get("from"))
  var a=token_de(e.get("to"))
  actual={"e":e,"t":0.0,"dur":dur,"de":de,"a":a,"lejos":e.get("magic") or e.get("distancia") or e.get("estilo","impacto") not in ["impacto","corte","sangre"]}
@@ -210,7 +230,7 @@ var alguien=""
 func flotar(p,texto,color,tam):
  # Si ya sube otro aviso sobre la misma figura, este sale un poco más arriba.
  var encima=flotantes.filter(func(f):return f.p.distance_to(p)<24 and f.t<.6).size()
- flotantes.append({"p":p,"quien":alguien,"texto":texto,"color":color,"tam":tam,"t":0.0,"alto":encima*22})
+ flotantes.append({"p":p,"quien":alguien,"texto":texto,"color":color,"tam":tam,"t":0.0,"alto":encima%5*22})
 
 func chispas(p,color,cantidad,vida,sube=false):
  var c=CPUParticles3D.new()

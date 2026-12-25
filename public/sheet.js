@@ -129,6 +129,7 @@ function dmPanel(n,s){
  <label for="notes">Notas privadas de dirección</label><textarea id="notes" maxlength="2000" placeholder="Pistas, pendientes y continuidad…">${esc(s.notes||'')}</textarea>
  <p class="muted">Solo las ve el DM asignado. Si cambia el director, las recibe su sucesor.</p>
  <div class="row"><button onclick="modify('rest')">Descanso completo</button><label>Dormir, recupera %<input type="number" id="sleepPct" min="1" max="100" value="25"></label><button onclick="sleep()">Dormir</button><button class="primary" onclick="saveProfile()">Guardar cambios</button></div>
+ ${s.mascota?`<div class="row"><span>Le acompaña <b>${esc(s.mascota.nombre)}</b> · Nivel ${s.mascota.nivel}${s.mascota.herida>Date.now()?' · herida':''}</span><button onclick="freePet()">Soltar</button></div>`:''}
  <hr><h2>Progreso</h2><div class="row"><label>Experiencia<input type="number" id="xpAmount" step="10" value="50"></label><button onclick="giveXp()">Otorgar XP</button><label>Dinero (cobre)<input type="number" id="moneyAmount" value="100"></label><button onclick="giveMoney()">Sumar</button></div>
  <p class="muted">Sube de nivel al llegar a ${s.xpMax} XP. ${s.raza?'El bono racial de '+esc(s.raza)+' se aplica con el botón cuando corresponda.':''}</p>
  <div class="row">${s.raza?`<button onclick="if(confirm('¿Aplicar otro avance del bono racial de ${esc(s.raza)}?'))modify('raceStep')">Aplicar bono racial</button>`:`<select id="raceSel" aria-label="Raza">${raceOptions}</select><button onclick="setRace()">Asignar raza</button>`}</div>
@@ -194,6 +195,13 @@ function modify(op,args={}){
  return sync({kind:'sheet',player,rev:sheets[player].rev,op,...args})
 }
 function pick(race){if(confirm('¿Elegir '+raceOf(race).name+' definitivamente?'))modify('choose',{race})}
+// La criatura que domesticó el jugador (src/mascotas.js). Él la suelta desde Godot.
+async function freePet(){
+ const {nombre}=sheets[selected].mascota
+ if(!confirm('¿Soltar a su '+nombre+'? Vuelve a ser libre donde esté.'))return
+ try{await mesa({kind:'mascota',op:'soltar',player:selected});$('notice').textContent=nombre+' vuelve a ser libre.';live.refresh()}
+ catch(e){$('notice').textContent=e.message}
+}
 function giveVales(){const n=Number($('valeN').value),g=gachas.find(x=>x.id===+$('valeG').value);if(!Number.isInteger(n)||!n||!g){$('notice').textContent='Cantidad de vales inválida.';return}modify('vales',{gacha:g.id,amount:n,gachaName:g.name})}
 function giveXp(){const amount=Number($('xpAmount').value);if(!Number.isInteger(amount)||!amount){$('notice').textContent='Escribe una cantidad entera distinta de cero.';return}modify('xp',{amount})}
 function giveMoney(){const amount=Number($('moneyAmount').value);if(!Number.isInteger(amount)||!amount){$('notice').textContent='Escribe una cantidad entera distinta de cero.';return}modify('money',{amount})}

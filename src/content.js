@@ -163,7 +163,9 @@ export function cleanCreature(i, old, id, images) {
       };
     }).filter((l) => l.objeto),
     notas_dm: arr(i.notas_dm), dadosEsq: int(i.dadosEsq ?? 1, 1, 10), pasivas: cleanPasivas(i.pasivas),
-    sprite: cleanSprite(i.sprite, old?.sprite, images)
+    sprite: cleanSprite(i.sprite, old?.sprite, images),
+    // Conducta propia de la especie (docs/EFECTOS.md): el formulario no la enseña y se conserva al editar.
+    ...(old?.especie ? { especie: old.especie } : {})
   };
 }
 
@@ -277,7 +279,9 @@ export function overlay(base, baseLoot, rows) {
     const m = maps[r.type];
     if (!m) continue;
     const k = r.type === "piece" ? r.key : idFromKey(r.key);
-    if (data) m.set(k, r.type === "item" ? conMecanica(data) : data);
+    // Una criatura editada antes de que existiera «especie» la toma del original.
+    const especie = r.type === "creature" && !data?.especie && base.creatures.get(k)?.especie;
+    if (data) m.set(k, r.type === "item" ? conMecanica(data) : especie ? { ...data, especie } : data);
     else m.delete(k);
   }
   return { lore, lootTypes: buildLoot([...loot.values()]) };

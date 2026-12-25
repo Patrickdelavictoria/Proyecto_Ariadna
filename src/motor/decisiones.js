@@ -8,13 +8,14 @@ import { MAX_FIGHTERS, enlaces } from "./comun.js";
 export function decisiones(M) {
   const { S, rules, field } = M;
   // De otras piezas:
-  const { D, alive, blocked, byId, canPay, closer, guarda, near, one, postsFor, shape, spot, targetsFor, toughness, traits } = enlaces(M);
+  const { D, agresor, alive, blocked, byId, canPay, closer, guarda, near, one, postsFor, shape, spot, targetsFor, toughness, traits } = enlaces(M);
   // ---------- decisiones automáticas ----------
   const baseOf = (a) => (a.carga ? a.carga.dano : a.oleadas ? a.oleadas[0].base : a.base);
   // La mejor acción para un enemigo: cura si un aliado está bajo; si no, el mayor daño al más débil.
   // En el mapa cuenta con sus PM: se acerca lo justo para llegar o, si no llega a nadie, avanza hacia el grupo.
   function aiPlan(x) {
-    const e = x.e, hp = (y) => y.e.cur.pv / Math.max(1, D(y.e).PV), known = new Map();
+    const e = x.e, hp = (y) => y.e.cur.pv / Math.max(1, D(y.e).PV), known = new Map(), contra = agresor(x);
+    if (contra === null) return null; // criatura mansa a la que nadie ha agredido
     let best = null;
     e.abilities.forEach((raw, i) => {
       if (raw.pasiva || raw.manual || raw.ia === false || blocked(e, raw) || !canPay(e, raw)) return; // «ia: false»: solo la usa el DM a mano
@@ -25,7 +26,7 @@ export function decisiones(M) {
         return;
       }
       const a = shape(x, raw);
-      let valid = targetsFor(x, a, { anywhere: true }), posts = null;
+      let valid = targetsFor(x, a, { anywhere: true }).filter((y) => !contra || y === contra || y.side === x.side), posts = null;
       if (field && a.lado !== "yo" && valid.length) {
         const key = [a.lado, rangeOfAbility(a), guarda(a), !!a.sin_linea, !!a.carga?.recta, a.carga ? i : ""].join();
         if (!known.has(key)) known.set(key, postsFor(x, a, valid));

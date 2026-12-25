@@ -8,11 +8,13 @@ import { DIA, claveDe, enlaces, fail, isBasic, isWeapon, norm } from "./comun.js
 export function habilidades(M) {
   const { S, field } = M;
   // De otras piezas:
-  const { D, active, alive, budget, ev0, flag, like, log, near, of, room, stride, stuck, traits, use } = enlaces(M);
+  const { D, active, alive, budget, byId, ev0, flag, like, log, near, of, room, stride, stuck, traits, use } = enlaces(M);
   // ---------- habilidades ----------
   function shape(x, a, cant = null) {
     if (a.pide) return shape(x, conCantidad(x, a, cant));
     if (a.segun) { const { segun, ...rest } = a, v = segun.find((s) => like(x.e, s.tengo)); a = v ? { ...rest, ...v } : rest; }
+    // «especie.golpes»: criaturas que pegan varias veces por turno. Es un solo uso, con un golpe básico por cada PA que les quede.
+    if (x.e.especie?.golpes > 1 && isBasic(a)) { const n = Math.max(1, Math.min(x.e.especie.golpes, Math.floor(x.e.cur.pa))); a = { ...a, golpes: n, pa: n }; }
     return a.base === "BASICO" ? { ...a, base: basico(x.e.nivel) } : a;
   }
   // Habilidades en las que se elige cuánto gastar («pide»): cada opción tiene su coste por unidad. «Q» es el total elegido
@@ -145,12 +147,35 @@ export function habilidades(M) {
     const posts = postsFor(x, a, list), t = list.filter((y) => posts.has(y.fid)).sort((p, q) => posts.get(p.fid).n - posts.get(q.fid).n)[0];
     return t ? { ab, target: t.fid, to: spot(posts.get(t.fid)) } : null;
   }
-  const closer = (x) => spot(field?.towards(x, S.fighters.filter((y) => y.side !== x.side && alive(y)), budget(x)));
+  const closer = (x) => spot(field?.towards(x, rivales(x), budget(x)));
+
+  // ---------- criaturas mansas («especie.mansa», como las Virutas) ----------
+  // No atacan a nadie hasta que las agreden y entonces van solo contra quien empezó. Si cae o se va, se calman.
+  // undefined: no es mansa (o tiene quien la mande). null: está tranquila. Si no, contra quién va.
+  function agresor(x) {
+    if (!x.e.especie?.mansa || x.summon || x.mascota) return undefined;
+    const y = byId(x.e.contra);
+    return alive(y) && y.side !== x.side ? y : null;
+  }
+  function rivales(x) {
+    const y = agresor(x);
+    return y === undefined ? S.fighters.filter((z) => z.side !== x.side && alive(z)) : y ? [y] : [];
+  }
+  // «x» agrede a «t». Con «especie.manada», atacar a una es atacarlas a todas. Lo que hace una invocación o una mascota
+  // lo empezó quien la mandó.
+  function provoca(x, t) {
+    const especie = t?.e.especie;
+    if (!x || !especie?.mansa || x.side === t.side) return;
+    const manda = x.dueno ? byId(x.dueno) : x.mascota ? S.fighters.find((y) => y.seat === x.mascota) : null, autor = alive(manda) ? manda : x;
+    const van = S.fighters.filter((y) => alive(y) && y.side === t.side && (y === t || especie.manada && y.creature === t.creature) && agresor(y) === null);
+    for (const y of van) y.e.contra = autor.fid;
+    if (van.length) log(van.length > 1 ? "Toda la " + especie.manada + " se vuelve contra " + autor.e.name + ", que atacó primero" : t.e.name + " se defiende: irá contra " + autor.e.name);
+  }
   function act(x, plan) {
     let ran = 0;
     if (plan.to) { ran = walk(x, plan.to); if (plan.ab == null) log(x.e.name + " avanza " + ran + (ran > 1 ? " casillas" : " casilla")); }
     if (plan.ab != null) use(x, plan.ab, plan.target, { ran, at: plan.at, otros: plan.otros, cant: plan.cant });
   }
 
-  Object.assign(M, { shape, tope, cantidades, conCantidad, opciones, cost, gastarPa, contarPa, spent, spend, gone, blocked, canPay, targetsFor, guarda, postsFor, walk, spot, reachPlan, closer, act });
+  Object.assign(M, { shape, tope, cantidades, conCantidad, opciones, cost, gastarPa, contarPa, spent, spend, gone, blocked, canPay, targetsFor, guarda, postsFor, walk, spot, reachPlan, closer, agresor, provoca, act });
 }

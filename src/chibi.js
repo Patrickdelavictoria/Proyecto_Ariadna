@@ -154,11 +154,12 @@ export function subidaVisible(sheet, place, now=Date.now()) {
 
 // Arte de reserva del bestiario original. Un sprite del catálogo tiene prioridad.
 const originales = new Set([1,21,24,29,35,38,41,49,53,55,59,...Array.from({length:16},(_,i)=>1001+i)]);
-export function criaturaVisual(id, sprite) {
+const TINTES = new Set(["21_blanca", "21_ceniza"]); // hojas de color hechas con scripts/colores-viruta.py
+export function criaturaVisual(id, sprite, color = "") {
   if (sprite || !originales.has(id)) return spriteForClient(sprite);
   if (id === 21 || id === 1013) {
-    const filas = id === 21 ? 4 : 6;
-    const url = `/media/chibi/combate/enemigo_${id}_hoja.png`;
+    const filas = id === 21 ? 4 : 6, tinte = TINTES.has(id + "_" + color) ? color + "_" : "";
+    const url = `/media/chibi/combate/enemigo_${id}_${tinte}hoja.png`;
     return { escala: 1, filas, anims: { quieto: { url, frames: 3, fps: 8 } } };
   }
   return { escala: 1, anims: Object.fromEntries(["quieto","ataque","magia","golpe","esquiva","caer"].map(anim =>

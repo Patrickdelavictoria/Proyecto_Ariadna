@@ -9,6 +9,7 @@ export const tiendas = {
 const puestos = {Brando:[46,67],Raegar:[65,63],Edwin:[35,55],Jojaro:[47,33],Noire:[35,40],Kairo:[65,40],Lycoris:[65,55]};
 const pos=(x,y)=>({x:100+x,y:100+y});
 const index=(x,y)=>(y+100)*300+x+100;
+export const CLINICA={x:162,y:158}; // entre dos camas
 export const esPlaza=m=>m.code==="0" && m.cols===300 && m.rows===300 && m.props?.[index(50,50)]==="s";
 // Muralla octagonal del campamento, contando el propio muro. Fuera de ella se vuelve a explorar.
 const octagono=(x,y)=>{const a=Math.abs(x-150),b=Math.abs(y-150);return Math.max(a,b,a+b-16)<=23;};

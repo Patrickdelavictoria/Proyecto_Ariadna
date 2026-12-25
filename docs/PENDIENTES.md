@@ -4,8 +4,11 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 ## Godot 2.5D · 22 de diciembre de 2026
 
-**Decidido por Patrick (25/12/2026).** Godot va primero siempre: es el cliente de los jugadores. La web queda solo para los DM. Personajes y NPC van todos en 3D y no se hacen más chibis. El arte de entidades y enemigos está por decidir.
+**Decidido por Patrick (25/12/2026).** Godot va primero siempre: es el cliente de los jugadores. La web queda solo para los DM. Personajes y NPC van todos en 3D y no se hacen más chibis. El arte de entidades y enemigos está por decidir. Al explorar quiere cámara en tercera persona, y en pelea isométrica desde arriba. Los mapas se remodelan con piezas hechas en Blender o Blockbench.
 
+- [ ] Cámara: tercera persona al explorar e isométrica desde arriba en pelea, con paso de una a otra. Que sigan bien la charla, las visitas, las escenas y F9.
+- [ ] Mapas con piezas 3D (paredes, techo, luces, muebles, contenedores), que Patrick pueda editar. Enseñarle una muestra antes de hacerlas todas.
+- [ ] Cerrar la web a los jugadores. Solo cuando Godot cubra la lista que sigue: antes se quedarían sin poder crear su personaje.
 - [ ] Llevar a Godot lo que un jugador todavía solo puede hacer en la web: crear su personaje y elegir apariencia, repartir puntos y elegir habilidades, narrar una acción y tirar los dados que pide el DM, gachas y compras, abrir contenedores, reparto del botín, pelea declarada, técnicas con opciones, pedir un ataque, y ver sus relaciones y compañeros.
 - [x] Un solo escenario en el cliente. Llegada por el mapa de Node, F2, cámara 3D, zoom, puertas, actores, combate y diario. DM en navegador.
 - [x] Prueba táctica con dos Pudercerdos. Los 112 centros de casilla volvieron a su coordenada al proyectarlos con el panel abierto.
@@ -43,8 +46,8 @@ Diana compartió con Patrick su carpeta de dirección. Es privada y trae secreto
 | [ ] Kōmori | Las cuatro: Ecolocalización Activa, Ecos Resonantes, Chirrido de Alarido Sónico y Corte Oscuro Alado |
 | [ ] Inu | Territorio de Guardia, Mordida del Can Espectral y Ladrido Intimidatorio. Olfato del Rastreador queda igual |
 
-- [ ] **Nivel 0.** Le faltan al juego su regla sobre las caídas y lo que puede haber dentro de las cajas. Los agujeros, las puertas al 4 y al 6 y el campamento ya están.
-- [ ] **Virutas.** Cuántas veces golpean por turno, a quién atacan, qué hace la bandada, sus otros colores y quién puede domesticarlas.
+- [x] **Nivel 0** (25/12). Su regla sobre las caídas está en `lore/caidas.json`. Lo que puede haber dentro de las cajas, los agujeros, las puertas al 4 y al 6 y el campamento ya estaban.
+- [x] **Virutas** (25/12). Cuántas veces golpean, a quién atacan, qué hace la bandada, sus otros colores y quién puede domesticarlas. Guía en `docs/MUNDO-VIVO.md`.
 - [ ] **Entidades y fauna.** Al derrotarlas no dejan lo mismo unas que otras. Hoy todas dejan botín y desaparecen.
 
 ## Mundo vivo · 22 de diciembre de 2026
@@ -176,6 +179,13 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
   - Uma, Last Spurt: ¿+1 PA por cada 10 de Momentum o por cada punto?
   - Tora: ¿su Sangrado dura 3 o 4 turnos? El texto dice las dos cosas. Hoy son 4.
   - Inu: ¿cuánto daño hace por turno el Sangrado de su mordida? No lo dice.
+- [ ] **Virutas y caídas (25/12/2026).** Ya van como en sus documentos. Lo que no daban se puso a criterio:
+  - Fuerza de la bandada. Un personaje recién creado, con 70 PV, gana a una Viruta en unas 4 rondas. Tres lo tumban en unas 4 y las cinco en menos de 3. ¿Es lo que quiere? Con un golpe por turno en vez de cuatro ganaría a tres y perdería con cinco.
+  - Los cuatro golpes van en una sola tirada: entran todos o ninguno. Si quien empezó cae o huye, se calman. Si el DM cierra la pelea, las que siguen en pie se dispersan.
+  - Los 4 puntos por nivel: 2 de AGI, 1 de CON y 1 de FUE. De cada cien, 80 negras, 10 blancas y 10 ceniza.
+  - A un objeto le dan vueltas de 1 a 3 minutos. Seguirlas de cerca resta 8 de confianza.
+  - Domesticar pide 40 de confianza: unos 7 minutos tranquilo a su lado, que es también el tope de un día. Una por persona, pelea sola, y si cae descansa 10 minutos en vez de perderse.
+  - Quinta tirada de supervivencia, donde tiene otro final: queda con 1 PV y conserva secuelas y objetos. Revisar en `lore/caidas.json` los textos, cuánto sale cada uno y a dónde lleva.
 - [ ] **Mundo vivo (22/12/2026).** Todo se cambia en `lore/eventos.json`, sin tocar código:
   - Peligro de cada sector del Lobby, de 0 a 3. Hoy: Pasillos anómalos 3, Depósitos y Garaje interior 2, Campamento 0 y los demás 1. Los niveles 4 y 6 tienen 2, aunque aún no tienen eventos.
   - Ritmo. Hoy un jugador vive unos 10 acontecimientos por hora, con unos 5 minutos entre uno y otro. ¿Más o menos?
@@ -184,7 +194,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
   - La puerta anómala lleva al Nivel 4 o al 6, porque son los que tienen puerta abierta desde el Lobby. ¿Debe poder llevar a otros?
   - La mochila da de 2 a 9 de cobre, una vez al día por jugador. ¿Está bien, o mejor un objeto?
   - La patrulla son dos personas sin nombre vestidas de azul. ¿Uniforme, raza o personajes concretos?
-  - Virutas (valores al principio de `src/ecologia.js`). El bestiario dice que no se domestican, así que la confianza solo hace que no se escondan, curioseen y sigan a alguien hasta un minuto. ¿Está bien o es demasiado? ¿Deben recordar 60 puntos en contra tras una pelea, y dejar de rodear a quien tiene raíz Bestia si les hizo daño?
+  - Virutas (valores al principio de `src/ecologia.js`). ¿Deben recordar 60 puntos en contra tras una pelea, y dejar de rodear a quien tiene raíz Bestia si les hizo daño?
   - Las Virutas huyen del apagón y de la puerta temporal, van hacia la radio y no notan los sonidos que solo oye un jugador. ¿Encaja con lo que son?
   - ¿El Carisma debe influir también en la confianza? Hoy solo decide cuántas rodean a quien tiene raíz Bestia.
   - Tablón de expediciones (se cambia en `lore/expediciones.json`). ¿Existe en la historia? ¿Quién lo atiende? Hoy es una persona sin nombre, vestida de marrón, que se llama como el tablón.
@@ -223,7 +233,7 @@ Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nad
 - [ ] **Invocaciones:** se colocan a 2 casillas como mucho. Con crítico se doblan PV, defensas y daño, pero no las curas ni los escudos que dan.
 
 **Bestiario nuevo** (16 fichas, ids 1001 a 1016)
-- [ ] **Totales que no cuadran con su fórmula.** El juego calcula con la fórmula; la ficha impresa dice otra cosa (PV / maná / energía, juego → ficha): Chizanida Pesado 259 → 270 PV · Sirebux Matcha 252 → 231 PV · Sirebux Espresso 968 → 976 PV y 926 → 762 energía · Hidra Chizanida 1603/1260/1169 → 1449/1151.5/763 · Papa Jhons 8120/6244/6300 → 6412/5950/4774 · Don Codo 2268/3024/1641 → 1756/2754/1413. ¿Cuál vale?
+- [ ] **Totales que no cuadran con su fórmula.** El juego calcula con la fórmula; la ficha impresa dice otra cosa (PV / maná / energía, juego → ficha): Chizanida Pesado 259 → 270 PV · Sirebux Matcha 252 → 231 PV · Sirebux Espresso 968 → 976 PV y 926 → 762 energía · Hidra Chizanida 1603/1260/1169 → 1449/1151.5/763 · Papa Jhons 8120/6244/6300 → 6412/5950/4774 · Don Codo 2268/3024/1641 → 1756/2754/1413 · Viruta 44 → 38 PV y 49 → 31 energía. ¿Cuál vale?
 - [ ] **Precisión mágica:** las fichas usan INT + 0.25×SAB y el juego 0.5×INT + 0.5×SAB. La precisión física del Coffe-Kraken sale 25 y su ficha dice 10. Con Agilidad de 100 o más el juego da 6 PM y las fichas dicen 5.
 - [ ] **Habilidades con número provisional:** las cinco de Don Decibel, el disparo de Don Cannoli (1d6, 6 casillas) y las invocaciones de Sirebux Espresso (2 Sirebux), Papa Jhons (3 Chizanidas) y Coffe-Kraken (3 Sirebux), cada 4 rondas. Las variantes fuertes las saca solo el DM a mano.
 - [ ] **Faltan habilidades:** Teléfaxoro, las tres Chizanidas, Sirebux, Sirebux Matcha, los tres Confiteros, Don Cambio y Don Codo (copias de sí mismo y asistentes) describen ataques sin números. Hoy dan el golpe básico. Faltan también los tentáculos del Coffe-Kraken y la cocina de Papa Jhons.
@@ -305,7 +315,7 @@ Diana es la DM y quien decide las reglas.
 - [x] **Creación de personaje** para jugadores nuevos, con las ruletas corregidas y mostradas solo en porcentajes.
 - [ ] **Ruletas, por confirmar:** dentro de cada grupo los elementos son igual de probables; «Artillería» se cuenta como Alquimia; falta qué gana la raíz Invocación en cantidad de criaturas. Ninguna habilidad del catálogo usa todavía algunos elementos (Joyería, por ejemplo), así que esas raíces no se notan.
 - [ ] **NPCs cargados (20):** sus descripciones son provisionales, escritas a partir de su arte; faltan su historia, su oficio, sus notas secretas y en qué nivel suelen estar (solo Kaien Arashi quedó en el Nivel 62 por el faro de su arte). Sin raza en su cartel: Astrid, Edwin, Kairo, Ciel, Orion, Sebastián, Ulfar, Hoshika, Thorgar y Akari.
-- [ ] **Muerte:** tiradas de supervivencia hechas (5 intentos: 90, 80, 70, 60 y 50 en 1d100). Quien sobrevive queda con **10 PV, valor puesto a criterio de Patrick**; se cambia en Catálogo → Reglas («supervivencia»). Cada secuela concreta la decide el DM.
+- [ ] **Muerte:** tiradas de supervivencia hechas (5 intentos: 90, 80, 70, 60 y 50 en 1d100). Quien sobrevive queda con **10 PV, valor puesto a criterio de Patrick**; se cambia en Catálogo → Reglas («supervivencia»). Cada secuela concreta la decide el DM. La quinta puede tener otro final según el nivel (`lore/caidas.json`).
 - [x] **Monedas:** la ficha y los costes de los contenedores muestran C, P, O, Pt, E y D (cada una vale 100 de la anterior; «12345» se ve «1 O · 23 P · 45 C»). Se siguen guardando en cobre y el DM las entrega en cobre.
 
 ## 2. Combate
@@ -339,7 +349,6 @@ Diana es la DM y quien decide las reglas.
   - Las puertas 1 y 2 ya llevan solas a los niveles 4 y 6. Esos niveles no tienen puerta de vuelta: hay que ponerla con el constructor y darle destino en Menú → Puertas del nivel, o trasladar al jugador.
   - No se puede cruzar a 0 PV, en pelea ni con el mapa bloqueado. Confirmar si alguna puerta debe pedir llave, nivel o que cruce el grupo entero.
   - Fauna (una especie) y las tres entidades: faltan sus fichas para el bestiario.
-  - Inmortalidad del Nivel 0: hoy un personaje a 0 PV solo queda caído; si se quiere que el juego lo diga o lo aplique de otra forma, hay que definirlo.
   - Otros campamentos (el documento habla de varios): hoy hay el principal y un puesto de vigilancia.
   - Qué hay dentro de cada distrito del campamento (sobre todo Evolución y Adaptación e Investigación y Anomalías): hoy solo hay carpas, mesas y objetos genéricos; faltan NPCs a cargo y servicios.
   - Los habitantes del campamento (multitudes, criaturas correteando) son decorado: solo los NPCs del catálogo aparecen como fichas.

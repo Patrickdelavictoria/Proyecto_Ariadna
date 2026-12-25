@@ -45,6 +45,6 @@ export function engine(f, lore, field = null, { azar } = {}) {
   const M = { f, lore, field, S, formulas: lore.formulas, rules: lore.rules, rolls: [], azar, ticking: false };
   for (const pieza of PIEZAS) pieza(M);
   comprobarEnlaces(M);
-  const { byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, canDodge, counter, spawn, checkEnd, truce, canPay, blocked, opciones, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn, summons } = M;
-  return { S, field, byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, canDodge, counter, spawn, checkEnd, truce, canPay, blocked, opciones, targetsFor, postsFor, walk, reachPlan, closer, act, D, cost, shape, gone, budget, preview, blockedTurn, summons };
+  const { byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, canDodge, counter, spawn, checkEnd, truce, canPay, blocked, opciones, targetsFor, postsFor, walk, reachPlan, closer, agresor, act, D, cost, shape, gone, budget, preview, blockedTurn, summons } = M;
+  return { S, field, byId, alive, current, log, use, react, flee, advance, newRound, settle, aiPlan, aiDodge, canDodge, counter, spawn, checkEnd, truce, canPay, blocked, opciones, targetsFor, postsFor, walk, reachPlan, closer, agresor, act, D, cost, shape, gone, budget, preview, blockedTurn, summons };
 }

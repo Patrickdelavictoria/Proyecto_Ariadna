@@ -2,17 +2,19 @@
 // src/virutas.js las mueve. Una bandada está siempre en un estado con final, y cada estado es solo un punto al que ir
 // o del que alejarse: nadie calcula rutas. Solo se piensa en las que tienen a alguien cerca; las demás van por turnos.
 //
-//   deambular  sin rumbo, como siempre      curiosear  va a un objeto, a un sonido o a alguien, y se queda mirando
+//   deambular  sin rumbo, como siempre      curiosear  va a un sonido o a alguien y se queda mirando; a un objeto, le da vueltas
 //   descansar  se juntan y se quedan        jugar      corretean en corro
-//   huir       todas a la vez, de un susto  seguir     un rato detrás de alguien en quien confían
-//   volver     regresan a su zona           migrar     las lleva un acontecimiento (src/mundo/efectos.js)
+//   huir       todas a la vez, de un susto  apartarse  se alejan despacio de quien las sigue
+//   seguir     un rato con quien confían    volver     regresan a su zona
+//   migrar     las lleva un acontecimiento (src/mundo/efectos.js)
 import { hoy } from "./rules.js";
 import { tratables } from "./mundo/efectos.js";
 import { lejos } from "./mundo/lugar.js";
 
 // Segundos que dura cada estado.
-const DURA = { deambular: [20, 60], curiosear: [12, 25], descansar: [15, 40], jugar: [10, 18], huir: [10, 16], seguir: [30, 60], volver: [45, 90], migrar: [5, 5] };
-// Cómo se le cuenta a un cliente. Deambular no se dice.
+const DURA = { deambular: [20, 60], curiosear: [12, 25], descansar: [15, 40], jugar: [10, 18], huir: [10, 16], apartarse: [8, 12], seguir: [30, 60], volver: [45, 90], migrar: [5, 5] };
+const CORRO = [60, 180];           // lo que pasan dando vueltas a un objeto (Diana: «horas, días o semanas»; una caja de cartón las retiene del todo)
+// Cómo se le cuenta a un cliente. Deambular, volver y apartarse no se dicen: se ve por dónde van.
 const ANIMO = { curiosear: "curiosa", descansar: "descansa", jugar: "juega", huir: "huye", seguir: "sigue", migrar: "migra" };
 // Valores provisionales, por revisar con Diana (docs/PENDIENTES.md).
 export const TERRITORIO = 22;      // casillas que se alejan de su zona antes de volver
@@ -20,6 +22,8 @@ export const ACTIVAS = 30;         // más lejos que esto de cualquier jugador, 
 const TURNOS = 5, OLFATO = 10, OIDO = 16, TRATO = 6, CUERPO_A_CUERPO = 1;
 const CALMA = 14;                  // pasos tranquilos a su lado (unos 20 s) para ganarse algo de confianza
 const GANA = 2, POR_DIA = 40, OLVIDO = 5, ACOSO = -8, HERIDA = -60;
+const PEGADO = 3, LIBRES = 7;      // casillas a las que alguien que va hacia ellas las está siguiendo, y a las que ya se sienten a salvo
+const AVISO = 3, INSISTE = 10;     // pasos seguidos detrás de ellas para que se aparten, y para que vuelvan a tenérselo en cuenta
 export const TOLERA = 15, CONFIA = 40, RENCOR = -20;
 const ESPERA_SEGUIR = 240e3;       // tras acompañar a alguien, lo que tardan en volver a hacerlo
 const DIA = 864e5;
@@ -33,12 +37,17 @@ const centroDe = (l) => ({ x: Math.round(l.reduce((n, t) => n + t.x, 0) / l.leng
 
 // Lo que se sabe en un paso. Sin argumentos vale para un mapa suelto: bandadas nuevas, sin recuerdos ni señales.
 export const ecoNueva = (now = Date.now()) => ({
-  now, turno: null, presentes: null, bandadas: new Map(), confianza: new Map(), curiosas: [], sustos: [], centros: new Map(),
+  now, turno: null, presentes: null, bandadas: new Map(), confianza: new Map(), curiosas: [], sustos: [], siguen: new Map(), centros: new Map(),
   previas: new Map(), sentidos: new Map(), pausas: new Map(), perdidas: new Map(), esperas: new Map(), calma: new Map(), acoso: new Map(), huellas: new Map()
 });
 
 // ---------- memoria ----------
 export const confianza = (eco, id, seat) => eco.confianza.get(clave(id, seat))?.v ?? 0;
+// Lo mismo, leído de la mesa y con lo que se haya olvidado hasta ahora.
+export async function confianzaCon(sql, place, bandada, seat, now = Date.now()) {
+  const r = await sql("SELECT confianza v,visto FROM mundo_confianza WHERE place=? AND bandada=? AND jugador=?", place, bandada ?? "", seat).first();
+  return r ? olvidar(r.v, r.visto, now) : 0;
+}
 function recordar(eco, id, seat, n, motivo) {
   const k = clave(id, seat), dia = hoy(eco.now), r = eco.confianza.get(k) || { bandada: id, jugador: seat, v: 0, ganado: 0, dia };
   if (r.dia !== dia) Object.assign(r, { dia, ganado: 0 });
@@ -48,8 +57,9 @@ function recordar(eco, id, seat, n, motivo) {
   Object.assign(r, { v: Math.max(-100, Math.min(100, r.v + suma)), ganado: r.ganado + Math.max(0, suma), motivo, visto: eco.now, sucia: true });
   eco.confianza.set(k, r);
 }
-// Cada jugador con las bandadas que tiene al lado: acompañarlas sin agobiar suma; perseguirlas, asusta y resta.
+// Cada jugador con las bandadas que tiene al lado: acompañarlas sin agobiar suma; ir detrás de ellas las aparta y resta.
 export function convivir(eco, grupos, jugadores, capacidades, visible) {
+  eco.siguen = new Map();
   for (const p of jugadores) {
     const antes = eco.huellas.get(p.seat), quieto = !antes || !lejos(antes, p);
     eco.huellas.set(p.seat, { x: p.x, y: p.y });
@@ -59,14 +69,17 @@ export function convivir(eco, grupos, jugadores, capacidades, visible) {
       if (d > TRATO || !visible(t.x, t.y, p.x, p.y)) { eco.acoso.delete(k); continue; }
       // Quien tiene raíz Bestia, y a quien están siguiendo, las lleva pegadas: eso no es perseguirlas.
       const suyas = capacidades.get(p.seat) > 0 || b?.e === "seguir" && b.foco?.seat === p.seat || confianza(eco, id, p.seat) >= CONFIA;
-      const acoso = Math.max(0, (eco.acoso.get(k) || 0) + (!quieto && d <= CUERPO_A_CUERPO && !suyas && b?.e !== "huir" ? 1 : -1));
+      // Las sigue quien se mueve pegado a ellas o va hacia ellas de cerca. Pasar de largo no cuenta.
+      const detras = !quieto && !suyas && b?.e !== "huir" && (d <= CUERPO_A_CUERPO || d <= PEGADO && d < lejos(t, antes));
+      const huyen = b?.e === "apartarse" && b.foco?.seat === p.seat, acoso = Math.max(0, (eco.acoso.get(k) || 0) + (detras ? 1 : -1));
       eco.acoso.set(k, acoso);
-      if (acoso >= 3) {
+      if (detras && huyen) eco.siguen.set(id, p);
+      if (acoso >= (huyen ? INSISTE : AVISO)) {
         eco.acoso.delete(k);
         eco.calma.delete(k);
         recordar(eco, id, p.seat, ACOSO, "las persiguió");
-        eco.sustos.push({ id: "acoso", bandada: id, x: p.x, y: p.y, r: 3 });
-      } else if (b?.e !== "huir") {
+        eco.siguen.set(id, p);
+      } else if (!huyen && b?.e !== "huir") {
         const calma = (eco.calma.get(k) || 0) + (quieto ? 1 : .5);
         eco.calma.set(k, calma >= CALMA ? 0 : calma);
         if (calma >= CALMA) recordar(eco, id, p.seat, GANA, "les hizo compañía");
@@ -76,9 +89,11 @@ export function convivir(eco, grupos, jugadores, capacidades, visible) {
 }
 
 // ---------- estados ----------
+// Lo que miran es una cosa, y no un sonido ni una persona.
+export const esObjeto = (foco) => !!foco?.id && !foco.oido;
 function cambiar(b, e, eco, rnd, foco = null) {
   if (b.e === "seguir") b.siguio = eco.now;
-  Object.assign(b, { e, foco, desde: eco.now, hasta: eco.now + entre(rnd, DURA[e]), sucia: true });
+  Object.assign(b, { e, foco, desde: eco.now, hasta: eco.now + entre(rnd, esObjeto(foco) ? CORRO : DURA[e]), sucia: true });
   return b;
 }
 const anotar = (lista, x, n) => [...lista.filter((y) => y !== x), x].slice(-n);
@@ -104,8 +119,17 @@ export function pensar(m, eco, id, grupo, { sueltas, migra, presenta, jugadores,
   // Un susto se contagia: si una lo nota, huyen todas. Al mismo ruido se acostumbran.
   const susto = b.e !== "huir" && eco.sustos.find((s) => (!s.bandada || s.bandada === id) && !b.oidos.includes(s.id) && grupo.some((t) => lejos(t, s) <= s.r));
   if (susto) {
-    if (susto.id !== "acoso") b.oidos = anotar(b.oidos, susto.id, 8);
+    b.oidos = anotar(b.oidos, susto.id, 8);
     return cambiar(b, "huir", eco, rnd, { x: susto.x, y: susto.y });
+  }
+  // Si alguien las sigue se apartan despacio, sin asustarse, hasta que dejan de sentirse perseguidas (Diana).
+  const detras = b.e !== "huir" && eco.siguen.get(id);
+  if (detras) return cambiar(b, "apartarse", eco, rnd, { x: detras.x, y: detras.y, seat: detras.seat });
+  if (b.e === "apartarse") {
+    const quien = jugadores.find((p) => p.seat === b.foco.seat);
+    if (!quien || lejos(quien, centro) > LIBRES || eco.now >= b.hasta) return cambiar(b, "deambular", eco, rnd);
+    Object.assign(b.foco, { x: quien.x, y: quien.y });
+    return b;
   }
   const seguido = b.foco?.seat && jugadores.find((p) => p.seat === b.foco.seat);
   if (b.foco?.seat) {
@@ -113,6 +137,8 @@ export function pensar(m, eco, id, grupo, { sueltas, migra, presenta, jugadores,
     if (!seguido || lejos(seguido, centro) > 14 || lejos(centro, b.casa) > TERRITORIO * 2 || confianza(eco, id, b.foco.seat) < 0) return cambiar(b, "deambular", eco, rnd);
     Object.assign(b.foco, { x: seguido.x, y: seguido.y });
   }
+  // Le daban vueltas a algo que ya no está.
+  if (b.e === "curiosear" && esObjeto(b.foco) && !cosas(m).some((o) => o.id === b.foco.id)) return cambiar(b, "deambular", eco, rnd);
   if (b.e === "volver" && lejos(centro, b.casa) <= 5) return cambiar(b, "deambular", eco, rnd);
   // Dos bandadas que se cruzan no se pelean: cede la que está más lejos de lo suyo.
   if (b.e === "deambular") for (const [otra, c] of eco.centros) {
@@ -169,7 +195,7 @@ export function ecologia() {
     async abrir(sql, m, { now, presentes }) {
       let v = memoria.get(m.place);
       if (!v) memoria.set(m.place, v = { ...ecoNueva(now), ultimo: -9 });
-      const eco = Object.assign(v, { now, turno, presentes, bandadas: new Map(), confianza: new Map(), centros: new Map(), curiosas: [], sustos: [] });
+      const eco = Object.assign(v, { now, turno, presentes, bandadas: new Map(), confianza: new Map(), centros: new Map(), curiosas: [], sustos: [], siguen: new Map() });
       for (const r of (await sql("SELECT bandada,datos FROM mundo_bandadas WHERE place=?", m.place).all()).results) eco.bandadas.set(r.bandada, JSON.parse(r.datos));
       for (const r of (await sql("SELECT bandada,jugador,confianza v,ganado,dia,motivo,visto FROM mundo_confianza WHERE place=?", m.place).all()).results) {
         eco.confianza.set(clave(r.bandada, r.jugador), { ...r, v: olvidar(r.v, r.visto, now) });
@@ -212,7 +238,8 @@ async function peleas(sql, m, eco) {
     const S = JSON.parse(r.state);
     if (!S.reparto) continue; // la canceló el DM: es como si no hubiera pasado
     const gente = S.fighters.filter((x) => x.seat && !x.bot), id = "p" + r.id;
-    const golpeadas = new Set(S.fighters.filter((x) => x.token && !x.seat).map((x) => [x.token, x.side]).flatMap(([token, side]) => [...eco.bandadas].filter(([, b]) => b.gente.includes(token)).map(([k]) => k + "|" + side)));
+    // Si nadie las tocó no hay nada que recordar.
+    const golpeadas = new Set(S.fighters.filter((x) => x.token && !x.seat && (x.e.contra || x.e.dead)).map((x) => [x.token, x.side]).flatMap(([token, side]) => [...eco.bandadas].filter(([, b]) => b.gente.includes(token)).map(([k]) => k + "|" + side)));
     for (const par of golpeadas) {
       const [k, side] = par.split("|"), b = eco.bandadas.get(k);
       if ((b.peleas || []).includes(id)) continue;

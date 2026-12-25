@@ -136,6 +136,7 @@ func mostrar(d):
  sc.add_child(cuerpo)
  match d.tipo:
   "Encargos":diario(d)
+  "Supervivencia":supervivencia(d)
   "Explorar":
    for o in d.acciones:boton(o.texto,func():pedido.emit(o.duplicate()))
   "Resultado":
@@ -156,6 +157,7 @@ func mostrar(d):
      if k in d.stats and grupo==d.derived:continue
      linea+=k+"   "+cantidad(grupo[k])+"      "
     texto(linea)
+   if d.get("mascota"):acompanante(d.mascota)
    texto("HABILIDADES",16,ORO)
    for item in d.usable:texto(item,16)
   "Mochila":
@@ -342,29 +344,50 @@ func pelea(d):
  else:texto("Esperando turno…")
  boton("Actualizar",func():pedido.emit({"accion":"pelea"}))
 
-func salida_encargo(e):
+# Un botón que pregunta antes de hacer algo que no se deshace.
+func confirmar(label,pregunta,no,si,fn):
  var normal=cuerpo
- boton("Abandonar encargo…",null)
+ boton(label,null)
  var abrir=normal.get_child(-1)
- var aviso=VBoxContainer.new()
- normal.add_child(aviso)
- aviso.hide()
- cuerpo=aviso
- texto("¿Dejar «"+e.titulo+"»? No podrás volver. Si sales en último lugar, el encargo termina.",16,ORO)
- boton("Conservar encargo",func():
-  aviso.hide()
+ var duda=VBoxContainer.new()
+ normal.add_child(duda)
+ duda.hide()
+ cuerpo=duda
+ texto(pregunta,16,ORO)
+ boton(no,func():
+  duda.hide()
   abrir.show()
   abrir.grab_focus())
- var cancelar=aviso.get_child(-1)
- boton("Sí, abandonar",func():
-  aviso.hide()
+ var cancelar=duda.get_child(-1)
+ boton(si,func():
+  duda.hide()
   abrir.show()
-  pedido.emit({"accion":"abandonar","id":e.id}))
+  fn.call())
  cuerpo=normal
  abrir.pressed.connect(func():
   abrir.hide()
-  aviso.show()
+  duda.show()
   cancelar.grab_focus())
+
+func salida_encargo(e):
+ confirmar("Abandonar encargo…","¿Dejar «"+e.titulo+"»? No podrás volver. Si sales en último lugar, el encargo termina.","Conservar encargo","Sí, abandonar",func():pedido.emit({"accion":"abandonar","id":e.id}))
+
+# A 0 PV: hasta cinco intentos. Las mismas metas y los mismos textos que la ficha de la web.
+const METAS=[90,80,70,60,50]
+func supervivencia(d):
+ if d.salio:texto(d.salio,17,ORO)
+ if d.muerto:
+  texto("Tu personaje no sobrevivió al quinto intento. Habla con tu DM para crear otro.",20)
+  return
+ texto("Intento %d de 5: necesitas %d o más en 1d100. %s"%[d.intento,METAS[d.intento-1],"Si falla, queda una secuela permanente." if d.intento<5 else "Si falla, es la muerte definitiva."],20)
+ boton("Tirar 1d100",func():pedido.emit({"accion":"sobrevivir"}))
+
+# La criatura que domesticó (src/mascotas.js).
+func acompanante(m):
+ texto("TE ACOMPAÑA",16,ORO)
+ var falta=ceili((float(m.get("herida",0))/1000-Time.get_unix_time_from_system())/60)
+ texto(m.nombre+"   ·   Nivel "+cantidad(m.nivel)+("   ·   Descansa %d min antes de volver a pelear"%falta if falta>0 else ""))
+ confirmar("Dejarla ir…","¿Dejar ir a tu "+m.nombre+"? Para que vuelva contigo tendrás que ganarte otra vez su confianza.","Que se quede","Sí, dejarla ir",func():pedido.emit({"accion":"soltar"}))
 
 func diario(d):
  var lista=d.expediciones

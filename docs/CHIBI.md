@@ -170,7 +170,7 @@ Si prefieres reemplazar las piezas en el servidor: los PNG están en `media/chib
 
 ### Hojas direccionales de Patrick
 
-Las hojas integradas `enemigo_21_hoja.png` (Viruta, cuadros de 48 px) y `enemigo_1013_hoja.png` (Papa Jhons, 192 px) se guardan en `media/chibi/combate`. El generador las omite y una personalización del DM sigue teniendo prioridad.
+Las hojas integradas `enemigo_21_hoja.png` (Viruta, cuadros de 48 px) y `enemigo_1013_hoja.png` (Papa Jhons, 192 px) se guardan en `media/chibi/combate`. El generador las omite y una personalización del DM sigue teniendo prioridad. Las de otros colores (`enemigo_21_blanca_hoja.png` y `enemigo_21_ceniza_hoja.png`) salen de la negra con `python scripts/colores-viruta.py`: si cambia la de Patrick, se vuelve a ejecutar.
 
 Cada fila tiene tres columnas. Las primeras cuatro filas corresponden a frente, izquierda, derecha y espalda. En reposo se usa la columna 0 y al caminar se alternan 1, 0, 2, 0. El jefe usa las filas 5 y 6 para atacar y recibir daño. La magia comparte la primera y la caída usa la segunda con gris al final. La Viruta usa sus pasos y los efectos del combate. La huella la decide el servidor con el radio de la criatura.
 

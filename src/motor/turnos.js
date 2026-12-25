@@ -207,11 +207,14 @@ export function turnos(M) {
   }
   function rollLoot() {
     S.loot = [];
-    for (const x of S.fighters.filter((y) => y.side === "B" && y.creature && !y.fled && !y.summon)) {
+    for (const x of S.fighters.filter((y) => y.side === "B" && y.creature && !y.fled && !y.summon && !y.mascota)) {
       const cr = lore.creatures.get(x.creature);
+      // «especie.botin»: por cada nivel de más, sube el % de lo que puede soltar y la cantidad de lo que suelta siempre.
+      const sube = Math.max(0, x.e.nivel - (cr?.nivel || 0)), mas = cr?.especie?.botin || {};
       for (const l of cr?.loot || []) {
-        if (crypto.randomInt(10000) >= l.probabilidad * 100) continue;
-        const cant = l.max > l.cantidad ? l.cantidad + crypto.randomInt(l.max - l.cantidad + 1) : l.cantidad;
+        const siempre = l.probabilidad >= 100;
+        if (!siempre && crypto.randomInt(10000) >= (l.probabilidad + sube * (mas.pct || 0)) * 100) continue;
+        const cant = (l.max > l.cantidad ? l.cantidad + crypto.randomInt(l.max - l.cantidad + 1) : l.cantidad) + (siempre ? sube * (mas.seguro || 0) : 0);
         const coin = /^monedas?\s+de\s+(\w+)/i.exec(l.objeto.normalize("NFD").replace(/[̀-ͯ]/g, ""));
         const value = coin && { cobre: 1, bronce: 1, plata: 100, oro: 10000, platino: 1e6 }[coin[1].toLowerCase()];
         if (value) { meter({ uid: uid(), nombre: l.objeto, cant, money: value * cant, votes: [] }); continue; }
@@ -227,7 +230,7 @@ export function turnos(M) {
       name, img: cr.img || "", sprite: cr.sprite || null, raza: cr.raza || "", nivel, stats: extra.stats || cr.stats, bonos: [], st: [],
       abilities: [...(cr.habilidades || []).filter((h) => !h.pasiva), { ...BASIC, base: basico(nivel) }], pasivas: cr.pasivas || [],
       res: (cr.resistencias || []).join(", "), deb: (cr.debilidades || []).join(", "), inm: (cr.inmunidades || []).join(", "),
-      dadosEsq: cr.dadosEsq || 1, mult: cr.recursos_mult || 1, dead: false
+      dadosEsq: cr.dadosEsq || 1, mult: cr.recursos_mult || 1, dead: false, ...(cr.especie ? { especie: cr.especie } : {})
     };
     const d = D(e);
     e.cur = { pv: d.PV, pma: d.PMA, pe: d.PE, pa: 0, pm: 0 };

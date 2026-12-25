@@ -4,6 +4,7 @@
 import { activeFightOf, fightAdmin } from "../combat.js";
 import { expandirLobby } from "../sectores.js";
 import { readMap, huellaPlano, mapAction, fightFromMap, crossDoor } from "../maps.js";
+import { mascotaAction } from "../mascotas.js";
 import { placeAdmin } from "../places.js";
 import { json, fail } from "./respuestas.js";
 
@@ -33,6 +34,16 @@ export async function map({ sql, b, seat, dm, group, email, ctx, mundo, vivo, re
         if (b.mapOnly === true) return json({ map: await visibleMap(sql, seat, b.place, b.mapShape) });
       }
     }
+  } catch (error) {
+    if (!error.status) throw error;
+    return fail(error.message, error.status);
+  }
+}
+
+// Llevarse una criatura domesticada o dejarla ir (src/mascotas.js).
+export async function mascota({ sql, b, seat, dm, group, email, mundo, readSheet, writeSheet }) {
+  try {
+    return json({ mascota: await mascotaAction(sql, { seat, dm, group, email, b, lore: mundo.lore, readSheet, writeSheet }) });
   } catch (error) {
     if (!error.status) throw error;
     return fail(error.message, error.status);

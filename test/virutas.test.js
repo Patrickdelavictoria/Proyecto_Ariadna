@@ -57,17 +57,24 @@ test("Virutas · una hora de vida: cambian de estado, siguen siendo cinco, no pi
   mesa.cerrar();
 });
 
-test("Virutas · curiosidad: van a mirar un objeto nuevo y luego pierden el interés", () => {
-  const m = plano(40, 40, [...cinco(10, 10), { id: "arch", kind: "object", container: "archivero", x: 16, y: 11 }]), rnd = azar(4, "objeto"), eco = ecoNueva(0);
-  let cerca = 0, visitas = 0, antes = "";
+test("Virutas · curiosidad: le dan vueltas a un objeto nuevo y al rato pierden el interés", () => {
+  const m = plano(40, 40, [...cinco(10, 10), { id: "arch", kind: "object", container: "archivero", x: 16, y: 11 }]), rnd = azar(5, "objeto"), eco = ecoNueva(0);
+  let cerca = 0, visitas = 0, antes = "", danzan = 0, lados = new Set();
   for (let n = 0; n < 700; n++) {
     eco.now += PASO;
     wander(m, esViruta, rnd, new Map(), eco);
     const b = eco.bandadas.get("v0");
     if (b.e === "curiosear" && antes !== "curiosear") { visitas++; assert.equal(b.foco.id, "arch"); }
-    if (b.e === "curiosear") cerca = Math.max(cerca, m.tokens.filter((t) => esViruta(t) && lejos(t, m.tokens.at(-1)) <= 3).length);
+    if (b.e === "curiosear") {
+      cerca = Math.max(cerca, m.tokens.filter((t) => esViruta(t) && lejos(t, m.tokens.at(-1)) <= 3).length);
+      if (m.tokens.filter((t) => t.danza).length >= 4) danzan++;
+      const v = m.tokens[0];
+      if (v.danza) lados.add(Math.sign(v.x - 16) + "," + Math.sign(v.y - 11));
+    }
     antes = b.e;
   }
+  assert.ok(danzan * PASO > 30e3, "bailan un buen rato a su alrededor: " + danzan + " pasos");
+  assert.equal(lados.size, 8, "dan la vuelta entera");
   assert.ok(cerca >= 4, "se acerca casi toda la bandada: " + cerca);
   assert.equal(visitas, 1, "una vez visto, ya no les interesa");
   assert.ok(m.tokens.filter(esViruta).every((t) => t.animo === undefined || ["curiosa", "descansa", "juega"].includes(t.animo)));
@@ -183,26 +190,51 @@ test("Virutas · a quien confían lo siguen un rato y luego vuelven a lo suyo; n
   mesa.cerrar();
 });
 
-test("Virutas · perseguirlas las asusta y resta confianza; pasar de largo o quedarse, no", () => {
+test("Virutas · si las siguen se apartan despacio y pierden confianza; pasar de largo o quedarse, no", () => {
   const rnd = azar(6, "acoso"), yo = { id: "yo", kind: "player", seat: 1, x: 24, y: 20 }, m = plano(60, 60, [...cinco(20, 20), yo]), eco = ecoNueva(0);
   const paso = () => { eco.now += PASO; eco.sustos = []; wander(m, esViruta, rnd, new Map(), eco); };
   // Cruza una vez por en medio.
   for (let x = 24; x > 12; x -= 4) { yo.x = x; yo.y = 24; paso(); }
   assert.equal(confianza(eco, "v0", 1), 0);
-  let huyo = 0;
+  let aparta = 0;
   for (let n = 0; n < 40; n++) {
+    const antes = m.tokens.filter(esViruta).map((t) => ({ x: t.x, y: t.y }));
     const v = m.tokens.find((t) => esViruta(t));
     const hueco = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].map(([a, b]) => ({ x: v.x + a, y: v.y + b })).find((q) => q.x >= 0 && q.y >= 0 && q.x < 60 && q.y < 60 && (q.x !== yo.x || q.y !== yo.y) && !m.tokens.some((t) => t.x === q.x && t.y === q.y));
     Object.assign(yo, hueco);
     paso();
-    if (eco.bandadas.get("v0").e === "huir") huyo++;
+    assert.notEqual(eco.bandadas.get("v0").e, "huir", "no es un susto");
+    if (eco.bandadas.get("v0").e !== "apartarse") continue;
+    aparta++;
+    assert.ok(m.tokens.filter(esViruta).every((t, k) => lejos(t, antes[k]) <= 1 && !t.animo), "un paso cada vez, sin correr");
   }
-  assert.ok(huyo > 0 && confianza(eco, "v0", 1) <= -8, "huyen y lo recuerdan: " + confianza(eco, "v0", 1));
+  assert.ok(aparta > 10 && confianza(eco, "v0", 1) <= -8, "se apartan y lo recuerdan: " + aparta + ", " + confianza(eco, "v0", 1));
   assert.ok(confianza(eco, "v0", 1) >= -40, "un mal rato no las marca para siempre");
+  // En cuanto las deja en paz, vuelven a lo suyo.
+  for (let n = 0; n < 12; n++) paso();
+  assert.notEqual(eco.bandadas.get("v0").e, "apartarse");
+});
+
+test("Virutas · seguirlas de cerca, aunque no se las toque, también las aparta, y se alejan de verdad", () => {
+  const rnd = azar(12, "detras"), yo = { id: "yo", kind: "player", seat: 1, x: 30, y: 27 }, m = plano(60, 60, [...cinco(30, 20), yo]), eco = ecoNueva(0);
+  const grupoCentro = () => { const l = m.tokens.filter(esViruta); return { x: l.reduce((a, t) => a + t.x, 0) / 5, y: l.reduce((a, t) => a + t.y, 0) / 5 }; };
+  let veces = 0, junto = true;
+  for (let n = 0; n < 25; n++) {
+    // Un paso hacia la más cercana, sin pegarse a menos de dos casillas.
+    const v = m.tokens.filter(esViruta).sort((a, b) => lejos(a, yo) - lejos(b, yo))[0];
+    for (let k = 0; k < 4 && lejos(v, yo) > 2; k++) { yo.x += Math.sign(v.x - yo.x); yo.y += Math.sign(v.y - yo.y); }
+    eco.now += PASO;
+    wander(m, esViruta, rnd, new Map(), eco);
+    if (eco.bandadas.get("v0").e === "apartarse") veces++;
+    const c = grupoCentro();
+    junto &&= m.tokens.filter(esViruta).every((t) => lejos(t, c) <= 5);
+  }
+  assert.ok(veces >= 8, "se sienten seguidas: " + veces);
+  assert.ok(junto, "sin desperdigarse");
 });
 
 test("Virutas · una pelea de verdad: huyen del sitio, y las golpeadas recuerdan quién fue. Si el DM la cancela, no pasó", async () => {
-  for (const fin of ["close", "cancel"]) {
+  for (const fin of ["close", "paz", "cancel"]) {
     const { mesa, rnd, sitio: [x, y], id } = await conBandada({ jugadores: 2 });
     await mesa.colocar({ 1: [x, y - 3], 2: [150, 165] });
     // La segunda persona está en otro nivel: la pelea del mapa reúne a todo el grupo que esté en este.
@@ -213,15 +245,24 @@ test("Virutas · una pelea de verdad: huyen del sitio, y las golpeadas recuerdan
     let r = await mesa.api(19, { kind: "map", place: 1, op: "fight", mode: "tactica", tokens: [victima.id], auto: false });
     assert.equal(r.status, 200, r.data.error);
     const pelea = r.data.fights[0];
-    assert.deepEqual(pelea.fighters.filter((f) => f.side === "B").map((f) => f.token), [victima.id]);
+    assert.deepEqual(pelea.fighters.filter((f) => f.side === "B").map((f) => f.token).sort(), grupo(await mesa.mapa(), id).map((t) => t.id).sort(), "la bandada entra entera");
     assert.deepEqual(await mesa.app.wander(rnd, { now: now += PASO }), [], "durante la pelea nada se mueve");
     const op = async (b) => { r = await mesa.api(19, { kind: "fight", fight: pelea.id, ...b }); assert.equal(r.status, 200, r.data.error); };
-    if (fin === "close") { await op({ op: "finish" }); await op({ op: "close", xp: 0 }); } else await op({ op: "cancel" });
+    if (fin === "close") {
+      // El jugador tumba a una.
+      const S = JSON.parse((await mesa.sql("SELECT state FROM fights WHERE id=?", pelea.id).first()).state);
+      Object.assign(S.fighters.find((f) => f.token === victima.id).e, { dead: true, contra: S.fighters.find((f) => f.seat === 1).fid });
+      await mesa.sql("UPDATE fights SET state=? WHERE id=?", JSON.stringify(S), pelea.id).run();
+    }
+    if (fin === "cancel") await op({ op: "cancel" }); else { await op({ op: "finish" }); await op({ op: "close", xp: 0 }); }
     await mesa.app.wander(rnd, { now: now += PASO });
     const b = await estado(mesa, id), g = grupo(await mesa.mapa(), id);
     if (fin === "cancel") {
       assert.notEqual(b.e, "huir");
       assert.equal((await trato(mesa, id, 1)).v, 0);
+    } else if (fin === "paz") {
+      assert.equal(g.length, 5, "nadie las tocó: siguen todas");
+      assert.equal((await trato(mesa, id, 1)).v, 0, "y no guardan rencor");
     } else {
       assert.equal(g.length, 4, "la que cayó no vuelve");
       assert.equal(b.e, "huir");

@@ -1,0 +1,9 @@
+{
+ "0": [
+  { "id": "alfombra", "peso": 3, "destino": "azar", "texto": "El suelo cede bajo tu espalda. No hay golpe: solo alfombra húmeda, en otra sala, y el zumbido de siempre." },
+  { "id": "manta", "peso": 3, "destino": "campamento", "texto": "Alguien te arrastra por los brazos. Cuando abres los ojos hay voces, luz y una manta que no es tuya." },
+  { "id": "luces", "peso": 2, "destino": "aqui", "texto": "Las luces se apagan todas a la vez. Cuando vuelven, lo que estaba a punto de acabar contigo ya no está." },
+  { "id": "pasillo", "peso": 3, "destino": "azar", "texto": "Despiertas en un pasillo que no recuerdas. Te duele todo. Alguien, o algo, te dejó aquí." },
+  { "id": "telefono", "peso": 1, "destino": "aqui", "texto": "Un teléfono suena a lo lejos. Dejas de oírlo justo cuando vuelves a respirar." }
+ ]
+}

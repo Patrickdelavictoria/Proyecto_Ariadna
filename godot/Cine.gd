@@ -40,10 +40,14 @@ func instalar(sonido,captura):
  enfoque.material.shader=shader
  for l in [frase,ayuda]:
   l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
   l.size=Vector2(1280,48)
   l.add_theme_color_override("font_outline_color",Color("100c18"))
   l.add_theme_constant_override("outline_size",8)
- frase.position.y=576
+ # Una frase larga ocupa dos líneas.
+ frase.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ frase.position=Vector2(110,556)
+ frase.size=Vector2(1060,88)
  frase.add_theme_font_size_override("font_size",27)
  ayuda.position.y=675
  ayuda.add_theme_color_override("font_color",Color("ead4a5"))
@@ -76,11 +80,15 @@ func siguiente():
  enfoque.hide()
  frase.text=""
  ayuda.text="Mantén espacio o pulsa sin soltar para omitir"
+ var dura=2.8 if reducir else float(actual.duracion)
  for p in actual.pasos:
   if reducir:
-   if p.tipo=="dice":frase.text=p.texto
+   if p.tipo=="dice":
+    frase.text=p.texto
+    dura=maxf(dura,p.texto.length()*.055)
+  elif p.t<=0:paso(p)      # lo primero se ve ya: ni un cuadro de lo que viene después
   else:animar().tween_callback(paso.bind(p)).set_delay(p.t)
- animar().tween_callback(terminar).set_delay(2.8 if reducir else actual.duracion)
+ animar().tween_callback(terminar).set_delay(dura)
 
 func paso(p):
  match p.tipo:

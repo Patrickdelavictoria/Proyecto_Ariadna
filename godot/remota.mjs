@@ -30,13 +30,18 @@ export function unirMapa(nuevo,previo){
  return m
 }
 
+const hoja=t=>Object.values(t.sprite?.anims||{})[0]?.url||''
+// Hay Virutas de otros colores, cada uno con su hoja: enemigo_21_blanca_hoja.
+const color=t=>/enemigo_\d+_([a-z]+)_hoja/.exec(hoja(t))?.[1]||''
+// A 0 PV fuera de una pelea: qué intento le toca. null si está en pie.
+export const caida=s=>s.muerto?{muerto:true}:s.dead?{muerto:false,intento:(s.intentos||0)+1}:null
 function tipo(t){
  if(t.gacha)return 'gacha'+t.gacha%5
  if(t.container)return {archivero:'archivo','maquina-expendedora':'maquina'}[t.container.key]||'caja'
  // «figura» dice qué cuerpo tiene alguien a quien todavía no se conoce por su nombre.
  if(t.kind==='npc')return apodo(t.figura||t.name)
  if(t.kind==='player')return 'jugador'
- const n=/enemigo_(\d+)_/.exec(Object.values(t.sprite?.anims||{})[0]?.url||'')?.[1]
+ const n=/enemigo_(\d+)_/.exec(hoja(t))?.[1]
  return n==='21'?'viruta':n?'enemigo_'+n:'otro'
 }
 
@@ -152,9 +157,9 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
   const lugar=mesa.place?.id===m.place?mesa.place:null
   return {
    ...entorno(m,p),peleaRev:pelea?.rev,pelea:pelea?.id,cols:m.cols,nivel:lugar?.code||'',puerta:puerta?{x:puerta.x,y:puerta.y}:null,
-   npc:cerca.find(t=>t.kind==='npc'&&dist(p,t)<=1)?.id,confirmacion:b.op==='andar',compartida:true,
+   npc:cerca.find(t=>t.kind==='npc'&&dist(p,t)<=1)?.id,domas:cerca.filter(t=>t.doma).map(t=>t.id),caida:pelea?null:caida(ficha),rescate:ficha.rescate||null,confirmacion:b.op==='andar',compartida:true,
    titulo:lugar?.name||'Exploración',linea:'',opciones:[],
-   actores:cerca.map(t=>({id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:!!t.enEscena,tipo:tipo(t),danza:!!t.danza,caido:caidos.has(t.id),
+   actores:cerca.map(t=>({id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:!!t.enEscena,tipo:tipo(t),color:color(t),danza:!!t.danza,caido:caidos.has(t.id),
     animo:t.animo,gesto:t.gesto,especial:!!(t.suceso||t.expedicion||t.id==="tablon"),nombre:t.kind==="player"||t.suceso||t.expedicion||t.id==="tablon"?t.name:undefined,look:t.look})),
    look:p.look,x:p.x,y:p.y,dx:0,dy:0,rev:revision,alcance,total,direccion,aviso:aviso||(enVivo?'':CORTE),
    nombre:ficha.name,velocidad:ficha.velocidad||0,cur:ficha.cur,max:[ficha.max.pv,ficha.max.pma,ficha.max.pe],fin:false,zona

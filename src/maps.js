@@ -4,7 +4,7 @@
 // Cada jugador mueve su ficha; el DM mueve todo, coloca enemigos y objetos, y revela la niebla.
 // La niebla se filtra en el servidor: un jugador nunca recibe fichas que estén en zonas ocultas.
 import { trazarAgujero } from "./agujeros.js";
-import { abrirAlianza, campamento, descubrir, enAlianza, esPlaza, MAQUINAS } from "./campamento.js";
+import { abrirAlianza, campamento, CLINICA, descubrir, enAlianza, esPlaza, MAQUINAS } from "./campamento.js";
 import { poblar, rondar, cupo } from "./virutas.js";
 import { expandirLobby, ORIGEN } from "./sectores.js";
 import crypto from "node:crypto";
@@ -389,6 +389,15 @@ async function syncPlayers(sql, m) {
       changed = true;
     }
   }
+  // La criatura domesticada de cada quien (src/mascotas.js) está a su lado y en ningún otro nivel.
+  const vistas = new Set(), n = m.tokens.length;
+  m.tokens = m.tokens.filter((t) => !t.mascota || here.get(t.mascota)?.mascota && !vistas.has(t.mascota) && vistas.add(t.mascota));
+  if (m.tokens.length !== n) changed = true;
+  for (const [seat, { mascota }] of here) if (mascota && !vistas.has(seat)) {
+    const dueno = m.tokens.find((t) => t.kind === "player" && t.seat === seat);
+    m.tokens.push({ id: id(), kind: "ally", creature: mascota.creature, name: mascota.nombre, img: mascota.img, color: mascota.color, mascota: seat, sigue: seat, ...beside(m, dueno, dueno) });
+    changed = true;
+  }
   return changed;
 }
 
@@ -486,7 +495,7 @@ export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, co
   const rostro = (t) => (t.kind === "npc" && t.npc && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t);
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
-    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, danza:t.danza||undefined, animo:t.animo||undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, enEscena:t.seat!==seat&&t.enEscenaHasta>Date.now()||undefined, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
+    .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, danza:t.danza||undefined, animo:t.animo||undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, enEscena:t.seat!==seat&&t.enEscenaHasta>Date.now()||undefined, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, mascota: t.mascota === seat || undefined, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
     .map(rostro);
   // Mundo vivo (src/mundo/): lo que pasa ahora se pinta encima de esta vista. El mapa guardado no cambia.
   const capa = capaDe(m, { dm, seat }), encargos = capaExpediciones(m, { dm, seat, tablon });
@@ -545,6 +554,34 @@ async function usePlan(sql, m, t) {
   await templateTokens(sql, m, t);
   if (m.vision) for (const tk of m.tokens) if (tk.kind === "player") explorar(m, tk.x, tk.y);
 }
+// Una casilla cualquiera del mismo nivel, lejos de donde está. Si no hay ninguna, nada.
+function alAzar(m, t) {
+  const valido = ({x,y}) => dist(t,{x,y}) > MOVE && walkable(m,x,y) && !propAt(m,x,y).hole && !occupied(m,x,y,t.id);
+  for(let i=0;i<32;i++){
+    const p={x:crypto.randomInt(m.cols),y:crypto.randomInt(m.rows)};
+    if(valido(p)) return p;
+  }
+  // Muestreo uniforme sin reservar un objeto por casilla en planos casi llenos.
+  let n=0,destino;
+  for(let y=0;y<m.rows;y++)for(let x=0;x<m.cols;x++)if(valido({x,y}) && crypto.randomInt(++n)===0) destino={x,y};
+  return destino;
+}
+// Deja a un jugador en otro punto de su nivel, con quienes lo acompañan. «campamento» es la clínica de la Alianza, donde la
+// hay. Si no, una casilla al azar.
+export async function reubicar(sql, { place, seat, destino }) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const m = await readMap(sql, place), t = m?.tokens.find((k) => k.kind === "player" && k.seat === seat);
+    const a = t && (destino === "campamento" && esPlaza(m) ? freeCell(m, CLINICA) : alAzar(m, t));
+    if (!a) return;
+    const friends = m.tokens.filter((k) => k.sigue === seat);
+    for (const k of friends) k.x = k.y = -99;
+    delete t.from; // los clientes lo ponen en su sitio sin la animación de caer por un agujero
+    Object.assign(t, a, { fell: Date.now() });
+    for (const k of friends) Object.assign(k, beside(m, t, t));
+    if (m.vision) explorar(m, t.x, t.y);
+    try { return await save(sql, m); } catch (error) { if (error.status !== 409) throw error; }
+  }
+}
 // Lleva una ficha a una casilla con todas sus consecuencias. Devuelve si cayó por un agujero.
 function walkTo(m, t, to, dm, single) {
   if (!inside(m, to.x, to.y)) fail("Esa casilla está fuera del mapa.");
@@ -570,17 +607,7 @@ function walkTo(m, t, to, dm, single) {
   let fell = false;
   // Agujero de desplazamiento: quien cae aparece en otra casilla al azar del mismo nivel (sin daño).
   if (t.kind === "player" && propAt(m, t.x, t.y).hole) {
-    const valido = ({x,y}) => dist(t,{x,y}) > MOVE && walkable(m,x,y) && !propAt(m,x,y).hole && !occupied(m,x,y,t.id);
-    let destino;
-    for(let i=0;i<32 && !destino;i++){
-      const p={x:crypto.randomInt(m.cols),y:crypto.randomInt(m.rows)};
-      if(valido(p)) destino=p;
-    }
-    // Muestreo uniforme sin reservar un objeto por casilla en planos casi llenos.
-    if(!destino){
-      let n=0;
-      for(let y=0;y<m.rows;y++)for(let x=0;x<m.cols;x++)if(valido({x,y}) && crypto.randomInt(++n)===0) destino={x,y};
-    }
+    const destino=alAzar(m,t);
     if(destino){t.from={x:t.x,y:t.y};Object.assign(t,destino);t.fell=Date.now();fell=true;}
   }
   if (t.kind === "player" && m.vision) explorar(m, t.x, t.y);

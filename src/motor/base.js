@@ -19,7 +19,7 @@ export function base(M) {
   const fx = (type, data = {}) => {
     S.fx ||= [];
     S.fx.push({ k: (S.fxSeq = (S.fxSeq || 0) + 1), type, ...data });
-    if (S.fx.length > 60) S.fx.shift();
+    if (S.fx.length > 90) S.fx.shift();
   };
   const log = (m) => {
     S.log.push({ n: ++S.seq, round: S.round, text: m });

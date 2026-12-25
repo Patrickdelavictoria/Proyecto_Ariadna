@@ -6,7 +6,7 @@ import { MAX_ESTADOS, arr, caduca, chance, defensas, duradero, enlaces, norm, pi
 export function vida(M) {
   const { S, rules } = M;
   // De otras piezas:
-  const { D, active, alive, byId, current, ev, ev0, flag, fx, int, one, pulse, spend, spent, traits, vars } = enlaces(M);
+  const { D, active, alive, byId, current, ev, ev0, flag, fx, int, one, provoca, pulse, spend, spent, traits, vars } = enlaces(M);
   // ---------- vida, caídas y estados ----------
   // Cambia algo que altera los PV máximos sin regalar ni quitar vida: se conserva la proporción.
   function rescale(x, change) {
@@ -57,6 +57,7 @@ export function vida(M) {
   function hurt(x, dmg, opts = {}) {
     const e = x.e;
     let note = "";
+    if (dmg > 0 && opts.from) provoca(byId(opts.from), x); // zonas y golpes que no pasan por strike()
     for (const s of e.st || []) if (s.escudo > 0 && dmg > 0) { const k = Math.min(s.escudo, dmg); s.escudo -= k; dmg -= k; note += " (el escudo absorbe " + k + ")"; }
     if (note) {
       drop(x, (s) => s.escudo === 0);

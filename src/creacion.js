@@ -2,6 +2,7 @@
 // datos → raíz espiritual (ruletas) → preselección de raza (5 × 1d50) → siete tiradas de 3d6 repartidas a gusto.
 // Todo se tira en el servidor y queda guardado: recargar la página no da otra tirada.
 import crypto from "node:crypto";
+import fs from "node:fs";
 
 const d = (n) => 1 + crypto.randomInt(n);
 const STATS = ["FUE", "CON", "AGI", "DES", "INT", "SAB", "CAR"];
@@ -97,7 +98,15 @@ export function pasivaRaiz(s) {
 // ---------- supervivencia ----------
 // A 0 PV hay hasta cinco intentos de 1d100 (90, 80, 70, 60 y 50 o más). Cada fallo deja una secuela; el quinto es la muerte definitiva.
 export const INTENTOS = [90, 80, 70, 60, 50];
-export function sobrevivir(s, lore, pv, tirada = d(100)) {
+// Hay niveles con otro final para el quinto (lore/caidas.json, por código). No se repite dos veces seguidas el mismo.
+const CAIDAS = JSON.parse(fs.readFileSync(new URL("../lore/caidas.json", import.meta.url), "utf8"));
+function desenlace(nivel, anterior) {
+  const todos = Object.hasOwn(CAIDAS, String(nivel)) ? CAIDAS[nivel] : [], lista = todos.filter((c) => c.id !== anterior || todos.length === 1);
+  let r = lista.length && crypto.randomInt(lista.reduce((n, c) => n + c.peso, 0));
+  return lista.find((c) => (r -= c.peso) < 0);
+}
+// nivel: el código del nivel donde está, si se sabe.
+export function sobrevivir(s, lore, pv, tirada = d(100), nivel) {
   const no = (m) => { throw Object.assign(Error(m), { status: 400 }); };
   if (s.muerto) no("Este personaje murió definitivamente.");
   if (!s.dead) no("No está a 0 PV.");
@@ -110,6 +119,13 @@ export function sobrevivir(s, lore, pv, tirada = d(100)) {
     s.intentos = n;
     s.secuelas = [s.secuelas, "Secuela permanente del intento " + n + ": la concreta el DM (brazo, pierna, ojo, espiritual, interna o cicatriz maldita)."].filter(Boolean).join("\n");
     return "Supervivencia, intento " + n + ": " + tirada + " (necesitaba " + meta + ") · falla y queda con una secuela permanente que decide el DM";
+  }
+  const otro = desenlace(nivel, s.rescate?.id);
+  if (otro) {
+    // Sigue adelante con sus secuelas y lo justo de vida. A dónde va a parar lo resuelve quien guarda la ficha.
+    s.dead = false; s.cur.pv = 1; delete s.intentos;
+    s.rescate = { id: otro.id, at: Date.now(), destino: otro.destino, texto: otro.texto };
+    return "Supervivencia, intento " + n + ": " + tirada + " (necesitaba " + meta + ") · " + otro.texto;
   }
   s.muerto = true; s.intentos = n;
   const keep = s.inv.filter((r) => (lore.items.get(r.item) || r.custom)?.rareza === "Error404"), lost = s.inv.length - keep.length;

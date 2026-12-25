@@ -10,8 +10,10 @@ import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem
 import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, rollGacha, recentDice, pendingDice, logPull } from "./gachas.js";
-import { readMap, mapView, requireMachine, listModules, roams, wanderAll } from "./maps.js";
+import { dist, readMap, mapView, requireMachine, listModules, reubicar, roams, wanderAll } from "./maps.js";
 import { ecologia } from "./ecologia.js";
+import { colorDe } from "./virutas.js";
+import { A_MANO, puedeDomar } from "./mascotas.js";
 import { PRUEBA, RIVAL } from "./dev.js";
 import { CARAS } from "./dialogos.js";
 import { readLoot, buildLoot, lootSummary } from "./loot.js";
@@ -391,7 +393,7 @@ async function updateSheet(sql, seat, b, email) {
   const { rev, sheet: s } = await readSheet(sql, p);
   if (b.rev !== rev) return fail("La ficha cambió. Revisa los nuevos valores.", 409);
   const inFight = await activeFightOf(sql, p);
-  let message, pull, area = 0;
+  let message, pull, area = 0, destino = "aqui";
   if (dm && b.op === "move") {
     const target = b.place === null ? null : await findPlace(sql, b.place);
     if (b.place !== null && !target) return fail("Ese nivel ya no existe.", 404);
@@ -423,9 +425,11 @@ async function updateSheet(sql, seat, b, email) {
   } else {
     const used = b.op === "use" && s.inv.find((i) => i.uid === b.uid);
     area = used && itemOf(lore, used)?.radio;
+    const antes = s.rescate?.at;
     try {
-      message = applyOp(s, b, { dm, lore, inFight: !!inFight });
+      message = applyOp(s, b, { dm, lore, inFight: !!inFight, nivel: b.op === "sobrevivir" ? (await findPlace(sql, s.place))?.code : undefined });
       if (!s.dead) delete s.intentos;
+      if (s.rescate && s.rescate.at !== antes) destino = s.rescate.destino;
     } catch (error) {
       return fail(error.message, error.status || 400);
     }
@@ -433,6 +437,7 @@ async function updateSheet(sql, seat, b, email) {
   if (!await writeSheet(sql, { p, rev, sheet: s, message, seat, email, dm })) return fail("Otro dispositivo actualizó la ficha.", 409);
   if (pull) await logPull(sql, p, pull);
   if (area && s.place) await restoreAround(sql, { p, place: s.place, area, seat, email, from: s.name });
+  if (destino !== "aqui" && s.place) await reubicar(sql, { place: s.place, seat: p, destino });
 }
 // Carta del Tarot fuera de pelea: restaura también a los compañeros en pie a esa distancia que no estén peleando.
 async function restoreAround(sql, { p, place, area, seat, email, from }) {
@@ -564,14 +569,23 @@ function ofertas(m,seat){
 async function visibleMap(sql, seat, mapPlace, shape) {
   if (!Number.isSafeInteger(mapPlace) || !mapPlace) return null;
   const dm = seat > 18;
+  let ficha;
   if (!dm) {
-    const row = await sql("SELECT json_extract(sheet,'$.place') place FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1", seat).first();
-    if (row?.place !== mapPlace) return null;
+    ficha = JSON.parse((await sql("SELECT sheet FROM character_events WHERE player=? ORDER BY rev DESC LIMIT 1", seat).first())?.sheet || "{}");
+    if (ficha.place !== mapPlace) return null;
   }
   const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
   const knownNpcs = !dm && (mapRow?.tokens.some((t) => t.kind === "npc") || mapRow?.sucesos?.length) ? new Set((await sql("SELECT npc FROM npc_links WHERE player=?", seat).all()).results.map((r) => r.npc)) : void 0;
   const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0, code: dm ? (await sql("SELECT code FROM places WHERE id=?", mapRow.place).first())?.code : void 0, shapeKnown: typeof shape === "string" ? shape : void 0, tablon: tablonVisible }) : null;
-  if(map&&!dm)map.compras=ofertas(mapRow,seat);
+  if(map&&!dm){
+    map.compras=ofertas(mapRow,seat);
+    // Criaturas a mano que podrían irse con él (src/mascotas.js).
+    const yo=mapRow.tokens.find(t=>t.kind==="player"&&t.seat===seat);
+    if(yo&&!mapRow.locked)for(const t of mapRow.tokens)if(dist(yo,t)<=A_MANO&&puedeDomar(ficha,t,lore.creatures.get(t.creature))){
+      const v=map.tokens.find(k=>k.id===t.id);
+      if(v)v.doma=true;
+    }
+  }
   if (map) await dressTokens(sql, map, mapRow);
   return map;
 }
@@ -598,7 +612,10 @@ async function dressTokens(sql, map, mapRow) {
   // Gente del mundo vivo: el aspecto básico con el color de su ropa.
   for (const t of map.tokens) if (t.ropa) { t.look = { ...lore.chibi.default, colors: { ...lore.chibi.default.colors, ropa: t.ropa } }; delete t.ropa; }
   const raw = new Map(mapRow.tokens.map((t) => [t.id, t]));
-  for (const t of map.tokens) if (t.kind === "enemy" || t.kind === "ally") t.sprite = criaturaVisual(raw.get(t.id)?.creature, lore.creatures.get(raw.get(t.id)?.creature)?.sprite) || lore.invocaciones?.get(raw.get(t.id)?.inv)?.sprite || null;
+  for (const t of map.tokens) if (t.kind === "enemy" || t.kind === "ally") {
+    const r = raw.get(t.id), cr = lore.creatures.get(r?.creature);
+    t.sprite = criaturaVisual(r?.creature, cr?.sprite, r && colorDe(r, cr)) || lore.invocaciones?.get(r?.inv)?.sprite || null;
+  }
 }
 
 // Objeto, criatura, receta o reglas completos para abrirlos en el editor.
@@ -702,7 +719,7 @@ function phaserModule() {
 // Piezas de /api (src/api/): qué función atiende cada tipo de petición.
 const API = new Map([
   ["sheet", fichas.sheet], ["comprar", fichas.comprar], ["loot", fichas.loot],
-  ["map", mapa.map], ["place", mapa.place],
+  ["map", mapa.map], ["place", mapa.place], ["mascota", mapa.mascota],
   ["fight", pelea.fight], ["companion", pelea.companion], ["attack", pelea.companion],
   ["content", catalogo.content], ["gacha", catalogo.gacha], ["gachaLog", catalogo.gachaLog],
   ["npc", npc.npc], ["talk", npc.talk],

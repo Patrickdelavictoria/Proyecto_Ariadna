@@ -59,10 +59,11 @@ Cada bandada está siempre en un estado con final. Se decide para la bandada ent
 | Estado | Qué hacen | Dura |
 | --- | --- | --- |
 | `deambular` | Lo de siempre: sin rumbo, ignorando a la gente o buscando cobertura | 20 a 60 s |
-| `curiosear` | Van a un objeto nuevo, a un sonido o a alguien, y se quedan mirando | 12 a 25 s |
+| `curiosear` | Van a un sonido o a alguien y se quedan mirando. A un objeto le dan vueltas, a dos casillas | 12 a 25 s; un objeto, de 1 a 3 min |
 | `descansar` | Se juntan y se quedan quietas | 15 a 40 s |
 | `jugar` | Corretean en corro | 10 a 18 s |
 | `huir` | Se asusta una y huyen todas, sin separarse | 10 a 16 s |
+| `apartarse` | Se alejan despacio de quien las sigue, sin asustarse, hasta tenerlo a más de siete casillas | 8 a 12 s |
 | `seguir` | Van detrás de alguien en quien confían. Después tardan 4 minutos en repetir | 30 a 60 s |
 | `volver` | Regresan a su zona si se alejaron más de 22 casillas. Si no lo logran, se quedan a vivir donde están | 45 a 90 s |
 | `migrar` | Las lleva el evento de migración. Donde acaba empieza su zona nueva | Lo que dure |
@@ -72,12 +73,16 @@ Cada bandada está siempre en un estado con final. Se decide para la bandada ent
 **Confianza**, de -100 a 100, de cada bandada con cada jugador:
 
 - Unos 20 segundos tranquilos a 6 casillas o menos suman 2, con un tope de 40 al día.
-- Perseguirlas resta 8 y las hace huir. Pasar de largo no cuenta.
-- Una pelea contra ellas resta 60 a todos los que estaban enfrente. Si el DM la cancela, no cuenta.
+- Seguirlas de cerca hace que se aparten al tercer paso y resta 8. Si se insiste, otros 8 cada diez pasos. Pasar de largo no cuenta, y a quien tiene raíz Bestia no se le tiene en cuenta.
+- Una pelea en la que alguien las golpea resta 60 a todos los que estaban enfrente. Si nadie las tocó, o si el DM la cancela, no cuenta.
 - Cada día sin tratarse acerca el valor 5 puntos a cero.
-- Por debajo de 0 se apartan siempre. Desde 15 dejan de esconderse y se acercan más. Desde 40 pueden seguir a esa persona.
+- Por debajo de 0 se apartan siempre. Desde 15 dejan de esconderse y se acercan más. Desde 40 pueden seguir a esa persona, y domesticarse si tiene raíz Bestia.
 
-La confianza no da objetos ni experiencia, y no permite domesticarlas.
+**Domesticar una** (`src/mascotas.js`). Hace falta raíz Bestia, tenerla a dos casillas y 40 de confianza con su bandada. En Godot, E lo ofrece y dice qué tal le cae si todavía no quiere. Una por persona. Se guarda en la ficha (`mascota`), va con su dueño de nivel en nivel, conserva su color y su nivel, y en una pelea entra en su bando y actúa sola. Si cae no se pierde: descansa diez minutos antes de volver a pelear. Se la deja ir desde la Ficha de Godot, o la suelta el DM desde la ficha en la web, y vuelve con la bandada que tenga a veinte casillas. Se pide con `{ "kind": "mascota", "op": "llevar", "token": … }` y `"op": "soltar"`. La respuesta trae `mascota.texto`.
+
+**En una pelea** no atacan a nadie que no las haya atacado. Quien golpea a una tiene enfrente a su bandada entera, que va solo contra quien empezó: hasta cuatro golpes por turno cada una, con una sola tirada. Si esa persona cae o huye se calman, y si el DM cierra la pelea las que siguen en pie se dispersan. Todo esto son campos de la criatura (`especie`, en `docs/EFECTOS.md`).
+
+**Colores.** De cada diez, ocho son negras, una blanca y una ceniza. Solo cambia el dibujo. El color sale de su identificador, así que cada una tiene siempre el mismo.
 
 **Sonidos.** Un `sonido` de `lore/eventos.json` puede llevar `virutas: "susto"` o `"curiosidad"`. Lo oyen a 16 casillas aunque haya paredes. Al mismo suceso se acostumbran. Hoy asustan el apagón y la puerta temporal, y la radio las atrae. **Un evento personal no lo notan**: si suenan pasos y ellas siguen tranquilas, solo los oye ese jugador.
 

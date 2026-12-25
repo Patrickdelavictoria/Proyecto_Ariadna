@@ -1,12 +1,23 @@
 import { walkable, propAt } from "./tiles.js";
 import { current } from "./rules.js";
 import { alcanzables, camino } from "./mundo/lugar.js";
-import { animoDe, confianza, convivir, despierta, ecoNueva, pensar, RENCOR, TOLERA } from "./ecologia.js";
+import { azar } from "./mundo/azar.js";
+import { animoDe, confianza, convivir, despierta, ecoNueva, esObjeto, pensar, RENCOR, TOLERA } from "./ecologia.js";
 
+// ¿Tiene esa raíz espiritual? Vale la que salió en las ruletas y la escrita en una hoja importada.
+export const conRaiz=(s,tipo)=>s.raizEspiritual?.elementos ? s.raizEspiritual.elementos.includes(tipo) : new RegExp("\\b"+tipo+"\\b","i").test(s.raiz||"");
 export function cupo(s,lore){
-  const elementos=s.raizEspiritual?.elementos;
-  if(s.dead||!(elementos ? elementos.includes("Bestia") : /\bBestia\b/i.test(s.raiz||"")))return 0;
+  if(s.dead||!conRaiz(s,"Bestia"))return 0;
   return Math.max(0,Math.floor(current(s,lore).CAR/2));
+}
+// De qué color es cada ejemplar («especie.colores», cada uno con su peso). Sale de su id: siempre el mismo y sin guardarlo.
+// «color» en la ficha manda (una mascota conserva el suyo). El primero de la lista es el corriente.
+export function colorDe(t,cr){
+  const colores=Object.entries(cr?.especie?.colores||{});
+  if(!colores.length)return "";
+  if(cr.especie.colores[t.color])return t.color;
+  let r=azar("color",t.id)()*colores.reduce((n,[,p])=>n+p,0);
+  return (colores.find(([,p])=>(r-=p)<0)||colores[0])[0];
 }
 const dist=(p,q)=>Math.max(Math.abs(p.x-q.x),Math.abs(p.y-q.y));
 const libre=(m,x,y)=>x>=0&&y>=0&&x<m.cols&&y<m.rows&&walkable(m,x,y)&&
@@ -125,7 +136,8 @@ export function rondar(m,herd,capacidades,rnd,visible,rutas=new Map(),eco=ecoNue
   }
   let cambio=false;
   for(const [id,grupo] of grupos){
-    const b=estados.get(id),huye=b.e==="huir",animo=animoDe(b);
+    const b=estados.get(id),huye=b.e==="huir",aparta=b.e==="apartarse",animo=animoDe(b);
+    const ronda=b.e==="curiosear"&&esObjeto(b.foco);
     const libres=grupo.filter(t=>!objetivo.has(t)&&!cartones.has(t));
     const lider=libres[0]||grupo[0];
     const evitar=m.tokens.find(t=>{
@@ -138,11 +150,13 @@ export function rondar(m,herd,capacidades,rnd,visible,rutas=new Map(),eco=ecoNue
     const ocultar=evitar&&(confianza(eco,id,evitar.seat)<0||rnd()<.5);
     const rumbo=suma(lider,dirs[lider.rumbo]);
     for(const t of grupo){
-      if((t.animo||undefined)!==animo){if(animo)t.animo=animo;else delete t.animo;cambio=true;}
-      const corro=b.e==="jugar"&&!cartones.has(t)&&!objetivo.has(t);
-      const {p,r}=huye?{}:corro?{p:b.foco,r:1}:objetivo.get(t)||{p:cartones.get(t),r:2};
+      const corro=(b.e==="jugar"||ronda)&&!cartones.has(t)&&!objetivo.has(t);
+      const {p,r}=huye||aparta&&!objetivo.has(t)?{}:corro?{p:b.foco,r:ronda?2:1}:objetivo.get(t)||{p:cartones.get(t),r:2};
       const danza=!!p&&dist(t,p)<=r+1;
       if(danza!==!!t.danza){t.danza=danza;cambio=true;}
+      // Mientras le dan vueltas a algo ya se ve lo que hacen, igual que con una caja.
+      const gesto=ronda&&danza?undefined:animo;
+      if((t.animo||undefined)!==gesto){if(gesto)t.animo=gesto;else delete t.animo;cambio=true;}
       const entra=q=>libre(m,q.x,q.y)&&libre(m,t.x,q.y)&&libre(m,q.x,t.y)&&!m.tokens.some(o=>o!==t&&dist(q,o)<=(o.radio||0));
       const opciones=dirs.map(dir=>suma(t,dir)).filter(entra);
       if(!opciones.length)continue;
@@ -154,6 +168,13 @@ export function rondar(m,herd,capacidades,rnd,visible,rutas=new Map(),eco=ecoNue
         Object.assign(t,q);cambio=true;
         const otro=suma(t,dir);
         if(entra(otro)&&dist(otro,b.foco)>dist(t,b.foco))Object.assign(t,otro);
+        continue;
+      }
+      if(aparta&&!p&&!paso){
+        // Un paso cada vez, sin perder al grupo. Acorraladas, se quedan quietas.
+        const lejos=q=>Math.hypot(q.x-b.foco.x,q.y-b.foco.y)-(t===lider?0:Math.max(0,dist(q,lider)-2)*1.2);
+        const {q,v}=opciones.map(q=>({q,v:lejos(q)+rnd()*.35})).sort((a,b)=>b.v-a.v)[0];
+        if(v>lejos(t)){Object.assign(t,q);cambio=true;}
         continue;
       }
       let meta=rumbo;
