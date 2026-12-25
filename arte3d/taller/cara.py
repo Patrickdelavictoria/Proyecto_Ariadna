@@ -148,12 +148,12 @@ class Cara:
         M.pieza, M.liso, M.linea = ant
 
     def cejas(s, puntos, color, sale=.0030, linea=0, punta=None):
-        """puntos: (x, z, medio alto) de la nariz hacia fuera; el ultimo es la punta."""
+        """puntos: (x, z, medio alto) de la nariz hacia fuera; el ultimo es la punta. Si las dos cejas no son iguales: {1: la izquierda, -1: la derecha}."""
         M = s.M; ant = M.pieza, M.liso, M.linea; M.pieza, M.liso, M.linea = 'cejas', False, linea
         for k, q in ((1, '.L'), (-1, '.R')):
-            h = {'ceja' + q: 1.0}; an = []
-            for x, z, a in puntos[:-1]: f = s.frente(k * x, z); up = s.frente(k * x, z + a); dn = s.frente(k * x, z - a); an.append([V((k * x, -(up + .0006), z + a)), V((k * x, -(max(f, up, dn) + sale), z - a * .15)), V((k * x, -(dn + .0006), z - a))])
-            x, z, _ = puntos[-1]; pu = V((k * x, -(s.frente(k * x, z) + .0010), z)); fin = an + [[pu, pu, pu]]
+            h = {'ceja' + q: 1.0}; an = []; pt = puntos[k] if isinstance(puntos, dict) else puntos
+            for x, z, a in pt[:-1]: f = s.frente(k * x, z); up = s.frente(k * x, z + a); dn = s.frente(k * x, z - a); an.append([V((k * x, -(up + .0006), z + a)), V((k * x, -(max(f, up, dn) + sale), z - a * .15)), V((k * x, -(dn + .0006), z - a))])
+            x, z, _ = pt[-1]; pu = V((k * x, -(s.frente(k * x, z) + .0010), z)); fin = an + [[pu, pu, pu]]
             for _ in range(3):      # donde la frente es mas redonda que la tira, la tira se adelanta
                 for i in range(len(fin) - 1):
                     for j in range(3):

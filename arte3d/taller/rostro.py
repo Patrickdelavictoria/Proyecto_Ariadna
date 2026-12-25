@@ -15,7 +15,7 @@ cab_ = {'cabeza': 1.0}
 
 
 class Rostro(Cara):
-    def __init__(s, P, base, k, punta, ojo, boca, dianas, zona, caja, rampa, corta, linea_=.5, parpado=.0095, bajo=.0095, suelta=.004, cuello=None, alisa=(), pone=None, pliegue=None, sien=.001):
+    def __init__(s, P, base, k, punta, ojo, boca, dianas, zona, caja, rampa, corta, linea_=.5, parpado=.0095, bajo=.0095, suelta=.004, cuello=None, alisa=(), pone=None, pliegue=None, sien=.001, puente=None):
         """base: mujer u hombre. k: tamano respecto de la base. punta: donde va la punta de la nariz (z, frente).
         ojo: (filo de arriba, filo de abajo), de la nariz hacia fuera, con los dos rabillos en ambos. boca: raya de la boca, del centro a la comisura. Puntos (x, z, frente).
         dianas: numero de punto de la base -> (x, z, frente); None deja la medida de la base. corta(x, z, frente): lo que tapa el pelo y no hace falta.
@@ -58,7 +58,7 @@ class Rostro(Cara):
         s.D = max(a[1] - s.z_de('i', a[0]) for a in s.sup); s.oj = set(O); s.lagrimal = O[0]; s.lash1 = linea(s.sup, 9)[1][0]; s.lab = set(j['boca']); s.pa, s.ba = parpado, bajo; ant = M.pieza, M.liso, M.linea; M.pieza, M.liso, M.linea = 'cara', True, linea_
         ix = {}; aro_ = set(O) | set(R); us = sorted({i for f in F for i in f}); mm = set(j['medio']); par = dict(zip(R, O))
         for i in us:
-            x, f, z = Q[i]; M.linea = 0 if i in aro_ or (s.sup[0][0] - .013 < x < s.sup[-1][0] + sien and s.z_de('i', max(x, s.sup[0][0] + .008)) - .015 < z < s.z_de('s', x) + .015) else linea_; o = par.get(i, i); xo, fo, zo = Q[o]
+            x, f, z = Q[i]; M.linea = 0 if i in aro_ or (s.sup[0][0] - .013 < x < s.sup[-1][0] + sien and s.z_de('i', max(x, s.sup[0][0] + .008)) - .015 < z < s.z_de('s', x) + .015) else puente if puente is not None and abs(x) < s.sup[0][0] and s.sup[0][1] - .010 < z < s.sup[0][1] + .022 else linea_; o = par.get(i, i); xo, fo, zo = Q[o]
             for q in ('.L',) if i in mm else ('.L', '.R'): ix[i, q] = M.vert((x if q == '.L' else -x, -f, z), s.peso(o, xo, zo, fo, q))
         for i in mm: ix[i, '.R'] = ix.get((i, '.L'))
         tri = []; s.TI = []
@@ -211,14 +211,14 @@ def pinta_iris(F, tonos, aro, pupila, luz, sombra, brillo='#fffaf0', p=(.33, .42
     C = tinta(C, elipse(U, W, destello[:2], *destello[2:]), brillo); C = tinta(C, elipse(U, W, chispa[:2], *chispa[2:]), brillo, .85); F.P.pinta(F.ZI, C, vista=True)
 
 
-def iris_fino(F, tonos, aro, pupila, luz, sombra, brillo='#ffffff', p=(.28, .38), py=.06, destello=(-.40, .32, .20, .17), chispa=(.36, -.42, .09, .07), tapa=.34, motas=1.0):
+def iris_fino(F, tonos, aro, pupila, luz, sombra, brillo='#ffffff', p=(.28, .38), py=.06, destello=(-.40, .32, .20, .17), chispa=(.36, -.42, .09, .07), tapa=.34, motas=1.0, hueco=.45):
     """Iris con detalle: fondo por alturas, orla oscura que se funde, fibras, media luna clara de filo neto, sombra del parpado curva, aro fino (mas grueso arriba) y brillos.
     tonos: (altura de -1 a 1, color), de abajo hacia arriba. destello y chispa: (x, z, medio ancho, medio alto)."""
     U, W = F.ZI.puntos(); n = getattr(F, 'forma', 2.0); R = (np.abs(U) ** n + np.abs(W) ** n) ** (1 / n); an = np.arctan2(U, -W); H = W - .16 * U * U + .04; C = np.stack([np.interp(H, [k[0] for k in tonos], [srgb(k[1])[i] for k in tonos]) for i in range(3)], -1)
     C = tinta(C, np.clip((R - .58) / .34, 0, 1) ** 1.5 * np.clip((W + .75) / .9, .15, 1), aro, .55)
     f = np.clip(np.cos(an * 13 + .6) * .6 + np.cos(an * 21 + 2.1) * .5, 0, 1); C = tinta(C, f * np.clip((.86 - R) / .10, 0, 1) * np.clip((R - .40) / .12, 0, 1) * np.clip((.30 - W) / .45, 0, 1), luz, .34 * motas)
     me = elipse(U, W, (0, -.52), .60, .40) * (1 - elipse(U, W, (0, -.22), .62, .46)); C = tinta(C, difumina(me, 1), luz, .92); C = tinta(C, difumina(elipse(U, W, (0, -.74), .34, .10), 1), brillo, .55)
-    C = tinta(C, difumina(elipse(U, W, (0, py), p[0] + .13, p[1] + .12), 3), pupila, .55); C = tinta(C, elipse(U, W, (0, py), *p), pupila); C = tinta(C, elipse(U, W, (.02, py - p[1] * .30), p[0] * .55, p[1] * .42), tonos[-2][1], .45)
+    C = tinta(C, difumina(elipse(U, W, (0, py), p[0] + .13, p[1] + .12), 3), pupila, .55); C = tinta(C, elipse(U, W, (0, py), *p), pupila); C = tinta(C, elipse(U, W, (.02, py - p[1] * .30), p[0] * .55, p[1] * .42), tonos[-2][1], hueco)
     lid = tapa - .20 * U * U; C = tinta(C, np.clip((W - lid) / .10 + .5, 0, 1), sombra, .62); C = tinta(C, np.clip((W - lid - .26) / .16 + .5, 0, 1), sombra, .70)
     C = tinta(C, borde(R - (.915 - .055 * np.clip(W * 1.4, 0, 1) - .015 * np.abs(U))), aro)
     a, b, c, d = destello; k = math.radians(24); q = lambda x, z: ((x - a) * math.cos(k) + (z - b) * math.sin(k), -(x - a) * math.sin(k) + (z - b) * math.cos(k)); x, z = q(U, W); C = tinta(C, difumina(elipse(x, z, (0, 0), c * 1.45, d * 1.5), 2), luz, .40); C = tinta(C, elipse(x, z, (0, 0), c, d), brillo)

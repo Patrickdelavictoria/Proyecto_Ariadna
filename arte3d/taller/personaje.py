@@ -146,6 +146,9 @@ class Personaje:
                     if np.ptp(L, axis=0).max() < tol: L = L[:1]
                     corte = b.startswith('boca_')      # las bocas de recambio aparecen de golpe, sin viaje
                     for t, x in [(tg[k], L[k]) for k in ([k for k in range(len(L)) if not k or np.abs(L[k] - L[k - 1]).max() > tol] if corte else justas(L, tol))] if fino else zip(tm, L): kf.append({'channel': canal, 'data_points': [{'x': round(float(x[0]), 3), 'y': round(float(x[1]), 3), 'z': round(float(x[2]), 3)}], 'uuid': idd('clave', n, b, canal, round(t, 5)), 'time': round(t * dur, 4), 'color': -1, 'interpolation': 'step' if corte else 'catmullrom' if sv and not fino else 'linear'})
+                if gesto and any(b in g.es for g in G):      # objetos que solo salen en su gesto
+                    L = np.array([[g.es.get(b, 1.0)] * 3 for g in G]); L = L[:1] if np.ptp(L) < .002 else L
+                    for k in justas(L, .008): kf.append({'channel': 'scale', 'data_points': [{c: round(float(v), 4) for c, v in zip('xyz', L[k])}], 'uuid': idd('clave', n, b, 'scale', round(tg[k], 5)), 'time': round(tg[k] * dur, 4), 'color': -1, 'interpolation': 'linear'})
                 if kf: ani[idd('hueso', b)] = {'name': quita(b), 'type': 'armature_bone', 'keyframes': kf}
             an.append({'uuid': idd('clip', n), 'name': n, 'loop': 'loop' if bucle else 'once', 'override': False, 'length': dur, 'snapping': 30, 'selected': False, 'anim_time_update': '', 'blend_weight': '', 'start_delay': '', 'loop_delay': '', 'animators': ani}); vel[n] = v_ and round(v_ * ES, 3)
         im = png(s.vista()); tex = {'path': '', 'name': s.nombre + '.png', 'folder': '', 'namespace': '', 'id': '0', 'group': '', 'width': T, 'height': T, 'uv_width': T, 'uv_height': T, 'particle': False, 'use_as_default': False, 'layers_enabled': False, 'sync_to_project': '', 'render_mode': 'default', 'render_sides': 'auto', 'wrap_mode': 'limited', 'pbr_channel': 'color',

@@ -77,7 +77,7 @@ func poner(id,nombre,p,rumbo,anda,calma,efecto={},caido=false,frente=FRENTE):
  n.calma=calma
  n.set_meta("cuadro",Engine.get_process_frames())
  n.marcar(efecto.get("destello",0.),efecto.get("contorno",0.))
- n.colocar(j.escenario.punto(p/j.T),rumbo,anda,j.escenario.lente,get_process_delta_time(),RECUESTA,caido)
+ n.colocar(j.escenario.punto(p/j.T),rumbo,anda,j.escenario.lente,get_process_delta_time(),RECUESTA,caido,not j.estado.get("pelea") and not j.cine.reducir)
  return true
 
 # Las cinemáticas se dibujan en plano. El personaje se retrata aparte, sin fondo, y se usa como una imagen viva.

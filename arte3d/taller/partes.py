@@ -30,11 +30,11 @@ def mecha(M, ctrl, fuera, peso, mat, m=5, sec=SEC5, tapa=False, reparto=1.0, uvf
     return ix
 
 
-def panel(M, izq, lomo, der, peso, mat, m=6, n=5, hondo=.007, uvf=None, tapa=False, base=None, aire=.004, uvl=None):
+def panel(M, izq, lomo, der, peso, mat, m=6, n=5, hondo=.007, uvf=None, tapa=False, base=None, aire=.004, uvl=None, dentro=False):
     """Mechon ancho y liso entre dos filos: izq y der (x, y, z), de la raiz a la punta, que es el ultimo punto de los dos; lomo: por donde pasa el centro. n: puntos a lo ancho. hondo: grosor.
     base(x, z): lo que sobresale la piel ahi; el mechon queda siempre aire metros por delante. uvf(punto): lugar en la imagen;
-    uvl(avance, ancho), los dos de 0 a 1: lo mismo, con la pintura a lo largo del mechon."""
-    if uvl: q_ = lambda j: j / (n - 1) if j < n else .5 if j == n else 0.0
+    uvl(avance, ancho), los dos de 0 a 1: lo mismo, con la pintura a lo largo del mechon. dentro: la cara de abajo lleva su propia pintura (ancho de 1 a 5/3)."""
+    if uvl: q_ = lambda j: j / (n - 1) if j < n else ((4 if j == n else 5) / 3 if dentro else .5 if j == n else 0.0)
     A, B, C = (curva(l, m + 1) for l in (izq, lomo, der)); an = []
     for i in range(m):
         a, b, c = A[i], B[i], C[i]; k = b * 2 - (a + c) / 2; r = [a * (1 - u) ** 2 + k * (2 * u * (1 - u)) + c * u * u for u in np.linspace(0, 1, n)]
@@ -42,7 +42,7 @@ def panel(M, izq, lomo, der, peso, mat, m=6, n=5, hondo=.007, uvf=None, tapa=Fal
             for p in r: p.y = min(p.y, -(base(p.x, p.z) + aire)) if base(p.x, p.z) > 0 else p.y
         o = b - (a + c) / 2; o = o.normalized() if o.length > 1e-5 else V((0, -1, 0)); an.append(r + [(r[0] + r[-1]) / 2 + (r[n // 2] - (r[0] + r[-1]) / 2) * .25 - o * hondo])
     ix = M.tubo(an, peso, mat, tapa0=tapa, tapa1=False, uvf=(lambda p, i, j: uvl(i / m, q_(j))) if uvl else (lambda p, i, j: uvf(p)) if uvf else None); fin = A[-1].copy(); fin.y = min(fin.y, -(base(fin.x, fin.z) + aire)) if base and base(fin.x, fin.z) > 0 else fin.y; pu = M.vert(fin, peso(fin, m, 0)); c = sum(an[-1], V((0, 0, 0))) / (n + 1); no = [(an[-1][(j + 1) % (n + 1)] - an[-1][j]).cross(fin - an[-1][j]) for j in range(n + 1)]; se_ = 1 if sum(x.dot((an[-1][j] + an[-1][(j + 1) % (n + 1)]) / 2 - c) for j, x in enumerate(no)) > 0 else -1      # la punta entera mira al mismo lado, aunque el ultimo anillo se haya apoyado en la piel
-    for j in range(n + 1): k = (j + 1) % (n + 1); M.cara([ix[-1][j], ix[-1][k], pu], mat, no[j] * se_, [uvl(1 - 1 / m, q_(j)), uvl(1 - 1 / m, q_(j + 1)), uvl(1, .5)] if uvl else [uvf(an[-1][j]), uvf(an[-1][k]), uvf(fin)] if uvf else None)
+    for j in range(n + 1): k = (j + 1) % (n + 1); M.cara([ix[-1][j], ix[-1][k], pu], mat, no[j] * se_, [uvl(1 - 1 / m, q_(j)), uvl(1 - 1 / m, q_(j + 1)), uvl(1, q_(n) if dentro and j >= n - 1 else .5)] if uvl else [uvf(an[-1][j]), uvf(an[-1][k]), uvf(fin)] if uvf else None)
     return ix
 
 

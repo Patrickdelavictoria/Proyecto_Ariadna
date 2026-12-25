@@ -15,8 +15,10 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Entrar con Discord desde Godot (22/12). Menú → «Vincular Godot» en la web da un código de un solo uso de dos minutos (`/api` kind `enlace`, uno por cuenta). Godot lo canjea en `POST /godot/enlace` por su propia sesión de 12 horas ligada a la misma cuenta de Discord (`src/enlace.js`, `godot/Entrada.gd`). Se guarda solo la huella del código; tras 30 canjes fallidos en 10 minutos el canje se cierra para todos un rato. Probado con Godot 4.5 en Linux contra la demo: Vincere entra con el código y camina. Falta: probarlo con Discord real y HTTPS desde otro equipo, y la pantalla de entrada vista en Windows. En la mesa privada (`npm run privada`) no aplica.
 - [x] Unidos en `desarrollo` los PR #24 a #44 (22/12) y medidos juntos en la laptop de Patrick (RTX 2050, Windows): 60 FPS en el tutorial, la mesa compartida y la pelea, 1080p incluido. De ahí salió el arreglo de `localhost` en `godot/Mesa.gd`.
 - [x] En pelea, la franja de la ficha en Godot muestra los PV, PMA y PE del combate (24/12).
-- [x] Personajes 3D (24/12). Alice, Brando, Dranx y Shiro Lin, aprobados por Patrick. Caminan, corren, pegan, caen y reaccionan a los golpes en la mesa compartida y en la misión. Guía en `arte3d/LEEME.md`.
-- [ ] Personajes 3D: faltan 18 NPC y las fichas de los demás jugadores. Medir con 21 personajes a la vez y en gráfica integrada. Mientras tanto conviven con las criaturas en 2D.
+- [x] Personajes 3D (24/12). Alice, Brando, Dranx, Shiro Lin, Vincere, Sakury, Hoshika y Sebastián, aprobados por Patrick. Caminan, corren, pegan, caen y reaccionan a los golpes en la mesa compartida y en la misión. Guía en `arte3d/LEEME.md`.
+- [ ] Personajes 3D: faltan 16 NPC (Akari, Aphrodi, Astrid, Ciel, Edwin, Jojaro, Kaien Arashi, Kairo, Kanaria, Lucerian, Lycoris, Noire, Orion, Raegar, Thorgar y Ulfar) y 8 fichas (Blue the Star, Kitzuri Devil, Maple, Mirec, Richard, tapsy, Wallers Paco Armando Paredez Ikaza y Yanj). De cada uno falta su lámina de cuatro ángulos. Medir con 21 personajes a la vez y en gráfica integrada. Mientras tanto conviven con las criaturas en 2D.
+- [ ] Personajes 3D en cola: Caldemora. Su lámina llegó el 24/12 y está en `arte3d/personajes/caldemora`, fuera de git. Falta su estatura y si es jugador o NPC.
+- [ ] Personajes 3D: quien mira desde fuera una pelea ajena puede ver a un peleador hacer su gesto de descanso. El servidor no dice a los demás quién está peleando.
 - [ ] Un movimiento de «lanzar magia» para los personajes 3D. Hoy pegan igual de cerca que de lejos.
 - [ ] La niebla y el parpadeo nuevos no se han visto en una GPU integrada. Comprobar con F3 que siguen en 60 FPS.
 
@@ -168,7 +170,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [ ] Precisar las habilidades por elemento de Ryūzoku y la forma y potencia de las Pesadillas antes de automatizarlas.
 
 - [ ] Revisar las siluetas, los atuendos y colores iniciales de las razas y NPC. Las vistas son ejemplos artísticos. Ningún accesorio concede objetos ni bonificaciones.
-- [ ] Personajes 3D: la estatura de los NPC no está escrita. Hoy Alice mide 1,40 m y Brando 1,95 m. Confirmar esas dos y decir la de los otros 18. Los jugadores usan la de su ficha.
+- [ ] Personajes 3D: la estatura de los NPC no está escrita. Hoy Alice mide 1,40 m, Brando 1,95 m, Hoshika 1,60 m y Sebastián 1,85 m. Confirmar esas cuatro y decir la de los otros 16. Los jugadores usan la de su ficha.
 - [ ] Personajes 3D: ¿Shiro Lin pelea con un arma en la mano? Su modelo va sin ninguna.
 
 Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nada bloquea el juego mientras tanto. Al decidirse, se cambia el código si hace falta y se borra de aquí.

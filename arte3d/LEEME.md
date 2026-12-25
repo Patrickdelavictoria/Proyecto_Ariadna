@@ -33,13 +33,14 @@ Por el nombre: «Shiro Lin» usa `media/3d/shiro-lin.glb`. Vale para NPC y para 
 
 - Hasta 6000 vértices y una sola imagen de 1024 × 1024.
 - Movimientos `pose`, `reposo`, `caminar`, `correr` y `golpe`. Opcionales: `parpadeo`, `saludo` y `risa`.
-- La altura de su ficha, medida hasta la cabeza sin gorra, orejas ni adornos. Alice (1,40 m) y Brando (1,95 m) no la dicen: es un supuesto.
+- Los que empiezan por `gesto_` son lo suyo de cada quien: `gesto_cafe` de Vincere, `gesto_flor` de Sakury, `gesto_estrella` de Hoshika y `gesto_reloj` de Sebastián. El juego los hace solo cada 14 a 28 segundos si está quieto y sin pelea. Para añadir uno basta con llamarlo así en Blockbench.
+- La altura de su ficha, medida hasta la cabeza sin gorra, orejas ni adornos. Alice (1,40 m), Brando (1,95 m), Hoshika (1,60 m) y Sebastián (1,85 m) no la tienen: es un supuesto.
 
 `test/personajes-3d.test.js` lo comprueba.
 
 ## Hacer uno nuevo
 
-Necesita Blender 5.1 y Node. Cada personaje es un guion en `taller/` (`alice.py` y sus movimientos en `alice_mueve.py`) que usa las piezas comunes: `personaje.py`, `malla.py`, `partes.py`, `rostro.py`, `cara.py`, `pose.py` y `andar.py`.
+Necesita Blender 5.1 y Node. Cada personaje es un guion en `taller/` que usa las piezas comunes: `personaje.py`, `malla.py`, `partes.py`, `rostro.py`, `cara.py`, `pose.py` y `andar.py`. Los primeros van en dos archivos (`alice.py` y `alice_mueve.py`). Los demás usan además `kit.py`, que ya trae cuerpo, chaqueta, falda, botas, manos, pelo, cadenas, tela pintada y pasos. Para uno nuevo copia `vincere.py`, `sakury.py`, `hoshika.py` o `sebastian.py`, el que más se le parezca.
 
 - `sh taller/haz.sh alice` rehace el proyecto y el `.glb`. Si alguien editó el `.bbmodel` a mano, se detiene y no lo pisa.
 - Uno nuevo nace como borrador: su carpeta lleva un `.gitignore` y ni git ni el juego lo ven. Llama a la carpeta como su archivo del juego, por ejemplo `kaien-arashi`. Cuando Patrick lo apruebe: `node taller/a_glb.mjs --aprueba kaien-arashi`.
@@ -52,4 +53,4 @@ Necesita Blender 5.1 y Node. Cada personaje es un guion en `taller/` (`alice.py`
 ## Lo que no es nuestro
 
 - `taller/visor/three.min.js` y `GLTFLoader.js`: three.js r147, licencia MIT.
-- `taller/base/`: dos cabezas de muestra de VRoid Studio, licencia CC0. De ahí sale el volumen de las caras de Alice, Dranx y Shiro Lin.
+- `taller/base/`: dos cabezas de muestra de VRoid Studio, licencia CC0. De ahí sale el volumen de todas las caras menos la de Brando.

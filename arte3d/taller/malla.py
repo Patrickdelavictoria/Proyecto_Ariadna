@@ -74,15 +74,15 @@ class Malla:
 
     def mete(s, q, mat, uv=None): s.f.append(tuple(q)); s.mat.append(mat); s.uv.append(uv); s.fp.append((s.pieza, s.liso))
 
-    def tubo(s, an, peso, mat, tapa0=True, tapa1=True, uvf=None):
-        """Anillos de puntos unidos. mat: color, o funcion (fila, columna) -> color. uvf: punto, fila, columna -> uv."""
+    def tubo(s, an, peso, mat, tapa0=True, tapa1=True, uvf=None, uvc=None):
+        """Anillos de puntos unidos. mat: color, o funcion (fila, columna) -> color. uvf: punto, fila, columna -> uv. uvc: fila y columna de un cuadro -> sus cuatro uv, para dibujos que se repiten."""
         M, N = len(an), len(an[0]); f0 = len(s.f); cc = [sum((V(p) for p in r), V((0, 0, 0))) / N for r in an]
         ix = [[s.vert(p, peso(V(p), i, j)) for j, p in enumerate(r)] for i, r in enumerate(an)]; mf = mat if callable(mat) else (lambda i, j: mat); signo = 0
         u_ = (lambda p, i, j: uvf(p, i, j)) if uvf else (lambda *_: None)
         for i in range(M - 1):
             for j in range(N):
                 k = (j + 1) % N; q = (ix[i][j], ix[i][k], ix[i + 1][k], ix[i + 1][j]); a, b, c, d = (V(s.v[x]) for x in q); n = (c - a).cross(d - b)
-                signo += n.dot((a + b + c + d) / 4 - (cc[i] + cc[i + 1]) / 2); s.mete(q, mf(i, j), [u_(a, i, j), u_(b, i, j + 1), u_(c, i + 1, j + 1), u_(d, i + 1, j)])
+                signo += n.dot((a + b + c + d) / 4 - (cc[i] + cc[i + 1]) / 2); s.mete(q, mf(i, j), uvc and uvc(i, j) or [u_(a, i, j), u_(b, i, j + 1), u_(c, i + 1, j + 1), u_(d, i + 1, j)])
         for lado, on, i in ((0, tapa0, 0), (1, tapa1, M - 1)):
             if not on: continue
             if N <= 4:      # tapa chica: una sola cara
@@ -134,10 +134,11 @@ class Malla:
         if n.dot(hacia) < 0: q, uv = q[::-1], uv[::-1]
         s.mete(q, mat, list(uv))
 
-    def lamina(s, G, grosor, peso, mats, signo=1, uvf=None, pegado=None, abierto=(), facetas=None):
+    def lamina(s, G, grosor, peso, mats, signo=1, uvf=None, pegado=None, abierto=(), facetas=None, uvc=None, uvd=None):
         """Hoja abierta con grosor. mats = fuera, dentro, canto (color o funcion de fila y columna).
         pegado: filas de puntos ya creadas (fuera, dentro) que hacen de primera fila. abierto: filas sin canto.
-        facetas = (umbral, semilla, cresta): parte los cuadros torcidos por la misma diagonal en las dos caras; si no, la de dentro asoma por fuera."""
+        facetas = (umbral, semilla, cresta): parte los cuadros torcidos por la misma diagonal en las dos caras; si no, la de dentro asoma por fuera.
+        uvc y uvd: fila y columna de un cuadro -> sus cuatro uv, por fuera y por dentro."""
         M, N = len(G), len(G[0]); P = [[V(p) for p in r] for r in G]; mats = (mats,) * 3 if isinstance(mats, str) or callable(mats) else mats
         fu, de, ca = [(m if callable(m) else (lambda i, j, m=m: m)) for m in mats]; n = [[None] * N for _ in range(M)]
         for i in range(M):
@@ -149,12 +150,12 @@ class Malla:
         uv = (lambda i, j: uvf(P[i][j], i, j)) if uvf else (lambda i, j: None); gf = np.random.default_rng(facetas[1]) if facetas else None
         for i in range(M - 1):
             for j in range(N - 1):
-                k = ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)); h = n[i][j] + n[i + 1][j + 1] + n[i][j + 1] + n[i + 1][j]; u = [uv(*x) for x in k]
+                k = ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)); h = n[i][j] + n[i + 1][j + 1] + n[i][j + 1] + n[i + 1][j]; u = uvc and uvc(i, j) or [uv(*x) for x in k]; ud = uvd and uvd(i, j) or u
                 T = ((0, 1, 2, 3),)
                 if facetas:
                     a, b, c, d = (P[x][y] for x, y in k); n1, n2 = (b - a).cross(c - a), (c - a).cross(d - a)
                     if min(n1.length, n2.length) > 1e-9 and n1.angle(n2) > facetas[0]: lomo = (d - a).dot(n1) * (1 if n1.dot(h) > 0 else -1) < 0; T = ((0, 1, 2), (0, 2, 3)) if lomo == (gf.random() < facetas[2]) else ((0, 1, 3), (1, 2, 3))
-                for t in T: s.cara([F[k[x][0]][k[x][1]] for x in t], fu(i, j), h, [u[x] for x in t]); s.cara([D[k[x][0]][k[x][1]] for x in t], de(i, j), -h, [u[x] for x in t])
+                for t in T: s.cara([F[k[x][0]][k[x][1]] for x in t], fu(i, j), h, [u[x] for x in t]); s.cara([D[k[x][0]][k[x][1]] for x in t], de(i, j), -h, [ud[x] for x in t])
         for i in range(M - 1):
             for j, o in ((0, 1), (N - 1, N - 2)): s.cara([F[i][j], F[i + 1][j], D[i + 1][j], D[i][j]], ca(i, j), P[i][j] - P[i][o])
         for j in range(N - 1):

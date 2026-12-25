@@ -11,6 +11,8 @@ var paso={}      # metros por segundo de cada forma de andar
 var rapidez:=0.0
 var antes=null
 var parado:=1.0     # segundos sin moverse
+var gestos=[]       # lo suyo, para cuando está tranquilo: tomar café, mirar la hora (los movimientos «gesto_…» de su archivo)
+var ocio:=0.0       # segundos que faltan para hacerlo
 var ojos:AnimationPlayer      # solo parpadea, encima de los movimientos que no mueven los parpados
 var con_ojos={}
 var falta:=1.5
@@ -117,9 +119,11 @@ func poner(ruta):
   ojos.add_animation_library("",anim.get_animation_library(""))
  hacer(calma)
  anim.seek(randf()*anim.current_animation_length)      # cada quien respira y parpadea a su tiempo
+ gestos=Array(anim.get_animation_list()).filter(func(k):return k.begins_with("gesto_"))
+ ocio=randf_range(5.,14.)
  return true
 
-func hacer(k,ritmo=1.0):
+func hacer(k,ritmo=1.0,mezcla=.16):
  if not anim.has_animation(k):k=calma
  if actual==k and anim.is_playing():
   anim.speed_scale=ritmo
@@ -128,8 +132,20 @@ func hacer(k,ritmo=1.0):
  var pie=anim.current_animation_position/anim.current_animation_length if anim.is_playing() and actual in ["caminar","correr"] and k in ["caminar","correr"] else -1.
  actual=k
  anim.speed_scale=ritmo
- anim.play(k,.16)
+ anim.play(k,mezcla)
  if pie>=0.:anim.seek(pie*anim.current_animation_length)
+
+func en_lo_suyo():
+ return actual in gestos and anim.is_playing()
+
+# De vez en cuando hace lo suyo. Devuelve false si le toca seguir quieto.
+func entretener(dt):
+ if en_lo_suyo():return true
+ ocio-=dt
+ if gestos.is_empty() or ocio>0.:return false
+ ocio=randf_range(14.,28.)
+ hacer(gestos.pick_random(),1.,.35)
+ return true
 
 func parpadear(dt):
  if ojos==null:return
@@ -164,8 +180,8 @@ func marcar(destello,contorno):
   m.set_shader_parameter("destello",destello)
   m.next_pass.set_shader_parameter("contorno",contorno)
 
-# d: hacia dónde camina en el mapa. El cuerpo se recuesta un poco hacia la cámara para que se le vea la cara.
-func colocar(p,d,anda,lente,dt,recuesta,caido=false):
+# d: hacia dónde camina en el mapa. El cuerpo se recuesta un poco hacia la cámara para que se le vea la cara. tranquilo: nadie pelea y puede hacer lo suyo.
+func colocar(p,d,anda,lente,dt,recuesta,caido=false,tranquilo=false):
  if antes!=null and dt>0.:
   var v=Vector2(p.x-antes.x,p.z-antes.z).length()/dt
   if v<25.:rapidez=lerpf(rapidez,v,1.-exp(-22.*dt))      # cruzar una puerta no cuenta como carrera
@@ -179,10 +195,13 @@ func colocar(p,d,anda,lente,dt,recuesta,caido=false):
  # Tendido boca arriba y centrado en su casilla, no de los pies hacia atrás.
  position=p+rumbo.z*alto*.45*k+Vector3.UP*.17*k
  var hacia=Vector2(lente.basis.z.x,lente.basis.z.z).normalized().dot(Vector2(sin(giro),cos(giro)))
- mirada.giro=lerpf(mirada.giro,deg_to_rad(alza)*smoothstep(0.,.8,hacia)*(1.-k),1.-exp(-9.*dt))
+ # En lo suyo mira lo que tiene en la mano, no a la cámara.
+ mirada.giro=lerpf(mirada.giro,0. if en_lo_suyo() else deg_to_rad(alza)*smoothstep(0.,.8,hacia)*(1.-k),1.-exp(-9.*dt))
  parpadear(dt)
  # Entre una casilla y la siguiente puede faltar un instante: no se corta el paso.
  parado=0. if anda else parado+dt
+ if anda and ocio<5.:ocio=randf_range(5.,12.)
  if anda or parado<.1 and actual in ["caminar","correr"]:andar()
  elif actual in ["saludo","golpe"] and anim.is_playing():return
+ elif tranquilo and tendido==0. and entretener(dt):return
  else:hacer(calma)

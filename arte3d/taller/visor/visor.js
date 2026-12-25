@@ -6,9 +6,13 @@ self.FICHAS = {
   dranx: { nombre: 'Dranx', giro: -.12, ancho: 1.5, cara: [1.686, .70], mide: 1.95, golpe: 'Zarpazo' },
   shiro: { nombre: 'Shiro Lin', giro: -.12, ancho: 1.3, cara: [1.41, .56], mide: 1.53, golpe: 'Tajo' },
   brando: { nombre: 'Brando', giro: .1, ancho: 2.0, cara: [1.70, .80], golpe: 'Zarpazo' },
+  vincere: { nombre: 'Vincere', giro: -.12, ancho: 1.2, cara: [1.645, .52], mide: 1.80, golpe: 'Puñetazo' },
+  sakury: { nombre: 'Sakury', giro: -.12, ancho: 1.25, cara: [1.490, .50], mide: 1.70, golpe: 'Lanzar magia' },
+  hoshika: { nombre: 'Hoshika', giro: -.12, ancho: 1.35, cara: [1.485, .56], golpe: 'Lanzar magia' },
+  sebastian: { nombre: 'Sebastián', giro: -.12, ancho: 1.3, cara: [1.690, .52], golpe: 'Puñetazo' },
 }
 self.crearVisor = function ({ lienzo, traer, suelo, libre = false, alCargar }) {
-  const NOMBRES = { pose: 'Su pose', reposo: 'Quieto', caminar: 'Caminar', correr: 'Correr', saludo: 'Saludar', risa: 'Reír', golpe: 'Golpear' }, OCULTOS = ['parpadeo', 'prueba']
+  const NOMBRES = { pose: 'Su pose', reposo: 'Quieto', caminar: 'Caminar', correr: 'Correr', saludo: 'Saludar', risa: 'Reír', gesto_cafe: 'Tomar café', gesto_flor: 'Hacer brotar una flor', gesto_estrella: 'Jugar con su estrella', gesto_reloj: 'Mirar la hora', golpe: 'Golpear' }, OCULTOS = ['parpadeo', 'prueba']
   const rad = Math.PI / 180, FOV = 22, Y = new THREE.Vector3(0, 1, 0), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches
   const motor = crearMotor(lienzo), { dibujante, escena, luz, sombra } = motor, camara = new THREE.PerspectiveCamera(FOV, 1, .5, 60), base = new THREE.Group()
   dibujante.setPixelRatio(Math.min(devicePixelRatio, 2)); escena.add(base)

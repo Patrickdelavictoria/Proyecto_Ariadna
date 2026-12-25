@@ -10,15 +10,14 @@ uniform float tinte = 0.;
 uniform float contorno = 0.;
 uniform vec4 contorno_color : source_color = vec4(1.,.84,.45,1.);
 varying float ancho;
-varying flat float limpia;
 vec3 a_pantalla(vec3 c){ return mix(1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055, c*12.92, lessThan(c,vec3(.0031308))); }
 vec3 a_lineal(vec3 c){ return mix(pow((max(c,vec3(0.))+.055)/1.055,vec3(2.4)), c/12.92, lessThan(c,vec3(.04045))); }
-void vertex(){ ancho = COLOR.a >= .5 ? COLOR.a*2.-1. : COLOR.a/.49; limpia = step(.5, COLOR.g);
+void vertex(){ ancho = COLOR.a >= .5 ? COLOR.a*2.-1. : COLOR.a/.49;
  // de cerca la linea se afina: su tope depende de los metros que caben a lo alto de la vista
  float cabe = 2./abs(PROJECTION_MATRIX[1][1]); if(PROJECTION_MATRIX[3][3] < .5) cabe *= -(MODELVIEW_MATRIX*vec4(VERTEX,1.)).z;
  VERTEX += NORMAL * (min(grosor * ancho, .0019 + .0035*cabe) + contorno*.0032*cabe); }
 void fragment(){
- if(limpia > .5 && ancho < .02 && contorno == 0.) discard;      // en la cara, donde la linea mide 0 no hay linea
+ if(ancho < .02 && contorno == 0.) discard;      // donde la linea mide 0 no hay linea (en las hojas de dos caras se veia encima)
  vec3 c = texture(textura, UV).rgb, t = tinta.rgb;
  if(OUTPUT_IS_SRGB){ c = a_lineal(c); t = a_lineal(t); }
  c = mix(t, c*c*vec3(.13,.07,.07), tinte);

@@ -10,7 +10,7 @@ def base(d, f):
 
 
 class Pose:
-    def __init__(s, HU): s.H = HU; s.q = {}; s.mv = {}
+    def __init__(s, HU): s.H = HU; s.q = {}; s.mv = {}; s.es = {}      # es: tamano de los huesos que aparecen y desaparecen (objetos de mano)
 
     def giro(s, b):
         p = s.H[b][2]; q = s.q.get(b, Quaternion()); return s.giro(p) @ q if p else q

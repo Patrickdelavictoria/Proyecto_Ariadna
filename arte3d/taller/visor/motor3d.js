@@ -69,7 +69,7 @@ void main(){
     m.map.anisotropy = Math.min(8, dibujante.capabilities.getMaxAnisotropy())
     const pintura = new THREE.ShaderMaterial({ ...comunes, lights: true, vertexShader: VERTICE, fragmentShader: PINTURA, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), mapa: { value: m.map }, rampas: { value: t }, filas: { value: n }, luz: { value: luz }, grosor: { value: 0 }, centro } })
     const linea = new THREE.ShaderMaterial({ ...comunes, side: THREE.BackSide, vertexShader: VERTICE, uniforms: { grosor: tinta, centro, mapa: { value: m.map }, tinte: { value: m.userData.tinte ?? 0 } }, fragmentShader: `varying vec2 tex; varying float ancho; ${entera} vec4 dato; uniform sampler2D mapa; uniform float tinte;
-void main(){ if(dato.z>.5&&ancho<.02) discard;      // en la cara, donde la linea mide 0 no hay linea
+void main(){ if(ancho<.02) discard;      // donde la linea mide 0 no hay linea (las hojas de dos caras la dejaban ver encima)
  vec3 c=texture2D(mapa,tex).rgb; gl_FragColor=vec4(mix(vec3(.0110,.0044,.0176),c*c*vec3(.13,.07,.07),tinte),1.);
 #include <encodings_fragment>
 }` })
