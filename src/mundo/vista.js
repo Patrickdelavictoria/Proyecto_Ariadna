@@ -54,6 +54,8 @@ export function puertaDe(m, seat, p) {
   for (const s of m.sucesos || []) if (activo(s) && cabeEn(s, m) && existePara(s, seat)) for (const d of s.efectos) if (d.tipo === "puerta" && d.x === p.x && d.y === p.y) return { suceso: s.id, to: d.to };
   return null;
 }
+// Quien está de visita ocupa su casilla, aunque no sea una ficha guardada.
+export const visitaEn = (m, x, y) => !!m.sucesos?.length && m.sucesos.some((s) => activo(s) && cabeEn(s, m) && s.efectos.some((d) => d.tipo === "visita" && d.x === x && d.y === y));
 // Por dónde va cada Viruta que está migrando: id de la ficha → casillas.
 export function rutasDe(m) {
   const out = new Map();
@@ -66,10 +68,11 @@ export function capaDe(m, { dm, seat }) {
   const vivos = (m.sucesos || []).filter((s) => activo(s) && cabeEn(s, m)), acabados = (m.sucesos || []).filter((s) => s.estado !== "activo");
   if (!m.sucesos?.length) return null;
   // tiles y props: casilla → pieza. suelo y plano: las capas ya pintadas, solo si algo cambia en ellas.
-  const capa = { tiles: new Map(), props: new Map(), tokens: [], doors: [], firma: "", suelo: undefined, plano: undefined, cine: undefined, mundo: undefined };
+  // claros: dónde hay luz de más mientras dura (quien está de visita). mapView abre ahí la niebla de esta vista, no la guardada.
+  const capa = { tiles: new Map(), props: new Map(), tokens: [], doors: [], claros: [], firma: "", suelo: undefined, plano: undefined, cine: undefined, mundo: undefined };
   if (dm) {
     // El DM edita el plano de verdad: ve las fichas de cada suceso y su lista, pero no las piezas pintadas.
-    for (const s of vivos) for (const d of s.efectos) if (["ficha", "patrulla"].includes(d.tipo)) EFECTOS[d.tipo].capa(d, m, capa, s);
+    for (const s of vivos) for (const d of s.efectos) if (["ficha", "patrulla", "visita"].includes(d.tipo)) EFECTOS[d.tipo].capa(d, m, capa, s);
     capa.mundo = { eventos: m.sucesos.filter((s) => s.estado === "activo").map(paraDM) };
     return capa;
   }
@@ -77,7 +80,7 @@ export function capaDe(m, { dm, seat }) {
   if (!yo) return null;
   for (const s of vivos) if (existePara(s, seat)) {
     for (const d of s.efectos) EFECTOS[d.tipo].capa(d, m, capa, s);
-    if (s.efectos.some((d) => ["luces", "rastro", "puerta", "alterar"].includes(d.tipo))) capa.firma += "." + s.id;
+    if (s.efectos.some((d) => ["luces", "rastro", "puerta", "alterar", "visita"].includes(d.tipo))) capa.firma += "." + s.id;
   }
   if (capa.tiles.size) capa.suelo = pintar(m.tiles, capa.tiles);
   if (capa.props.size) capa.plano = pintar(m.props, capa.props);

@@ -250,6 +250,21 @@
         ] } }
       ] },
       "al_desconectar": "seguir"
+    },
+    {
+      "id": "caldemora-y-el-poste",
+      "nombre": "Caldemora y el poste",
+      "nota": "Caldemora aparece mirando el celular y choca con un poste. Si le hablan, cambia de tema y acaba regalando unos tenis, una vez a cada jugador. Lo que dice se edita en Relaciones. No sale si ya está puesta en un mapa.",
+      "tipo": "narrativo", "alcance": "compartido", "radio": 14, "intensidad": 0, "tension": -15, "prioridad": 30, "probabilidad": 0.8,
+      "duracion_s": [200, 280], "enfriamiento_s": 2400, "enfriamiento_lugar_s": 900, "grupo": "visita",
+      "condiciones": { "niveles": ["0"], "campamento": [6, 60], "explorado_s": [60, null], "tutorial": true, "sin_pelea_s": 60, "enemigos_cerca": [0, 0], "evita": ["regalo-caldemora-tenis-no-paso-nada"] },
+      "efectos": [{ "tipo": "visita", "npc": "Caldemora", "distancia": [3, 6], "gesto": "gesto_poste" }],
+      "presentacion": { "cine": "revelacion", "titulo": "Alguien viene mirando el celular", "texto": [
+        "Sonríe a la pantalla y no levanta la vista. Delante de ella hay un poste.",
+        "Se oye un video de gatitos. Lo trae alguien que no mira por dónde camina, y hay un poste.",
+        "Otra vez el celular. Otra vez el poste."
+      ], "fin": "Se va por donde vino, mirando el celular. A lo lejos suena otro golpe." },
+      "al_desconectar": "terminar"
     }
   ]
 }

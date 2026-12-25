@@ -13,7 +13,7 @@ import fs from "node:fs";
 import { openGachas } from "./gachas.js";
 import { layer, walkable, seeThrough, validLayer, resizeLayer, tileDefs, propAt } from "./tiles.js";
 import { destinosDe } from "./mundo/efectos.js";
-import { capaDe, penumbra, puertaDe, rutasDe, sucesosDe } from "./mundo/vista.js";
+import { capaDe, penumbra, puertaDe, rutasDe, sucesosDe, visitaEn } from "./mundo/vista.js";
 import { capaExpediciones, expedicionesDe } from "./expediciones/vista.js";
 
 export const MOVE = 6;      // casillas por movimiento de un jugador
@@ -169,6 +169,7 @@ export function radioVision(m,t) {
 // La vista limitada es solo para explorar (Patrick, 22 de diciembre de 2026). En la Alianza se ve todo el
 // campamento y en una pelea, todo lo que rodea a cada jugador.
 export const VISTA_PELEA = 20;
+const CLARO = 3; // lo que alumbra a su alrededor quien está de visita (src/mundo/)
 export const verPelea = (m,t) => descubrir(m,null,t.x-VISTA_PELEA,t.y-VISTA_PELEA,t.x+VISTA_PELEA,t.y+VISTA_PELEA);
 export const vistaTotal = enAlianza;
 export function explorar(m,cx,cy) {
@@ -226,7 +227,7 @@ export function steps(m, from, to, { limit = Infinity, except = null, fogged = f
   return Infinity;
 }
 // «ignora» deja fuera fichas que no estorban: en una pelea, las de los caídos.
-export const occupied = (m, x, y, except, ignora) => m.tokens.some((t) => t.id !== except && !ignora?.(t) && Math.max(Math.abs(t.x-x), Math.abs(t.y-y)) <= (t.radio || 0));
+export const occupied = (m, x, y, except, ignora) => m.tokens.some((t) => t.id !== except && !ignora?.(t) && Math.max(Math.abs(t.x-x), Math.abs(t.y-y)) <= (t.radio || 0)) || visitaEn(m, x, y);
 // Tamaño del cuerpo, 2 × radio + 1 casillas por lado (Patrick, 22 de diciembre de 2026): jefe 3 × 3 y semijefe 1,5 × 1,5.
 // Solo un jefe de rango S (amenaza extrema) llega a 9 × 9.
 export const radioDe = cr => /semi[- ]?boss/i.test(cr.tipo) ? .25 : /\bboss\b/i.test(cr.tipo) ? (/extrema/i.test(cr.clasificacion) ? 4 : 1) : 0;
@@ -481,15 +482,17 @@ export async function readMap(sql, place) {
 
 // Lo que recibe cada quien. Jugadores: solo fichas visibles en zonas reveladas; de los enemigos, nombre e imagen.
 export function mapView(m, { dm, seat, types, knownNpcs = new Set(), modules, code, shapeKnown, tablon }) {
+  // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
+  const rostro = (t) => (t.kind === "npc" && t.npc && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t);
   const tokens = m.tokens
     .filter((t) => dm || (!t.hidden && revealed(m, t.x, t.y)) || t.seat === seat)
     .map((t) => ({ id: t.id, kind: t.kind, seat: t.seat ?? null, name: t.name, img: t.img || "", x: t.x, y: t.y, radio: t.radio || undefined, danza:t.danza||undefined, animo:t.animo||undefined, hidden: dm ? !!t.hidden : undefined, creature: dm ? t.creature ?? null : undefined, mine: t.seat === seat, enEscena:t.seat!==seat&&t.enEscenaHasta>Date.now()||undefined, container: t.container && types?.has(t.container) ? { key: t.container, opened: !!t.opened, brokenUntil: t.brokenUntil || null } : null, npc: t.npc ?? undefined, sigue: t.sigue, gacha: t.gacha ?? undefined, fell: t.fell || undefined, from: t.from && (dm || revealed(m, t.from.x, t.from.y)) ? t.from : undefined }))
-    // Un NPC que el jugador no conoce aparece sin nombre ni retrato.
-    .map((t) => (t.kind === "npc" && !dm && !knownNpcs.has(t.npc) ? { ...t, name: "Desconocido", img: "" } : t));
+    .map(rostro);
   // Mundo vivo (src/mundo/): lo que pasa ahora se pinta encima de esta vista. El mapa guardado no cambia.
   const capa = capaDe(m, { dm, seat }), encargos = capaExpediciones(m, { dm, seat, tablon });
-  for (const t of [...(capa?.tokens || []), ...(encargos?.tokens || [])]) if (dm || revealed(m, t.x, t.y)) tokens.push({ ...t, seat: null, img: "", mine: false, container: null });
-  const pintado = capa?.suelo === undefined && capa?.plano === undefined ? m : { ...m, tiles: capa.suelo ?? m.tiles, props: capa.plano ?? m.props };
+  for (const t of [...(capa?.tokens || []), ...(encargos?.tokens || [])]) if (dm || revealed(m, t.x, t.y)) tokens.push(rostro({ ...t, seat: null, img: t.npc ? t.img : "", mine: false, container: null }));
+  const pintado = capa?.suelo === undefined && capa?.plano === undefined && !capa?.claros.length ? m : { ...m, tiles: capa.suelo ?? m.tiles, props: capa.plano ?? m.props };
+  if (!dm) for (const c of capa?.claros || []) reveal(pintado, c.x, c.y, CLARO, true);
   // El plano (niebla, suelos, objetos, rótulos y módulos) solo viaja cuando cambió, y entonces solo lo que cambió.
   // Los jugadores solo reciben la forma del nivel en lo que ya exploraron.
   const plan = planOf(pintado, dm, capa?.firma), labels = (m.labels || []).filter((l) => dm || revealed(m, l.x, l.y)), template = dm ? !!levelTemplate(code) : undefined;

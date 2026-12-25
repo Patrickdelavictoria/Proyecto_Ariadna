@@ -2,8 +2,10 @@
 // server.js llama a latido() con el mismo reloj que mueve a las Virutas. Cada latido cierra lo vencido y piensa solo
 // en unos pocos jugadores: los que llevan más tiempo sin que el director los mire.
 import crypto from "node:crypto";
+import { readFicha } from "../companeros.js";
 import { effective } from "../content.js";
-import { readMap } from "../maps.js";
+import { lineOfSight, radioVision, readMap } from "../maps.js";
+import { imageUrl } from "../npcs.js";
 import { current, upgradeSheet, vigentes as estadosVigentes } from "../rules.js";
 import { ajuste, AJUSTES, FASES, leerDefiniciones, peligroDe, vigentes } from "./definiciones.js";
 import { pulso, ritmoNuevo, vivir } from "./director.js";
@@ -17,6 +19,7 @@ const POR_LATIDO = 5;            // jugadores que piensa el director en cada lat
 const EN_LINEA = 45e3;           // igual que la lista de conectados de la mesa
 const ABANDONO = 12 * 3600e3;    // un suceso en pausa más tiempo se cancela
 const CERCA = 12;
+const CHARLA = 90e3, DESPEDIDA = 60e3; // lo que se queda quien está de visita mientras le hablan, y cuando ya no tiene nada pendiente
 // Historial: lo terminado y lo vivido se guarda 30 días (el enfriamiento de lugar más largo es de 7). Lo vivido más viejo
 // queda resumido en mundo_vividos_cuenta (veces y última), así «máximo» y la novedad siguen contando igual.
 // Nunca se borra lo activo ni lo que un encargo en curso aún puede contar. Se poda como mucho una vez por hora.
@@ -116,8 +119,34 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     return activos.filter((s) => s.estado === "activo");
   }
 
+  // A qué NPC de «Relaciones» se puede encontrar en un acontecimiento con «visita». Nadie está en dos sitios a la vez:
+  // no cuenta quien cayó, acompaña a alguien, está puesto en un mapa o ya anda de visita.
+  async function visitantes(def, activos, now) {
+    const gente = new Map();
+    for (const { npc } of def.efectos.filter((e) => e.tipo === "visita")) {
+      const n = await sql("SELECT * FROM npcs WHERE name=? COLLATE NOCASE", npc).first();
+      if (!n || readFicha(n).caido || activos.some((s) => s.efectos.some((d) => d.tipo === "visita" && d.npc === n.id))) continue;
+      if (await sql("SELECT 1 FROM npc_companions WHERE npc=? AND (hasta IS NULL OR hasta>?)", n.id, now).first()) continue;
+      if (await sql("SELECT 1 FROM maps m,json_each(m.tokens) t WHERE json_extract(t.value,'$.npc')=?", n.id).first()) continue;
+      gente.set(npc, { id: n.id, name: n.name, img: imageUrl(n) });
+    }
+    return gente;
+  }
+  // «a» ve a «b»: le alcanza la luz y no hay pared en medio.
+  const seVen = (m) => (a, b) => lejos(a, b) <= radioVision(m, a) && lineOfSight(m, a.x, a.y, b.x, b.y);
+  // Alguien le habló a quien está de visita: no se va a media charla. Cuando nadie de los que están tiene ya nada
+  // pendiente con él (lo que el acontecimiento «evita»), se despide enseguida.
+  async function atender({ id, seat, now = Date.now() }) {
+    const s = (await activosTodos(sql)).find((x) => x.id === id);
+    if (!s || s.pausa !== null) return;
+    const evita = (await defsDe()).get(s.evento)?.condiciones.evita || [];
+    const listos = new Set(evita.length ? (await sql("SELECT DISTINCT jugador FROM mundo_marcas WHERE marca IN (" + marcas(evita.length) + ")", ...evita).all()).results.map((r) => r.jugador) : []);
+    const termina = [...s.jugadores, seat].every((p) => listos.has(p)) ? now + DESPEDIDA : Math.max(s.termina, now + CHARLA);
+    if (termina !== s.termina) await guardarDatos(sql, { ...s, termina }).run();
+  }
+
   async function arrancar(def, { m, centro, jugador, presentes, causa, now, turno, activos, veces, sirve = () => true }) {
-    const listo = preparar(def, { m, centro, jugador, presentes, now, semilla: await semilla(), turno, veces });
+    const listo = preparar(def, { m, centro, jugador, presentes, now, semilla: await semilla(), turno, veces, gente: await visitantes(def, activos, now), ve: seVen(m) });
     const s = listo && sirve(listo) && await empezar(DB, sql, listo, { causa, now });
     if (s) { activos.push(s); m.sucesos = [...(m.sucesos || []), s]; }
     return s;
@@ -219,9 +248,12 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     const chocan = incompatibles(def, activos, donde);
     // Se comprueba que cabe antes de cancelar nada.
     const turno = "dm" + now;
-    if (!preparar(def, { m, centro, jugador, presentes, now, semilla: await semilla(), turno })) fail("Ese acontecimiento no cabe ahí. Prueba en otra casilla.", 409);
+    const quedan = activos.filter((s) => !chocan.includes(s)), gente = await visitantes(def, quedan, now);
+    const falta = def.efectos.find((e) => e.tipo === "visita" && !gente.has(e.npc));
+    if (falta) fail(falta.npc + " no puede aparecer: ya está en un mapa, acompaña a alguien, está fuera de combate o no existe en Relaciones.", 409);
+    if (!preparar(def, { m, centro, jugador, presentes, now, semilla: await semilla(), turno, gente, ve: seVen(m) })) fail("Ese acontecimiento no cabe ahí. Prueba en otra casilla.", 409);
     for (const s of chocan) await cerrar(DB, sql, s, { now, resultado: "lo sustituye " + def.id, cancelado: true });
-    const s = await arrancar(def, { m, centro, jugador, presentes, causa: "dm", now, turno, activos }) || fail("Ese acontecimiento ya está en marcha ahí.", 409);
+    const s = await arrancar(def, { m, centro, jugador, presentes, causa: "dm", now, turno, activos: quedan }) || fail("Ese acontecimiento ya está en marcha ahí.", 409);
     const raiz = await semilla(), ritmos = await ritmosDe(s.jugadores);
     for (const p of s.jugadores) await guardarRitmo(p, vivir(ritmos.get(p) || ritmoNuevo(now, raiz, p, cfg), def, now)).run();
     return { suceso: paraDM(s), cancelados: chocan.map((x) => x.id) };
@@ -262,5 +294,5 @@ export function mundoVivo({ DB, file, base, baseLoot, encendido = true }) {
     const { m, s } = await suceso(seat, place, id), f = alLado(m, s, seat);
     return { id: s.id, nombre: f.nombre, npc: f.npc, titulo: s.titulo, saludo: s.saludo || s.texto, opciones: (s.opciones || []).filter((o) => o.libre || !s.decidieron.includes(seat)) };
   }
-  return { presentes: presentesDe, latido, podar, estado, lanzar, cancelar, pausa, configurar, sembrar, interactuar, mirar, cruzar: (seat, id) => cruzar(sql, seat, id, Date.now()), semilla, definiciones };
+  return { presentes: presentesDe, latido, podar, estado, lanzar, cancelar, pausa, configurar, sembrar, interactuar, mirar, atender, cruzar: (seat, id) => cruzar(sql, seat, id, Date.now()), semilla, definiciones };
 }

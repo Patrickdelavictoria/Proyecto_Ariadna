@@ -319,6 +319,8 @@ body.inWorld:has(#wRoot.cinema) :is(#tray,#notice){visibility:hidden}
 #wTalk h2{margin:0;font:500 27px/1.15 Georgia,serif;color:#efd08c}#wTalk small{font:14px/1.4 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#bfb3cc}
 #wTalk .tkText{font:19px/1.55 Georgia,serif;margin:0;min-height:3.1em;text-wrap:pretty}
 #wTalk .tkText .off{opacity:0}#wTalk .tkText em{color:#cdbfe6}
+#wTalk .tkGift{display:flex;align-items:center;gap:14px;margin:0 0 12px;padding:6px 14px 6px 8px;background:#1e1830;border:1px solid #b89552;border-radius:6px}#wTalk .tkGift[hidden]{display:none}
+#wTalk .tkGift img{flex:none;width:68px;height:68px;min-height:0;margin:0;border:0;border-radius:0;object-fit:contain}#wTalk .tkGift p{display:grid;gap:3px;margin:0;font:14px/1.4 system-ui,sans-serif;color:#d8cbe8}#wTalk .tkGift b{font-size:17px;color:#fff6df}
 #wTalk .tkOpts{display:grid;gap:7px;transition:opacity .18s}#wTalk .typing .tkOpts{opacity:.35}
 #wTalk button{min-height:44px;margin:0;font:16px/1.35 system-ui,sans-serif;cursor:pointer}
 #wTalk .tkOpts button{display:flex;gap:12px;align-items:center;justify-content:flex-start;text-align:left;padding:9px 14px;background:#241b36;border:1px solid #4d3e6b;border-radius:6px;color:#fff6df}
@@ -355,7 +357,8 @@ body.inWorld:has(#wRoot.cinema) :is(#tray,#notice){visibility:hidden}
 #dlgForm select,#dlgForm input:not([type=file]){width:100%;min-width:0;min-height:44px}#dlgForm .dlgBar select,#dlgForm .dlgPart>.row select{width:auto}
 #dlgForm .dlgPart>.row{flex-wrap:wrap;gap:8px 14px;justify-content:flex-start}#dlgForm .dlgPart h2{margin:0 auto 0 0}
 #dlgForm textarea{width:100%;margin:10px 0}
-.dlgOpt{display:grid;grid-template-columns:2fr 1.5fr 1.2fr 1.4fr auto;gap:10px;align-items:end;padding:10px 0;border-top:1px solid #ffffff1f}
+.dlgOpt{display:grid;grid-template-columns:2fr 1.5fr 1.2fr 1.4fr auto;gap:10px;align-items:end;padding:10px 0;border-top:1px solid #ffffff1f}.dlgFx{display:grid;gap:6px;min-width:0}
+.dlgOpt:has([data-k=objeto]){align-items:start}.dlgOpt:has([data-k=objeto])>button{margin-top:34px}
 .dlgFaces{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
 .dlgFaces>div{display:grid;gap:6px;align-content:start}.dlgFaces img,.dlgFaces .none{width:100%;height:150px;min-height:0;margin:0;object-fit:contain;background:#100d17;border-radius:6px}.dlgFaces img.same{opacity:.28}
 .dlgFaces .none{display:grid;place-items:center;font:500 34px Georgia,serif;color:#8d8499}.dlgFaces input{width:100%;font-size:12px}

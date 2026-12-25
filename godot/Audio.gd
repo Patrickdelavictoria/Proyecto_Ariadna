@@ -43,11 +43,12 @@ func ajustar(delta):
  AudioServer.set_bus_mute(0,silencio or volumen==0)
  AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.001,volumen/100.0)))
 
-func sonar(k):
+func sonar(k,db=0.):
  if silencio or volumen==0 or not muestras.has(k):return
  var fx=AudioStreamPlayer.new()
  add_child(fx)
  fx.stream=muestras[k]
+ fx.volume_db=db
  fx.finished.connect(fx.queue_free)
  if k.length()==1:fx.pitch_scale=randf_range(.94,1.06)
  fx.play()

@@ -8,7 +8,7 @@ import { chance, claveDe, duradero, enlaces } from "./comun.js";
 export function recibir(M) {
   const { S, rules, f, field } = M;
   // De otras piezas:
-  const { D, agile, alive, byId, canDodge, checkEnd, cost, deadly, dealt, drop, effectsOf, energize, ev, fits, flag, fx, gap, heal, hurt, int, learnable, log, perform, runEfectos, stuck, study, tag, toughness, traits, unbind } = enlaces(M);
+  const { D, agile, alive, byId, canDodge, checkEnd, contarPa, cost, deadly, dealt, drop, effectsOf, energize, ev, fits, flag, fx, gap, gastarPa, heal, hurt, int, learnable, log, perform, runEfectos, stuck, study, tag, toughness, traits, unbind } = enlaces(M);
   // ---------- recibir o esquivar ----------
   function landed(p, t, dmg) {
     const af = byId(p.atk), te = t.e, parts = [], light = (te.st || []).filter((k) => k.fragil === "ataque"); // lo que este golpe interrumpe; no lo que él mismo provoca
@@ -97,12 +97,13 @@ export function recibir(M) {
   }
   function kickBack(p, c) {
     const t = byId(p.tgt), af = byId(p.atk), e = t.e, key = claveDe(c.a);
-    e.cur.pa -= c.pa; e.cur.pv -= c.vida; (e.usos ||= {})[key] = (e.usos[key] || 0) + 1;
+    gastarPa(t, c.pa); e.cur.pv -= c.vida; (e.usos ||= {})[key] = (e.usos[key] || 0) + 1;
     const roll = Number(ev(rules.tirada || "d(20)", { A: D(e) })), n = c.vuelve * (roll === 20 ? 2 : 1);
-    if (roll === 1) { log(e.name + " usa " + c.a.name + " y falla: sacó un 1 (−" + c.vida + " PV)" + tag()); return false; }
+    if (roll === 1) { log(e.name + " usa " + c.a.name + " y falla: sacó un 1 (−" + c.vida + " PV)" + tag()); contarPa(t); return false; }
     S.pending = S.pending.filter((q) => !c.all.includes(q));
     fx("attack", { ...visual(c.a), from: t.fid, to: af.fid });
     log(e.name + " usa " + c.a.name + (roll === 20 ? " · ¡CRÍTICO!" : "") + " (−" + c.vida + " PV) y devuelve el ataque: " + af.e.name + " recibe " + n + " de daño" + hurt(af, n, { from: t.fid }) + tag());
+    contarPa(t);
     checkEnd();
     return true;
   }

@@ -39,6 +39,23 @@ export function habilidades(M) {
     if (a.gasta_todo) Object.assign(c, { pa: Math.max(1, x.e.cur.pa), mana: x.e.cur.pma, en: x.e.cur.pe });
     return c;
   }
+  // Gasta los PA de una acción. «ahorro_pa» devuelve ese % de lo gastado: se junta durante la pelea y, al completar
+  // 1 PA, se recupera. Así los costes siguen siendo enteros y ninguna acción sale gratis.
+  function gastarPa(x, n) {
+    const e = x.e, pct = Math.min(50, traits(e, "ahorro_pa").reduce((t, v) => t + v, 0));
+    e.cur.pa -= n;
+    if (!pct || n <= 0) return;
+    e.ahorroPa = (e.ahorroPa || 0) + n * pct;
+    const vuelven = Math.floor(e.ahorroPa / 100);
+    e.ahorroPa -= vuelven * 100;
+    e.cur.pa += vuelven;
+    M.vuelven = (M.vuelven || 0) + vuelven;
+  }
+  // Lo recuperado se cuenta después de la acción que lo devolvió.
+  function contarPa(x) {
+    if (M.vuelven && M.f.status === "combat") log(x.e.name + " recupera " + M.vuelven + " PA por lo que ahorró");
+    M.vuelven = 0;
+  }
   const spent = (e, key, days) => (e.diario?.[key] || []).filter((t) => Date.now() - t < days * DIA);
   const spend = (e, key, days) => { (e.diario ||= {})[key] = [...spent(e, key, days), Date.now()]; };
   const gone = (a) => a.cargas === 0 || (a.hasta != null && a.hasta <= S.round); // copias ya usadas o caducadas
@@ -135,5 +152,5 @@ export function habilidades(M) {
     if (plan.ab != null) use(x, plan.ab, plan.target, { ran, at: plan.at, otros: plan.otros, cant: plan.cant });
   }
 
-  Object.assign(M, { shape, tope, cantidades, conCantidad, opciones, cost, spent, spend, gone, blocked, canPay, targetsFor, guarda, postsFor, walk, spot, reachPlan, closer, act });
+  Object.assign(M, { shape, tope, cantidades, conCantidad, opciones, cost, gastarPa, contarPa, spent, spend, gone, blocked, canPay, targetsFor, guarda, postsFor, walk, spot, reachPlan, closer, act });
 }

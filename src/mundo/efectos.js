@@ -8,7 +8,7 @@
 // la excepción: guía a Virutas que ya existen, y al cancelarla vuelven a lo suyo donde estén.
 import { PROPS, TILES } from "../tiles.js";
 import { entero, elegir, barajar } from "./azar.js";
-import { abierta, alcanzables, camino, dentro, enZona, lejos, ocupada, rumbo, zonaDe, zonaRedonda } from "./lugar.js";
+import { abierta, alcanzables, camino, dentro, enZona, lejos, ocupada, pisable, rumbo, zonaDe, zonaRedonda } from "./lugar.js";
 
 const fail = (m) => { throw Error(m); };
 export const texto = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
@@ -28,7 +28,7 @@ const SUELOS = Object.keys(TILES).filter((k) => k !== "." && TILES[k].walk && TI
 // Lo que otro efecto anterior del mismo evento dejó señalado: el final de un rastro, el objeto, el centro de la sala.
 const ancla = (previos, tipo) => { const d = tipo && previos.find((p) => p.tipo === tipo); return d ? d.fin || { x: d.x, y: d.y } : null; };
 const junto = (e) => (e.junto === undefined ? undefined : ["rastro", "ficha", "puerta", "alterar"].includes(e.junto) ? e.junto : fail("«junto» no admite " + e.junto));
-const libre = (m, c) => !ocupada(m, c.x, c.y) && !(m.sucesos || []).some((s) => s.estado === "activo" && s.efectos.some((d) => ["ficha", "puerta"].includes(d.tipo) && d.x === c.x && d.y === c.y));
+const libre = (m, c) => !ocupada(m, c.x, c.y) && !(m.sucesos || []).some((s) => s.estado === "activo" && s.efectos.some((d) => ["ficha", "puerta", "visita"].includes(d.tipo) && d.x === c.x && d.y === c.y));
 const vacia = (m, c) => m.props[c.y * m.cols + c.x] === ".";
 
 export const EFECTOS = {
@@ -130,6 +130,29 @@ export const EFECTOS = {
       return gente.length ? { nombre: d.nombre, fichas: gente.map((g) => idFicha(s, g.k)) } : null;
     }
   },
+  // Un NPC de «Relaciones» que aparece un rato a la vista de alguien. Se le habla con su propio diálogo
+  // (src/dialogos.js), que los DM editan en la página. «gesto» es la animación 3D que hace cuando lo ven por primera vez.
+  // «gente» trae a quién se puede encontrar: nunca a quien ya está en un mapa, acompaña a alguien o cayó.
+  visita: {
+    limpiar: (e) => ({ npc: texto(e.npc, 60) || fail("la visita necesita el nombre del NPC"), distancia: rango(e.distancia, 2, 16, [3, 6]), gesto: e.gesto === undefined || e.gesto === "" ? "" : /^gesto_[a-z]{1,20}$/.test(e.gesto) ? e.gesto : fail("gesto inválido") }),
+    colocar(e, { m, centro, rnd, gente, ve }) {
+      const quien = gente?.get(e.npc);
+      if (!quien) return null;
+      // Con sitio alrededor para moverse y a la vista desde el primer momento.
+      const hueco = (c) => { for (let y = c.y - 1; y <= c.y + 1; y++) for (let x = c.x - 1; x <= c.x + 1; x++) if (!pisable(m, x, y) || !vacia(m, { x, y }) || !libre(m, { x, y })) return false; return true; };
+      const sitios = alcanzables(m, centro, e.distancia[1]).filter((c) => lejos(c, centro) >= e.distancia[0] && abierta(m, c.x, c.y) && hueco(c) && (!ve || ve(centro, c)));
+      if (!sitios.length) return null;
+      const sitio = elegir(rnd, sitios);
+      return { npc: quien.id, nombre: quien.name, img: quien.img || "", ...(e.gesto ? { gesto: e.gesto } : {}), x: sitio.x, y: sitio.y };
+    },
+    // «figura» dice qué cuerpo dibujar aunque el jugador no lo conozca. El nombre y el retrato los decide mapView.
+    capa(d, m, capa, s) {
+      if (enMapa(d, m)) return;
+      capa.tokens.push({ id: idFicha(s), kind: "npc", npc: d.npc, name: d.nombre, img: d.img, figura: d.nombre, gesto: d.gesto, x: d.x, y: d.y, suceso: s.id });
+      if (abierta(m, d.x, d.y)) capa.claros.push({ x: d.x, y: d.y });
+    },
+    presentar: (d, m, yo, s) => (abierta(m, d.x, d.y) && !enMapa(d, m) ? { ficha: idFicha(s), x: d.x, y: d.y } : null)
+  },
   // Bandadas de Virutas que se van juntas a otra parte y pasan cerca. Quien las mueve es src/virutas.js, con esta ruta.
   migracion: {
     limpiar: (e) => ({ grupos: rango(e.grupos, 1, 9, [1, 3]), distancia: numero(e.distancia, 10, 60, 40) }),
@@ -181,6 +204,8 @@ export const EFECTOS = {
     presentar: (d, m, yo) => ({ casillas: cerca([...new Set([...d.suelos, ...d.props.map(([i]) => i)])], m, yo) })
   }
 };
+// Si un DM pone al personaje en el mapa mientras está de visita, manda la ficha del DM.
+const enMapa = (d, m) => m.tokens.some((t) => t.kind === "npc" && t.npc === d.npc);
 // «mundo-12» es el suceso 12. Una patrulla numera al resto de su gente: «mundo-12-1», «mundo-12-2».
 export const idFicha = (s, k = 0) => "mundo-" + s.id + (k ? "-" + k : "");
 export const sucesoDe = (token) => Number(/^mundo-(\d{1,12})(?:-\d)?$/.exec(typeof token === "string" ? token : "")?.[1]) || null;

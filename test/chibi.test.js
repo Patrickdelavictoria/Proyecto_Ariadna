@@ -207,11 +207,12 @@ test("Taller · hojas cortas, reposo direccional, nivel en dos filas y movimient
  draw("dranx","distancia");draw("t-cuerpo-0","nivel");assert.equal(calls[1][1],768);
  reduce=true;draw("t-cuerpo-0","nivel");assert.ok(calls.every(([,y])=>y===0));
 });
-test("Taller · las vistas retro de NPC mantienen permisos de relación",async()=>{
+test("Taller · las vistas retro de NPC mantienen permisos de relación y quien va solo en 3D no tiene",async()=>{
  const {api,dm,p1,req}=await setup();
  const npcs=(await api(dm,{kind:"state"})).data.npcs;
- assert.equal(npcs.length,20);
- for(const n of npcs){
+ assert.deepEqual(npcs.filter(n=>!n.retro).map(n=>n.name),["Caldemora"]);
+ assert.equal(npcs.length,21);
+ for(const n of npcs.filter(n=>n.retro)){
   assert.equal((await req(p1,n.retro)).status,404);
   assert.equal((await req(dm,n.retro)).headers.get("Content-Type"),"image/png");
  }

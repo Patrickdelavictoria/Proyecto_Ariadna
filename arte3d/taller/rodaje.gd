@@ -3,8 +3,8 @@ extends SceneTree
 #   godot --path godot -s ../arte3d/taller/rodaje.gd -- --fotos=<carpeta> "--ruta=listo:1;omite:1;zoom:7;foto:una" [opciones del juego: --mesa=… --como=… --modelo=… --borradores --2d]
 # En una mesa con más gente o en pelea, mesa.mjs dirige a los demás.
 # Órdenes, separadas por punto y coma:
-#   espera:s · listo:1 (ya se ve el mapa) · omite:1 (salta la cinemática) · elige:n · anda:dx,dy,pasos · gira:dx,dy · hace:clip · npc:quien,clip
-#   zoom:n · acerca:n,s · hud:0 · tecla:F10 · pide:pelea · cierra:1 · objetivo:quien · raton:quien,altura (mueve la ventana hasta que el puntero queda encima)
+#   espera:s · listo:1 (ya se ve el mapa) · omite:1 (salta la cinemática) · elige:n · anda:dx,dy,pasos · ve:quien (hasta quedar a su lado) · gira:dx,dy · hace:clip · npc:quien,clip
+#   zoom:n · acerca:n,s · hud:0 · tecla:F10 · pide:pelea · boton:parte de su texto · cierra:1 · objetivo:quien · raton:quien,altura (mueve la ventana hasta que el puntero queda encima)
 #   foto:nombre · serie:nombre,segundos,cada · traza:quien,segundos (qué movimiento lleva y a qué velocidad) · golpes:segundos (cada efecto de la pelea)
 var l
 
@@ -54,6 +54,15 @@ func guion():
      while l.esperando_paso:await process_frame
      l.caminar(int(v[0]),int(v[1]))
      await espera(.145)
+   "ve":
+    for i in 30:
+     while l.esperando_paso:await process_frame
+     var q=de(v[0])
+     if q==null:break
+     var d=l.posiciones[l.gente.cuerpos.find_key(q)]/l.T-l.confirmado/l.T
+     if maxf(absf(d.x),absf(d.y))<1.5:break
+     l.caminar(int(signf(roundf(d.x))),int(signf(roundf(d.y))))
+     await espera(.145)
    "gira":de("yo").meta=atan2(float(v[0]),float(v[1]))
    "hace":de("yo").hacer(v[0])
    "npc":de(v[0]).hacer(v[1])
@@ -66,6 +75,10 @@ func guion():
     e.pressed=true
     Input.parse_input_event(e)
    "pide":l.enviar({"op":"panel","accion":v[0]})
+   "boton":
+    var b=l.panel.find_children("*","Button",true,false).filter(func(x):return x.text.contains(v[0]))
+    if b.is_empty():print("SIN BOTÓN ",v[0]," · hay ",l.panel.find_children("*","Button",true,false).map(func(x):return x.text))
+    else:b[0].pressed.emit()
    "cierra":l.panel.hide()
    "objetivo":
     for x in l.golpes.luchadores.values():

@@ -2,6 +2,8 @@
 const vidaLobby=(()=>{
  let dialog,ocupado=false
  const focos=new Map(),sonidos=new Map()
+ // Lo que se oye con el gesto de quien llega. Aquí el gesto no se dibuja: suena al terminar la escena.
+ const GESTOS={gesto_poste:['poste-golpe',4000]}
  function ventana(titulo){
   if(!dialog?.open){
    dialog=document.createElement('dialog')
@@ -125,8 +127,9 @@ const vidaLobby=(()=>{
   const activos=new Set()
   for(const e of m?.eventos||[])for(const f of e.efectos){
    if(f.tipo==='luces')for(const [x,y] of f.luces)focos.set(x+','+y,f.parpadeo)
-   if(f.tipo!=='sonido'||!Object.hasOwn(timbresMundo,f.clave))continue
-   const id=e.id+'/'+f.clave
+   const gesto=f.tipo==='visita'&&GESTOS[worldMap?.tokens.find(t=>t.id===f.ficha)?.gesto]
+   if(!gesto&&(f.tipo!=='sonido'||!Object.hasOwn(timbresMundo,f.clave)))continue
+   const clave=gesto?gesto[0]:f.clave,id=e.id+'/'+clave
    activos.add(id)
    if(sonidos.has(id)){sonidos.get(id).fx=f;continue}
    if(!f.continuo&&!f.cada_s&&m.ahora-e.empezo>20000)continue
@@ -144,14 +147,14 @@ const vidaLobby=(()=>{
      entrada.ganancia.connect(pan).connect(SND.sfx)
     }
     pan.pan.value=s.rumbo?.includes('oeste')?-.65:s.rumbo?.includes('este')?.65:0
-    entrada.ganancia.gain.value=s.volumen
-    timbresMundo[s.clave](entrada.ganancia)
+    entrada.ganancia.gain.value=s.volumen??.6
+    timbresMundo[clave](entrada.ganancia)
     if(s.continuo||s.cada_s){
      const [a,b]=s.cada_s||[1,1]
      entrada.timer=setTimeout(tocar,1000*(a+Math.random()*(b-a)))
     }
    }
-   tocar()
+   if(gesto)entrada.timer=setTimeout(tocar,gesto[1]);else tocar()
   }
   for(const [id,s] of sonidos)if(!activos.has(id)){
    clearTimeout(s.timer);s.pan?.disconnect();sonidos.delete(id)

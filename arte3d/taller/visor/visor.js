@@ -10,9 +10,10 @@ self.FICHAS = {
   sakury: { nombre: 'Sakury', giro: -.12, ancho: 1.25, cara: [1.490, .50], mide: 1.70, golpe: 'Lanzar magia' },
   hoshika: { nombre: 'Hoshika', giro: -.12, ancho: 1.35, cara: [1.485, .56], golpe: 'Lanzar magia' },
   sebastian: { nombre: 'Sebastián', giro: -.12, ancho: 1.3, cara: [1.690, .52], golpe: 'Puñetazo' },
+  caldemora: { nombre: 'Caldemora', giro: -.12, ancho: 1.35, cara: [1.520, .56], mide: 1.75, golpe: 'Puñetazo', marco: { gesto_poste: { cuerpo: { mira: 1.12, alto: 2.5, ancho: 2.2 }, juego: { mira: 1.12, alto: 2.9, ancho: 2.3 } } } },
 }
 self.crearVisor = function ({ lienzo, traer, suelo, libre = false, alCargar }) {
-  const NOMBRES = { pose: 'Su pose', reposo: 'Quieto', caminar: 'Caminar', correr: 'Correr', saludo: 'Saludar', risa: 'Reír', gesto_cafe: 'Tomar café', gesto_flor: 'Hacer brotar una flor', gesto_estrella: 'Jugar con su estrella', gesto_reloj: 'Mirar la hora', golpe: 'Golpear' }, OCULTOS = ['parpadeo', 'prueba']
+  const NOMBRES = { pose: 'Su pose', reposo: 'Quieto', caminar: 'Caminar', correr: 'Correr', saludo: 'Saludar', risa: 'Reír', gesto_cafe: 'Tomar café', gesto_flor: 'Hacer brotar una flor', gesto_estrella: 'Jugar con su estrella', gesto_reloj: 'Mirar la hora', gesto_poste: 'Mirar el celular y chocar', golpe: 'Golpear' }, OCULTOS = ['parpadeo', 'prueba']
   const rad = Math.PI / 180, FOV = 22, Y = new THREE.Vector3(0, 1, 0), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches
   const motor = crearMotor(lienzo), { dibujante, escena, luz, sombra } = motor, camara = new THREE.PerspectiveCamera(FOV, 1, .5, 60), base = new THREE.Group()
   dibujante.setPixelRatio(Math.min(devicePixelRatio, 2)); escena.add(base)
@@ -37,11 +38,13 @@ void main(){ vec3 c=texture2D(mapa,vec2(p.x+corrido.x,-(p.y+corrido.y))/6.).rgb;
   // ---------- cámaras: inclinación, giro, altura del centro, alto y ancho que deben caber, y cuánto se recuesta hacia ella
   function camaras() {
     const h = visto?.alto ?? 1.7, [cy, ca] = ficha.cara ?? [h * .84, h * .42]
-    return {
+    const o = {
       cuerpo: { pitch: 4, az: 0, mira: h * .49, alto: h * 1.16, ancho: ficha.ancho ?? h * .95, recuesta: 0 },
       cara: { pitch: 1, az: 0, mira: cy, alto: ca, ancho: ca * .96, recuesta: 0 },
       juego: { pitch: 53, az: 24, mira: h * .42, alto: h * 1.42, ancho: h * 1.15, recuesta: 20 },
     }
+    for (const k in o) Object.assign(o[k], ficha.marco?.[estado.movimiento]?.[k])      // si su gesto ocupa más sitio, la cámara se aparta mientras dura
+    return o
   }
 
   // ---------- movimientos

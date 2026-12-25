@@ -29,6 +29,13 @@ static func titulo():return fuente("Gelasio",600)
 static func texto():return fuente("Arimo",400)
 static func negrita():return fuente("Arimo",650)
 static func cifras():return fuente("Inconsolata",600)
+# Arimo no trae cursiva: se inclina la normal.
+static func cursiva():
+ if not fuentes.has("cursiva"):
+  var f=texto().duplicate()
+  f.variation_transform=Transform2D(Vector2(1,.2),Vector2(0,1),Vector2.ZERO)
+  fuentes.cursiva=f
+ return fuentes.cursiva
 
 static func caja(fondo=NOCHE,borde=Color(BORDE,.75),radio=10,margen=12,sombra=10):
  var s=StyleBoxFlat.new()

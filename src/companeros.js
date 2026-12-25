@@ -4,6 +4,7 @@
 import crypto from "node:crypto";
 import { applyOp, current, newSheet, norm, CAIDO, STATS } from "./rules.js";
 import { readMap, saveMap, dist } from "./maps.js";
+import { sucesoDe } from "./mundo/efectos.js";
 const fail = (m, status = 400) => { throw Object.assign(Error(m), { status }); };
 export const DIA = 864e5;
 export const MAX_PROPIOS = 1;  // los que un jugador consigue por su cuenta
@@ -147,7 +148,7 @@ export async function attackAction(sql, { seat, dm, group, b, map, busy, startFi
     if (await busy(seat)) fail("Termina primero la pelea.", 409);
     const me = map?.tokens.find((t) => t.mine), t = map?.tokens.find((k) => k.id === b.token && !k.mine && ["player", "npc"].includes(k.kind));
     // La gente del mundo vivo (src/mundo/) no tiene ficha con la que pelear.
-    if (t?.kind === "npc" && t.npc == null) fail("Va de paso y no se queda a pelear. Si quieres intentarlo, descríbelo en «Narrar» y decide tu DM.");
+    if (t?.kind === "npc" && (t.npc == null || sucesoDe(t.id))) fail("Va de paso y no se queda a pelear. Si quieres intentarlo, descríbelo en «Narrar» y decide tu DM.");
     if (!me || !t || dist(me, t) > 1) fail("Acércate a tu objetivo.", 409);
     if (t.kind === "player") {
       if (!group.includes(t.seat)) fail("Ese jugador lleva otro DM: cuéntaselo al tuyo.");

@@ -6,6 +6,8 @@ const Mesa=preload("res://Mesa.gd")
 const PLANO="user://figuras2d"
 const RECUESTA=.349      # radianes que el cuerpo se inclina hacia la cámara
 const FRENTE=.52         # de pie, los NPC miran casi hacia la cámara
+# Lo que se oye en mitad de un gesto: en qué segundo y qué sonido de media/godot/sonidos.
+const SUENA={"gesto_poste":[5.15,"poste-golpe"]}
 var j
 var archivos={}
 var claves={}
@@ -77,8 +79,16 @@ func poner(id,nombre,p,rumbo,anda,calma,efecto={},caido=false,frente=FRENTE):
  n.calma=calma
  n.set_meta("cuadro",Engine.get_process_frames())
  n.marcar(efecto.get("destello",0.),efecto.get("contorno",0.))
- n.colocar(j.escenario.punto(p/j.T),rumbo,anda,j.escenario.lente,get_process_delta_time(),RECUESTA,caido,not j.estado.get("pelea") and not j.cine.reducir)
+ n.colocar(j.escenario.punto(p/j.T),rumbo,anda,j.escenario.lente,get_process_delta_time(),RECUESTA,caido,not j.estado.get("pelea") and not j.cine.reducir and not j.habla_con(id))
+ escuchar(n,p)
  return true
+
+# Suena cuando el movimiento pasa por su segundo, más bajo cuanto más lejos.
+func escuchar(n,p):
+ var s=SUENA.get(n.actual)
+ var t=n.anim.current_animation_position if s!=null and n.anim.is_playing() else 0.
+ if s!=null and t>=s[0] and n.get_meta("oido",0.)<s[0]:j.audio.sonar(s[1],-4.-p.distance_to(j.visual)/j.T)
+ n.set_meta("oido",t)
 
 # Las cinemáticas se dibujan en plano. El personaje se retrata aparte, sin fondo, y se usa como una imagen viva.
 var cabina

@@ -9,7 +9,7 @@ Acontecimientos que pasan solos mientras alguien explora, sin DM y sin IA. Node 
 | `lore/eventos.json` | Datos: ritmo, peligro de cada sector y definición de cada evento. No contiene código. |
 | `src/mundo/definiciones.js` | Revisa esos datos al arrancar. Un campo mal escrito detiene el servidor y dice cuál es. Aplica los cambios de los DM. |
 | `src/mundo/director.js` | Decide el ritmo y qué evento toca. No conoce la base de datos ni el mapa. |
-| `src/mundo/efectos.js` | Lo que un evento puede hacer: `luces`, `sonido`, `rastro`, `ficha`, `puerta`, `patrulla`, `migracion` y `alterar`. |
+| `src/mundo/efectos.js` | Lo que un evento puede hacer: `luces`, `sonido`, `rastro`, `ficha`, `puerta`, `patrulla`, `visita`, `migracion` y `alterar`. |
 | `src/mundo/sucesos.js` | Empezar, pausar, terminar, cancelar, decidir y premiar. Es lo único que escribe. |
 | `src/mundo/vista.js` | Lo que se añade al mapa de cada persona. La usa `src/maps.js`. |
 | `src/mundo/mundo.js` | Junta todo. `latido()` corre con el reloj de las Virutas (1,4 s). |
@@ -32,9 +32,9 @@ Acontecimientos que pasan solos mientras alguien explora, sin DM y sin IA. Node 
 
 **Desconexión.** Cada evento dice qué hace: `pausar` guarda el tiempo que le quedaba, `terminar` lo cierra y `seguir` deja correr el reloj. Uno en pausa más de 12 horas se cancela.
 
-**Premios.** Un evento no da nada salvo que su opción lleve `premio`. Los de tipo `ambiental` no pueden llevarlo: el servidor no arranca. Cada premio se cobra una vez por suceso y tiene un tope diario por jugador (`por_dia`, 1 si no se dice).
+**Premios.** Un evento no da nada salvo que su opción lleve `premio`. Los de tipo `ambiental` no pueden llevarlo: el servidor no arranca. Cada premio se cobra una vez por suceso y tiene un tope diario por jugador (`por_dia`, 1 si no se dice). Lo que regala un NPC de visita va en su diálogo, no en el evento, y lo da una sola vez a cada jugador.
 
-## Los diez eventos
+## Los once eventos
 
 | Evento | Quién | Qué pasa | Al desconectarse |
 | --- | --- | --- | --- |
@@ -48,8 +48,9 @@ Acontecimientos que pasan solos mientras alguien explora, sin DM y sin IA. Node 
 | `telefono-distante` | Uno | Un timbre lejano. Siguiéndolo se llega al aparato. | Termina |
 | `patrulla-alianza` | Quien esté cerca | Dos personas pasan, esperan a quien se acerca y conversan. Baja la tensión. | Termina |
 | `habitacion-alterada` | Quien esté cerca | Una sala fuera de la vista cambia de suelo y de muebles un rato. | Sigue |
+| `caldemora-y-el-poste` | Quien esté cerca | Caldemora llega mirando el celular y choca con un poste. Si le hablan, cambia de tema y acaba dando unos tenis. No vuelve a salirle a quien ya los tiene. Baja la tensión. | Termina |
 
-Ninguno ocurre dentro del campamento. Solo la mochila da premio. Los textos son propuestas por confirmar con Diana.
+Ninguno ocurre dentro del campamento. Solo dan algo la mochila y Caldemora. Los textos son propuestas por confirmar con Diana.
 
 ## Las Virutas
 
@@ -183,6 +184,7 @@ Condiciones disponibles: `niveles`, `sectores`, `fases`, `campamento`, `explorad
 | `ficha` | `nombre`, `distancia` | Un objeto que examinar. |
 | `puerta` | `distancia` | Elige entre los destinos de las puertas abiertas del nivel. Sin ninguna, el evento no empieza. |
 | `patrulla` | `nombre`, `cuantos`, `ropa`, `distancia` | Se puede hablar con ella. El evento acaba cuando llega al final de su ruta. |
+| `visita` | `npc`, `distancia`, `gesto` | Un NPC de «Relaciones» aparece a la vista de alguien. Se le habla con su propio diálogo, que los DM editan en la web. No sale si ya está en un mapa, acompaña a alguien o cayó. Se queda mientras le hablan y se va un minuto después de no tener nada que darle a nadie de los que están. `gesto` es el nombre de su animación 3D. |
 | `migracion` | `grupos`, `distancia` | Mueve bandadas de `src/virutas.js`. No crea Virutas. |
 | `alterar` | `distancia`, `radio`, `suelo`, `muebles`, `pone`, `cantidad` | Nunca cambia por dónde se pasa ni lo que tapa la vista. |
 

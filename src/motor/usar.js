@@ -12,7 +12,7 @@ import { ATAQUES, DESVIO, MAX_FIGHTERS, afecta, arr, chance, claveDe, defensas, 
 export function usar(M) {
   const { S, rules, lore, field } = M;
   // De otras piezas:
-  const { D, active, alive, bank, baseOf, blocked, byId, checkEnd, cost, doubled, drop, duel, energize, ev, ev0, factor, fits, flag, forge, fx, gap, giveSt, heal, int, join, like, log, melee, mineOf, near, openZone, rankOf, room, runEfectos, shape, spawn, spend, summons, table, tag, targetsFor, traits } = enlaces(M);
+  const { D, active, alive, bank, baseOf, blocked, byId, checkEnd, contarPa, cost, doubled, drop, duel, energize, ev, ev0, factor, fits, flag, forge, fx, gap, gastarPa, giveSt, heal, int, join, like, log, melee, mineOf, near, openZone, rankOf, room, runEfectos, shape, spawn, spend, summons, table, tag, targetsFor, traits } = enlaces(M);
   // ---------- usar una habilidad ----------
   // A quiénes alcanza un golpe dirigido a «chosen».
   function area(x, a, chosen, valid) {
@@ -117,7 +117,11 @@ export function usar(M) {
     log(e.name + " usa " + a.name + how + (crit ? " · ¡CRÍTICO!" : "") + (attack && Math.abs(shown - 1) > .001 ? " · daño ×" + +shown.toFixed(2) : "") + ": " + (parts.filter(Boolean).join(" · ") || "hecho") + tag());
   }
 
-  function use(x, abIndex, targetFid, { ran = 0, at = null, otros = null, cant = null } = {}) {
+  function use(x, abIndex, targetFid, opciones) {
+    usar(x, abIndex, targetFid, opciones);
+    contarPa(x);
+  }
+  function usar(x, abIndex, targetFid, { ran = 0, at = null, otros = null, cant = null } = {}) {
     const e = x.e, raw = e.abilities[abIndex] || fail("Esa habilidad no existe.");
     if (raw.pasiva) fail(raw.name + " es pasiva: funciona sola.");
     const a = shape(x, raw, cant), why = blocked(e, a);
@@ -134,7 +138,7 @@ export function usar(M) {
     if (at && !field?.spots(x).some((s) => s.x === at.x && s.y === at.y)) fail("No puedes colocarlo en esa casilla.");
     M.rolls = [];
     const pay = () => {
-      e.cur.pa -= c.pa; e.cur.pm = a.gasta_pm ? 0 : e.cur.pm - c.pm; e.cur.pma -= c.mana; e.cur.pe -= c.en; e.cur.pv -= c.vida;
+      gastarPa(x, c.pa); e.cur.pm = a.gasta_pm ? 0 : e.cur.pm - c.pm; e.cur.pma -= c.mana; e.cur.pe -= c.en; e.cur.pv -= c.vida;
       if (a.item) e.used[a.item] = (e.used[a.item] || 0) + 1;
       if (a.recarga) (e.cd ||= {})[key] = S.round + a.recarga;
       if (a.usos) (e.usos ||= {})[key] = (e.usos[key] || 0) + 1;

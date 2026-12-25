@@ -160,5 +160,22 @@
   "place": 6,
   "description": "Cabello blanco, piel morena y pañuelo amarillo. Baila entre remolinos de fuego y agua, con peces koi en su estandarte; al fondo, la isla del faro bajo la luna llena.",
   "img": "seed:kaien-arashi.webp"
+ },
+ {
+  "key": "caldemora",
+  "name": "Caldemora",
+  "raza": "",
+  "place": 1,
+  "description": "Cabello negro y corto con dos mechones blancos al frente, puntas azules y ojos azules. Tiene orejas puntiagudas y una cola larga acabada en punta de flecha. Viste ropa deportiva gris con franjas rojas, cinturón de hebilla dorada y tenis negros de suela roja. Anda por El Lobby mirando el celular y cambia de tema en cuanto alguien menciona un poste.",
+  "img": "seed:caldemora.webp",
+  "faces": {
+   "alegre": "seed:caldemora-alegre.webp",
+   "serio": "seed:caldemora-serio.webp",
+   "enojado": "seed:caldemora-enojado.webp",
+   "triste": "seed:caldemora-triste.webp",
+   "sorprendido": "seed:caldemora-sorprendido.webp",
+   "tsundere": "seed:caldemora-tsundere.webp"
+  },
+  "alta": true
  }
 ]

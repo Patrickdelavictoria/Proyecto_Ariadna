@@ -430,11 +430,11 @@ Servidor, por `/live`:
     "shape": "1:300x300:j:7gms4br1ls8o",
     "shapeSame": true,
     "tokens": [
-      { "id": "32c20c6cc0", "kind": "enemy", "name": "Viruta 1", "x": 51, "y": 49, "animo": "migra" },
-      { "id": "7d8eac0e76", "kind": "enemy", "name": "Viruta 2", "x": 50, "y": 50, "animo": "migra" },
-      { "id": "1bfec0a844", "kind": "enemy", "name": "Viruta 3", "x": 50, "y": 51, "animo": "migra" },
-      { "id": "efd7d8bb13", "kind": "enemy", "name": "Viruta 4", "x": 50, "y": 52, "animo": "migra" },
-      { "id": "3752ec25f7", "kind": "enemy", "name": "Viruta 5", "x": 51, "y": 50, "animo": "migra" }
+      { "id": "b23274f765", "kind": "enemy", "name": "Viruta 1", "x": 51, "y": 49, "animo": "migra" },
+      { "id": "eafa01c947", "kind": "enemy", "name": "Viruta 2", "x": 50, "y": 50, "animo": "migra" },
+      { "id": "92e41eac7d", "kind": "enemy", "name": "Viruta 3", "x": 50, "y": 51, "animo": "migra" },
+      { "id": "8aaa114fca", "kind": "enemy", "name": "Viruta 4", "x": 50, "y": 52, "animo": "migra" },
+      { "id": "1f8cd55e1b", "kind": "enemy", "name": "Viruta 5", "x": 51, "y": 50, "animo": "migra" }
     ],
     "cine": {
       "id": "mundo-6",
@@ -488,7 +488,7 @@ Cliente, `POST /api`:
   "kind": "map",
   "op": "move",
   "place": 1,
-  "token": "cee06601a4",
+  "token": "c299ea064b",
   "path": [[173, 212]],
   "mapOnly": true,
   "mapShape": "1:300x300:j:1ebrgnj1oybk8w"
@@ -570,7 +570,7 @@ Respuesta 200:
     "eleccion": "Escuchar",
     "libre": true,
     "tirada": null,
-    "texto": "Estática. Debajo, muy al fondo, alguien respira al mismo ritmo que tú.",
+    "texto": "«…sin novedad. Repito, sin novedad…» La misma frase, cada vez más lenta.",
     "premio": null
   }
 }
@@ -865,12 +865,24 @@ Respuesta 409:
 | `ficha` | `ficha`, `nombre`, `x`, `y` | Ya está en `tokens` con ese id. |
 | `puerta` | `x`, `y` | Ya está en `props` (`J`) y en `doors`. Se cruza con `{kind:"map", op:"cross", place, x, y}`. El destino no se dice. |
 | `patrulla` | `nombre`, `fichas` | Sus ids en `tokens`, con `kind: "npc"` y su ropa en `look`. |
+| `visita` | `ficha`, `x`, `y` | Un NPC de «Relaciones». Está en `tokens` con ese id. Ver «Quien está de visita». |
 | `migracion` | `bandadas`, `hacia` | Cuántas van y hacia qué rumbo. Las Virutas ya están en `tokens`. |
 | `alterar` | `casillas` | Ya están en `tiles` y `props`. |
 
 `luces`, `rastro` y `alterar` solo dan casillas descubiertas a 24 o menos. `rumbo` es uno de los ocho puntos cardinales o `aquí`.
 
 `animo` de una Viruta puede ser `curiosa`, `descansa`, `juega`, `huye`, `sigue` o `migra`. Si no viene, deambula. `danza: true` es el saltito y también llega cuando juegan.
+
+## Quien está de visita
+
+Su ficha de `tokens` lleva `kind: "npc"`, `npc`, `suceso` y dos campos más:
+
+- `figura`: qué cuerpo dibujar (`media/3d/<figura>.glb`). Quien no lo conoce recibe `name: "Desconocido"` y ningún retrato, pero lo ve como es.
+- `gesto`: la animación 3D que hace al llegar. Puede venir vacío. Su sonido no viaja: lo pone el cliente en el segundo que toca (`SUENA` en `godot/Gente3D.gd`).
+
+Se le habla con `{kind:"talk"}`, como a cualquier NPC, y ocupa su casilla. Mientras está, el plano enseña lo que hay a 3 casillas de donde se encuentra. Al irse, lo que nadie exploró vuelve a la niebla. Entrar andando, irse andando y mover la cámara son adornos del cliente.
+
+Si en la charla entrega algo, esa respuesta trae `regalo` con `id`, `nombre`, `img`, `rareza` y `tipo`. El servidor ya lo puso en la mochila.
 
 ## Sonidos
 

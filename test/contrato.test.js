@@ -90,7 +90,7 @@ test("los avisos llegan solos por /live, y el puente de Godot recibe las fichas 
   const lanzar = async (evento) => {
     const r = await fetch(a.origin + "/api", { method: "POST", headers: { Cookie, Origin: a.origin, "X-Mesa": "1", "Content-Type": "application/json" }, body: JSON.stringify({ kind: "mundo", op: "lanzar", evento, jugador: cerca.seat }) }), d = await r.json();
     assert.equal(r.status, 200, d.error);
-    return { id: "mundo-" + d.mundo.suceso.id, ...d.mundo.suceso.efectos.find((e) => e.tipo === "ficha") };
+    return { id: "mundo-" + d.mundo.suceso.id, ...d.mundo.suceso.efectos.find((e) => ["ficha", "visita"].includes(e.tipo)) };
   };
   // Los pone al lado de una casilla, con el nivel descubierto, y avisa como lo haría cualquier cambio.
   const poner = (c, ...quienes) => {
@@ -112,6 +112,14 @@ test("los avisos llegan solos por /live, y el puente de Godot recibe las fichas 
   assert.ok(await hasta(cerca, suya(rastro.id)));
   const { map } = await otro.jugador({ kind: "state" });
   assert.equal(map.tokens.some((k) => k.id === rastro.id) || !!map.mundo?.eventos.some((e) => "mundo-" + e.id === rastro.id), false);
+  // Quien viene de visita trae su cuerpo y su gesto aunque no se sepa quién es, y se le habla como a cualquiera.
+  const visita = await lanzar("caldemora-y-el-poste");
+  poner(visita, cerca);
+  const e = await hasta(cerca, (k) => k.npc === visita.id && k), quien = suya(visita.id)(e);
+  assert.deepEqual([quien.clase, quien.nombre, quien.tipo, quien.gesto, e.velocidad], ["npc", "Desconocido", "caldemora", "gesto_poste", 0]);
+  const hola = await panel(cerca, { accion: "open", token: visita.id });
+  assert.deepEqual([hola.tipo, hola.known, hola.name], ["Charla", false, "Desconocido"]);
+  assert.doesNotMatch(JSON.stringify(hola), /tenis/i);
   // El tablón se atiende con las mismas peticiones de charla.
   poner(map.expediciones.tablon, cerca);
   await hasta(cerca, (e) => e.npc === "tablon");

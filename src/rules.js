@@ -90,6 +90,18 @@ export const GACHA_ITEMS = Object.fromEntries([
     pasivas: [], efectos: [], consumible: null
   },
   {
+    // Los regala Caldemora en su diálogo (lore/dialogos.json). Números por confirmar con Diana: docs/PENDIENTES.md.
+    id: "tenis_no_paso_nada", nombre: "Tenis Aquí No Pasó Nada", img: "/media/items/tenis-no-paso-nada.webp",
+    descripcion: "Tenis negros de suela roja, iguales a los que lleva Caldemora. Los regala a quien no vio nada, sobre todo si estaba mirando. Son perfectos para alejarse con naturalidad de un poste.",
+    tipo: "Botas", subtipo: "Calzado deportivo", clasificacion: "Equipo / Movimiento",
+    rareza: "Raro", rango: "", slot: "botas", peso: "Ligero", elemento: "",
+    origen: "Regalo de Caldemora, a cambio de no hablar de cierto poste.",
+    efecto_base: "Caminas un 15 % más rápido por el mapa. En combate, cada acción gasta un 10 % menos de PA.",
+    efectos_secundarios: "Lo que ahorras se va juntando durante la pelea. Al completar 1 PA lo recuperas en ese momento. Se guarda de un turno a otro y se pierde al terminar el combate.",
+    propiedades: "Ocupan la casilla de botas. No dan estadísticas y ninguna acción sale gratis.",
+    bonos: [], habilidades: [], pasivas: [], efectos: [], consumible: null
+  },
+  {
     id: "caramelo_idiomas", nombre: "Caramelo de Idiomas", img: "/media/items/caramelo-idiomas.webp", ficha: "/media/items/ficha-caramelo-idiomas.webp",
     descripcion: "Un caramelo de aspecto poco apetecible que contiene la esencia lingüística del idioma universal de los Backrooms. Al consumirlo, el usuario adquiere de forma permanente la capacidad de comprender, hablar y comunicarse en el idioma universal, lo que facilita la interacción con la mayoría de razas, facciones y habitantes de los niveles.",
     tipo: "Consumible", subtipo: "Aprendizaje / Idioma", clasificacion: "Caramelo de conocimiento", identificador: "IU-SUP-0316",
@@ -282,6 +294,9 @@ export function pasivasOf(s, lore) {
   return [...pasivaRaiz(s), ...equippedItems(s, lore).flatMap((it) => it.pasivas || []), ...s.abilities.filter((a) => s.abEquip.includes(a.id)).map(racial).filter((a) => a.pasiva).flatMap((a) => a.pasivas || [])];
 }
 
+// Cuánto más rápido anda por el mapa, en %. Solo cambia el ritmo de los pasos en la pantalla de quien lo lleva.
+export const velocidadDe = (s, lore) => Math.min(50, pasivasOf(s, lore).reduce((t, p) => t + (p.velocidad || 0), 0));
+
 export function bonosOf(s, lore) {
   return [...s.bonos, ...equippedItems(s, lore).flatMap((it) => (it.bonos || []).map((b) => ({ ...b, src: it.nombre })))];
 }
@@ -364,6 +379,7 @@ export function present(s, lore, { dm }) {
   };
   if (!dm) delete out.notes;
   out.aparienciaCerrada = bloqueado(s);
+  out.velocidad = velocidadDe(s, lore) || undefined;
   out.look = lookOf(s, lore, equippedItems(s, lore));
   return out;
 }

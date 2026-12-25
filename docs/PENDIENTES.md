@@ -4,6 +4,9 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 ## Godot 2.5D · 22 de diciembre de 2026
 
+**Decidido por Patrick (25/12/2026).** Godot va primero siempre: es el cliente de los jugadores. La web queda solo para los DM. Personajes y NPC van todos en 3D y no se hacen más chibis. El arte de entidades y enemigos está por decidir.
+
+- [ ] Llevar a Godot lo que un jugador todavía solo puede hacer en la web: crear su personaje y elegir apariencia, repartir puntos y elegir habilidades, narrar una acción y tirar los dados que pide el DM, gachas y compras, abrir contenedores, reparto del botín, pelea declarada, técnicas con opciones, pedir un ataque, y ver sus relaciones y compañeros.
 - [x] Un solo escenario en el cliente. Llegada por el mapa de Node, F2, cámara 3D, zoom, puertas, actores, combate y diario. DM en navegador.
 - [x] Prueba táctica con dos Pudercerdos. Los 112 centros de casilla volvieron a su coordenada al proyectarlos con el panel abierto.
 - [ ] Recorrer las puertas de los niveles 4 y 6 en ambos sentidos en pantalla. Revisar dobles hojas, paredes interpuestas, portales, agujeros y todos los jefes.
@@ -15,9 +18,11 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] Entrar con Discord desde Godot (22/12). Menú → «Vincular Godot» en la web da un código de un solo uso de dos minutos (`/api` kind `enlace`, uno por cuenta). Godot lo canjea en `POST /godot/enlace` por su propia sesión de 12 horas ligada a la misma cuenta de Discord (`src/enlace.js`, `godot/Entrada.gd`). Se guarda solo la huella del código; tras 30 canjes fallidos en 10 minutos el canje se cierra para todos un rato. Probado con Godot 4.5 en Linux contra la demo: Vincere entra con el código y camina. Falta: probarlo con Discord real y HTTPS desde otro equipo, y la pantalla de entrada vista en Windows. En la mesa privada (`npm run privada`) no aplica.
 - [x] Unidos en `desarrollo` los PR #24 a #44 (22/12) y medidos juntos en la laptop de Patrick (RTX 2050, Windows): 60 FPS en el tutorial, la mesa compartida y la pelea, 1080p incluido. De ahí salió el arreglo de `localhost` en `godot/Mesa.gd`.
 - [x] En pelea, la franja de la ficha en Godot muestra los PV, PMA y PE del combate (24/12).
-- [x] Personajes 3D (24/12). Alice, Brando, Dranx, Shiro Lin, Vincere, Sakury, Hoshika y Sebastián, aprobados por Patrick. Caminan, corren, pegan, caen y reaccionan a los golpes en la mesa compartida y en la misión. Guía en `arte3d/LEEME.md`.
+- [x] Personajes 3D (24 y 25/12). Alice, Brando, Dranx, Shiro Lin, Vincere, Sakury, Hoshika, Sebastián y Caldemora, aprobados por Patrick. Caminan, corren, pegan, caen y reaccionan a los golpes en la mesa compartida y en la misión. Guía en `arte3d/LEEME.md`.
 - [ ] Personajes 3D: faltan 16 NPC (Akari, Aphrodi, Astrid, Ciel, Edwin, Jojaro, Kaien Arashi, Kairo, Kanaria, Lucerian, Lycoris, Noire, Orion, Raegar, Thorgar y Ulfar) y 8 fichas (Blue the Star, Kitzuri Devil, Maple, Mirec, Richard, tapsy, Wallers Paco Armando Paredez Ikaza y Yanj). De cada uno falta su lámina de cuatro ángulos. Medir con 21 personajes a la vez y en gráfica integrada. Mientras tanto conviven con las criaturas en 2D.
-- [ ] Personajes 3D: Caldemora, NPC de 1,75 m. Borrador terminado el 25/12, fuera de git, espera el visto bueno de Patrick. Lleva lo que él pidió: ropa gris mate (la lámina la trae morada), pecho y cadera con forma, y su gesto: mira redes, camina desconcertada y choca con un farol. Al aprobarla, darla de alta en `lore/npcs.json`, donde todavía no existe.
+- [x] Caldemora y el poste (25/12). NPC nueva de 1,75 m, con lo que pidió Patrick: ropa gris mate (la lámina la trae morada), pecho y cadera con forma, y su gesto con el poste. Entra sola, una vez, en las mesas que ya existían (`alta` en `lore/npcs.json`). Su evento va de principio a fin en Godot: llega andando con la cámara encima, choca, cambia de tema y regala los Tenis Aquí No Pasó Nada.
+- [x] Charla en Godot (25/12). La cámara se acerca, los dos se miran y lo que hace el NPC va en cursiva. Sirve para todos los NPC.
+- [ ] Un NPC que el jugador no conoce, puesto por el DM en un mapa, se ve en Godot con la figura 2D genérica. Quien llega de visita sí se ve en 3D. Con todos en 3D, ¿se les ve siempre como son, sin decir su nombre?
 - [ ] Personajes 3D: quien mira desde fuera una pelea ajena puede ver a un peleador hacer su gesto de descanso. El servidor no dice a los demás quién está peleando.
 - [ ] Un movimiento de «lanzar magia» para los personajes 3D. Hoy pegan igual de cerca que de lejos.
 - [ ] La niebla y el parpadeo nuevos no se han visto en una GPU integrada. Comprobar con F3 que siguen en 60 FPS.
@@ -27,7 +32,7 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUNDO.md). Un PR por fase.
 
 - [x] Fase 1. Director de eventos: ritmo por jugador, eventos como datos en `lore/eventos.json`, alcances, enfriamientos, exclusiones, persistencia, cancelación, semilla y dirección del DM por `/api`. Con dos eventos de muestra, pasos y apagón.
-- [x] Fase 2. Los diez eventos, con sus efectos nuevos: puerta temporal, patrulla que anda y conversa, migración de Virutas y sala alterada. Vistos en la web real sin tocarla.
+- [x] Fase 2. Los diez primeros eventos, con sus efectos nuevos: puerta temporal, patrulla que anda y conversa, migración de Virutas y sala alterada. Vistos en la web real sin tocarla.
 - [x] Fase 3. Ecología de Virutas: ocho estados por bandada, zona propia, confianza con cada jugador que se guarda, reacción a sonidos y peleas, y movimiento por turnos lejos de la gente. Vista en la web real sin tocarla. Arregla el temblor ante las cajas y las rezagadas que se quedaban tras una pared.
 - [ ] Godot distingue Virutas en reposo y huida. Revisar curiosidad, seguimiento y migración en partida.
 - [x] Fase 4. Tablón de expediciones: siete tipos de encargo, diez plantillas en `lore/expediciones.json`, encargos escritos por un DM, avance y plazo que se guardan, grupos con cupo y una sola paga por persona. Visto en la web real sin tocarla, del tablón al cobro.
@@ -35,7 +40,8 @@ Guía en [Mundo vivo](MUNDO-VIVO.md) y [contrato con los clientes](CONTRATO-MUND
 - [x] Diario en web y Godot con avance, rumbo, plazo, aceptación y cobro junto al tablón.
 - [x] Fase 5. Contrato de comunicación con los diez casos pedidos. Los ejemplos JSON salen de una mesa real (`npm run contrato`) y una prueba falla si el servidor deja de mandar esa forma o si a un jugador le llega algo secreto o bajo la niebla. Al final del contrato está lo que le falta a cada cliente.
 - [x] Director web con pausa, lanzamiento y cancelación. Publicación de recuperaciones y validación de encargos. El historial distingue al mundo del DM.
-- [ ] Seis sonidos sintetizados. Falta comprobar la mezcla en equipo real y el balance estéreo de Godot.
+- [x] Un personaje dentro de un evento (25/12): efecto `visita` y regalo de una sola vez en el diálogo («Le da un objeto»). Otra visita se escribe sin tocar código. «Caldemora y el poste» es el evento número once.
+- [ ] Siete sonidos sintetizados, con el golpe del poste. Falta comprobar la mezcla en equipo real y el balance estéreo de Godot.
 - [x] Cámara en los avisos compartidos y abandono desde el diario en Godot (22/12).
 - [ ] Edición de más tipos de encargo para DM.
 - [x] El historial de `mundo_eventos` y `mundo_vividos` ya no crece sin límite (22/12, `podar` en `src/mundo/mundo.js`). Lo terminado y lo vivido se guarda 30 días. Lo vivido más viejo queda resumido en `mundo_vividos_cuenta` (cuántas veces y la última), así el máximo y la novedad de cada evento siguen contando igual. Nunca se borra lo activo ni lo que un encargo en curso aún puede contar. Patrick confirmó los 30 días (22/12).
@@ -140,11 +146,17 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 ## Para la junta con Diana
 
+- [ ] **Caldemora (25/12/2026).** Idea de Patrick, ya en el juego. Falta lo que decide ella:
+  - Su raza. Tiene orejas puntiagudas y una cola larga acabada en punta de flecha. Hoy no dice ninguna.
+  - Dónde vive y qué hace en la historia. Hoy aparece por el Nivel 0, fuera del campamento.
+  - Lo que dice y los textos del evento. Se cambian en Relaciones y en `lore/eventos.json`.
+  - Los Tenis Aquí No Pasó Nada. Hoy: Raros, casilla de botas, 15 % más rápido al andar por el mapa y 10 % menos de PA por acción. Lo ahorrado se junta y devuelve 1 PA cada 10 gastados. No cambian los PM ni la Agilidad. ¿Están bien el nombre y los números? ¿Qué letra de rango les toca?
+  - Los da una vez a cada jugador, y a quien ya los tiene no le vuelve a salir por casualidad. ¿Está bien?
 - [ ] **Mundo vivo (22/12/2026).** Todo se cambia en `lore/eventos.json`, sin tocar código:
   - Peligro de cada sector del Lobby, de 0 a 3. Hoy: Pasillos anómalos 3, Depósitos y Garaje interior 2, Campamento 0 y los demás 1. Los niveles 4 y 6 tienen 2, aunque aún no tienen eventos.
   - Ritmo. Hoy un jugador vive unos 10 acontecimientos por hora, con unos 5 minutos entre uno y otro. ¿Más o menos?
   - El apagón resta 2 casillas de vista mientras dura (de 60 a 110 segundos). ¿Debe afectar a la vista o ser solo ambiente?
-  - Los textos de los diez eventos, sobre todo lo que dice la radio, lo que se oye al descolgar el teléfono y lo que cuenta la patrulla.
+  - Los textos de los diez primeros eventos, sobre todo lo que dice la radio, lo que se oye al descolgar el teléfono y lo que cuenta la patrulla.
   - La puerta anómala lleva al Nivel 4 o al 6, porque son los que tienen puerta abierta desde el Lobby. ¿Debe poder llevar a otros?
   - La mochila da de 2 a 9 de cobre, una vez al día por jugador. ¿Está bien, o mejor un objeto?
   - La patrulla son dos personas sin nombre vestidas de azul. ¿Uniforme, raza o personajes concretos?
@@ -170,7 +182,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [ ] Precisar las habilidades por elemento de Ryūzoku y la forma y potencia de las Pesadillas antes de automatizarlas.
 
 - [ ] Revisar las siluetas, los atuendos y colores iniciales de las razas y NPC. Las vistas son ejemplos artísticos. Ningún accesorio concede objetos ni bonificaciones.
-- [ ] Personajes 3D: la estatura de los NPC no está escrita. Hoy Alice mide 1,40 m, Brando 1,95 m, Hoshika 1,60 m y Sebastián 1,85 m. Confirmar esas cuatro y decir la de los otros 16. Los jugadores usan la de su ficha.
+- [ ] Personajes 3D: la estatura de los NPC no está escrita. Hoy Alice mide 1,40 m, Brando 1,95 m, Hoshika 1,60 m y Sebastián 1,85 m (Caldemora 1,75 m, dicho por Patrick). Confirmar esas cuatro y decir la de los otros 16. Los jugadores usan la de su ficha.
 - [ ] Personajes 3D: ¿Shiro Lin pelea con un arma en la mano? Su modelo va sin ninguna.
 
 Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nada bloquea el juego mientras tanto. Al decidirse, se cambia el código si hace falta y se borra de aquí.

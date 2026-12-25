@@ -33,7 +33,7 @@ Por el nombre: «Shiro Lin» usa `media/3d/shiro-lin.glb`. Vale para NPC y para 
 
 - Hasta 6000 vértices y una sola imagen de 1024 × 1024.
 - Movimientos `pose`, `reposo`, `caminar`, `correr` y `golpe`. Opcionales: `parpadeo`, `saludo` y `risa`.
-- Los que empiezan por `gesto_` son lo suyo de cada quien: `gesto_cafe` de Vincere, `gesto_flor` de Sakury, `gesto_estrella` de Hoshika y `gesto_reloj` de Sebastián. El juego los hace solo cada 14 a 28 segundos si está quieto y sin pelea. Para añadir uno basta con llamarlo así en Blockbench.
+- Los que empiezan por `gesto_` son lo suyo de cada quien: `gesto_cafe` de Vincere, `gesto_flor` de Sakury, `gesto_estrella` de Hoshika, `gesto_reloj` de Sebastián y `gesto_poste` de Caldemora. El juego los hace solo cada 14 a 28 segundos si está quieto y sin pelea. Para añadir uno basta con llamarlo así en Blockbench. Si algo tiene que sonar en mitad de uno, se apunta en `SUENA` (`godot/Gente3D.gd`) con su segundo.
 - La altura de su ficha, medida hasta la cabeza sin gorra, orejas ni adornos. Alice (1,40 m), Brando (1,95 m), Hoshika (1,60 m) y Sebastián (1,85 m) no la tienen: es un supuesto.
 
 `test/personajes-3d.test.js` lo comprueba.

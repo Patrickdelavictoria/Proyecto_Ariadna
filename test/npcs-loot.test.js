@@ -48,7 +48,7 @@ test("NPCs: cada jugador solo ve los que conoce, con su relación y sin las nota
   r = await api(dm, { kind: "npc", op: "create", name: "Gwen", title: "Encargada del Campamento A", description: "Lleva el registro de los recién llegados.", secret: "Sabe dónde está la salida." });
   assert.equal(r.status, 200, r.data.error);
   const gwen = r.data.npcs.find((n) => n.name === "Gwen");
-  assert.equal(r.data.npcs.length, 21, "20 NPCs iniciales + el nuevo");
+  assert.equal(r.data.npcs.length, 22, "21 NPCs iniciales + el nuevo");
   const alice = r.data.npcs.find((n) => n.name === "Alice");
   assert.equal(alice.raza, "Mamútida");
   assert.match(alice.img, /^\/npc\/\d+\?v=/);
@@ -88,7 +88,7 @@ test("NPCs: cada jugador solo ve los que conoce, con su relación y sin las nota
   await api(dm, { kind: "npc", op: "unlink", npc: gwen.id, player: 1 });
   assert.equal((await api(p1, { kind: "state" })).data.npcs.length, 0);
   r = await api(dm, { kind: "npc", op: "delete", id: gwen.id });
-  assert.equal(r.data.npcs.length, 20);
+  assert.equal(r.data.npcs.length, 21);
   fs.rmSync(uploadsDir, { recursive: true, force: true });
 });
 

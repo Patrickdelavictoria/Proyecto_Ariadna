@@ -574,5 +574,271 @@
     ]
    }
   ]
+ },
+ "Caldemora": {
+  "inicio": "hola",
+  "conocido": "vuelta",
+  "nodos": [
+   {
+    "id": "hola",
+    "texto": "*Se soba la frente con una mano y con la otra esconde el celular.* ¿Qué? ¿Cuánto llevas ahí mirando?",
+    "cara": "sorprendido",
+    "opciones": [
+     {
+      "texto": "¿Estás bien? Ese golpe sonó fuerte.",
+      "a": "golpe",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Acabas de chocar con un poste.",
+      "a": "poste",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Nada, sigue con lo tuyo.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "golpe",
+    "texto": "¿Golpe? ¿Qué golpe? *Mira al techo.* Eso fue el edificio. Los edificios truenan, es de lo más normal.",
+    "cara": "tsundere",
+    "opciones": [
+     {
+      "texto": "Fue un poste. Lo vi todo.",
+      "a": "poste",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Pues el edificio no se está sobando la frente.",
+      "a": "poste",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "poste",
+    "texto": "¿Cuál poste? *Da un paso de lado para taparlo.* Yo no veo ningún poste. Mejor dime tú, ¿cómo te llamas?",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "Soy {nombre}.",
+      "a": "nombre",
+      "si": "",
+      "efecto": "presentar"
+     },
+     {
+      "texto": "Estás cambiando de tema.",
+      "a": "tema",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "tema",
+    "texto": "¿Yo? ¿Cambiando de tema? *Cambia de tema.* ¿Ya viste qué amarillo está todo por aquí? Qué bonito amarillo. ¿Cómo dijiste que te llamabas?",
+    "cara": "tsundere",
+    "opciones": [
+     {
+      "texto": "Soy {nombre}.",
+      "a": "nombre",
+      "si": "",
+      "efecto": "presentar"
+     }
+    ]
+   },
+   {
+    "id": "nombre",
+    "texto": "{nombre}. Bonito nombre. Yo soy Caldemora y no me pasó nada. *Se le escapa una lágrima.* Es el aire acondicionado.",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "¿Qué veías en el celular?",
+      "a": "celular",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Te va a salir un chichón.",
+      "a": "chichon",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "celular",
+    "texto": "Un mapa. *Del celular sale la música de un video de gatitos.* Un mapa con audio. ¿Por qué tanta pregunta?",
+    "cara": "tsundere",
+    "opciones": [
+     {
+      "texto": "De ese mapa salían corazones.",
+      "a": "trato",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Está bien, era un mapa.",
+      "a": "trato",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "chichon",
+    "texto": "¡No es un chichón, es volumen! Me peiné así. *Se baja el fleco con las dos manos.*",
+    "cara": "enojado",
+    "opciones": [
+     {
+      "texto": "¿Y qué veías en el celular?",
+      "a": "celular",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Si tú lo dices…",
+      "a": "trato",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "trato",
+    "texto": "*Mira a los dos lados y baja la voz.* Hagamos esto: tú no viste nada, yo no vi que no viste nada, y te llevas unos tenis iguales a los míos. Sirven para irse rápido. De aquí, por ejemplo.",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "Trato hecho. No vi nada.",
+      "a": "gracias",
+      "si": "",
+      "efecto": "dar:tenis_no_paso_nada"
+     },
+     {
+      "texto": "¿Me estás sobornando?",
+      "a": "soborno",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "soborno",
+    "texto": "Soborno es una palabra muy fea. Esto es un regalo sin motivo, justo después de que no pasara nada.",
+    "cara": "tsundere",
+    "opciones": [
+     {
+      "texto": "Entonces lo acepto. No vi nada.",
+      "a": "gracias",
+      "si": "",
+      "efecto": "dar:tenis_no_paso_nada"
+     },
+     {
+      "texto": "No hace falta, no diré nada.",
+      "a": "insiste",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "insiste",
+    "texto": "¿Decir qué? ¿Entonces sí viste algo? *Te pone la caja en las manos.* Tómalos. Insisto.",
+    "cara": "sorprendido",
+    "opciones": [
+     {
+      "texto": "Está bien, los tomo.",
+      "a": "gracias",
+      "si": "",
+      "efecto": "dar:tenis_no_paso_nada"
+     }
+    ]
+   },
+   {
+    "id": "gracias",
+    "texto": "*Suelta la caja antes de que cambies de idea.* Si alguien pregunta por el poste, ya estaba así. Y fíjate por dónde caminas, que hay gente muy distraída.",
+    "cara": "alegre",
+    "opciones": [
+     {
+      "texto": "Hasta luego, Caldemora.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "vuelta",
+    "texto": "*Guarda el celular tan rápido que casi lo tira.* ¡{nombre}! Estaba caminando. Con los ojos al frente, como todo el mundo.",
+    "cara": "neutral",
+    "opciones": [
+     {
+      "texto": "¿Cómo sigue tu frente?",
+      "a": "frente",
+      "si": "",
+      "efecto": ""
+     },
+     {
+      "texto": "Sobre lo del poste…",
+      "a": "trato",
+      "si": "pendiente",
+      "efecto": ""
+     },
+     {
+      "texto": "¿Y el poste?",
+      "a": "acuerdo",
+      "si": "recibido",
+      "efecto": ""
+     },
+     {
+      "texto": "Hasta luego.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "frente",
+    "texto": "¿Cuál frente? *Se acomoda el fleco hasta las cejas.* Siempre me peino así.",
+    "cara": "tsundere",
+    "opciones": [
+     {
+      "texto": "Sobre lo del poste…",
+      "a": "trato",
+      "si": "pendiente",
+      "efecto": ""
+     },
+     {
+      "texto": "Claro, claro.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   },
+   {
+    "id": "acuerdo",
+    "texto": "¿Cuál poste? Teníamos un trato, {nombre}.",
+    "cara": "serio",
+    "opciones": [
+     {
+      "texto": "Cierto. No vi nada.",
+      "a": "",
+      "si": "",
+      "efecto": ""
+     }
+    ]
+   }
+  ]
  }
 }

@@ -36,6 +36,8 @@ const OBJETOS = {
     { ...COMUN, id: "galleta-roja", name: "Galleta Roja: Llamado a Brando", tipo: "efecto", en: 5, lado: "yo", manual: true, tope: 2, desc: "Brando acude a tu rescate. Lo que hace lo decide el DM.", nota: "Brando aparece a su lado: el DM decide qué hace." }
   ] },
   botas_excalibur: { habilidades: [{ ...COMUN, id: "excalibur", name: "Excalibur", tipo: "efecto", contra: { pct: 10, casilla: 10, rareza: 2 }, vida: "A.PV*0.15", usos: 2, lado: "yo", rareza: "Raro", rango: "SS",
-    desc: "Contraataque: cuando te atacan a distancia, devuelves el ataque de una patada. Quita a su dueño el 10 % del daño original, más otro 10 % por casilla recorrida. Cuesta 1 PA y el 15 % de tu vida máxima; 2 veces por combate. Guarda 1 PA al terminar tu turno." }] }
+    desc: "Contraataque: cuando te atacan a distancia, devuelves el ataque de una patada. Quita a su dueño el 10 % del daño original, más otro 10 % por casilla recorrida. Cuesta 1 PA y el 15 % de tu vida máxima; 2 veces por combate. Guarda 1 PA al terminar tu turno." }] },
+  // Tenis de Caldemora: % más rápido al andar por el mapa y % de PA que cada acción devuelve en pelea.
+  tenis_no_paso_nada: { pasivas: [pasiva("Paso Ligero", { velocidad: 15, ahorro_pa: 10 })] }
 };
 export const conMecanica = (it) => (it && OBJETOS[it.id] ? { ...it, ...OBJETOS[it.id] } : it);

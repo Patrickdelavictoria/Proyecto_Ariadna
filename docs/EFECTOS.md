@@ -103,6 +103,7 @@ Formas especiales
 - Libro: `"ensena": [ { "codigo": "MAG-BASICA-ACT-001" } | { habilidad completa } ]`: lo que aprende para siempre quien lo usa. Sin `ensena`, queda pendiente y lo registra el DM.
 - `"habilidades": [ … ]`: acciones que da en pelea. Con `"tope": 8` cada una lleva su propia cuenta por caja · `"contra": { "pct": 10, "casilla": 10, "rareza": 2 }`: respuesta a un ataque a distancia; devuelve ese % del daño más otro por casilla.
 - `"pasivas"`: `"desvio": { "prob": 5, "rareza": 2 }` desvía ataques a distancia de hasta esa rareza (1 = Común).
+- También en `"pasivas"`: `"velocidad": 15` anda ese % más rápido por el mapa (50 como mucho entre todo lo que lleve; no cambia los PM) · `"ahorro_pa": 10` cada acción de la pelea devuelve ese % de los PA que gastó. Se junta por centésimas y se cobra al completar 1 PA.
 - `"suerte": { "bono": 67, "usos": [6, 7] }`: suma al d100 del próximo contenedor; los usos se sortean.
 - En `"crea"`: `"fijo": { "PMA": 500 }` valores que no salen de las estadísticas · `"dura": 3` turnos antes de desvanecerse.
 - Acción `{ "cuenta": "Micelunara", "hasta": 5, "hacer": [ … ] }`: se cumple en ese golpe · estado `"sin_recuperar_en": true`: no recupera energía de ninguna forma.

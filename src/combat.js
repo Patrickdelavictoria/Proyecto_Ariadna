@@ -113,7 +113,7 @@ function view(f, lore, { seat, dm, field }) {
     if (jefe) base.jefe = jefe;
     if (!mine(x)) return base;
     return {
-      ...base, cells: acting(x) ? field.cells(x, eng.budget(x)).map((c) => c.y * field.m.cols + c.x) : undefined, reservas: Object.entries(x.e.reservas || {}).filter(([, v]) => v).map(([k, v]) => k + ": " + v), pma: x.e.cur.pma, maxPma: d.PMA, pe: x.e.cur.pe, maxPe: d.PE, pa: x.e.cur.pa, pm: x.e.cur.pm, maxPa: Math.max(x.e.cur.pa, Math.floor(d.PA)), maxPm: Math.max(x.e.cur.pm, Math.floor(d.PM)),
+      ...base, cells: acting(x) ? field.cells(x, eng.budget(x)).map((c) => c.y * field.m.cols + c.x) : undefined, reservas: [...Object.entries(x.e.reservas || {}).filter(([, v]) => v).map(([k, v]) => k + ": " + v), ...(x.e.ahorroPa ? ["PA ahorrados: " + String(x.e.ahorroPa / 100).replace(".", ",")] : [])], pma: x.e.cur.pma, maxPma: d.PMA, pe: x.e.cur.pe, maxPe: d.PE, pa: x.e.cur.pa, pm: x.e.cur.pm, maxPa: Math.max(x.e.cur.pa, Math.floor(d.PA)), maxPm: Math.max(x.e.cur.pm, Math.floor(d.PM)),
       abilities: x.e.abilities.map((r, i) => [eng.shape(x, r), i, r]).filter(([a]) => !eng.gone(a)).map(([a, i, r]) => ({ i, ...visual(a), manual: !!a.manual, name: r.pide ? r.name : a.name, pide: acting(x) ? eng.opciones(x, r) : undefined, tipo: a.tipo, ...eng.cost(x, a), base: a.base, lado: a.lado, objetivo: a.estalla ? "uno" : a.objetivo, nota: a.nota, desc: (a.tipo === "consumo" ? String(a.desc || "").replace(/te quedan \d+/, "te quedan " + Math.max(0, (a.cant ?? 0) - (x.e.used[a.item] || 0))) : String(a.desc || "")).slice(0, 280), reparte: !!a.reparte_golpes || undefined, tiros: a.municion ? Math.max(0, (a.cant || 0) - (x.e.used[a.item] || 0)) : undefined, ...disponibilidad(x,a), ...ranges(x, a) }))
     };
   });

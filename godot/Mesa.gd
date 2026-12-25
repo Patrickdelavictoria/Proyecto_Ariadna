@@ -270,7 +270,8 @@ static func apodo(s):
 static func tipo(t):
  if t.get("gacha"):return "gacha"+str(int(t.gacha)%5)
  if t.get("container"):return {"archivero":"archivo","maquina-expendedora":"maquina"}.get(t.container.get("key",""),"caja")
- if t.get("kind")=="npc":return apodo(t.name)
+ # «figura» dice qué cuerpo tiene alguien a quien todavía no se conoce por su nombre.
+ if t.get("kind")=="npc":return apodo(t.figura if t.get("figura") else t.name)
  if t.get("kind")=="player":return "jugador"
  var url=""
  for a in t.get("sprite",{}).get("anims",{}).values():
@@ -368,14 +369,14 @@ func estado(b={}):
   if t.get("kind")=="npc" and dist(p,t)<=1 and npc==null:npc=t.id
   var especial=t.get("suceso") or t.get("expedicion") or t.id=="tablon"
   var a={"id":t.id,"x":t.x,"y":t.y,"clase":t.get("kind",""),"radio":t.get("radio",0),"enEscena":t.get("enEscena",false),
-   "tipo":tipo(t),"danza":t.get("danza",false),"caido":caidos.has(t.id),"animo":t.get("animo"),"especial":especial,"look":t.get("look")}
+   "tipo":tipo(t),"danza":t.get("danza",false),"caido":caidos.has(t.id),"animo":t.get("animo"),"gesto":t.get("gesto"),"especial":especial,"look":t.get("look")}
   if t.get("kind")=="player" or especial:a.nombre=t.name
   actores.append(a)
  var v=entorno(m,p)
  v.merge({"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"cols":cols,"nivel":lugar.get("code","") if lugar else "",
   "puerta":puerta,"npc":npc,"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
   "actores":actores,"look":p.get("look"),"x":p.x,"y":p.y,"dx":0,"dy":0,"rev":revision,"alcance":alcance,"total":total,"direccion":direccion,
-  "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"zona":zona,
+  "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"velocidad":ficha.get("velocidad",0),"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"zona":zona,
   "web":origen})
  return v
 

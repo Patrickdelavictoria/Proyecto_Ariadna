@@ -569,7 +569,7 @@ async function visibleMap(sql, seat, mapPlace, shape) {
     if (row?.place !== mapPlace) return null;
   }
   const mapRow = mapPlace ? await readMap(sql, mapPlace) : null;
-  const knownNpcs = !dm && mapRow?.tokens.some((t) => t.kind === "npc") ? new Set((await sql("SELECT npc FROM npc_links WHERE player=?", seat).all()).results.map((r) => r.npc)) : void 0;
+  const knownNpcs = !dm && (mapRow?.tokens.some((t) => t.kind === "npc") || mapRow?.sucesos?.length) ? new Set((await sql("SELECT npc FROM npc_links WHERE player=?", seat).all()).results.map((r) => r.npc)) : void 0;
   const map = mapRow ? mapView(mapRow, { dm, seat, types: lootTypes, knownNpcs, modules: dm ? await listModules(sql) : void 0, code: dm ? (await sql("SELECT code FROM places WHERE id=?", mapRow.place).first())?.code : void 0, shapeKnown: typeof shape === "string" ? shape : void 0, tablon: tablonVisible }) : null;
   if(map&&!dm)map.compras=ofertas(mapRow,seat);
   if (map) await dressTokens(sql, map, mapRow);
@@ -593,6 +593,8 @@ async function dressTokens(sql, map, mapRow) {
     const n = await sql("SELECT img FROM npcs WHERE id=?", t.npc).first();
     if (n?.img?.startsWith("seed:")) t.look = lore.chibi.npc[t.name];
   }
+  // Quien está de visita (src/mundo/) se ve como es, aunque todavía no se sepa su nombre.
+  for (const t of map.tokens) if (t.figura && Object.hasOwn(lore.chibi.npc,t.figura)) t.look = lore.chibi.npc[t.figura];
   // Gente del mundo vivo: el aspecto básico con el color de su ropa.
   for (const t of map.tokens) if (t.ropa) { t.look = { ...lore.chibi.default, colors: { ...lore.chibi.default.colors, ropa: t.ropa } }; delete t.ropa; }
   const raw = new Map(mapRow.tokens.map((t) => [t.id, t]));
@@ -825,7 +827,7 @@ async function handle(req, env, ctx) {
   // Mapa: el jugador recibe el de su nivel; el DM, el del nivel que está mirando (o el de su primer jugador).
   const mapPlace = dm ? (Number.isSafeInteger(b.mapPlace) ? b.mapPlace : group.map((p) => sheets[p]?.place).find(Boolean)) : sheets[seat]?.place;
   const map = await visibleMap(sql, seat, mapPlace, b.mapShape);
-  const npcs = await listNpcs(sql, { dm, seat, group });
+  const npcs = await listNpcs(sql, { dm, seat, group, mediaDir: npcMedia });
   const attacks = await attacksFor(sql, { seat, dm, group });
   const dice = await recentDice(sql, { seat, dm, director: dm ? seat : routes[seat], group });
   const diceRequests = await pendingDice(sql, { seat, dm, group });

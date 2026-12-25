@@ -16,17 +16,27 @@ const text = (v, max, label) => {
 const seeded = new WeakSet();
 export async function ensureNpcs(DB, sql, file) {
   if (seeded.has(DB)) return;
-  if (!(await sql("SELECT 1 FROM meta WHERE key='npcs_seeded'").first())) {
-    for (const n of JSON.parse(fs.readFileSync(file, "utf8"))) {
-      await sql("INSERT INTO npcs(name,title,raza,img,description,secret,place,updated) VALUES(?,?,?,?,?,?,?,?)", n.name, n.title || "", n.raza || "", n.img, n.description, "", n.place ?? null, Date.now()).run();
-    }
+  const todos = JSON.parse(fs.readFileSync(file, "utf8"));
+  const meter = (n) => sql("INSERT INTO npcs(name,title,raza,img,description,secret,place,faces,updated) VALUES(?,?,?,?,?,?,?,?,?)", n.name, n.title || "", n.raza || "", n.img, n.description, "", n.place ?? null, n.faces ? JSON.stringify(n.faces) : "", Date.now()).run();
+  const nueva = !(await sql("SELECT 1 FROM meta WHERE key='npcs_seeded'").first());
+  if (nueva) {
+    for (const n of todos) await meter(n);
     await sql("INSERT OR IGNORE INTO meta(key,value) VALUES('npcs_seeded','1')").run();
   }
   // Diálogos de ejemplo (lore/dialogos.json): se ponen una vez y solo a quien no tenga uno.
+  const dialogos = JSON.parse(fs.readFileSync(path.join(path.dirname(file), "dialogos.json"), "utf8"));
+  const hablar = (name) => sql("UPDATE npcs SET dialog=? WHERE name=? COLLATE NOCASE AND dialog=''", JSON.stringify(cleanDialog(dialogos[name])), name).run();
   if (!(await sql("SELECT 1 FROM meta WHERE key='dialogs_seeded'").first())) {
-    for (const [name, d] of Object.entries(JSON.parse(fs.readFileSync(path.join(path.dirname(file), "dialogos.json"), "utf8"))))
-      await sql("UPDATE npcs SET dialog=? WHERE name=? COLLATE NOCASE AND dialog=''", JSON.stringify(cleanDialog(d)), name).run();
+    for (const name of Object.keys(dialogos)) await hablar(name);
     await sql("INSERT OR IGNORE INTO meta(key,value) VALUES('dialogs_seeded','1')").run();
+  }
+  // Personajes añadidos después («alta»): entran una sola vez también en las mesas que ya existían, con su diálogo. Si
+  // un DM ya tenía a alguien con ese nombre, se queda el suyo; si luego lo borra, no vuelve.
+  for (const n of todos.filter((k) => k.alta)) {
+    if (!(await sql("INSERT OR IGNORE INTO meta(key,value) VALUES(?,'1')", "npc_alta:" + n.key).run()).meta.changes) continue;
+    if (nueva || (await sql("SELECT 1 FROM npcs WHERE name=? COLLATE NOCASE", n.name).first())) continue;
+    await meter(n);
+    if (dialogos[n.name]) await hablar(n.name);
   }
   seeded.add(DB);
 }
@@ -37,16 +47,25 @@ const dropImage = (images, img) => { if (img && !img.startsWith("seed:")) images
 // La imagen se sirve por /npc/<id>: solo la ve dirección o quien conoce al NPC.
 export const imageUrl = (n, cara) => { const own = cara && facesOf(n)[cara]; return own || n.img ? "/npc/" + n.id + "?v=" + n.updated + (own ? "&cara=" + cara : "") : ""; };
 
-export async function listNpcs(sql, { dm, seat, group }) {
+// La vista pequeña («-retro.png») solo la tienen los 20 primeros: los nuevos van en 3D y enseñan su retrato.
+const retros = new Map();
+function retroDe(n, dir) {
+  if (!dir || !n.img?.startsWith("seed:")) return undefined;
+  const png = path.join(dir, n.img.slice(5, -5) + "-retro.png");
+  if (!retros.has(png)) retros.set(png, fs.existsSync(png));
+  return retros.get(png) ? imageUrl(n) + "&retro=1" : undefined;
+}
+
+export async function listNpcs(sql, { dm, seat, group, mediaDir }) {
   const along = new Map((await sql("SELECT * FROM npc_companions WHERE hasta IS NULL OR hasta>?", Date.now()).all()).results.map((c) => [c.npc, c]));
   if (dm) {
     const npcs = (await sql("SELECT * FROM npcs ORDER BY name COLLATE NOCASE").all()).results;
     const links = (await sql("SELECT * FROM npc_links WHERE player IN (" + (group.join(",") || "0") + ")").all()).results;
-    return npcs.map(({ dialog, faces, ...n }) => ({ ...n, ficha: readFicha(n), sigue: along.has(n.id) ? { player: along.get(n.id).player, modo: along.get(n.id).modo, hasta: along.get(n.id).hasta } : null, retro: n.img?.startsWith("seed:") ? imageUrl(n)+"&retro=1" : undefined, img: imageUrl(n), hasImg: !!n.img, parts: readDialog({ dialog })?.nodos.length || 0, links: links.filter((l) => l.npc === n.id).map(({ player, relation, note, updated }) => ({ player, relation, note, updated })) }));
+    return npcs.map(({ dialog, faces, ...n }) => ({ ...n, ficha: readFicha(n), sigue: along.has(n.id) ? { player: along.get(n.id).player, modo: along.get(n.id).modo, hasta: along.get(n.id).hasta } : null, retro: retroDe(n, mediaDir), img: imageUrl(n), hasImg: !!n.img, parts: readDialog({ dialog })?.nodos.length || 0, links: links.filter((l) => l.npc === n.id).map(({ player, relation, note, updated }) => ({ player, relation, note, updated })) }));
   }
   // El jugador recibe solo lo público de los NPCs que conoce; nunca las notas secretas.
   const tried = new Set((await sql("SELECT npc FROM npc_tries WHERE player=? AND dia=?", seat, hoy()).all()).results.map((r) => r.npc));
-  return (await sql("SELECT n.id,n.name,n.title,n.raza,n.img,n.description,n.place,n.updated,n.ficha,l.relation,l.note FROM npc_links l JOIN npcs n ON n.id=l.npc WHERE l.player=? ORDER BY n.name COLLATE NOCASE", seat).all()).results.map(({ ficha, ...n }) => ({ ...n, retro: n.img?.startsWith("seed:") ? imageUrl(n)+"&retro=1" : undefined, img: imageUrl(n), ...ofertas({ ficha }, n.relation, along.get(n.id), seat, tried.has(n.id)) }));
+  return (await sql("SELECT n.id,n.name,n.title,n.raza,n.img,n.description,n.place,n.updated,n.ficha,l.relation,l.note FROM npc_links l JOIN npcs n ON n.id=l.npc WHERE l.player=? ORDER BY n.name COLLATE NOCASE", seat).all()).results.map(({ ficha, ...n }) => ({ ...n, retro: retroDe(n, mediaDir), img: imageUrl(n), ...ofertas({ ficha }, n.relation, along.get(n.id), seat, tried.has(n.id)) }));
 }
 
 export async function npcImage(sql, { id, retro, cara, seat, dm, images, mediaDir }) {
@@ -66,7 +85,7 @@ export async function npcImage(sql, { id, retro, cara, seat, dm, images, mediaDi
   return images.read(n.img);
 }
 
-export async function npcAction(sql, { dm, group, b, images }) {
+export async function npcAction(sql, { dm, group, b, images, items }) {
   if (!dm) fail("Solo el DM administra los personajes.", 403);
   const now = Date.now();
   if (b.op === "create" || b.op === "update") {
@@ -90,7 +109,7 @@ export async function npcAction(sql, { dm, group, b, images }) {
   if (b.op === "dialog") {
     const old = await sql("SELECT updated,faces FROM npcs WHERE id=?", b.id).first() || fail("Ese personaje ya no existe.", 404);
     if (old.updated !== b.updated) fail("Otro DM editó este personaje. Cierra y vuelve a abrir el diálogo.", 409);
-    const dialog = cleanDialog(b.dialog), had = facesOf(old), faces = { ...had };
+    const dialog = cleanDialog(b.dialog, { items }), had = facesOf(old), faces = { ...had };
     // faces: solo las que cambian; null quita la imagen.
     for (const [cara, img] of Object.entries(b.faces || {})) {
       if (cara === "neutral" || !CARAS.includes(cara)) fail("Expresión desconocida.");

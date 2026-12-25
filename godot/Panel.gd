@@ -26,21 +26,58 @@ func texto(valor,n=18,color=MARFIL,fuente=null):
  cuerpo.add_child(l)
  return l
 
+# Lo que dice un NPC. Entre asteriscos va lo que hace, y se distingue como en la web.
+func dicho(valor,n):
+ var l=RichTextLabel.new()
+ l.fit_content=true
+ l.scroll_active=false
+ l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ l.add_theme_font_override("normal_font",Tema.texto())
+ l.add_theme_font_size_override("normal_font_size",n)
+ l.add_theme_color_override("default_color",MARFIL)
+ var va=0
+ var s=str(valor)
+ for m in RegEx.create_from_string("\\*([^*]+)\\*").search_all(s):
+  l.add_text(s.substr(va,m.get_start()-va))
+  l.push_font(Tema.cursiva(),n)
+  l.push_color(Tema.TENUE)
+  l.add_text(m.get_string(1))
+  l.pop()
+  l.pop()
+  va=m.get_end()
+ l.add_text(s.substr(va))
+ cuerpo.add_child(l)
+ return l
+
 func cantidad(n):
  return str(n).trim_suffix(".0")
 
+# Las imágenes de Maple están en lore/img y las de los objetos nuevos en media/items. null si no está en este equipo.
 var retratos={}
+func imagen_de(nombre):
+ if not nombre:return null
+ var ruta=ProjectSettings.globalize_path("res://../media/items/" if str(nombre).begins_with("/media/items/") else "res://../lore/img/")+str(nombre).get_file()
+ if not retratos.has(ruta) and FileAccess.file_exists(ruta):
+  retratos[ruta]=ImageTexture.create_from_image(Image.load_from_file(ruta))
+ return retratos.get(ruta)
+
+func estampa(textura,lado):
+ var foto=TextureRect.new()
+ foto.texture=textura
+ foto.custom_minimum_size=lado
+ foto.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ foto.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ return foto
+
 func boton(label,fn,imagen=""):
  var b=Button.new()
  b.text=label
- if imagen:
-  var ruta=ProjectSettings.globalize_path("res://../lore/img/")+str(imagen).get_file()
-  if not retratos.has(ruta) and FileAccess.file_exists(ruta):
-   retratos[ruta]=ImageTexture.create_from_image(Image.load_from_file(ruta))
-  if retratos.has(ruta):
-   b.icon=retratos[ruta]
-   b.add_theme_constant_override("icon_max_width",36)
-   b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+ var icono=imagen_de(imagen)
+ if icono:
+  b.icon=icono
+  b.add_theme_constant_override("icon_max_width",36)
+  b.alignment=HORIZONTAL_ALIGNMENT_LEFT
  b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  if fn:b.pressed.connect(fn)
  cuerpo.add_child(b)
@@ -107,6 +144,7 @@ func mostrar(d):
   "Pelea":pelea(d)
   "Charla":
    charla(d)
+   if d.get("regalo"):entrega(d.regalo)
    for o in d.get("options",[]):
     boton(o.text,func():pedido.emit({"accion":"choose","token":d.token,"node":d.node,"i":o.i}))
   "Ficha":
@@ -125,14 +163,8 @@ func mostrar(d):
    else:
     indice=clampi(indice,0,d.inv.size()-1)
     var it=d.inv[indice]
-    var ruta=ProjectSettings.globalize_path("res://../lore/img/")+str(it.get("img","")).get_file()
-    if FileAccess.file_exists(ruta):
-     var icon=TextureRect.new()
-     icon.texture=ImageTexture.create_from_image(Image.load_from_file(ruta))
-     icon.custom_minimum_size.y=82
-     icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-     icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-     cuerpo.add_child(icon)
+    var foto=imagen_de(it.get("img"))
+    if foto:cuerpo.add_child(estampa(foto,Vector2(0,82)))
     texto(it.nombre,21,ORO)
     for k in ["rareza","descripcion","efecto_base","efectos_secundarios","propiedades"]:
      if it.get(k):texto(it[k],16)
@@ -146,6 +178,25 @@ func mostrar(d):
      boton(("◆  " if d.equip.values().has(r.uid) else "")+r.nombre+"   × "+cantidad(r.cant),func():indice=j;mostrar(d),r.get("img"))
  cuerpo=col
  boton("Cerrar    ·    Esc",cerrar)
+
+# Lo que un NPC acaba de dar. El texto ya lo dice; aquí se ve.
+func entrega(r):
+ var marco=PanelContainer.new()
+ marco.add_theme_stylebox_override("panel",Tema.caja(Tema.NOCHE_CLARA,Color(ORO,.65),9,8,1))
+ cuerpo.add_child(marco)
+ var fila=HBoxContainer.new()
+ fila.add_theme_constant_override("separation",14)
+ marco.add_child(fila)
+ var foto=imagen_de(r.get("img"))
+ if foto:fila.add_child(estampa(foto,Vector2(76,76)))
+ var normal=cuerpo
+ cuerpo=VBoxContainer.new()
+ cuerpo.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ cuerpo.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ fila.add_child(cuerpo)
+ texto(r.nombre,20,ORO)
+ texto("   ·   ".join([r.get("tipo",""),r.get("rareza",""),"Está en tu mochila"].filter(func(x):return x!="")),15)
+ cuerpo=normal
 
 var objetivo=""
 var habilidad=-1
@@ -250,6 +301,7 @@ func pelea(d):
  # El objetivo se conserva entre golpes mientras siga en pie.
  if d.fighters.any(func(a):return a.fid==objetivo and (a.dead or a.fled)):objetivo=""
  texto("RONDA %d      ·      %d PA      %d PM      %d PMA"%[d.round,yo.pa,yo.pm,yo.pma],15,ORO,Tema.cifras())
+ if yo.get("reservas"):texto("   ·   ".join(yo.reservas),14,Tema.TENUE)
  if d.log.size():texto(d.log.back().text,16)
  for a in d.fighters:
   var nombre=("▶  " if a.fid==d.turn else "")+a.name+"     %d / %d PV"%[a.pv,a.maxPv]
@@ -343,7 +395,7 @@ const CARAS={
 var caras={}
 func charla(d):
  if not d.get("known"):
-  texto(d.text,21)
+  dicho(d.text,21)
   return
  var gesto=CARAS.get(d.get("face"),CARAS.neutral)
  var fila=HBoxContainer.new()
@@ -367,7 +419,7 @@ func charla(d):
  fila.add_child(cuerpo)
  if d.get("title"):texto(d.title,15,Tema.TENUE)
  texto(gesto[0].to_upper(),16,Color(gesto[1]),Tema.cifras())
- texto(d.text,20)
+ dicho(d.text,20)
  cuerpo=anterior
  var ruta=d.get("img","")
  if not RegEx.create_from_string("^/npc/[0-9]{1,9}[?]v=[0-9]+(&cara=[a-z]+)?$").search(ruta):return

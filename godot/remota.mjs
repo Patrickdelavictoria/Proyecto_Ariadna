@@ -33,7 +33,8 @@ export function unirMapa(nuevo,previo){
 function tipo(t){
  if(t.gacha)return 'gacha'+t.gacha%5
  if(t.container)return {archivero:'archivo','maquina-expendedora':'maquina'}[t.container.key]||'caja'
- if(t.kind==='npc')return apodo(t.name)
+ // «figura» dice qué cuerpo tiene alguien a quien todavía no se conoce por su nombre.
+ if(t.kind==='npc')return apodo(t.figura||t.name)
  if(t.kind==='player')return 'jugador'
  const n=/enemigo_(\d+)_/.exec(Object.values(t.sprite?.anims||{})[0]?.url||'')?.[1]
  return n==='21'?'viruta':n?'enemigo_'+n:'otro'
@@ -154,9 +155,9 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
    npc:cerca.find(t=>t.kind==='npc'&&dist(p,t)<=1)?.id,confirmacion:b.op==='andar',compartida:true,
    titulo:lugar?.name||'Exploración',linea:'',opciones:[],
    actores:cerca.map(t=>({id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:!!t.enEscena,tipo:tipo(t),danza:!!t.danza,caido:caidos.has(t.id),
-    animo:t.animo,especial:!!(t.suceso||t.expedicion||t.id==="tablon"),nombre:t.kind==="player"||t.suceso||t.expedicion||t.id==="tablon"?t.name:undefined,look:t.look})),
+    animo:t.animo,gesto:t.gesto,especial:!!(t.suceso||t.expedicion||t.id==="tablon"),nombre:t.kind==="player"||t.suceso||t.expedicion||t.id==="tablon"?t.name:undefined,look:t.look})),
    look:p.look,x:p.x,y:p.y,dx:0,dy:0,rev:revision,alcance,total,direccion,aviso:aviso||(enVivo?'':CORTE),
-   nombre:ficha.name,cur:ficha.cur,max:[ficha.max.pv,ficha.max.pma,ficha.max.pe],fin:false,zona
+   nombre:ficha.name,velocidad:ficha.velocidad||0,cur:ficha.cur,max:[ficha.max.pv,ficha.max.pma,ficha.max.pe],fin:false,zona
   }
  }
  return {origin,cookie,get seat(){return seat},jugador:pedir,accion,leer,close(){cerrado=true;clearTimeout(reloj);ws?.terminate()}}

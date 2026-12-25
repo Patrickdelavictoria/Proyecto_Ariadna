@@ -276,7 +276,9 @@ class MapScene extends Stage{
  step(dx,dy,at=0){
   if(cine.crossing||Object.values(this.pos).some(p=>p.sink&&this.data.tokens.some(t=>t.mine&&this.pos[t.id]===p)))return
   const now=performance.now(),t=this.walker()
-  if(!t||!at&&now-this.lastStep<140)return
+  // Unos buenos tenis acortan cada paso.
+  const prisa=1+(!this.dm&&sheets[seat]?.velocidad||0)/100
+  if(!t||!at&&now-this.lastStep<140/prisa)return
   if(arena.step(dx,dy)){this.lastStep=now;return}
   if(!this.dm&&fighting(seat)){$('notice').textContent='Estás en una pelea: podrás moverte cuando termine.';return}
   if(!this.dm&&sheets[seat]?.dead){$('notice').textContent='Estás a 0 PV: abre tu ficha para la tirada de supervivencia.';return}
@@ -287,7 +289,7 @@ class MapScene extends Stage{
   if(live.full||this.walkP?.[this.chr('props',from.x,from.y)]?.hole&&from!==t)return
   if(!this.walkable(x,y)||this.inWay(x,y,t)||(!this.dm&&(!this.open(x,y)||this.data.locked)))return
   this.lastStep=now;this.manualCam=0
-  if(p)this.slide({...t,x,y},p,at||now,STEP_MS)
+  if(p)this.slide({...t,x,y},p,at||now,STEP_MS/prisa)
   this.onAction({op:'move',walk:true,token:t.id,x,y})
  }
  // ---------- ratón ----------

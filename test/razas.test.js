@@ -683,6 +683,30 @@ test("Botas Excalibur: devuelve el 10 % más 10 % por casilla, cuesta 1 PA y el 
   assert.equal(w.eng.counter(w.S.pending[0]), null);
 });
 
+test("Tenis Aquí No Pasó Nada: cada acción devuelve el 10 % de sus PA; se junta, vuelve de uno en uno y nada sale gratis", () => {
+  const con = (puestos) => {
+    const t = mesa(["x"], [[5, 4]], { fichas: [conObjetos(["tenis_no_paso_nada"], puestos)] }), e = t.x.e;
+    const i = e.abilities.push({ id: "pesada", name: "Pesada", tipo: "fisico", pa: 3, pm: 0, mana: 0, en: 0, base: "1", dif: 0, golpes: 1, elem: "", lado: "enemigo", objetivo: "uno", alcance: 1, efectos: [] }) - 1;
+    return { t, e, golpe: () => { const antes = e.cur.pa; t.eng.use(t.x, i, t.foes[0].fid); t.hit(); return antes - e.cur.pa; } };
+  };
+  const { t, e, golpe } = con(["tenis_no_paso_nada"]);
+  assert.deepEqual([golpe(), golpe(), golpe()], [3, 3, 3], "los costes siguen enteros");
+  assert.equal(e.ahorroPa, 90);
+  assert.doesNotMatch(t.text(), /ahorró/);
+  assert.equal(golpe(), 2, "a los 10 PA gastados vuelve uno");
+  assert.equal(e.ahorroPa, 20);
+  assert.match(t.text(), /recupera 1 PA por lo que ahorró/);
+  // Lo ahorrado no sirve hasta completar 1 PA, y aguanta el cambio de ronda.
+  e.cur.pa = 2;
+  assert.throws(golpe, /PA/);
+  t.eng.newRound(); t.full(t.x);
+  assert.deepEqual([e.ahorroPa, golpe(), golpe(), golpe()], [20, 3, 3, 2]);
+  // En la mochila no hacen nada.
+  const sin = con([]);
+  for (let k = 0; k < 6; k++) assert.equal(sin.golpe(), 3);
+  assert.equal(sin.e.ahorroPa, undefined);
+});
+
 test("Carta del Tarot XVII: restaura a todo el grupo a 5 casillas y tiene 3 usos", () => {
   const s = conObjetos([87]), t = mesa(["x", "y"], [[9, 4]], { fichas: [s, conObjetos([])] });
   for (const x of t.S.fighters.slice(0, 2)) Object.assign(x.e.cur, { pv: 1, pma: 0, pe: 0 });

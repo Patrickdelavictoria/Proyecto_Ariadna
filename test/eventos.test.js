@@ -1,4 +1,4 @@
-// Mundo vivo, fase 2: los diez acontecimientos oficiales de lore/eventos.json, uno a uno y sobre la mesa de verdad.
+// Mundo vivo, fase 2: los acontecimientos oficiales de lore/eventos.json, uno a uno y sobre la mesa de verdad.
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -12,7 +12,7 @@ import { PROPS, TILES } from "../src/tiles.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const oficial = leerDefiniciones(path.join(root, "lore/eventos.json"));
-const DIEZ = ["apagon-parcial", "pasos-desconocidos", "migracion-virutas", "mochila-abandonada", "radio-extrana", "rastros-alfombra", "puerta-anomala", "telefono-distante", "patrulla-alianza", "habitacion-alterada"];
+const TODOS = ["apagon-parcial", "pasos-desconocidos", "migracion-virutas", "mochila-abandonada", "radio-extrana", "rastros-alfombra", "puerta-anomala", "telefono-distante", "patrulla-alianza", "habitacion-alterada", "caldemora-y-el-poste"];
 
 const vista = async (mesa, p = 1) => (await mesa.api(p, { kind: "state" })).data.map;
 async function lanzar(mesa, evento, donde) {
@@ -32,8 +32,8 @@ async function alLado(mesa, x, y) {
   throw Error("sin sitio");
 }
 
-test("Eventos · los diez tienen identificador estable, condiciones, límites, cierre y regla al desconectarse", () => {
-  assert.deepEqual([...oficial.defs.keys()].sort(), [...DIEZ].sort());
+test("Eventos · todos tienen identificador estable, condiciones, límites, cierre y regla al desconectarse", () => {
+  assert.deepEqual([...oficial.defs.keys()].sort(), [...TODOS].sort());
   for (const d of oficial.defs.values()) {
     assert.deepEqual(d.condiciones.niveles, ["0"], d.id);
     assert.ok(d.condiciones.campamento[0] > 0, d.id + " no ocurre dentro del campamento");
@@ -64,7 +64,7 @@ test("Eventos · cada uno empieza en el Lobby, llega a quien lo vive, no toca el
   const mesa = await mesaViva({ jugadores: 2 }), [x, y] = await claro(mesa);
   await mesa.app.wander(() => .5); // las bandadas se agrupan en el primer paso
   const m0 = await readMap(mesa.sql, 1), viruta = m0.tokens.find((t) => t.bandada && t.y > 200);
-  for (const id of DIEZ) {
+  for (const id of TODOS) {
     const def = oficial.defs.get(id), sitio = id === "migracion-virutas" ? await alLado(mesa, viruta.x, viruta.y) : [x, y];
     await mesa.colocar({ 1: sitio, 2: [150, 165] });
     const antes = await vista(mesa), guardado = await mesa.mapa();
