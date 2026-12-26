@@ -20,6 +20,7 @@ var mirada:Mirada
 var alza:=12.0      # grados que levanta la cara hacia la cámara cuando está de frente; quien lleva visera trae los suyos en el .glb
 var alto:=1.8       # metros hasta lo más alto del modelo, para los rótulos
 var tendido:=0.0    # 0 de pie, 1 en el suelo
+var fijo:=false     # se queda mirando hacia donde está mientras dura su gesto
 var propios=[]      # materiales de este cuerpo solo: se copian la primera vez que recibe un golpe o lo eligen
 var marca=Vector2.ZERO
 
@@ -207,13 +208,14 @@ func marcar(destello,contorno):
   m.next_pass.set_shader_parameter("contorno",contorno)
 
 # d: hacia dónde camina en el mapa. El cuerpo se recuesta un poco hacia la cámara para que se le vea la cara. tranquilo: nadie pelea y puede hacer lo suyo.
-func colocar(p,d,anda,lente,dt,recuesta,caido=false,tranquilo=false):
+func colocar(p,d,anda,lente,dt,recuesta,caido=false,tranquilo=false,viveza=16.):
  if antes!=null and dt>0.:
   var v=Vector2(p.x-antes.x,p.z-antes.z).length()/dt
   if v<25.:rapidez=lerpf(rapidez,v,1.-exp(-22.*dt))      # cruzar una puerta no cuenta como carrera
  antes=p
- if d!=Vector2.ZERO:meta=atan2(d.x,d.y)
- giro=lerp_angle(giro,meta,1.-exp(-16.*dt))
+ if fijo and (anda or not en_lo_suyo()):fijo=false
+ if d!=Vector2.ZERO and not fijo:meta=atan2(d.x,d.y)
+ giro=lerp_angle(giro,meta,1.-exp(-viveza*dt))
  tendido=move_toward(tendido,1. if caido else 0.,dt*2.4)
  var k=smoothstep(0.,1.,tendido)
  var rumbo=Basis(Vector3.UP,giro)
@@ -222,7 +224,7 @@ func colocar(p,d,anda,lente,dt,recuesta,caido=false,tranquilo=false):
  position=p+rumbo.z*alto*.45*k+Vector3.UP*.17*k
  var hacia=Vector2(lente.basis.z.x,lente.basis.z.z).normalized().dot(Vector2(sin(giro),cos(giro)))
  # En lo suyo mira lo que tiene en la mano, no a la cámara.
- mirada.giro=lerpf(mirada.giro,0. if en_lo_suyo() else deg_to_rad(alza)*smoothstep(0.,.8,hacia)*(1.-k),1.-exp(-9.*dt))
+ mirada.giro=lerpf(mirada.giro,0. if en_lo_suyo() else deg_to_rad(alza)*smoothstep(0.,.8,hacia)*(1.-k)*lente.modo,1.-exp(-9.*dt))
  parpadear(dt)
  # Entre una casilla y la siguiente puede faltar un instante: no se corta el paso.
  parado=0. if anda else parado+dt

@@ -32,7 +32,7 @@ test('Mesa compartida · dos jugadores de Godot se ven y sus pasos llegan solos'
  let v=await hasta(async()=>{const e=await vincere.accion();return !e.aviso&&e})
  const otro=e=>e.actores.find(k=>k.nombre==='Dranx')
  assert.ok(otro(v),'Vincere ve a Dranx')
- assert.equal(v.zona.length,41*29)
+ assert.deepEqual([v.plano.cols*v.plano.rows,v.plano.fog.length,v.plano.tiles.length],[90000,90000,90000])
  assert.equal(v.look.parts.cuerpo,'vincere')
  assert.equal(otro(v).look.parts.cuerpo,'dranx')
  avisos=0

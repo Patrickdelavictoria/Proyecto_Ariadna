@@ -10,6 +10,7 @@ import vm from 'node:vm'
 import {createCanvas} from '@napi-rs/canvas'
 import {OfflineAudioContext} from 'node-web-audio-api'
 import {TILES,PROPS} from '../src/tiles.js'
+import {tablas} from './tablas.mjs'
 
 const raiz=fileURLToPath(new URL('../',import.meta.url))
 const salida=join(raiz,'media/godot')
@@ -48,9 +49,7 @@ claves.forEach((s,i)=>{
 rmSync(salida,{recursive:true,force:true})
 mkdirSync(join(salida,'sonidos'),{recursive:true})
 writeFileSync(join(salida,'piezas.png'),lienzo.toBuffer('image/png'))
-// Qué casillas tapan la vista: Godot repite la línea de visión del servidor sobre lo que ya le llegó.
-const opacas=o=>Object.entries(o).filter(([,d])=>!d.sight).map(([k])=>k).join('')
-writeFileSync(join(salida,'piezas.json'),JSON.stringify({lado:T,columnas:16,claves,opacas:{suelos:opacas(TILES),objetos:opacas(PROPS)}})+'\n')
+writeFileSync(join(salida,'piezas.json'),JSON.stringify({lado:T,columnas:16,claves,...tablas()})+'\n')
 
 // ---------- sonidos: las recetas de Web Audio de la web, grabadas una vez ----------
 vm.runInContext(leer('sound.js'),ctx,{filename:'sound.js'})

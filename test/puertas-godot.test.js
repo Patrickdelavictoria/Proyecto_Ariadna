@@ -15,6 +15,7 @@ for(const [x,nivel] of [[139,4],[161,6]])test('Godot · puerta al nivel '+nivel,
  assert.deepEqual(v.puerta,{x,y:129})
  const res=await q.accion({op:'cruzar',rev:v.rev,...v.puerta})
  assert.equal(+res.nivel,nivel,res.aviso)
- assert.equal(res.zona.length,41*29)
+ // De otro nivel se parte de cero: el plano llega entero.
+ assert.ok(res.plano.tiles&&!res.plano.patch)
  assert.deepEqual(res.opciones,[])
 })

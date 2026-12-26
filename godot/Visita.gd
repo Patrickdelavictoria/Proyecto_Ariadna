@@ -11,8 +11,8 @@ var pendientes={}  # ficha: el gesto que hará al llegar a su casilla
 var salen={}       # ficha: el actor que se aleja
 var mira={}        # a quién acompaña la cámara
 var asomo:=0.0     # 0 con el jugador, 1 con quien llega
-var cerca:=1.0     # cuánto se acerca la cámara
-var brillo:=0.0    # su propia luz (Luz.gdshader), encendida mientras está
+var u:=0.0         # lo mismo, sin arrancar ni parar de golpe
+var brillo:=0.0    # su propia luz (Claridad.gdshaderinc), encendida mientras está
 
 func _init(juego):
  j=juego
@@ -38,8 +38,8 @@ func recibir(v):
 func llegar(v,t,entra):
  if v.get("pelea"):return
  if t.get("gesto"):pendientes[t.id]=t.gesto
- mira={"id":t.id,"hasta":j.reloj+16.,"lugar":j.lugar,"desde":-9.}
- if entra and not j.cine.reducir:j.posiciones[t.id]=Vector2(casilla(t)+camino(v,casilla(t),4))*j.T
+ mira={"id":t.id,"hasta":j.reloj+16.,"desde":-9.}
+ if entra and not j.cine.reducir:j.posiciones[t.id]=Vector2(casilla(t)+camino(casilla(t),4))*j.T
 
 func despedir(v,id,texto):
  var t=vistos[id].actor
@@ -49,7 +49,7 @@ func despedir(v,id,texto):
   j.noticia=texto
   j.hasta=j.reloj+6
   if t.get("gesto"):despues(2.6,j.gente.SUENA.get(t.gesto),-17.)
- var va=casilla(t)+camino(v,casilla(t),7)
+ var va=casilla(t)+camino(casilla(t),7)
  if va==casilla(t) or v.get("pelea") or j.cine.reducir or not j.posiciones.has(id):return
  var a=t.duplicate()
  a.merge({"x":va.x,"y":va.y,"sale":true},true)
@@ -74,32 +74,33 @@ func avanzar():
   # En 2D o con el movimiento reducido queda el sonido.
   if n==null or j.cine.reducir:despues(1.4,j.gente.SUENA.get(gesto),-7.)
   else:
-   n.meta=j.gente.FRENTE      # de cara a la cámara, venga de donde venga
+   var ve=j.escenario.lente.position-n.position
+   n.meta=atan2(ve.x,ve.z)      # de cara a la cámara, venga de donde venga
+   n.fijo=true
    n.hacer(gesto,1.,.35)
    n.ocio=randf_range(18.,30.)
 
-# Cuánto se corre la cámara hacia quien llega, en casillas. Andar, abrir un panel o pelear la devuelve con el jugador.
+# Cuánto acompaña la cámara a quien llega. Andar, abrir un panel o pelear la devuelve con el jugador.
 func mirar(dt):
  var esta=j.pasos.has(mira.get("id"))
- if esta:mira.donde=j.posiciones.get(mira.id,mira.get("donde",j.cam))
+ if esta:mira.donde=j.posiciones.get(mira.id,mira.get("donde",j.visual))
  brillo=move_toward(brillo,1. if esta and not j.estado.get("pelea") else 0.,dt)
  var sigue=acompana()
  asomo=move_toward(asomo,1. if sigue else 0.,dt/(1.2 if sigue else .6))
- var u=smoothstep(0.,1.,asomo)
- cerca=1.+.35*u
- if asomo<=0.:return Vector2.ZERO
- # Un poco por detrás de sus pies: así queda en el centro ella y no el suelo que pisa.
- var fondo=j.escenario.lente.basis.z
- return ((mira.donde-j.cam)/j.T*.78-Vector2(fondo.x,fondo.z).normalized()*.7)*u
+ u=smoothstep(0.,1.,asomo)
+ # Quien juega también se vuelve a mirar.
+ if sigue and donde()!=Vector2.ZERO:j.mira=donde().normalized()
+
+# Dónde está, desde quien juega y en casillas.
+func donde():
+ return (mira.get("donde",j.visual)-j.visual)/j.T
 
 func foco():
- return (mira.get("donde",j.confirmado)-j.confirmado)/j.T
+ return mira.get("donde",j.visual)/j.T
 
 func acompana():
  if mira.is_empty() or j.reloj>mira.hasta or not j.pasos.has(mira.id):return false
- if j.lugar!=mira.lugar:
-  mira.lugar=j.lugar
-  mira.desde=j.reloj
+ if j.andar.vel!=Vector2.ZERO:mira.desde=j.reloj
  if j.reloj-mira.desde<.9 or j.cine.reducir or j.cine.ocupado or j.panel.visible or j.estado.get("pelea"):return false
  var n=j.gente.cuerpo(mira.id)
  return pendientes.has(mira.id) or not salen.has(mira.id) and j.en_camino(mira.id) or n!=null and n.en_lo_suyo()
@@ -108,13 +109,13 @@ func casilla(t):
  return Vector2i(int(t.x),int(t.y))
 
 # El tramo recto y despejado que más aleja del jugador, de hasta n casillas. Cero si no hay ni dos.
-func camino(v,c,n):
- var yo=Vector2i(int(v.x),int(v.y))
+func camino(c,n):
+ var yo=Vector2i((j.visual/j.T).round())
  var mejor=Vector2i.ZERO
  var nota=0.
  for d in LADOS:
   var k=0
-  while k<n and despejada(v,c+d*(k+1)) and despejada(v,c+d*k+Vector2i(d.x,0)) and despejada(v,c+d*k+Vector2i(0,d.y)):k+=1
+  while k<n and despejada(c+d*(k+1)) and despejada(c+d*k+Vector2i(d.x,0)) and despejada(c+d*k+Vector2i(0,d.y)):k+=1
   var lejos=Vector2(c+d*k-yo).length()
   if k>1 and lejos>nota:
    nota=lejos
@@ -122,9 +123,4 @@ func camino(v,c,n):
  return mejor
 
 # Suelo a la vista y sin nada encima.
-func despejada(v,c):
- var x=c.x-int(v.x)+20
- var y=c.y-int(v.y)+14
- if x<0 or y<0 or x>=j.ANCHO or y>=29:return false
- var z=v.zona[y*j.ANCHO+x]
- return z[0]!=" " and z[1]=="." and not (z[0] in j.opacas.suelos)
+func despejada(c):return j.escenario.terreno.libre(c)

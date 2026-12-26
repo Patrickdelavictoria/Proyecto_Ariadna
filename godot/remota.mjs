@@ -2,7 +2,7 @@ import {entorno} from './mundo.mjs'
 // Une Godot a una mesa compartida por la misma vía que la web: POST /api para actuar y /live para enterarse.
 // Solo maneja lo que el servidor ya filtró para este jugador. No abre la base de datos ni decide reglas.
 import {WebSocket} from 'ws'
-import {apodo} from './llegada.mjs'
+import {apodo,camino,encara,LEJOS} from './llegada.mjs'
 import {dist,lineOfSight} from '../src/maps.js'
 
 // El acceso sin Discord existe solo en la demostración local.
@@ -123,16 +123,16 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
   const yo=()=>mapa?.tokens.find(t=>t.mine)
   const enPelea=()=>mesa.fights?.find(f=>f.status!=='end'&&f.fighters.some(x=>x.seat===seat))
   if(b.rev===revision&&!enPelea()&&yo()){
-   const p=yo(),{dx,dy}=b
+   const p=yo(),path=b.op==='andar'&&camino(b,p)
    try{
     if(b.op==='cruzar'){
      await pedir({kind:'map',op:'cross',place:mapa.place,x:b.x,y:b.y})
      await pedir({kind:'state'})
      revision++
     }
-    if(b.op==='andar'&&[-1,0,1].includes(dx)&&[-1,0,1].includes(dy)&&(dx||dy)){
-     direccion=dx<0?1:dx>0?2:dy<0?3:0
-     await pedir({kind:'map',op:'move',token:p.id,path:[[p.x+dx,p.y+dy]],place:mapa.place,mapOnly:true})
+    if(path){
+     direccion=encara(b)
+     await pedir({kind:'map',op:'move',token:p.id,path,place:mapa.place,mapOnly:true})
      revision++
     }
    }catch(e){
@@ -146,23 +146,20 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
   // Con visión manual no hay círculo: se ve lo que el DM haya descubierto.
   const total=!!pelea||!!m.total||!m.vision
   const abierta=t=>m.fog[t.y*m.cols+t.x]==='1'
-  const visible=t=>total?Math.abs(t.x-p.x)<=20&&Math.abs(t.y-p.y)<=14&&abierta(t):dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
-  const cerca=m.tokens.filter(t=>t!==p&&visible(t)),zona=[]
-  for(let y=p.y-14;y<=p.y+14;y++)for(let x=p.x-20;x<=p.x+20;x++){
-   const i=y*m.cols+x
-   zona.push(x>=0&&y>=0&&x<m.cols&&y<m.rows&&m.fog[i]==='1'?m.tiles[i]+m.props[i]:'  ')
-  }
+  const visible=t=>total?dist(t,p)<=LEJOS&&abierta(t):dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
+  const cerca=m.tokens.filter(t=>t!==p&&visible(t)),npcs=cerca.filter(t=>t.kind==='npc'&&dist(p,t)<=1).map(t=>t.id)
   const caidos=new Set(pelea?.fighters.filter(f=>f.dead).map(f=>f.token))
   const puerta=m.doors.find(d=>dist(p,d)<=1&&abierta(d))
   const lugar=mesa.place?.id===m.place?mesa.place:null
   return {
    ...entorno(m,p),peleaRev:pelea?.rev,pelea:pelea?.id,cols:m.cols,nivel:lugar?.code||'',puerta:puerta?{x:puerta.x,y:puerta.y}:null,
-   npc:cerca.find(t=>t.kind==='npc'&&dist(p,t)<=1)?.id,domas:cerca.filter(t=>t.doma).map(t=>t.id),caida:pelea?null:caida(ficha),rescate:ficha.rescate||null,confirmacion:b.op==='andar',compartida:true,
+   npc:npcs[0],npcs,domas:cerca.filter(t=>t.doma).map(t=>t.id),caida:pelea?null:caida(ficha),rescate:ficha.rescate||null,confirmacion:b.op==='andar',compartida:true,
    titulo:lugar?.name||'Exploración',linea:'',opciones:[],
    actores:cerca.map(t=>({id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:!!t.enEscena,tipo:tipo(t),color:color(t),danza:!!t.danza,caido:caidos.has(t.id),
-    animo:t.animo,gesto:t.gesto,especial:!!(t.suceso||t.expedicion||t.id==="tablon"),nombre:t.kind==="player"||t.suceso||t.expedicion||t.id==="tablon"?t.name:undefined,look:t.look})),
+    animo:t.animo,gesto:t.gesto,especial:!!(t.suceso||t.expedicion||t.id==="tablon"),nombre:t.kind==="player"||t.suceso||t.expedicion||t.id==="tablon"?t.name:undefined,look:t.look,mio:t.sigue===seat||undefined})),
    look:p.look,x:p.x,y:p.y,dx:0,dy:0,rev:revision,alcance,total,direccion,aviso:aviso||(enVivo?'':CORTE),
-   nombre:ficha.name,velocidad:ficha.velocidad||0,cur:ficha.cur,max:[ficha.max.pv,ficha.max.pma,ficha.max.pe],fin:false,zona
+   nombre:ficha.name,velocidad:ficha.velocidad||0,cur:ficha.cur,max:[ficha.max.pv,ficha.max.pma,ficha.max.pe],fin:false,
+   plano:{place:m.place,cols:m.cols,rows:m.rows,shape:m.shape,tiles:m.tiles,props:m.props,fog:m.fog}
   }
  }
  return {origin,cookie,get seat(){return seat},jugador:pedir,accion,leer,close(){cerrado=true;clearTimeout(reloj);ws?.terminate()}}

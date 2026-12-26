@@ -8,15 +8,15 @@ var radio_mundo=ImageTexture.new()
 var interfaz_hud
 const ORO=Color("ffd785")
 const NOCHE=Color("141120f5")
-const CENTRO=Vector2(640,330)
 const T=48
+const PASO=4.6          # casillas por segundo al andar
+const CARRERA=7.2       # y con Mayús
 var ws:=WebSocketPeer.new()
 var puerto:=randi_range(32000,51000)
 var clave:=Crypto.new().generate_random_bytes(24).hex_encode()
 var proceso:=-1
 var reloj:=0.0
 var intento:=0.5
-var pausa:=0.0
 var latido:=0.0
 var conectado:=false
 var mensaje:="Preparando el Lobby…"
@@ -27,7 +27,6 @@ var arte:={}
 var directo=null
 var ropa=null
 var web:=""
-var cam:=Vector2.ZERO
 var lugar:=Vector2.ZERO
 var posiciones:={}
 var pasos:={}      # de cada quien: a dónde va, a qué velocidad y desde cuándo
@@ -38,16 +37,19 @@ var ultimo_test:=-1
 var luz:=ColorRect.new()
 var cine=preload("res://Cine.gd").new()
 var audio=preload("res://Audio.gd").new()
-# Casillas que manda llegada.mjs: 20 a cada lado (la cámara se corre al abrir un panel) y 9 arriba y abajo.
-const ANCHO=41
-var mascara=Image.create(ANCHO,29,false,Image.FORMAT_R8)
-var campo:ImageTexture
-var visual:=Vector2.ZERO
+var andar=preload("res://Andar.gd").new(self)
+var visual:=Vector2.ZERO        # dónde se ve a quien juega, en píxeles del mapa (T por casilla)
 var confirmado:=Vector2.ZERO
-var esperando_paso:=false
 var velocidad:=330.0
-var radio:=180.0
+var mira:=Vector2.DOWN          # hacia dónde tiene la cara
+var radio:=5.0
 var total:=0.0
+var desde_arriba:=false         # la vista de arriba, elegida con V
+# El ratón gira la cámara al explorar. En las pruebas no se toca: sin_raton se pone antes de abrir la escena.
+var sin_raton:=false
+var suelto:=false               # Esc lo devuelve hasta el siguiente clic
+var quieto_raton:=0.0           # desde cuándo no se mueve la cámara a mano
+var mando:=Vector2.ZERO         # para manejarlo desde fuera (arte3d/taller/rodaje.gd): hacia dónde anda en el mapa
 # Mesa compartida: -- --mesa=http://localhost:3010 --como=kael
 var mesa:=""
 var como:="kael"
@@ -62,10 +64,6 @@ var prueba_pelea:="--pelea" in OS.get_cmdline_user_args()
 var fase_pelea:=0
 var casilla_pedida=null
 var guardadas:={}
-var correr:=0.0
-var intentado:=Vector2.ZERO
-var tope=[]
-var tope_hasta:=0.0
 
 func foto(nombre):
  if not captura or guardadas.has(nombre):return
@@ -74,43 +72,47 @@ func foto(nombre):
  var img=get_viewport().get_texture().get_image()
  img.save_png(OS.get_environment("ARIADNA_FOTOS").path_join(nombre+".png"))
 
-# El servidor no confirmó el paso anticipado: el personaje vuelve a su casilla.
-func soltar_paso():
- esperando_paso=false
- lugar=confirmado
+func puede_andar():
+ return not (prueba or estado.get("pelea") or estado.get("caida") or panel.visible or cine.ocupado or entrada or not estado.opciones.is_empty())
 
-func caminar(dx,dy):
- if estado.get("pelea") or esperando_paso or not estado.opciones.is_empty():return
- var d=Vector2(dx,dy)
- # Contra una pared no se insiste en cada cuadro, para que el personaje no tiemble.
- if tope==[confirmado,d] and reloj<tope_hasta:return
- intentado=d
- esperando_paso=true
- lugar=confirmado+d*T
- velocidad=330*d.length()*prisa()
- correr=.17
- enviar({"op":"andar","rev":estado.rev,"dx":dx,"dy":dy})
+# Hacia dónde pide ir, en el mapa. Las teclas van con la cámara: W es lo que se tiene delante.
+func rumbo():
+ if not puede_andar():return Vector2.ZERO
+ if mando!=Vector2.ZERO:return mando
+ var x=int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
+ var y=int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))-int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+ return (escenario.lente.derecha()*x+escenario.lente.frente()*y).limit_length()
+
+# Al explorar, ratón y flechas giran la cámara. Andando de lado se acomoda sola, si nadie la está moviendo.
+func girar_camara(dt,d):
+ if desde_arriba or estado.get("pelea") or cine.ocupado or panel.visible:return
+ var x=int(Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_LEFT)) if not prueba else 0
+ if x:
+  escenario.lente.girar(x*dt*2.1)
+  quieto_raton=reloj
+ elif d!=Vector2.ZERO and reloj-quieto_raton>1.5 and not cine.reducir:
+  escenario.lente.girar(-sin(angle_difference(escenario.lente.giro,escenario.lente.hacia(d)))*dt*.9)
+
+# El puntero se esconde solo mientras gira la cámara. Con una ventana abierta, en la vista de arriba o tras Esc vuelve a ser un puntero.
+func atender_raton():
+ if sin_raton or prueba or captura:return
+ var toma=estado.has("x") and get_window().has_focus() and not (suelto or entrada or panel.visible or cine.ocupado or desde_arriba or estado.get("pelea") or not estado.opciones.is_empty())
+ var modo=Input.MOUSE_MODE_CAPTURED if toma else Input.MOUSE_MODE_VISIBLE
+ if Input.mouse_mode!=modo:Input.mouse_mode=modo
+
+# A dónde se apunta: el puntero o, si está escondido, el centro de la pantalla.
+func mirilla():
+ return Vector2(640,330) if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else get_viewport().get_mouse_position()
 
 # Lo que acorta cada paso el equipo que lleva puesto. Lo calcula el servidor.
 func prisa():
  return 1.+float(estado.get("velocidad",0))/100.
-
-func iluminar(v):
- for i in v.zona.size():
-  mascara.set_pixel(i%ANCHO,int(i/ANCHO),Color.BLACK if v.zona[i]=="  " else Color.WHITE)
- if not campo:
-  campo=ImageTexture.create_from_image(mascara)
-  luz.material.set_shader_parameter("visibilidad",campo)
- else:campo.update(mascara)
-
 
 var panel=preload("res://Panel.gd").new()
 var golpes=preload("res://Golpes.gd").new()
 var gente=preload("res://Gente3D.gd").new(self)
 var visita=preload("res://Visita.gd").new(self)
 var platica:=0.0          # de 0 a 1: al hablar con alguien la cámara se acerca a los dos
-var medio=Vector2.ZERO
-const ENCUADRE=5.8        # metros de alto que se ven durante una charla
 # Para probar un modelo de media/3d sin su ficha: -- --modelo=shiro-lin
 var modelo_propio:=""
 var pelea_vista=-1
@@ -201,6 +203,7 @@ func hornadas():
  atlas=ImageTexture.create_from_image(img)
  for i in datos.claves.size():piezas[datos.claves[i]]=Rect2(i%16*T,int(i/16)*T,T,T)
  opacas=datos.opacas
+ escenario.preparar(self,datos)
  audio.cargar_carpeta(dir+"sonidos/")
  if prueba:print("Muestras de audio ",audio.muestras.size())
 
@@ -295,46 +298,51 @@ func atender(d):
   return
  if d.has("error"):
   # Un rechazo del servidor es parte del juego («No llegas a ese objetivo»): se avisa en pantalla, no en la consola.
-  soltar_paso()
   avisar(d.error)
   if panel.visible:panel.aviso.text=d.error
  if d.has("web"):web=d.web
  if d.has("estado"):
   var v=d.estado
   if not v.has("fuera"):
-   if v.zona.is_empty(): v.zona=estado.zona
+   # La Llegada de prueba manda solo lo que cambió del plano. Si parte de otro que aquí no se tiene, se pide entero.
+   if not directo:
+    plano=preload("res://Mesa.gd").unir_mapa(v.plano,plano)
+    if plano==null:
+     enviar({"op":"ver"})
+     return
+    v.plano=plano
    vestir(v)
    var nuevo=Vector2(v.x,v.y)*T
-   # En pelea una jugada mueve varias casillas: se recorren. Fuera de ella, un salto así es una puerta.
-   var trecho=confirmado.distance_to(nuevo)
-   if not estado.has("x") or trecho>(T*12 if v.get("pelea") else 100) or estado.get("nivel","")!=v.get("nivel",""):
+   var otro=escenario.construir(v.plano,nuevo/T)
+   andar.gente(v.actores)
+   # En pelea una jugada mueve varias casillas: se recorren. Fuera de ella, un salto así es una puerta o un agujero.
+   if not estado.has("x") or otro or (confirmado.distance_to(nuevo)>T*12 if v.get("pelea") else andar.llega(v)):
+    andar.poner(Vector2i(int(v.x),int(v.y)))
     visual=nuevo
-    cam=nuevo
     aviso_fin=0.
     posiciones.clear()
     rumbos.clear()
+    mira=escenario.terreno.rumbo(int(v.x),int(v.y))
+    escenario.lente.giro=escenario.lente.hacia(mira)
+    escenario.lente.saltar()
+    escenario.llegar(nuevo/T)
     audio.sonar("puerta")
-   elif nuevo!=confirmado:
-    if v.get("pelea"):velocidad=ritmo_de(nuevo-visual)
-    audio.paso(v.zona[14*ANCHO+20][0])
-   if v.get("confirmacion",false) and esperando_paso and nuevo==confirmado:
-    tope=[confirmado,intentado]
-    tope_hasta=reloj+.6
-   if v.get("confirmacion",false) or nuevo!=confirmado or not esperando_paso:
-    lugar=nuevo
-    esperando_paso=false
+   elif v.get("pelea"):
+    if nuevo!=confirmado:
+     velocidad=ritmo_de(nuevo-visual)
+     audio.paso(escenario.terreno.suelo(int(v.x),int(v.y)))
+    andar.poner(Vector2i(int(v.x),int(v.y)))
+   lugar=nuevo
    confirmado=nuevo
-   iluminar(v)
-   escenario.construir(v)
    var r=v.get("rescate")
    if rescate_visto!=null and r and rescate_visto!=r.at:cine.agregar([despertar(r)])
    rescate_visto=r.at if r else 0
    if v.fin and not estado.get("fin",false) and not v.get("escenas",[]):audio.sonar("victoria")
    mensaje=v.aviso
-  else:soltar_paso()
   if v.get("pelea")!=estado.get("pelea"):
    audio.cambiar("batalla" if v.get("pelea") else "lobby")
    if v.get("pelea") and not prueba:enviar({"op":"panel","accion":"pelea"})
+   if not v.get("pelea") and panel.visible and panel.datos.get("tipo")=="Pelea":panel.cerrar()
   # Cada cambio de la pelea trae sus golpes, con el panel abierto o cerrado.
   if v.get("pelea") and v.get("peleaRev")!=null and int(v.peleaRev)!=pelea_vista:
    pelea_vista=int(v.peleaRev)
@@ -389,13 +397,16 @@ func avanzar_prueba(v):
     enviar({"op":"andar","rev":v.rev,"dx":v.dx,"dy":v.dy})
     pasos_test+=1
 
+# El plano que ya se tiene en la Llegada de prueba.
+var plano=null
+
 # Con --mesa y --prueba: entra, se viste, da unos pasos y sale. Comprueba la vía directa sin Node local.
 var inicio_mesa=Vector2.INF
 func prueba_mesa(v):
  if v.has("fuera") or inicio_mesa==Vector2(-9,-9):return
  if inicio_mesa==Vector2.INF:
   inicio_mesa=Vector2(v.x,v.y)
-  print("Mesa directa ",v.nombre," ",v.x," ",v.y," actores ",v.actores.size()," zona ",v.zona.size())
+  print("Mesa directa ",v.nombre," ",v.x," ",v.y," actores ",v.actores.size()," plano ",v.plano.cols," × ",v.plano.rows)
  var listos=arte.has(v.get("aspecto",""))
  if Vector2(v.x,v.y)!=inicio_mesa and listos:
   inicio_mesa=Vector2(-9,-9)
@@ -411,7 +422,7 @@ func prueba_mesa(v):
   return
  await get_tree().create_timer(.3).timeout
  var d=[Vector2i(1,0),Vector2i(0,1),Vector2i(-1,0),Vector2i(0,-1)][pasos_test%4]
- enviar({"op":"andar","rev":estado.rev,"dx":d.x,"dy":d.y})
+ enviar({"op":"andar","rev":estado.rev,"desde":[estado.x,estado.y],"camino":[[d.x,d.y]]})
 
 # Conexión con godot/servidor.mjs, que solo existe para la Llegada de prueba.
 func puente():
@@ -438,7 +449,8 @@ func probar_pelea(d):
  var yo=null
  for a in d.fighters:
   if a.get("seat")!=null and int(a.seat)==int(d.seat):yo=a
- if yo==null or d.turn!=yo.fid:
+ # Tras el ataque da igual de quién sea el turno: pudo ser el último golpe de la pelea.
+ if yo==null or fase_pelea<2 and d.turn!=yo.fid:
   await get_tree().create_timer(.5).timeout
   enviar({"op":"panel","accion":"pelea"})
   return
@@ -510,39 +522,37 @@ func probar_pelea(d):
 func _process(dt):
  reloj+=dt
  intento-=dt
- pausa-=dt
  if not directo and not entrada:puente()
  escenario.visible=estado.has("x")
  luz.visible=estado.has("x")
  if prueba and reloj>145:
   push_error("Tiempo agotado "+mensaje)
   get_tree().quit(1)
+ atender_raton()
  if estado.has("x"):
-  correr-=dt
-  visual=visual.move_toward(lugar,dt*velocidad)
-  cam=cam.lerp(visual+visual.direction_to(lugar)*minf(22,visual.distance_to(lugar)),1-exp(-10*dt))
-  radio=lerpf(radio,estado.alcance*T,1-exp(-8*dt))
-  luz.material.set_shader_parameter("radio",radio)
+  if estado.get("pelea"):visual=visual.move_toward(lugar,dt*velocidad)
+  else:
+   var d=rumbo()
+   andar.mover(d,(CARRERA if Input.is_key_pressed(KEY_SHIFT) and not prueba else PASO)*prisa(),dt)
+   visual=andar.donde()*T
+   lugar=visual
+   if andar.vel.length()>.4:mira=andar.vel.normalized()
+   girar_camara(dt,d)
+  radio=lerpf(radio,estado.alcance,1-exp(-8*dt))
   total=move_toward(total,1.0 if estado.get("total") else 0.0,dt*2.5)
-  luz.material.set_shader_parameter("total",total)
-  luz.material.set_shader_parameter("movimiento",0.0 if cine.reducir else 1.0)
   if cine.reducir or cine.ocupado or panel.visible or estado.get("pelea"):aviso_fin=0.
-  var pulso=clampf((aviso_fin-reloj)/1.8,0.,1.)
-  var peso=sin(PI*pulso)**2
-  var otro=interlocutor()
-  platica=move_toward(platica,1. if otro!=null and not cine.reducir else 0.,dt*2.6)
-  if otro!=null:medio=(otro-cam)/T*.5
-  var junto=smoothstep(0.,1.,platica)
-  var mirar=cam/T+aviso_rumbo*peso+visita.mirar(dt)+medio*junto
-  if not cine.ocupado:escenario.aumento=lerpf(visita.cerca,maxf(1.,escenario.zoom/ENCUADRE),junto)
-  escenario.mirar(mirar,dt,panel.visible and not cine.ocupado)
-  var cero=escenario.mapa(Vector2.ZERO)
-  luz.material.set_shader_parameter("inicio",cero-confirmado/T)
-  luz.material.set_shader_parameter("horizontal",escenario.mapa(Vector2(1280,0))-cero)
-  luz.material.set_shader_parameter("vertical",escenario.mapa(Vector2(0,720))-cero)
-  luz.material.set_shader_parameter("foco",(visual-confirmado)/T)
-  luz.material.set_shader_parameter("foco2",visita.foco())
-  luz.material.set_shader_parameter("brillo2",visita.brillo)
+  enfocar(dt)
+  escenario.avanzar(visual/T,dt)
+  var foco=visita.foco()
+  var brillo=visita.brillo
+  # Lo que enseña una escena y con quien se habla también se ven bien.
+  if escenario.lente.escena!=null:
+   foco=visual/T+escenario.lente.escena.v
+   brillo=escenario.lente.toma
+  elif interlocutor()!=null:
+   foco=interlocutor()/T
+   brillo=platica
+  escenario.iluminar(visual/T,radio,total,foco,brillo,cine.reducir,dt)
   var presentes={}
   var siguen={}
   for t in estado.actores:
@@ -552,7 +562,7 @@ func _process(dt):
    # Las que van sueltas andan a su aire. La que acompaña a alguien, y todas en pelea, van al paso que traen.
    var suelta=t.tipo=="viruta" and t.clase=="enemy" and not estado.get("pelea")
    var lejos=90. if suelta else T*12.
-   if tramo.length()>1 and tramo.length()<lejos:rumbos[t.id]=(1 if tramo.x<0 else 2) if abs(tramo.x)>=abs(tramo.y) else (3 if tramo.y<0 else 0)
+   if tramo.length()>1 and tramo.length()<lejos:rumbos[t.id]=tramo.normalized()
    var va=pasos.get(t.id,[pos,64.,-9.])
    # Un NPC pasea si lo mueven de vez en cuando. Los jugadores, y todos en pelea, van al paso que traen.
    if va[0]!=pos:va=[pos,visita.PASO if t.get("sale") else ritmo_de(tramo,t.tipo!="jugador" and not estado.get("pelea") and reloj-va[2]>.6),reloj]
@@ -562,14 +572,56 @@ func _process(dt):
   posiciones=presentes
   pasos=siguen
   visita.avanzar()
-  if pausa<=0 and not estado.get("pelea") and not panel.visible and not cine.ocupado and not prueba and estado.opciones.is_empty():
-   var dx=int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
-   var dy=int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
-   if dx or dy:
-    caminar(dx,dy)
-    pausa=maxf(-dt,pausa)+.145/prisa() # conserva el resto del cuadro: sin él hay un parón en cada casilla
   representar()
  interfaz_hud.queue_redraw()
+
+# Dónde va la cámara en este cuadro.
+func enfocar(dt):
+ var lente=escenario.lente
+ var otro=interlocutor()
+ # Con el movimiento reducido no viaja: salta de un encuadre a otro.
+ platica=move_toward(platica,1. if otro!=null else 0.,1. if cine.reducir else dt*2.2)
+ if otro!=null:
+  lente.charla=(otro-visual)/T
+  # Las opciones de la Llegada tapan lo de abajo: se mira más bajo para que quede encima.
+  lente.charla_alto=1.25 if panel.visible else .2 if tipo_de(estado.habla)=="caja" else .85
+ if lente.escena!=null and not lente.escena.has("p"):lente.testigos=testigos()
+ lente.junto=smoothstep(0.,1.,platica)
+ visita.mirar(dt)
+ lente.visita=visita.donde()
+ lente.asomo=visita.u
+ # El aviso de un acontecimiento la mueve un momento hacia un lado.
+ if aviso_fin>reloj:
+  lente.visita=aviso_rumbo*3.
+  lente.asomo=.3*sin(PI*clampf((aviso_fin-reloj)/1.8,0.,1.))**2
+ lente.panel=panel.visible and not cine.ocupado
+ lente.poner(estado.get("pelea")!=null or desde_arriba or lente.planta)
+ lente.grupo=contendientes()
+ if cine.reducir and lente.modo!=float(lente.arriba):lente.modo=float(lente.arriba)
+ lente.seguir(escenario.punto(visual/T),gente.alto("yo"),mira,dt)
+
+# Dónde está cada quien, en casillas.
+func testigos():
+ var r=[]
+ for t in estado.actores:
+  var p=posiciones.get(t.id,Vector2(t.x,t.y)*T)/T
+  if t.tipo=="patrulla":
+   for i in 3:r.append(p+puesto(Vector2i(int(t.x),int(t.y)),i))
+  else:r.append(p)
+ return r
+
+# Los demás que pelean: dónde están desde quien juega, en casillas, y cuánto ocupan.
+func contendientes():
+ var r=[]
+ if not estado.get("pelea") or str(estado.pelea)!=str(golpes.pelea):return r
+ var ocupa={}
+ for t in estado.actores:ocupa[t.id]=float(t.get("radio",0))
+ for x in golpes.luchadores.values():
+  var id=golpes.token_de(x.fid)
+  if x.get("dead") or not ocupa.has(id) or not posiciones.has(id):continue
+  var v=(posiciones[id]-visual)/T
+  if v.length()<16.:r.append([v,ocupa[id]])
+ return r
 
 # Píxeles por segundo para cubrir un trecho. Como en la web, uno largo no se hace eterno.
 func ritmo_de(tramo,paseo=false):
@@ -577,13 +629,19 @@ func ritmo_de(tramo,paseo=false):
  # Explorando se aprieta un poco más: si no, quien lleva buenos tenis se vería cada vez más atrás de donde está.
  return 64. if paseo and n<1.9 else tramo.length()/clampf(n*(.15 if estado.get("pelea") else .12),.19,.9)
 
-# Con quién se está hablando ahora mismo.
-func habla_con(id):
- return panel.visible and panel.datos.get("tipo")=="Charla" and panel.datos.get("token")==id
+# Con quién se está hablando ahora mismo: en la ventana de charla o, en la Llegada, quien espera una respuesta.
+func hablando():
+ if panel.visible:return panel.datos.get("token") if panel.datos.get("tipo")=="Charla" else null
+ return estado.get("habla") if not cine.ocupado else null
+func habla_con(id):return hablando()==id
 
 # Dónde está esa persona, o null si no se habla con nadie.
-func interlocutor():
- return posiciones.get(panel.datos.get("token")) if panel.visible and panel.datos.get("tipo")=="Charla" else null
+func interlocutor():return posiciones.get(hablando())
+
+func tipo_de(id):
+ for t in estado.actores:
+  if t.id==id:return t.tipo
+ return ""
 
 func en_camino(id):
  if id=="yo":return visual.distance_to(lugar)>1
@@ -601,13 +659,18 @@ func _input(e):
   avisar("Movimiento reducido" if cine.reducir else "Movimiento completo",1.4)
   return
  if cine.ocupado:return
+ if e is InputEventMouseMotion:
+  if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+   escenario.lente.girar(e.screen_relative.x*.0026,e.screen_relative.y*.0021)
+   quieto_raton=reloj
+  return
  if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F3:rendimiento=not rendimiento
  if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F10:
   gente.cambiar()
   avisar("Personajes en 3D" if gente.activo else "Personajes en 2D",1.4)
   return
  if e is InputEventMouseButton and e.pressed and e.button_index in [4,5] and not panel.visible:
-  escenario.zoom=clampf(escenario.zoom+(-.8 if e.button_index==4 else .8),6.,10.)
+  escenario.lente.rueda(-1 if e.button_index==4 else 1)
   return
  if e is InputEventKey and e.pressed and e.keycode in [KEY_F6,KEY_F7,KEY_F8]:
   if e.keycode==KEY_F6:audio.silencio=not audio.silencio
@@ -630,7 +693,13 @@ func _input(e):
   if e.pressed and not e.echo:abrir_web()
   return
  if true:
+  if e is InputEventMouseButton and e.pressed and suelto:
+   suelto=false
+   return
   if e is InputEventKey and e.pressed and not e.echo:
+   if e.keycode==KEY_ESCAPE:suelto=true
+   if e.keycode==KEY_V and not estado.get("pelea"):desde_arriba=not desde_arriba
+   if e.keycode in [KEY_LEFT,KEY_RIGHT] and escenario.lente.arriba:escenario.lente.rodar(1 if e.keycode==KEY_LEFT else -1)
    if estado.get("compartida") and not estado.get("pelea"):
     if e.keycode==KEY_J:
      abrir_diario()
@@ -648,42 +717,42 @@ func _input(e):
    if e.keycode==KEY_E and estado.get("puerta") and estado.opciones.is_empty():
     enviar({"op":"cruzar","x":estado.puerta.x,"y":estado.puerta.y,"rev":estado.rev})
     return
-   if e.keycode==KEY_E and estado.get("npc") and estado.opciones.is_empty():enviar({"op":"panel","accion":"open","token":estado.npc})
+   if e.keycode==KEY_E and estado.get("npc") and estado.opciones.is_empty():enviar({"op":"panel","accion":"open","token":al_frente(estado.get("npcs",[estado.npc]))})
    elif e.keycode==KEY_E and a_mano():enviar({"op":"panel","accion":"llevar","token":a_mano()})
    if e.keycode in [KEY_E,KEY_1,KEY_ENTER]: elegir(0)
    if e.keycode==KEY_2: elegir(1)
    if e.keycode in [KEY_N,KEY_T]:abrir_web()
   if e is InputEventMouseButton and e.pressed and e.button_index==1:
-   if estado.has("dx") and e.position.distance_to(escenario.pantalla(visual/T)+proyectar(Vector2(estado.dx,estado.dy))*74)<32 and not estado.fin:
-    caminar(estado.dx,estado.dy)
-   elif e.position.y>645 and e.position.x>=160 and e.position.x<1120: elegir(int((e.position.x-160)/480))
+   if e.position.y>645 and e.position.x>=160 and e.position.x<1120: elegir(int((e.position.x-160)/480))
    elif e.position.y<65 and e.position.x>910:abrir_web()
   return
 
-# De las criaturas que podrían irse con él, la que tiene más de frente. «» si no hay ninguna a mano.
-func a_mano():
+# De varias fichas a mano, la que se tiene más de frente. «» si no hay ninguna.
+func al_frente(ids):
  var mejor=""
  var nota=INF
- for id in estado.get("domas",[]):
+ for id in ids:
   var v=(posiciones.get(id,visual)-visual)/T
-  var n=v.length()-1.5*v.normalized().dot(de_frente())
+  var n=v.length()-1.5*v.normalized().dot(escenario.lente.frente())
   if n<nota:
    nota=n
    mejor=id
  return mejor
 
-func de_frente():
- return [Vector2(0,1),Vector2(-1,0),Vector2(1,0),Vector2(0,-1)][int(estado.get("direccion",0))]
+# De las criaturas que podrían irse con él.
+func a_mano():return al_frente(estado.get("domas",[]))
 
-func pj_dir(p):
- var d=visual-p
- return (1 if d.x<0 else 2) if abs(d.x)>abs(d.y) else (3 if d.y<0 else 0)
+# Fila de una hoja 2D para quien mira hacia d: 0 de cara a la cámara, 1 a la izquierda, 2 a la derecha y 3 de espaldas.
+func fila_de(d):
+ var x=d.dot(escenario.lente.derecha())
+ var y=d.dot(escenario.lente.frente())
+ return (1 if x<0. else 2) if absf(x)>=absf(y) else (3 if y>0. else 0)
 
 func pieza(k,p):
  if piezas.has(k):escenario.sprite(atlas,p,Vector2.ONE*T,piezas[k])
 
 func figura(k,p,fila=0,paso=1,tam=64,tinte=Color.WHITE):
- if arte.has(k):escenario.sprite(arte[k],p,Vector2.ONE*tam,Rect2(paso*48,fila*48,48,48),tinte)
+ if arte.has(k):return escenario.sprite(arte[k],p,Vector2.ONE*tam,Rect2(paso*48,fila*48,48,48),tinte)
 
 # Un jefe llena su huella de 2 × radio + 1 casillas, como en la web. Un semijefe (1,5) mide 1,5 veces lo que un personaje.
 func enemigo(t,p,suelo):
@@ -696,7 +765,20 @@ func enemigo(t,p,suelo):
  if suelo:
   escenario.sprite(arte[t.tipo],p,Vector2(tam,tam*.3),Rect2(0,0,lado,lado),Color(.75,.7,.75))
   return
- escenario.sprite(arte[t.tipo],p,Vector2.ONE*tam,Rect2(int(reloj*5)%3*lado,rumbos.get(t.id,0)*lado if t.tipo=="enemigo_1013" else 0,lado,lado))
+ escenario.sprite(arte[t.tipo],p,Vector2.ONE*tam,Rect2(int(reloj*5)%3*lado,fila_de(rumbos.get(t.id,visual-p))*lado if t.tipo=="enemigo_1013" else 0,lado,lado))
+
+# Los tres de la patrulla no caben hombro con hombro en un pasillo: el hada y el neko van en las casillas libres de al lado.
+var puestos={}
+func puesto(c,i):
+ if not puestos.has(c):
+  var yo=(visual/T-Vector2(c)).normalized()
+  var nota=func(d):
+   var k=yo.dot(Vector2(d).normalized())
+   return absf(k)+(1. if k>.6 else 0.)
+  var lados=escenario.terreno.LADOS.filter(func(d):return escenario.terreno.libre(c+d))
+  lados.sort_custom(func(a,b):return nota.call(a)<nota.call(b))
+  puestos[c]=[Vector2.ZERO,Vector2(lados[1 if lados.size()>1 else 0])*.8 if lados else Vector2.ZERO,Vector2(lados[0])*.9 if lados else Vector2.ZERO]
+ return puestos[c][i]
 
 func persona(p,fila,cuadro):
  for hoja in ["cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
@@ -705,11 +787,11 @@ func persona(p,fila,cuadro):
 func representar():
  var marcado=panel.visible and panel.datos.get("tipo")=="Pelea" and panel.objetivo!=""
  golpes.objetivo_token=golpes.token_de(panel.objetivo) if marcado else ""
- escenario.inicio(self)
+ escenario.inicio(get_process_delta_time())
  escenario.marcar(panel.celdas if panel.visible and panel.datos.tipo=="Pelea" and estado.get("pelea") else [],int(estado.cols))
  etiquetas.clear()
  gestos.clear()
- var raton=get_viewport().get_mouse_position()
+ var raton=mirilla()
  # A quién iría la mano se ve antes de pulsar la tecla.
  var elegida=a_mano() if not estado.get("npc") and not estado.get("pelea") and not panel.visible else ""
  for t in estado.actores:
@@ -721,7 +803,7 @@ func representar():
   var ajuste=golpes.ajuste(t.id)
   var suelo=golpes.en_suelo(t.id,t.get("caido",false))
   # Contorno dorado bajo el cursor: con quién se puede hablar o qué se puede abrir.
-  if not estado.get("pelea") and t.get("clase","") in ["npc","player","object"] and Geometry2D.get_closest_point_to_segment(raton,escenario.pantalla(p/T)-Vector2(0,25),sobre(t.id,p,25)).distance_to(raton)<27:
+  if not estado.get("pelea") and t.get("clase","") in ["npc","player","object"] and p.distance_to(visual)<T*7. and escenario.a_la_vista(p/T) and Geometry2D.get_closest_point_to_segment(raton,escenario.pantalla(p/T,.35),sobre(t.id,p,25)).distance_to(raton)<27:
    ajuste.contorno=.9
   if elegida==t.id:ajuste.contorno=.9
   p+=ajuste.empuje
@@ -738,7 +820,10 @@ func representar():
    var falta=Vector2(t.x,t.y)*T-posiciones.get(t.id,p)
    var anda=falta.length()>1
    var hablan=habla_con(t.id)
-   if gente.poner(t.id,quien,p,falta if anda else visual-p if hablan else Vector2.ZERO,anda,"reposo" if estado.get("pelea") else "pose",ajuste,suelo):
+   # Quien atiende un puesto mira hacia donde hay sitio, y a quien juega si se le acerca o si vino a verlo.
+   var frente=escenario.terreno.despeje(int(t.x),int(t.y)) if t.get("clase")=="npc" and not estado.get("pelea") else Vector2.ZERO
+   if frente!=Vector2.ZERO and p.distance_to(visual)<T*(9. if visita.vistos.has(t.id) else 3.2) and p!=visual:frente=visual-p
+   if gente.poner(t.id,quien,p,falta if anda else visual-p if hablan else frente,anda,"reposo" if estado.get("pelea") else "pose",ajuste,suelo):
     if hablan:continue      # su nombre ya está en la ventana
     if t.tipo=="jugador":
      if p.distance_to(visual)<T*3.5:etiquetas.append([p,t.nombre,t.id])
@@ -751,8 +836,8 @@ func representar():
     var anda=posiciones.get(t.id,Vector2(t.x,t.y)*T).distance_to(Vector2(t.x,t.y)*T)>1
     var hoja_t=t.get("aspecto","")
     var paso=[0,1,2,1][int(reloj*10)%4] if anda else 1
-    if arte.has(hoja_t):figura(hoja_t,p,rumbos.get(t.id,0),paso,68)
-    else:persona(p,rumbos.get(t.id,0),paso)
+    if arte.has(hoja_t):figura(hoja_t,p,fila_de(rumbos.get(t.id,Vector2.DOWN)),paso,68)
+    else:persona(p,fila_de(rumbos.get(t.id,Vector2.DOWN)),paso)
     if t.get("nombre") and p.distance_to(visual)<T*3.5:etiquetas.append([p,t.nombre])
    "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":
     pieza(t.tipo,p)
@@ -760,13 +845,13 @@ func representar():
      etiquetas.append([p,{"caja":"Caja","archivo":"Archivo","maquina":"Máquina"}.get(t.tipo,"Gacha")])
    "patrulla":
     for i in 3:
-     figura(["combate/raza_13","combate/raza_24","combate/raza_01"][i],p+Vector2(42*(i-1),-28+5*sin(reloj*3) if i==1 else 0),0,1,[82,44,66][i])
+     figura(["combate/raza_13","combate/raza_24","combate/raza_01"][i],p+puesto(Vector2i(int(t.x),int(t.y)),i)*T,0,1,[82,44,66][i]).position.y+=.75+.1*sin(reloj*3) if i==1 else 0.
    _:
     if t.get("clase")=="enemy" or t.tipo.begins_with("enemigo_"):enemigo(t,p,suelo)
     elif arte.has(t.tipo):escenario.sprite(arte[t.tipo],p,Vector2(68,68))
-    elif t.get("aspecto","") in arte:figura(t.aspecto,p,rumbos.get(t.id,0),1,68)
+    elif t.get("aspecto","") in arte:figura(t.aspecto,p,fila_de(rumbos.get(t.id,visual-p)),1,68)
     elif t.get("clase")=="npc":
-     if arte.has("defecto"):figura("defecto",p,rumbos.get(t.id,0),1,68)
+     if arte.has("defecto"):figura("defecto",p,fila_de(rumbos.get(t.id,visual-p)),1,68)
      else:persona(p,0,1)
     else:escenario.sprite(arte.bolsa,p,Vector2(24,24))
  if cine.decorado.efecto.get("tipo")=="anda_a":
@@ -776,7 +861,7 @@ func representar():
   var b=Vector2(fx.hasta[0],fx.hasta[1])
   var pos=visual+a.lerp(b,u)*T
   escenario.huella(sombra,pos,.48)
-  figura("combate/enemigo_21_hoja",pos,2 if b.x>a.x else 1,int(u*11)%3,36)
+  figura("combate/enemigo_21_hoja",pos,fila_de((b-a).normalized()),int(u*11)%3,36)
  escenario.efecto={}
  var pj=visual
  var mi_modelo=mi_nombre()
@@ -785,14 +870,19 @@ func representar():
  pj+=propio.empuje
  escenario.efecto=propio
  # En pelea lo mueve Node: camina hacia la casilla que le confirmaron.
- var llevado=lugar-visual if correr<=0 else Vector2.ZERO
- var anda_pj=correr>0 or llevado.length()>1
+ var llevado=lugar-visual
+ var anda_pj=llevado.length()>1 or andar.vel.length()>.25
+ if llevado.length()>1:mira=llevado.normalized()
  var otro=interlocutor()
- if not gente.poner("yo",mi_modelo,pj,intentado if correr>0 else llevado if anda_pj else otro-pj if otro!=null else Vector2.ZERO,anda_pj,"reposo",propio,golpes.en_suelo("yo",golpes.vencido("yo") or estado.get("caida")!=null or cine.actual.get("id")=="rescate" and cine.edad<6.2),[0.,-PI*.5,PI*.5,PI][int(estado.direccion)]):
+ if otro!=null and otro!=pj:mira=(otro-pj).normalized()
+ # En una escena se vuelve hacia lo que se enseña.
+ var escena=escenario.lente.escena
+ if escena!=null:mira=escena.v.normalized()
+ if not gente.poner("yo",mi_modelo,pj,mira if anda_pj or otro!=null or escena!=null or visita.u>0. else Vector2.ZERO,anda_pj,"reposo",propio,golpes.en_suelo("yo",golpes.vencido("yo") or estado.get("caida")!=null or cine.actual.get("id")=="rescate" and cine.edad<6.2),atan2(mira.x,mira.y)):
   var clave_actor=estado.get("aspecto",estado.nombre.to_lower()+"/cuerpo")
-  var cuadro=1 if correr<=0 else [0,1,2,1][int(reloj*10)%4]
-  if arte.has(clave_actor):figura(clave_actor,pj,estado.direccion,cuadro,68)
-  else:persona(pj,estado.direccion,cuadro)
+  var cuadro=[0,1,2,1][int(reloj*10)%4] if anda_pj else 1
+  if arte.has(clave_actor):figura(clave_actor,pj,fila_de(mira),cuadro,68)
+  else:persona(pj,fila_de(mira),cuadro)
  escenario.efecto={}
  gente.fin()
  escenario.fin()
@@ -800,10 +890,10 @@ func representar():
 func mi_nombre():
  return modelo_propio if modelo_propio else str(estado.nombre)
 
-# Dónde va un rótulo sobre alguien: encima de su cabeza si se ve en 3D, a la altura de siempre si es una figura 2D.
+# Dónde va un rótulo sobre alguien: encima de su cabeza si se ve en 3D, a la altura de siempre si es una figura 2D (alto, a 73,5 por metro).
 func sobre(id,p,alto):
  var cabeza=gente.sobre(id)
- return cabeza if cabeza!=null else escenario.pantalla(p/T)-Vector2(0,alto)
+ return cabeza if cabeza!=null else escenario.pantalla(p/T,alto/73.5)
 
 const Tema=preload("res://Tema.gd")
 func rotulo(h,s,x,y,n=16,color=Tema.MARFIL,fuente=null):
@@ -863,10 +953,12 @@ func dibujar_hud(h):
   for i in 3:h.draw_circle(Vector2(626+i*14,430),3.5,Color(Tema.ORO,.35+.65*absf(sin(reloj*3-i*.6))))
   return
  for g in gestos:
-  var punto=escenario.pantalla(g[0]/T)-Vector2(18,g[1])
+  if not escenario.a_la_vista(g[0]/T):continue
+  var punto=escenario.pantalla(g[0]/T,g[1])-Vector2(18,0)
   h.draw_string_outline(Tema.negrita(),punto,g[2],HORIZONTAL_ALIGNMENT_CENTER,36,16,4,Tema.NOCHE)
   h.draw_string(Tema.negrita(),punto,g[2],HORIZONTAL_ALIGNMENT_CENTER,36,16,g[3])
  for par in etiquetas:
+  if not escenario.a_la_vista(par[0]/T):continue
   var pos=sobre(par[2] if par.size()>2 else "",par[0],68)-Vector2(100,6)
   h.draw_string_outline(Tema.negrita(),pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,5,Color("100b18"))
   h.draw_string(Tema.negrita(),pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,Tema.ORO)
@@ -891,8 +983,9 @@ func dibujar_hud(h):
  if reloj<aviso_hasta and aviso_texto:
   var a=clampf((aviso_hasta-reloj)*2.5,0,1)
   var w=Tema.texto().get_string_size(aviso_texto,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+48
-  placa(h,Rect2(640-w/2,72,w,40),Color(Color("3a1d26"),.94*a),Color(Tema.PELIGRO,.7*a),20)
-  h.draw_string(Tema.texto(),Vector2(640-w/2,98),aviso_texto,HORIZONTAL_ALIGNMENT_CENTER,w,16,Color(Tema.MARFIL,a))
+  var y=72 if estado.get("compartida") or not estado.opciones.is_empty() or panel.visible else 176
+  placa(h,Rect2(640-w/2,y,w,40),Color(Color("3a1d26"),.94*a),Color(Tema.PELIGRO,.7*a),20)
+  h.draw_string(Tema.texto(),Vector2(640-w/2,y+26),aviso_texto,HORIZONTAL_ALIGNMENT_CENTER,w,16,Color(Tema.MARFIL,a))
  if pelea or panel.visible:return
  if reloj<hasta:
   var a=clampf((hasta-reloj)*1.5,0,1)*clampf((reloj-(hasta-6))*4,0,1)
@@ -906,29 +999,39 @@ func dibujar_hud(h):
  elif estado.get("puerta") and estado.opciones.is_empty():accion="Cruzar puerta"
  elif estado.get("npc") and estado.opciones.is_empty():accion="Hablar"
  elif a_mano():accion="Domesticar"
- if accion and estado.opciones.is_empty():
+ if accion and estado.opciones.is_empty() and visita.u<.5:
   var tecla="J" if accion=="Ver encargos" else "E"
   var w=Tema.atajos(h,Vector2.ZERO,[[tecla,accion]],15,true)+36
   var centro=sobre("yo",visual,86)+Vector2(0,-26+3*sin(reloj*3))
   placa(h,Rect2(centro.x-w/2,centro.y-20,w,38),Color(Tema.NOCHE,.92),Color(Tema.ORO,.55),19)
   Tema.atajos(h,Vector2(centro.x-w/2+18,centro.y+5),[[tecla,accion]],15)
  if estado.opciones.is_empty() and not estado.fin:
-  var rumbo=Vector2(estado.dx,estado.dy)
-  if rumbo!=Vector2.ZERO:
-   rumbo=proyectar(rumbo)
-   var p=escenario.pantalla(visual/T)+rumbo*(74+4*sin(reloj*3))
+  # Por dónde sigue la misión: una flecha en el suelo, a un paso de quien juega.
+  var meta=Vector2(estado.dx,estado.dy).normalized()
+  if meta!=Vector2.ZERO:
+   var q=visual/T+meta*(1.15+.06*sin(reloj*3))
+   var p=escenario.pantalla(q)
+   var rumbo=(escenario.pantalla(q+meta*.2)-p).normalized()
+   # Si queda detrás de la cámara, se señala abajo hacia qué lado volverse.
+   if not escenario.a_la_vista(q) or p.y>650 or rumbo==Vector2.ZERO:
+    rumbo=Vector2(meta.dot(escenario.lente.derecha()),-meta.dot(escenario.lente.frente())).normalized()
+    p=Vector2(640,600)+rumbo*Vector2(180,36)
    var n=rumbo.orthogonal()
-   h.draw_colored_polygon(PackedVector2Array([p+rumbo*14,p-rumbo*6+n*9,p-rumbo*6-n*9]),Color("100b18"))
-   h.draw_colored_polygon(PackedVector2Array([p+rumbo*11,p-rumbo*4+n*7,p-rumbo*4-n*7]),Tema.ORO)
- # Sin misión en marcha basta una línea: el mapa queda libre.
- if estado.get("compartida"):
-  var linea=mensaje if mensaje else ""
-  if linea:
-   var w=Tema.texto().get_string_size(linea,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+48
+   h.draw_colored_polygon(PackedVector2Array([p+rumbo*23,p-rumbo*10+n*15,p-rumbo*10-n*15]),Color("100b18"))
+   h.draw_colored_polygon(PackedVector2Array([p+rumbo*18,p-rumbo*7+n*11.5,p-rumbo*7-n*11.5]),Tema.ORO)
+ # Mientras se anda, la misión va arriba y abajo basta una línea: así se ve por dónde se pisa.
+ if estado.opciones.is_empty():
+  if not estado.get("compartida"):
+   var alto=Tema.texto().get_multiline_string_size(estado.linea,HORIZONTAL_ALIGNMENT_LEFT,524,16).y
+   placa(h,Rect2(360,66,560,48+alto),Color(Tema.NOCHE,.88),Color(Tema.BORDE,.6),12)
+   h.draw_string(Tema.titulo(),Vector2(378,94),estado.titulo,HORIZONTAL_ALIGNMENT_LEFT,524,18,Tema.ORO)
+   h.draw_multiline_string(Tema.texto(),Vector2(378,118),estado.linea,HORIZONTAL_ALIGNMENT_LEFT,524,16,-1,Tema.MARFIL)
+  if mensaje:
+   var w=Tema.texto().get_string_size(mensaje,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+48
    placa(h,Rect2(640-w/2,666,w,36),Color(Tema.NOCHE,.9),Color(Tema.PELIGRO,.5),18)
-   rotulo(h,linea,640-w/2+24,690,15,Tema.PELIGRO)
+   rotulo(h,mensaje,640-w/2+24,690,15,Tema.PELIGRO)
   else:
-   var ayuda=[["WASD","Caminar"],["Rueda","Acercar"],["F3","Rendimiento"]]
+   var ayuda=teclas()
    var w=Tema.atajos(h,Vector2.ZERO,ayuda,13,true)
    placa(h,Rect2(640-w/2-18,668,w+36,38),Color(Tema.NOCHE,.82),Color(Tema.BORDE,.35),19)
    Tema.atajos(h,Vector2(640-w/2,694),ayuda,13)
@@ -938,9 +1041,6 @@ func dibujar_hud(h):
  h.draw_rect(Rect2(caja.position+Vector2(22,0),Vector2(caja.size.x-44,2)),Tema.ORO)
  h.draw_string(Tema.titulo(),Vector2(172,576),estado.titulo,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Tema.ORO)
  h.draw_multiline_string(Tema.texto(),Vector2(172,604),estado.linea,HORIZONTAL_ALIGNMENT_LEFT,936,17,2,Tema.MARFIL)
- if estado.opciones.is_empty():
-  if mensaje:rotulo(h,mensaje,172,684,15,Tema.PELIGRO)
-  else:Tema.atajos(h,Vector2(172,686),[["WASD","Caminar"],["I","Inventario"],["C","Ficha"],["F2","Mesa web"]],13)
  for i in estado.opciones.size():
   var x=160+i*480
   var r=Rect2(x,644,466,48)
@@ -949,7 +1049,10 @@ func dibujar_hud(h):
   Tema.tecla(h,Vector2(x+16,674),"E" if i==0 else "2",14)
   rotulo(h,estado.opciones[i],x+52,675,17,Color("1a1226") if i==0 else Tema.MARFIL,Tema.negrita())
 
-var luces_mundo={}
+func teclas():
+ if desde_arriba:return [["WASD","Caminar"],["← →","Girar"],["Rueda","Acercar"],["V","Vista en persona"]]
+ return [["WASD","Caminar"],["Mayús","Correr"],["Ratón","Mirar"],["V","Vista desde arriba"]]+([["Clic","Tomar el ratón"]] if suelto else [["Esc","Soltar el ratón"]])
+
 var aviso_fin=0.
 var aviso_rumbo=Vector2.ZERO
 var relatos={}
@@ -959,11 +1062,12 @@ var hasta=0.0
 func mundo_vivo(v):
  var m=v.get("mundo",{})
  audio.sucesos(m)
- luces_mundo.clear()
+ var fallan={}
  for evento in m.get("eventos",[]):
   for fx in evento.efectos:
    if fx.tipo=="luces":
-    for c in fx.luces:luces_mundo[Vector2i(c[0],c[1])]=fx.parpadeo
+    for c in fx.luces:fallan[Vector2i(int(c[0]),int(c[1]))]=true
+ escenario.parpadean(fallan)
  var r=v.get("relato")
  if r and not relatos.has(r.id):
   relatos[r.id]=true
@@ -988,11 +1092,8 @@ func abrir_diario():
   await get_tree().create_timer(.65).timeout
   foto("Encargos")
 
-func proyectar(d):
- return (escenario.pantalla(visual/T+d)-escenario.pantalla(visual/T)).normalized()
-
 func cercano(p):
- return p.distance_to(visual)<T*2.2 or (escenario.pantalla(p/T)-Vector2(0,25)).distance_to(get_viewport().get_mouse_position())<27
+ return p.distance_to(visual)<T*2.2 or p.distance_to(visual)<T*7. and escenario.a_la_vista(p/T) and escenario.pantalla(p/T,.35).distance_to(mirilla())<27
 
 
 func verificar_turno():
@@ -1016,9 +1117,8 @@ func viruta(t,p):
  var animo=t.get("animo")
  var delta=Vector2(t.x,t.y)*T-posiciones.get(t.id,p)
  var anda=delta.length()>1
- var mira=pj_dir(p)
- if animo=="huye":mira=[3,2,1,0][mira]
- var fila=mira if not anda else (1 if delta.x<0 else 2) if abs(delta.x)>abs(delta.y) else (3 if delta.y<0 else 0)
+ var atento=fila_de(p-visual if animo=="huye" else visual-p)
+ var fila=fila_de(delta) if anda else atento
  var fase=reloj+(0. if animo=="migra" else abs(hash(t.id)%13)*.13)
  var velocidad=6.
  var tam=Vector2(33,33)
@@ -1029,7 +1129,7 @@ func viruta(t,p):
    fila=0
    anda=false
   "curiosa":
-   fila=mira
+   fila=atento
    tam=Vector2(30,37)
    salto=.14*pow(maxf(0,sin(fase*4)),4)
   "sigue":
@@ -1041,7 +1141,7 @@ func viruta(t,p):
    salto=.075*absf(sin(fase*13))
   "migra":
    velocidad=9.
-   fila=rumbos.get(t.id,fila)
+   if rumbos.has(t.id):fila=fila_de(rumbos[t.id])
    salto=.13*absf(sin(fase*6))
  if t.danza:salto=.14*absf(sin(fase*5))
  if cine.reducir:salto=0.
@@ -1051,4 +1151,4 @@ func viruta(t,p):
  b.position.y+=salto
  if GESTOS.has(animo) and not estado.get("pelea"):
   var marca=GESTOS[animo]
-  gestos.append([p,(tam.y/48.+salto)*720./escenario.lente.size,marca[0],marca[1]])
+  gestos.append([p,tam.y/48.+salto,marca[0],marca[1]])

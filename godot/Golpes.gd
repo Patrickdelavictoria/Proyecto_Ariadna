@@ -119,9 +119,10 @@ func estado_de(token):
 # Lo que Lobby.gd suma al dibujar una figura.
 func ajuste(token):
  var e=estados.get(token)
- var r={"empuje":Vector2.ZERO,"destello":0.0,"contorno":0.0}
+ var r={"empuje":Vector2.ZERO,"destello":0.0,"contorno":0.0,"salto":0.0}
  if e:
-  r.empuje=e.empuje+Vector2(0,-e.salto)
+  r.empuje=e.empuje
+  r.salto=e.salto
   r.destello=e.destello
  if token==objetivo_token and objetivo_token!="":r.contorno=1.0
  return r
@@ -179,7 +180,7 @@ func empezar(e):
     if desde!=null and desde!=p:g.empuje=(p-desde).normalized()*(12 if e.get("crit") else 7)
     flotar(p,("¡−%d!" if e.get("crit") else "−%d")%int(e.get("amount",0)),Color("ffd25e") if e.get("crit") else Color("ff8a80"),26 if e.get("crit") else 21)
     chispas(p,Color("fff1c2") if e.get("crit") else Color("ffb36b"),18 if e.get("crit") else 10,.55)
-    j.escenario.sacudir(.34 if e.get("crit") else .16,9.0 if e.get("crit") else 4.0)
+    j.escenario.lente.sacudir(.34 if e.get("crit") else .16,9.0 if e.get("crit") else 4.0)
   "miss":if p!=null:flotar(p,"Falla",Color("d9d4c8"),17)
   "dodge":
    if p!=null:
@@ -287,6 +288,7 @@ func anillo(p,color):
 # Números y avisos sobre las figuras, en la capa de la interfaz.
 func dibujar(h,fuente):
  for f in flotantes:
+  if not j.escenario.a_la_vista(f.p/j.T):continue
   var k=f.t/1.1
   var pos=j.sobre(f.quien,f.p,74)-Vector2(100,4+f.alto+34*ease(k,.4))
   var c=Color(f.color,1.0-smoothstep(.6,1.0,k))

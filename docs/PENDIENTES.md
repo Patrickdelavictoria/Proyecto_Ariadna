@@ -6,7 +6,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 
 **Decidido por Patrick (25/12/2026).** Godot va primero siempre: es el cliente de los jugadores. La web queda solo para los DM. Personajes y NPC van todos en 3D y no se hacen más chibis. El arte de entidades y enemigos está por decidir. Al explorar quiere cámara en tercera persona, y en pelea isométrica desde arriba. Los mapas se remodelan con piezas hechas en Blender o Blockbench.
 
-- [ ] Cámara: tercera persona al explorar e isométrica desde arriba en pelea, con paso de una a otra. Que sigan bien la charla, las visitas, las escenas y F9.
+- [x] Cámara (25/12): tercera persona al explorar e isométrica desde arriba en pelea, con paso de una a otra. Encuadra la charla, las visitas, las siete escenas de la Llegada y a todos los que pelean. Se anda suelto y la mesa valida las casillas. Falta que Patrick la pruebe con el ratón: las pruebas automáticas no lo tocan.
+- [ ] Mando (joystick) para andar y girar la cámara.
 - [ ] Mapas con piezas 3D (paredes, techo, luces, muebles, contenedores), que Patrick pueda editar. Enseñarle una muestra antes de hacerlas todas.
 - [ ] Cerrar la web a los jugadores. Solo cuando Godot cubra la lista que sigue: antes se quedarían sin poder crear su personaje.
 - [ ] Llevar a Godot lo que un jugador todavía solo puede hacer en la web: crear su personaje y elegir apariencia, repartir puntos y elegir habilidades, narrar una acción y tirar los dados que pide el DM, gachas y compras, abrir contenedores, reparto del botín, pelea declarada, técnicas con opciones, pedir un ataque, y ver sus relaciones y compañeros.
@@ -202,6 +203,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
   - Cuatro encargos al día por jugador y dos a la vez. ¿Más o menos? Si alguien abandona o falla uno, hoy no pierde nada.
   - ¿La Alianza paga por observar Virutas, o es un encargo de alguien en particular?
   - Tirada de los eventos que la piden: 1d20 + (característica − 10) / 2, el 1 falla y el 20 acierta siempre. Es la misma de convencer a un NPC.
+- [ ] **Luz al explorar (25/12/2026).** Con la cámara detrás del personaje, lo que no se ha explorado se ve negro y la luz llega a unas 5 casillas (de 3 a 8 según SAB). ¿Se queda así, o al mirar de frente se debe ver más lejos?
 - [ ] **Visión y tamaño (22/12/2026).** ¿En pelea se descubre también lo que hay detrás de las paredes (hoy, 20 casillas alrededor de cada jugador)? ¿Coffe-Kraken, único jefe de rango S, sigue en 9 × 9?
 - [ ] **Supuesto (22/12/2026):** mientras alguien crea su personaje no entra al mundo ni escribe acciones al DM. ¿Debe poder escribirle al DM durante la creación?
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.

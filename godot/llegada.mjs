@@ -1,6 +1,6 @@
 import {activeFightOf} from '../src/combat.js'
 import {guiones} from "./escenas.mjs"
-import {readMap,loadMap,saveMap,explorar,dist,lineOfSight,radioVision,vistaTotal,tokenId,mapAction} from '../src/maps.js'
+import {readMap,loadMap,saveMap,explorar,dist,lineOfSight,radioVision,vistaTotal,tokenId,mapAction,mapView,MOVE} from '../src/maps.js'
 import {walkable,propAt} from '../src/tiles.js'
 import {cupo} from '../src/virutas.js'
 import {upgradeSheet,current} from '../src/rules.js'
@@ -11,6 +11,26 @@ const indice=(m,p)=>p.y*m.cols+p.x
 const libre=(m,i)=>i>=0&&i<m.tiles.length&&walkable(m,i%m.cols,Math.floor(i/m.cols))&&!propAt(m,i%m.cols,Math.floor(i/m.cols)).hole&&m.props[i]!=='J'
 // Nombre del archivo de media/npcs que corresponde a un personaje.
 export const apodo=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,'-')
+// Godot anda suelto y avisa de las casillas que pisa: «camino» son las que lleva desde la última que le confirmaron. Con dx y dy, una.
+// Devuelve la ruta en casillas del mapa, o null si no vale.
+export function camino(b,p){
+ const pasos=b.camino??[[b.dx,b.dy]]
+ if(!Array.isArray(pasos)||!pasos.length||pasos.length>MOVE||b.desde&&(b.desde[0]!==p.x||b.desde[1]!==p.y))return null
+ let {x,y}=p
+ const ruta=[]
+ for(const [dx,dy] of pasos){
+  if(![-1,0,1].includes(dx)||![-1,0,1].includes(dy)||!dx&&!dy)return null
+  ruta.push([x+=dx,y+=dy])
+ }
+ return ruta
+}
+// Hacia dónde mira su figura tras el último paso: 0 al sur, 1 al oeste, 2 al este y 3 al norte.
+export function encara(b){
+ const [dx,dy]=b.camino?.at(-1)??[b.dx,b.dy]
+ return dx<0?1:dx>0?2:dy<0?3:0
+}
+// A cuántas casillas se ve a alguien donde la vista es total: el campamento y las peleas.
+export const LEJOS=30
 const vecinos=(m,i)=>[i-m.cols,i+m.cols,...(i%m.cols?[i-1]:[]),...(i%m.cols<m.cols-1?[i+1]:[])]
 
 // Un único recorrido desde alojamiento. El origen y las pistas pertenecen a la misma componente.
@@ -140,11 +160,11 @@ export async function llegada(a,azar){
    }
    if(lobby&&b.op==='elegir'&&Number.isInteger(b.n)&&(texto()[2]?.[b.n]||b.n===0&&f.catre&&!f.descanso)){await elegir(m,b.n);revision++}
    if(b.op==='andar'&&(!lobby||(!texto()[2]&&!(f.catre&&!f.descanso)))){
-    const {dx,dy}=b
-    if([-1,0,1].includes(dx)&&[-1,0,1].includes(dy)&&(dx||dy)){
+    const path=camino(b,p)
+    if(path){
      try{
-      await mapAction(sql,{seat,dm:false,b:{op:'move',token:p.id,path:[[p.x+dx,p.y+dy]],place:m.place},lore:app.lore})
-      direccion=dx<0?1:dx>0?2:dy<0?3:0;f.pasos++;revision++
+      await mapAction(sql,{seat,dm:false,b:{op:'move',token:p.id,path,place:m.place},lore:app.lore})
+      direccion=encara(b);f.pasos+=path.length;revision++
      }catch(e){if(!e.status)throw e;aviso=e.message}
     }
    }
@@ -157,26 +177,24 @@ export async function llegada(a,azar){
   if(lobby&&f.catre&&!f.descanso)opciones.push('Descansar')
   const paso=dest?guia(m,p,dest):p
   const alcance=radioVision(m,p)
-  // En pelea y en la Alianza se ve toda la pantalla ya descubierta. Al explorar, solo lo que alcanza la luz.
+  // En pelea y en la Alianza se ve todo lo descubierto alrededor. Al explorar, solo lo que alcanza la luz.
   const total=!!pelea||vistaTotal(m,p)
-  const visible=t=>total?Math.abs(t.x-p.x)<=20&&Math.abs(t.y-p.y)<=14&&m.fog[indice(m,t)]==='1':dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
+  const visible=t=>total?dist(t,p)<=LEJOS&&m.fog[indice(m,t)]==='1':dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
   const actores=m.tokens.filter(t=>t!==p&&!t.hidden&&visible(t)).map(t=>({
-   id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:t.enEscenaHasta>Date.now(),tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?apodo(t.name):t.kind==='player'?'jugador':t.creature?'enemigo_'+t.creature:'otro',danza:!!t.danza
+   id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:t.enEscenaHasta>Date.now(),tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?apodo(t.name):t.kind==='player'?'jugador':t.creature?'enemigo_'+t.creature:'otro',danza:!!t.danza,mio:t.sigue===seat||undefined
   }))
   if(lobby&&f.caja&&!f.escolta&&visible(r.patrulla))actores.push({...r.patrulla,id:'patrulla',tipo:'patrulla'})
-  if(lobby&&f.descanso&&visible(alice))actores.push({...alice,id:'alice',tipo:'alice'})
+  if(lobby&&f.descanso&&visible(alice))actores.push({...alice,id:'alice',tipo:'alice',clase:'npc'})
+  // Quien espera una respuesta: la cámara se le acerca.
+  const habla=!lobby?undefined:f.descanso?f.alice&&!f.paquete?'alice':undefined:f.escolta?undefined:f.contacto?'patrulla':f.ronda?id:undefined
   const ficha=a.ficha(),datos=upgradeSheet(ficha,app.lore,0)
-  const max=current(datos,app.lore),zona=[]
-  for(let y=p.y-14;y<=p.y+14;y++)for(let x=p.x-20;x<=p.x+20;x++){
-   const i=y*m.cols+x
-   zona.push(x>=0&&y>=0&&x<m.cols&&y<m.rows&&m.fog[i]==='1'?m.tiles[i]+m.props[i]:'  ')
-  }
-  // El plano también cambia al empezar o avanzar una pelea.
-  const clave=m.place+':'+p.x+','+p.y+':'+revision+':'+(peleaRev??'')
-  const npc=m.tokens.find(t=>t.kind==='npc'&&!t.hidden&&visible(t)&&dist(p,t)<=1)
+  const max=current(datos,app.lore)
+  // El plano viaja como en la web: entero la primera vez y luego solo lo que cambió. Godot dice cuál tiene.
+  const {place,cols,rows,shape,shapeSame,packed,patch,fog,tiles,props}=mapView(m,{dm:false,seat,shapeKnown:b.plano||''})
+  const npcs=m.tokens.filter(t=>t.kind==='npc'&&!t.hidden&&visible(t)&&dist(p,t)<=1).map(t=>t.id)
   const puerta=m.doors.find(d=>d.to&&!d.locked&&dist(p,d)<=1&&m.fog[indice(m,d)]==='1')
-  const vista={peleaRev,pelea:pelea?.id,cols:m.cols,nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npc?.id,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,total,direccion,aviso,
-   nombre:ficha.name,cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,zona:b.clave===clave?[]:zona,clave}
+  const vista={peleaRev,pelea:pelea?.id,cols:m.cols,nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npcs[0],npcs,habla,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,total,direccion,aviso,
+   nombre:ficha.name,cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,plano:{place,cols,rows,shape,shapeSame,packed,patch,fog,tiles,props}}
   if(lobby&&a.estrenos)vista.escenas=a.estrenos(guiones(f,p,r))
   if(vista.escenas?.length||b.op==='finCine'){
    p.enEscenaHasta=b.op==='finCine'?0:Date.now()+1000*vista.escenas.reduce((d,e)=>d+e.duracion,1)

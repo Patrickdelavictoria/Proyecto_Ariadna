@@ -24,7 +24,7 @@ func instalar(sonido,captura):
  grabar=captura
  layer=10
  reducir=OS.get_cmdline_user_args().has("--reducir") or FileAccess.file_exists("user://reducir")
- cam=get_parent().escenario
+ cam=get_parent().escenario.lente
  add_child(decorado)
  for n in [enfoque,velo,franjas[0],franjas[1],frase,ayuda]:
   n.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -86,6 +86,9 @@ func siguiente():
    if p.tipo=="dice":
     frase.text=p.texto
     dura=maxf(dura,p.texto.length()*.055)
+   elif p.tipo=="camara" and p.t<=0. and Vector2(p.x,p.y).length()>=1.:
+    cam.ensenar(Vector2(p.x,p.y),4.2/p.zoom)
+    cam.toma=1.
   elif p.t<=0:paso(p)      # lo primero se ve ya: ni un cuadro de lo que viene después
   else:animar().tween_callback(paso.bind(p)).set_delay(p.t)
  animar().tween_callback(terminar).set_delay(dura)
@@ -99,6 +102,19 @@ func paso(p):
    decorado.efecto=p
    decorado.avance=0
    animar().tween_property(decorado,"avance",1.,p.d)
+   if p.tipo=="puertas":
+    # Se abre sobre el campamento visto desde arriba, hacia la plaza, y al final baja con quien juega.
+    cam.planta=true
+    cam.modo=1.
+    if p.has("hacia"):animar().tween_property(cam,"corrimiento",Vector2(p.hacia[0],p.hacia[1])*.7,3.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(.6)
+    animar().tween_callback(func():cam.planta=false).set_delay(p.d-1.2)
+   if p.tipo=="anda_a":
+    # De lado y desde abajo, con los dos en cuadro. El destello tapa el corte.
+    var a=Vector2(p.desde[0],p.desde[1])
+    var b=Vector2(p.hasta[0],p.hasta[1])
+    cam.ensenar(b.lerp(a,.12)*.6,3.,.85,-.02,true)
+    cam.toma=1.
+    animar().tween_property(cam,"toma",0.,.6).set_trans(Tween.TRANS_SINE).set_delay(p.d+.3)
   "barras":
    for i in 2:
     var f=franjas[i]
@@ -111,7 +127,10 @@ func paso(p):
     t.tween_property(f,"position:y",i*720.,.32).set_delay(p.d-.32)
   "camara":
    var t=animar().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-   t.tween_property(cam,"corrimiento",Vector2(p.x,p.y),p.d)
+   var v=Vector2(p.x,p.y)
+   if v.length()>=1.:cam.ensenar(v,4.2/p.zoom)
+   t.tween_property(cam,"toma",1. if v.length()>=1. else 0.,p.d)
+   if v!=cam.corrimiento:t.tween_property(cam,"corrimiento",v,p.d)
    t.tween_property(cam,"aumento",float(p.zoom),p.d)
   "sonido":audio.sonar(p.clave)
   "sacudida":
@@ -143,6 +162,9 @@ func terminar():
  cam.aumento=1.
  cam.corrimiento=Vector2.ZERO
  cam.temblor=Vector2.ZERO
+ cam.toma=0.
+ cam.escena=null
+ cam.planta=false
  for f in franjas:f.size.y=0
  hide()
  actual={}

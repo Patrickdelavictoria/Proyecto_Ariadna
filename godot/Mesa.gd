@@ -5,8 +5,7 @@ extends Node
 # que siguen como referencia y tienen sus pruebas en test/compartida-godot.test.js.
 signal llega(datos)
 const CORTE="Sin conexión con la mesa. Reintentando…"
-const ANCHO=41
-const ALTO=29
+const LEJOS=30      # a cuántas casillas se ve a alguien donde la vista es total: el campamento y las peleas
 
 var origen:=""
 var cookie:=""
@@ -333,16 +332,28 @@ func intenta(b):
   await pedir({"kind":"state"})
   revision+=1
  if b.op=="andar":
-  var dx=int(b.dx)
-  var dy=int(b.dy)
-  if absi(dx)<=1 and absi(dy)<=1 and (dx or dy):
-   direccion=1 if dx<0 else 2 if dx>0 else 3 if dy<0 else 0
-   var r=await pedir({"kind":"map","op":"move","token":p.id,"path":[[int(p.x)+dx,int(p.y)+dy]],"place":mapa.place,"mapOnly":true})
+  var ruta=camino(b,p)
+  if ruta.size():
+   var u=b.camino[-1]
+   direccion=1 if u[0]<0 else 2 if u[0]>0 else 3 if u[1]<0 else 0
+   var r=await pedir({"kind":"map","op":"move","token":p.id,"path":ruta,"place":mapa.place,"mapOnly":true})
    if r.has("error"):
     if r.get("corte"):return CORTE
     aviso=r.error
    revision+=1
  return aviso
+
+# Las casillas que ya pisó desde la última confirmada, en el mapa. Vacío si entretanto lo movieron.
+static func camino(b,p):
+ var x=int(p.x)
+ var y=int(p.y)
+ var ruta=[]
+ if x!=int(b.desde[0]) or y!=int(b.desde[1]):return ruta
+ for d in b.camino:
+  x+=int(d[0])
+  y+=int(d[1])
+  ruta.append([x,y])
+ return ruta
 
 func estado(b={}):
  var aviso=""
@@ -358,13 +369,8 @@ func estado(b={}):
  var cols=int(m.cols)
  var abierta=func(t):return m.fog[int(t.y)*cols+int(t.x)]=="1"
  var visible=func(t):
-  if total:return absi(int(t.x)-int(p.x))<=20 and absi(int(t.y)-int(p.y))<=14 and abierta.call(t)
+  if total:return dist(t,p)<=LEJOS and abierta.call(t)
   return dist(t,p)<=alcance+1 and linea(m,int(p.x),int(p.y),int(t.x),int(t.y))
- var zona=PackedStringArray()
- for y in range(int(p.y)-14,int(p.y)+15):
-  for x in range(int(p.x)-20,int(p.x)+21):
-   var i=y*cols+x
-   zona.append(m.tiles[i]+m.props[i] if x>=0 and y>=0 and x<cols and y<int(m.rows) and m.fog[i]=="1" else "  ")
  var caidos={}
  if pelea:
   for f in pelea.fighters:
@@ -376,22 +382,24 @@ func estado(b={}):
    break
  var lugar=mesa.get("place") if mesa.get("place") and mesa.place.get("id")==m.place else null
  var actores=[]
- var npc=null
+ var npcs=[]
  var domas=[]
  for t in m.tokens:
   if t==p or not visible.call(t):continue
-  if t.get("kind")=="npc" and dist(p,t)<=1 and npc==null:npc=t.id
+  if t.get("kind")=="npc" and dist(p,t)<=1:npcs.append(t.id)
   if t.get("doma"):domas.append(t.id)
   var especial=t.get("suceso") or t.get("expedicion") or t.id=="tablon"
   var a={"id":t.id,"x":t.x,"y":t.y,"clase":t.get("kind",""),"radio":t.get("radio",0),"enEscena":t.get("enEscena",false),
    "tipo":tipo(t),"color":color(t),"danza":t.get("danza",false),"caido":caidos.has(t.id),"animo":t.get("animo"),"gesto":t.get("gesto"),"especial":especial,"look":t.get("look")}
   if t.get("kind")=="player" or especial:a.nombre=t.name
+  # Los compañeros de quien juega se apartan a su paso.
+  if t.get("sigue")!=null and int(t.sigue)==seat:a.mio=true
   actores.append(a)
  var v=entorno(m,p)
  v.merge({"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"cols":cols,"nivel":lugar.get("code","") if lugar else "",
-  "puerta":puerta,"npc":npc,"domas":domas,"caida":caida(ficha) if pelea==null else null,"rescate":ficha.get("rescate"),"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
+  "puerta":puerta,"npc":npcs[0] if npcs else null,"npcs":npcs,"domas":domas,"caida":caida(ficha) if pelea==null else null,"rescate":ficha.get("rescate"),"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
   "actores":actores,"look":p.get("look"),"x":p.x,"y":p.y,"dx":0,"dy":0,"rev":revision,"alcance":alcance,"total":total,"direccion":direccion,
-  "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"velocidad":ficha.get("velocidad",0),"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"zona":zona,
+  "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"velocidad":ficha.get("velocidad",0),"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"plano":m,
   "web":origen})
  return v
 

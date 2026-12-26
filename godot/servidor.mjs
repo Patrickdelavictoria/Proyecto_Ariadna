@@ -33,7 +33,14 @@ wss.on('connection',(ws,req)=>{
  function serie(fn){
   cola=cola.then(fn).catch(e=>{console.error(e.message);enviar({error:e.message})})
  }
- const actualizar=async b=>enviar({estado:await q.accion(b)})
+ // Godot guarda el plano que ya recibió: solo viaja lo que cambió. Con «ver» pide otra vez todo.
+ let plano=''
+ const actualizar=async b=>{
+  if(b.op==='ver')plano=''
+  const v=await q.accion({...b,plano})
+  if(v.plano)plano=v.plano.shape
+  enviar({estado:v})
+ }
  ws.on('message',raw=>serie(async()=>{
   const b=JSON.parse(raw)
   ultimo=Date.now()

@@ -36,7 +36,7 @@ export function guiones(f,p,r){
   sonido(1.25,'risa'),dice(1,3.5,'¿Ahora sí me entiendes? Bienvenido al Lobby.',true),camara(3.9,.85,1)
  ]))
  if(f.campamento)lista.push(crear('Campamento',5.8,[
-  barras(5.8),camara(0,2,.76),paso('puertas',0,5.8),sonido(0,'puerta'),sonido(1.1,'plaza'),
+  barras(5.8),camara(0,2,.76),paso('puertas',0,5.8,{hacia:foco({x:150,y:150})}),sonido(0,'puerta'),sonido(1.1,'plaza'),
   dice(1.8,3.2,'Campamento de la Alianza de Criaturas'),camara(4.7,1,1)
  ]))
  if(f.paquete)lista.push(crear('Anillo',5.9,[

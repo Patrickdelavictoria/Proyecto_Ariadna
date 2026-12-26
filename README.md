@@ -11,14 +11,17 @@ En Windows instala Node.js 22 o 24 y ten a mano Godot 4.8 estándar. No hace fal
 
 | Control | Acción |
 | --- | --- |
-| WASD o flechas | Andar en ocho direcciones. También puedes pulsar la flecha dorada para dar un paso |
-| E o 1, 2 | Elegir una respuesta o usar los botones con el ratón |
+| WASD | Andar hacia donde mira la cámara. Con Mayús, correr |
+| Ratón, o ← y → | Girar la cámara. Esc suelta el ratón y un clic lo vuelve a tomar |
+| Rueda | Acercar y alejar |
+| V | Ver el nivel desde arriba, como en las peleas |
+| E | Hablar, abrir, cruzar una puerta o lo que diga el aviso sobre tu personaje. En la misión, 1 y 2 eligen la respuesta |
 | F2 | Abre la mesa web en tu navegador, aparte de Godot |
 | F3 | Cuadros por segundo y memoria |
 | I, C | Inventario y ficha. T y N abren la mesa web |
 | P | Turno de combate: objetivo, habilidad y casillas azules |
 | F6, F7, F8 | Silenciar, bajar y subir el volumen |
-| F9 | Reducir el movimiento de las cinemáticas |
+| F9 | Reducir el movimiento: la cámara cambia de encuadre sin viajar |
 | F10 | Ver a los personajes en 3D o en 2D |
 
 Para dirigir la partida abre **DM Godot.bat** cuando ya se vea el mapa. El panel del DM se abre en tu navegador.
@@ -27,7 +30,7 @@ Es una partida de demostración en memoria. El progreso se pierde al cerrar. Usa
 
 El mapa se dibuja en Godot con los recursos del proyecto. Las piezas del mapa y los sonidos están ya hechos en `media/godot`. Si cambian `public/tiles.js` o `public/sound.js`, ejecuta `npm --prefix godot install` y `node godot/hornear.mjs` y guarda lo que escribe. Los integrantes de la patrulla usan figuras provisionales. No se incluye un ejecutable exportado.
 
-Los personajes que tienen modelo en `media/3d` se ven en 3D: por ahora Alice, Brando, Dranx y Shiro Lin. Los demás siguen en 2D. Los modelos se editan en Blockbench y están en `arte3d/`, con su guía en [`arte3d/LEEME.md`](arte3d/LEEME.md).
+Los personajes que tienen modelo en `media/3d` se ven en 3D: por ahora Alice, Brando, Dranx, Shiro Lin, Vincere, Sakury, Hoshika, Sebastián y Caldemora. Los demás siguen en 2D. Los modelos se editan en Blockbench y están en `arte3d/`, con su guía en [`arte3d/LEEME.md`](arte3d/LEEME.md).
 
 ### Jugar varios en la misma mesa
 

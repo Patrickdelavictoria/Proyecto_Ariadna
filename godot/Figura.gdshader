@@ -1,18 +1,18 @@
 shader_type spatial;
-// Figuras de la mesa: cartel que mira a la cámara, destello al recibir un golpe y contorno del objetivo elegido.
+// Figuras planas de la mesa: cartel que mira a la cámara, destello al recibir un golpe y contorno del objetivo elegido.
 // Va en el pipeline opaco con recorte de alfa, como el pixel art de la web: sin mezclas ni costos de orden.
 render_mode unshaded, cull_disabled, depth_draw_opaque;
+#include "res://Claridad.gdshaderinc"
 uniform sampler2D textura : source_color, filter_nearest;
 uniform float destello=0.;
 uniform vec4 tinte_golpe : source_color=vec4(1.,.25,.2,1.);
 uniform float contorno=0.;
 uniform vec4 contorno_color : source_color=vec4(1.,.84,.45,1.);
-uniform bool cartel=true;
+uniform vec2 pies;      // en qué punto del suelo está: ahí se mira cuánta luz le da
 void vertex(){
- if(cartel){
-  MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0],INV_VIEW_MATRIX[1],INV_VIEW_MATRIX[2],MODEL_MATRIX[3]);
-  MODELVIEW_MATRIX=MODELVIEW_MATRIX*mat4(vec4(length(MODEL_MATRIX[0].xyz),0.,0.,0.),vec4(0.,length(MODEL_MATRIX[1].xyz),0.,0.),vec4(0.,0.,length(MODEL_MATRIX[2].xyz),0.),vec4(0.,0.,0.,1.));
- }
+ // De pie al explorar; desde arriba se recuesta para que se le vea entera.
+ vec3 arriba=normalize(mix(vec3(0.,1.,0.),INV_VIEW_MATRIX[1].xyz,ojo.x)),lado=INV_VIEW_MATRIX[0].xyz;
+ MODELVIEW_MATRIX=VIEW_MATRIX*mat4(vec4(lado*length(MODEL_MATRIX[0].xyz),0.),vec4(arriba*length(MODEL_MATRIX[1].xyz),0.),vec4(cross(lado,arriba),0.),MODEL_MATRIX[3]);
 }
 void fragment(){
  vec4 c=texture(textura,UV)*COLOR;
@@ -31,8 +31,9 @@ void fragment(){
    a=contorno;
   }
  }
- if(a<.5)discard;
+ if(a<.5 || estorba(-VERTEX.z,FRAGCOORD.xy)) discard;
+ vec4 n=noche(vec3(pies.x,0.,pies.y));
+ color=mix(color,n.rgb,n.a);
  // Primero blanco y después el color del golpe, como el parpadeo de la web.
- color=mix(color,mix(tinte_golpe.rgb,vec3(1.),smoothstep(.55,1.,destello)),clamp(destello*1.15,0.,.92));
- ALBEDO=color;
+ ALBEDO=mix(color,mix(tinte_golpe.rgb,vec3(1.),smoothstep(.55,1.,destello)),clamp(destello*1.15,0.,.92));
 }
