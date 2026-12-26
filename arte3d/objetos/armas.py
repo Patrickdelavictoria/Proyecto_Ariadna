@@ -6,8 +6,6 @@ MARFIL = 'fff9ef'
 LILA = 'c5aedf'
 SOMBRA = '947ab3'
 NOCHE = '34204c'
-NEON = 'ff70ec'
-HIELO = '8dedff'
 
 
 def puno(m, claro, oscuro, aro):
@@ -53,42 +51,6 @@ def papel():
     m.placa([(93,24),(139,48),(184,-39),(129,-28)],4,8,MARFIL,SOMBRA,borde=.4)
     m.aro(135,3,4.6,16,4,'744c91',5)
     m.joya(135,3,5,7,4,SOMBRA,LILA,5)
-    return m
-
-
-def micelunara():
-    m = Malla()
-    puno(m,'67408c',NOCHE,'cc7bcf')
-    # Hoz irregular de micelio con un nervio luminoso y branquias entre las puntas.
-    tonos = ['be55da','803dd4','4447bf','267ed4','8b51de','d358e5']
-    m.pliegue([(-76,194),(-60,710),(0,1001),(64,729),(90,244)],(0,410),0,33,
-               ['54318a','8571e6','f970ed','7936b7','c84dc1'])
-    for s in (-1,1):
-        for i,(y,r) in enumerate([(239,118),(362,112),(480,102),(590,91),(693,76),(784,55)]):
-            y += 27 if s==1 else 0
-            c = tonos[i] if s<0 else tonos[5-i]
-            m.pliegue([(0,y-68),(s*r,y-4),(s*r*.62,y+61),(0,y+112)],
-                      (s*36 if r>65 else s*22,y+15),0,42,[c,'f893e6' if s>0 else HIELO,c,NOCHE])
-            m.pliegue([(s*r*.55,y+12),(s*r,y-4),(s*(r+13),y+48)],
-                      (s*r*.88,y+14),0,21,[c,HIELO if s<0 else NEON,c])
-            for cara in [-1,1]:
-                m.prisma((0,y+4,39*cara),(s*r*.87,y,13*cara),5,
-                         'ffbad7' if s==1 else HIELO,5,.9,borde=0)
-        m.pliegue([(0,180),(s*97,254),(s*186,196),(s*201,100)],
-                  (s*86,198),0,47,['a378cf','f8beec','673697',NOCHE])
-        m.pliegue([(s*19,168),(s*107,158),(s*140,56)],
-                  (s*86,138),0,33,['bc70e1','f1a4da',NOCHE])
-        m.joya(s*94,185,0,25,51,'7e5dec',HIELO,5)
-        m.prisma((0,229,41*s),(0,860,23*s),9,NEON,5,4,borde=.12)
-        for y in [320,459,576,690]:
-            m.joya(0,y,39*s,14,12,'ff9beb','ffecc5',4)
-        m.prisma((0,810,26*s),(0,997,1*s),5,'ffcdf7',5,.4,borde=.1)
-    m.pliegue([(-78,170),(0,289),(78,170),(0,110)],(0,183),0,65,
-               ['eebcfd','ae61c8','944fd3','55238c'])
-    for k,r,c in [(54,39,NOCHE),(65,31,NEON),(74,18,'fff3ff')]:
-        for s in (-1,1):
-            m.joya(0,182,k*s,r,13,c,HIELO,5)
-    m.joya(0,-157,0,40,47,'ae50cb',NEON)
     return m
 
 

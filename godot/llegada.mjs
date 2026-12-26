@@ -16,6 +16,13 @@ export function manos({equip,inv}){
  })
 }
 
+// Llegada conoce la clave sin resolver. La mesa compartida recibe el contenedor público.
+export function carton(t){
+ const c=t.container
+ if(t.kind!=='object'||(c?.key??c)!=='caja-carton')return {}
+ return {cartonAbierto:!!(typeof c==='string'?t.opened:c.opened)}
+}
+
 const cama={x:134,y:137},alice={x:150,y:133}
 const punto=(m,i)=>({x:i%m.cols,y:Math.floor(i/m.cols)})
 const indice=(m,p)=>p.y*m.cols+p.x
@@ -192,7 +199,7 @@ export async function llegada(a,azar){
   const total=!!pelea||vistaTotal(m,p)
   const visible=t=>total?dist(t,p)<=LEJOS&&m.fog[indice(m,t)]==='1':dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
   const actores=m.tokens.filter(t=>t!==p&&!t.hidden&&visible(t)).map(t=>({
-   id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:t.enEscenaHasta>Date.now(),tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?apodo(t.name):t.kind==='player'?'jugador':t.creature?'enemigo_'+t.creature:'otro',danza:!!t.danza,mio:t.sigue===seat||undefined
+   ...carton(t),id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:t.enEscenaHasta>Date.now(),tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?apodo(t.name):t.kind==='player'?'jugador':t.creature?'enemigo_'+t.creature:'otro',danza:!!t.danza,mio:t.sigue===seat||undefined
   }))
   if(lobby&&f.caja&&!f.escolta&&visible(r.patrulla))actores.push({...r.patrulla,id:'patrulla',tipo:'patrulla'})
   if(lobby&&f.descanso&&visible(alice))actores.push({...alice,id:'alice',tipo:'alice',clase:'npc'})

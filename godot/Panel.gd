@@ -173,7 +173,7 @@ func mostrar(d):
     if modelo:
      var visor=VisorObjeto.new()
      cuerpo.add_child(visor)
-     visor.preparar(id,modelo)
+     visor.preparar(id,modelo,quieto)
      var pista=texto("Arrastra para girar · Doble clic para centrar",14,Tema.TENUE)
      pista.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     elif foto:cuerpo.add_child(estampa(foto,Vector2(0,82)))

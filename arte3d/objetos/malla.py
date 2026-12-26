@@ -51,6 +51,7 @@ class Malla:
     def __init__(self):
         self.vertices = []
         self.indices = []
+        self.brillo = {}
 
     def solido(self, vertices, caras, borde=1):
         # Normales compartidas para el contorno. El sombreador ilumina por faceta.
@@ -156,7 +157,7 @@ class Malla:
             caras += [([a,b,n],colores[i]),([b,a,n+1],colores[i])]
         self.solido(vs,caras,borde)
 
-    def guardar(self, item, nombre):
+    def guardar(self, item, nombre, extras=None):
         pos, normales, colores = zip(*self.vertices)
         datos, vistas, accesos = bytearray(), [], []
         def bloque(valores, fmt, tipo, comp, **kw):
@@ -172,8 +173,12 @@ class Malla:
         bloque(colores,'4B','VEC4',5121,normalized=True)
         bloque([(i,) for i in self.indices],'H','SCALAR',5123)
         prim = dict(attributes=dict(POSITION=0,NORMAL=1,COLOR_0=2),indices=3,material=0)
+        if self.brillo:
+            # Intensidad de emisión y posición a lo largo de la hoja.
+            prim["attributes"]["TEXCOORD_0"] = len(accesos)
+            bloque([(self.brillo.get(i,0.),y) for i,(_,y,_) in enumerate(pos)],'2f','VEC2',5126)
         gltf = dict(asset=dict(version='2.0',generator='Ariadna'),scene=0,scenes=[dict(nodes=[0])],
-                    nodes=[dict(name=nombre,mesh=0,extras=dict(item=item))],meshes=[dict(primitives=[prim])],
+                    nodes=[dict(name=nombre,mesh=0,extras=extras or dict(item=item))],meshes=[dict(primitives=[prim])],
                     materials=[dict(doubleSided=True,pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.87))],
                     buffers=[dict(byteLength=len(datos))],bufferViews=vistas,accessors=accesos)
         js = json.dumps(gltf,separators=(',',':')).encode()

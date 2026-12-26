@@ -842,7 +842,8 @@ func representar():
     else:persona(p,fila_de(rumbos.get(t.id,Vector2.DOWN)),paso)
     if t.get("nombre") and p.distance_to(visual)<T*3.5:etiquetas.append([p,t.nombre])
    "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":
-    pieza(t.tipo,p)
+    if not (t.has("cartonAbierto") and gente.activo and escenario.caja_carton(p,t.cartonAbierto)):
+     pieza(t.tipo,p)
     if not estado.get("pelea") and not t.get("especial") and cercano(p):
      etiquetas.append([p,{"caja":"Caja","archivo":"Archivo","maquina":"Máquina"}.get(t.tipo,"Gacha")])
    "patrulla":

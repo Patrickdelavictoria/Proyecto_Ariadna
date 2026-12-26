@@ -1,6 +1,7 @@
 extends RefCounted
 # Una malla compartida por objeto. Cada copia tiene su propia posición y su propio agarre.
-const ARMAS=[13,51,61,62]
+const MICELUNARA=51
+const ARMAS=[13,MICELUNARA,61,62]
 const ESCUDO=58
 const LECTURA=[28,34,84,82]
 static var mallas={}
@@ -24,9 +25,15 @@ static func manos(ficha):
 
 static func cargar(id):
  if id not in ARMAS and id!=ESCUDO and id not in LECTURA:return null
- if mallas.has(id):return mallas[id]
- var ruta=ProjectSettings.globalize_path("res://../media/items/3d/%d.glb"%id).simplify_path()
- mallas[id]=null
+ return _leer(str(id),id==MICELUNARA)
+
+static func carton(abierta):
+ return _leer("caja-carton-abierta" if abierta else "caja-carton")
+
+static func _leer(clave,con_micelio=false):
+ if mallas.has(clave):return mallas[clave]
+ var ruta=ProjectSettings.globalize_path("res://../media/items/3d/%s.glb"%clave).simplify_path()
+ mallas[clave]=null
  if not FileAccess.file_exists(ruta):return null
  var doc=GLTFDocument.new()
  var datos=GLTFState.new()
@@ -38,12 +45,13 @@ static func cargar(id):
  if mesh==null or mesh.get_surface_count()!=1:return null
  var mat=ShaderMaterial.new()
  mat.shader=preload("res://Objeto3D.gdshader")
+ if con_micelio:mat.set_shader_parameter("micelio",true)
  var trazo=ShaderMaterial.new()
  trazo.shader=preload("res://Linea3D.gdshader")
  trazo.set_shader_parameter("grosor",mesh.get_aabb().size.length()*.006)
  mat.next_pass=trazo
  mesh.surface_set_material(0,mat)
- mallas[id]=mesh
+ mallas[clave]=mesh
  return mesh
 
 static func sujetar(huesos,id,izquierda):

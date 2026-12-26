@@ -1,5 +1,7 @@
 """Desde la raíz del proyecto: python3 -B arte3d/objetos/generar.py"""
-from armas import papel, micelunara, pistolagrapadora, escudo
+from armas import papel, pistolagrapadora, escudo
+from micelunara import micelunara
+from carton import caja
 from libros import habilidad, clases, magia, tableta
 
 if __name__ == '__main__':
@@ -12,3 +14,7 @@ if __name__ == '__main__':
     clases().guardar(34,'Libro de Clases')
     magia().guardar(84,'Libro de Magia Básica')
     tableta().guardar(82,'Bestiario de Explorador')
+    for abierta in [False,True]:
+        clave = 'caja-carton'
+        caja(abierta).guardar(clave+('-abierta' if abierta else ''),'Caja de Cartón de Oficina',
+                             dict(contenedor=clave,abierta=abierta))

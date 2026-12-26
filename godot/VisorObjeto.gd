@@ -1,12 +1,18 @@
 extends TextureRect
-# Solo se dibuja al abrir o al girar. La lista conserva los iconos originales.
+# Solo se vuelve a dibujar al girar, salvo el micelio vivo de la espada.
 var vista=SubViewport.new()
 var centro=Node3D.new()
 var camara=Camera3D.new()
 var base=Basis.IDENTITY
 var arrastre=false
+var animado=false
+var quieto:Callable
 
-func preparar(id,mesh):
+func preparar(id,mesh,reducir=Callable()):
+ quieto=reducir
+ var micelio=id==preload("res://Objeto3D.gd").MICELUNARA
+ animado=micelio and not reducido()
+ set_process(micelio and quieto.is_valid())
  expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  custom_minimum_size=Vector2(0,210)
@@ -36,9 +42,22 @@ func preparar(id,mesh):
  textura_inicial()
  texture=vista.get_texture()
 
+func reducido():
+ return quieto.is_valid() and quieto.call()
+
+# F9 también funciona con la mochila ya abierta.
+func _process(_dt):
+ var activo=not reducido()
+ if animado!=activo:
+  animado=activo
+  refrescar()
+
+func refrescar():
+ vista.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE if animado else SubViewport.UPDATE_ONCE
+
 func textura_inicial():
  centro.basis=base
- vista.render_target_update_mode=SubViewport.UPDATE_ONCE
+ refrescar()
 
 func _gui_input(e):
  if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
@@ -48,5 +67,5 @@ func _gui_input(e):
  elif (e is InputEventMouseMotion and arrastre) or e is InputEventScreenDrag:
   var delta=e.relative*.014
   centro.basis=(Basis(Vector3.UP,delta.x)*Basis(Vector3.RIGHT,delta.y)*centro.basis).orthonormalized()
-  vista.render_target_update_mode=SubViewport.UPDATE_ONCE
+  refrescar()
   accept_event()

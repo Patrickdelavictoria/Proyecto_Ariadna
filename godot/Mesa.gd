@@ -391,6 +391,8 @@ func estado(b={}):
   var especial=t.get("suceso") or t.get("expedicion") or t.id=="tablon"
   var a={"id":t.id,"x":t.x,"y":t.y,"clase":t.get("kind",""),"radio":t.get("radio",0),"enEscena":t.get("enEscena",false),
    "tipo":tipo(t),"color":color(t),"danza":t.get("danza",false),"caido":caidos.has(t.id),"animo":t.get("animo"),"gesto":t.get("gesto"),"especial":especial,"look":t.get("look")}
+  if t.get("kind")=="object" and t.get("container") and t.container.get("key")=="caja-carton":
+   a.cartonAbierto=t.container.get("opened",false)
   if t.get("kind")=="player" or especial:a.nombre=t.name
   # Los compañeros de quien juega se apartan a su paso.
   if t.get("sigue")!=null and int(t.sigue)==seat:a.mio=true

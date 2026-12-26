@@ -13,12 +13,38 @@ func probar():
   var m=O.cargar(id)
   assert(m!=null and m==O.cargar(id) and m.get_aabb().size.z>0)
  assert(O.cargar(0)==null and O.cargar(63)==null)
+ var escenario=preload("res://Escenario.gd").new()
+ root.add_child(escenario)
+ var cerrada=O.carton(false)
+ var abierta=O.carton(true)
+ assert(cerrada and abierta and cerrada!=abierta)
+ for caja in [abierta,cerrada]:
+  var limites=caja.get_aabb()
+  assert(is_zero_approx(limites.position.y))
+  assert(limites.position.x>=-.5 and limites.end.x<=.5 and limites.position.z>=-.5 and limites.end.z<=.5)
+ escenario.efecto={"contorno":.9}
+ assert(escenario.caja_carton(Vector2(48,96),false))
+ escenario.efecto={}
+ assert(escenario.caja_carton(Vector2(96,96),false))
+ var a=escenario.cajas[0]
+ var b=escenario.cajas[1]
+ assert(a.position==Vector3(1,0,2) and a.mesh==cerrada and a.material_override)
+ assert(b.mesh==cerrada and b.material_override==null)
+ escenario.cajas_usadas=0
+ assert(escenario.caja_carton(Vector2(48,96),true))
+ escenario.fin()
+ assert(a.mesh==abierta and a.material_override==null and not b.visible)
+ escenario.cajas_usadas=0
+ escenario.fin()
+ assert(not a.visible)
+ escenario.free()
  var inv=[{"id":13.0,"uid":"a","nombre":"Papel","cant":1,"slot":"mano"},{"id":58,"uid":"b","nombre":"Escudo","cant":1,"slot":"secundaria"}]
  var d={"tipo":"Mochila","inv":inv,"equip":{"mano1":"b","mano2":"a"},"rev":2}
  assert(O.manos(d)==[58,13])
  var panel=PanelJuego.new()
  root.add_child(panel)
- panel.quieto=func():return true
+ var ajuste={"reducir":true}
+ panel.quieto=func():return ajuste.reducir
  panel.mostrar(d)
  var visor=panel.find_children("*","TextureRect",true,false)[0]
  assert(visor is Visor)
@@ -28,6 +54,18 @@ func probar():
  assert(visor.centro.basis!=visor.base)
  visor.textura_inicial()
  assert(visor.centro.basis==visor.base)
+ d.inv=[{"id":51.0,"uid":"m","nombre":"Micelunara","cant":1}]
+ panel.mostrar(d)
+ visor=panel.find_children("*","TextureRect",true,false)[0]
+ assert(not visor.animado)
+ ajuste.reducir=false
+ await process_frame
+ await process_frame
+ assert(visor.animado and visor.vista.render_target_update_mode==SubViewport.UPDATE_WHEN_VISIBLE)
+ ajuste.reducir=true
+ await process_frame
+ await process_frame
+ assert(not visor.animado)
  d.inv=[{"id":"bag","uid":"z","nombre":"Mochila","cant":1,"img":"/media/items/bag.webp"}]
  panel.mostrar(d)
  assert(panel.find_children("*","TextureRect",true,false)[0] is TextureRect and not panel.find_children("*","TextureRect",true,false)[0] is Visor)

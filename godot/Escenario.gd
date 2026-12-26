@@ -732,6 +732,34 @@ func a_la_vista(p):return not lente.is_position_behind(punto(p,.5))
 func inicio(dt):
  girar(dt)
  usados=0
+ cajas_usadas=0
+
+# Una instancia por caja a la vista. Se reutilizan igual que las figuras del plano.
+var cajas=[]
+var cajas_usadas:=0
+var cajas_marcadas={}
+func caja_carton(p,abierta):
+ var malla=preload("res://Objeto3D.gd").carton(abierta)
+ if not malla:return false
+ if cajas_usadas==cajas.size():
+  var n=MeshInstance3D.new()
+  add_child(n)
+  cajas.append(n)
+ var caja=cajas[cajas_usadas]
+ cajas_usadas+=1
+ if caja.mesh!=malla:caja.mesh=malla
+ caja.position=punto(p/48.,efecto.get("salto",0.)/48.)
+ # La tinta dorada no debe pasar de la caja señalada a las otras.
+ if efecto.get("contorno",0.)>0.:
+  if not cajas_marcadas.has(abierta):
+   var mat=malla.surface_get_material(0).duplicate()
+   mat.next_pass=mat.next_pass.duplicate()
+   mat.next_pass.set_shader_parameter("contorno",.9)
+   cajas_marcadas[abierta]=mat
+  caja.material_override=cajas_marcadas[abierta]
+ else:caja.material_override=null
+ caja.show()
+ return true
 
 # Lo que Lobby.gd marca en la figura que va a dibujar: destello de golpe y contorno del objetivo.
 var efecto={}
@@ -769,6 +797,7 @@ func sprite(tex,p,tam,rect=Rect2(),tinte=Color.WHITE):
 
 func fin():
  for i in range(usados,sprites.size()):sprites[i].hide()
+ for i in range(cajas_usadas,cajas.size()):cajas[i].hide()
 
 # Sombra de contacto: siempre tendida en el suelo.
 func huella(textura,p,diametro):
