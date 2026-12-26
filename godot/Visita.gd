@@ -46,8 +46,7 @@ func despedir(v,id,texto):
  vistos.erase(id)
  pendientes.erase(id)
  if texto:
-  j.noticia=texto
-  j.hasta=j.reloj+6
+  j.anunciar(texto)
   if t.get("gesto"):despues(2.6,j.gente.SUENA.get(t.gesto),-17.)
  var va=casilla(t)+camino(casilla(t),7)
  if va==casilla(t) or v.get("pelea") or j.cine.reducir or not j.posiciones.has(id):return

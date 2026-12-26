@@ -852,6 +852,7 @@ func sprite(tex,p,tam,rect=Rect2(),tinte=Color.WHITE):
  m.set_shader_parameter("textura",tex)
  m.set_shader_parameter("destello",efecto.get("destello",0.0))
  m.set_shader_parameter("contorno",efecto.get("contorno",0.0))
+ m.set_shader_parameter("velo",efecto.get("velo",0.0))
  m.set_shader_parameter("pies",p/48.)
  s.rotation=Vector3.ZERO
  usados+=1

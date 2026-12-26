@@ -153,10 +153,7 @@ func _ready():
   if archivo.begins_with("enemigo_") and archivo.ends_with("_quieto.png"):cargar(archivo.trim_suffix("_quieto.png"),"chibi/combate/"+archivo)
  add_child(audio)
  add_child(panel)
- panel.pedido.connect(func(b):
-  audio.sonar("click")
-  b.op="panel"
-  enviar(b))
+ panel.pedido.connect(hacer)
  add_child(cine)
  cine.instalar(audio,captura)
  panel.quieto=func():return cine.reducir
@@ -295,6 +292,7 @@ func atender(d):
    if prueba_pelea:probar_pelea.call_deferred(d.panel)
   if d.panel is Dictionary and d.panel.get("tipo") in ["Mochila","Ficha"]:
    estado.manos=preload("res://Objeto3D.gd").manos(d.panel)
+  if d.panel is Dictionary and d.panel.get("tipo")=="Narrar":leida()
   panel.mostrar(d.panel)
   if captura and panel.visible and panel.datos.tipo=="Pelea":verificar_turno()
   return
@@ -349,14 +347,12 @@ func atender(d):
   if v.get("pelea") and v.get("peleaRev")!=null and int(v.peleaRev)!=pelea_vista:
    pelea_vista=int(v.peleaRev)
    enviar({"op":"panel","accion":"pelea","fondo":true})
+  if v.has("turno"):del_dm(v,estado)
   estado=v
   if v.get("compartida"):
    mundo_vivo(v)
    visita.recibir(v)
-   if panel.visible and panel.datos.tipo=="Explorar" and panel.datos.acciones!=v.get("acciones",[]):
-    panel.cerrar()
-   if panel.visible and panel.datos.tipo=="Encargos" and panel.datos.junto!=v.get("junto",false):
-    panel.cerrar()
+  if panel.visible:poner_al_dia(v)
 
   if v.get("escenas",[]).size()>0:cine.agregar(v.escenas)
   if prueba and not cine.ocupado:
@@ -364,6 +360,43 @@ func atender(d):
     if v.get("pelea") and not panel.visible and fase_pelea==0:enviar({"op":"panel","accion":"pelea"})
    elif directo:prueba_mesa(v)
    else:avanzar_prueba(v)
+
+# Una ventana abierta se repinta, o se cierra, cuando cambia lo que enseña.
+func poner_al_dia(v):
+ match panel.datos.get("tipo"):
+  "Explorar":
+   var quedan=cosas().filter(func(c):return panel.datos.cosas.any(func(o):return cual(o)==cual(c)))
+   if quedan.is_empty():panel.cerrar()
+   elif quedan!=panel.datos.cosas:explorar(quedan)
+  "Encargos":
+   if panel.datos.junto!=v.get("junto",false):panel.cerrar()
+  "Narrar":
+   if panel.datos.marca!=v.turno.marca:enviar({"op":"panel","accion":"narrar"})
+  "Dados":
+   if panel.datos.pedidos!=v.dados and not panel.rodando():enviar({"op":"panel","accion":"dados"})
+
+# Avisa cuando el DM pide una tirada o contesta. Lo que contestó mientras no se estaba también cuenta.
+var leido=-1
+const LEIDO="user://leido.cfg"
+func del_dm(v,antes):
+ var guardado=ConfigFile.new()
+ if leido<0:
+  guardado.load(LEIDO)
+  leido=int(guardado.get_value(mesa,v.nombre,v.turno.seq))
+ var pedidos=antes.get("dados",[]).map(func(d):return d.id)
+ if v.dados.any(func(d):return not d.id in pedidos):audio.sonar("aviso")
+ if v.turno.dm and v.turno.seq>leido and antes.get("turno",{}).get("marca")!=v.turno.marca:
+  audio.sonar("aviso")
+  anunciar("Tu DM   ·   "+v.turno.dice,9.)
+
+# Lo que aún espera al DM no cuenta como leído.
+func leida():
+ leido=maxi(leido,int(estado.turno.seq)-(0 if estado.turno.espera=="" else 1))
+ if reloj<hasta and noticia.begins_with("Tu DM"):hasta=reloj
+ var guardado=ConfigFile.new()
+ guardado.load(LEIDO)
+ guardado.set_value(mesa,estado.nombre,leido)
+ guardado.save(LEIDO)
 
 # Quien ya no tenía nada que hacer despierta: el servidor elige qué pasó y dónde. Al entrar en la mesa no se repite.
 var rescate_visto=null
@@ -540,6 +573,7 @@ func _process(dt):
    lugar=visual
    if andar.vel.length()>.4:mira=andar.vel.normalized()
    girar_camara(dt,d)
+  mano=a_mano()
   radio=lerpf(radio,estado.alcance,1-exp(-8*dt))
   total=move_toward(total,1.0 if estado.get("total") else 0.0,dt*2.5)
   if cine.reducir or cine.ocupado or panel.visible or estado.get("pelea"):aviso_fin=0.
@@ -681,6 +715,7 @@ func _input(e):
   audio.sonar("click")
   return
  if panel.visible and e is InputEventKey and e.pressed and e.keycode==KEY_F2:panel.cerrar()
+ var tecla=e.keycode if e is InputEventKey and e.pressed and not e.echo else 0
  if panel.visible:
   if panel.datos.tipo=="Pelea" and e is InputEventMouseButton and e.pressed and e.button_index==1 and e.position.x<680:
    var pos=escenario.mapa(e.position).round()
@@ -689,7 +724,10 @@ func _input(e):
    if not estado.get("pelea"):return
    if int(pos.y*estado.cols+pos.x) in panel.celdas:
     panel.turno(panel.datos,"move",{"x":pos.x,"y":pos.y})
-  if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:panel.cerrar()
+  if tecla==KEY_ESCAPE:panel.cerrar()
+  elif VENTANAS.has(tecla) and not escribiendo():
+   get_viewport().set_input_as_handled()
+   ventana(tecla)
   return
  if e is InputEventKey and e.keycode==KEY_F2:
   if e.pressed and not e.echo:abrir_web()
@@ -702,47 +740,88 @@ func _input(e):
    if e.keycode==KEY_ESCAPE:suelto=true
    if e.keycode==KEY_V and not estado.get("pelea"):desde_arriba=not desde_arriba
    if e.keycode in [KEY_LEFT,KEY_RIGHT] and escenario.lente.arriba:escenario.lente.rodar(1 if e.keycode==KEY_LEFT else -1)
-   if estado.get("compartida") and not estado.get("pelea"):
-    if e.keycode==KEY_J:
-     abrir_diario()
-     return
-    if e.keycode==KEY_E and estado.get("caida"):
-     enviar({"op":"panel","accion":"caida"})
-     return
-    if e.keycode==KEY_E and not estado.acciones.is_empty():
-     audio.sonar("click")
-     panel.mostrar({"tipo":"Explorar","name":"Nivel "+str(estado.nivel),"acciones":estado.acciones})
-     foto("Opciones")
-     return
-   if e.keycode==KEY_P:enviar({"op":"panel","accion":"pelea"})
-   if e.keycode in [KEY_C,KEY_I]:enviar({"op":"panel","accion":"ficha" if e.keycode==KEY_C else "mochila"})
-   if e.keycode==KEY_E and estado.get("puerta") and estado.opciones.is_empty():
-    enviar({"op":"cruzar","x":estado.puerta.x,"y":estado.puerta.y,"rev":estado.rev})
-    return
-   if e.keycode==KEY_E and estado.get("npc") and estado.opciones.is_empty():enviar({"op":"panel","accion":"open","token":al_frente(estado.get("npcs",[estado.npc]))})
-   elif e.keycode==KEY_E and a_mano():enviar({"op":"panel","accion":"llevar","token":a_mano()})
-   if e.keycode in [KEY_E,KEY_1,KEY_ENTER]: elegir(0)
-   if e.keycode==KEY_2: elegir(1)
-   if e.keycode in [KEY_N,KEY_T]:abrir_web()
+   if VENTANAS.has(tecla):ventana(tecla)
+   if tecla==KEY_E and estado.get("caida") and estado.get("compartida"):enviar({"op":"panel","accion":"caida"})
+   elif tecla==KEY_E and mano!=null:usar(mano)
+   elif tecla==KEY_TAB:
+    # Sin esto, el mismo Tab pasaría ya al segundo botón de la ventana.
+    get_viewport().set_input_as_handled()
+    explorar(cosas())
+   elif tecla in [KEY_E,KEY_1,KEY_ENTER]:elegir(0)
+   elif tecla==KEY_2:elegir(1)
+   elif tecla==KEY_N:abrir_web()
   if e is InputEventMouseButton and e.pressed and e.button_index==1:
    if e.position.y>645 and e.position.x>=160 and e.position.x<1120: elegir(int((e.position.x-160)/480))
-   elif e.position.y<65 and e.position.x>910:abrir_web()
+   for z in zonas:
+    if z[0].has_point(e.position):
+     if z[1]=="F2":abrir_web()
+     else:ventana(OS.find_keycode_from_string(z[1]))
+     break
   return
 
-# De varias fichas a mano, la que se tiene más de frente. «» si no hay ninguna.
-func al_frente(ids):
- var mejor=""
+# Cada ventana con su tecla. La misma tecla la cierra, y con una abierta se pasa a otra sin volver al juego.
+const VENTANAS={KEY_C:["ficha","Ficha"],KEY_I:["mochila","Mochila"],KEY_P:["pelea","Pelea"],KEY_J:["encargos","Encargos"],KEY_T:["narrar","Narrar"],KEY_R:["dados","Dados"]}
+func ventana(k):
+ var v=VENTANAS.get(k)
+ if v==null or not estado.has("x"):return
+ if panel.visible and panel.datos.get("tipo")==v[1]:
+  panel.cerrar()
+  return
+ # La Llegada de prueba no tiene encargos ni un DM que conteste.
+ if k in [KEY_J,KEY_T,KEY_R] and not estado.get("compartida"):return
+ if k==KEY_J:
+  if not estado.get("pelea"):abrir_diario()
+ else:enviar({"op":"panel","accion":v[0]})
+
+func escribiendo():
+ var foco=get_viewport().gui_get_focus_owner()
+ return foco is TextEdit or foco is LineEdit
+
+# Una intención que sale de la pantalla. Casi todas las atiende la mesa y contesta con una ventana.
+func hacer(b):
+ audio.sonar("click")
+ match b.accion:
+  "encargos":abrir_diario()
+  "cruzar":
+   if panel.visible:panel.cerrar()
+   enviar({"op":"cruzar","x":b.x,"y":b.y,"rev":estado.rev})
+  _:
+   b.op="panel"
+   enviar(b)
+
+# Lo que hay a una casilla y lo que se puede hacer con ello (Tramites.gd). La Llegada de prueba solo sabe de puertas y de gente.
+func cosas():
+ if estado.has("cerca"):return estado.cerca
+ if estado.get("puerta"):return [{"id":"","x":estado.puerta.x,"y":estado.puerta.y,"nombre":"Puerta","ops":[{"texto":"Cruzar puerta","accion":"cruzar","x":estado.puerta.x,"y":estado.puerta.y}]}]
+ if estado.get("npc"):return [{"id":estado.npc,"x":estado.x,"y":estado.y,"nombre":"","ops":[{"texto":"Hablar","accion":"open","token":estado.npc}]}]
+ return []
+
+static func cual(c):return c.id if c.id else "%d,%d"%[c.x,c.y]
+
+# A cuál iría la mano: la que se tiene más de frente. Cuesta un poco cambiar de una a otra para que no baile.
+var mano=null
+func a_mano():
+ if estado.get("pelea") or estado.get("caida") or panel.visible or not estado.opciones.is_empty():return null
+ var frente=mira if desde_arriba else escenario.lente.frente()
+ var mejor=null
  var nota=INF
- for id in ids:
-  var v=(posiciones.get(id,visual)-visual)/T
-  var n=v.length()-1.5*v.normalized().dot(escenario.lente.frente())
+ for c in cosas():
+  var v=(posiciones.get(c.id,Vector2(c.x,c.y)*T)-visual)/T
+  var n=v.length()-1.5*v.normalized().dot(frente)+(9. if c.get("lado") else 0.)-(.3 if mano!=null and cual(mano)==cual(c) else 0.)
   if n<nota:
    nota=n
-   mejor=id
+   mejor=c
  return mejor
 
-# De las criaturas que podrían irse con él.
-func a_mano():return al_frente(estado.get("domas",[]))
+func usar(c):
+ if c.ops.size()==1:hacer(c.ops[0].duplicate())
+ else:explorar([c])
+
+func explorar(lista):
+ if lista.is_empty() or estado.get("pelea"):return
+ audio.sonar("click")
+ panel.mostrar({"tipo":"Explorar","name":lista[0].nombre if lista.size()==1 else "Aquí al lado","cosas":lista})
+ foto("Opciones")
 
 # Fila de una hoja 2D para quien mira hacia d: 0 de cara a la cámara, 1 a la izquierda, 2 a la derecha y 3 de espaldas.
 func fila_de(d):
@@ -795,6 +874,19 @@ func puesto(c,i):
   puestos[c]=[Vector2.ZERO,Vector2(lados[1 if lados.size()>1 else 0])*.8 if lados else Vector2.ZERO,Vector2(lados[0])*.9 if lados else Vector2.ZERO]
  return puestos[c][i]
 
+# Quien se cruza entre la cámara y quien juega se vuelve medio transparente. Con quien se habla, nunca.
+var velos={}
+func velo(id,p):
+ var lente=escenario.lente
+ var desde=Vector2(lente.position.x,lente.position.z)
+ var va=visual/T-desde
+ var q=p/T-desde
+ var largo=maxf(.1,va.length())
+ var u=q.dot(va)/(largo*largo)
+ var tapa=lente.modo<.5 and u>0. and u<1.-.4/largo and absf(q.cross(va))/largo<.35+.35*u and not habla_con(id)
+ velos[id]=move_toward(velos.get(id,0.),.75 if tapa else 0.,get_process_delta_time()*4.)
+ return velos[id]
+
 func persona(p,fila,cuadro):
  for hoja in ["cuerpo-humano/cuerpo","pantalon-basico/pantalon","camisa-basica/camisa","botas-basicas/calzado","cara-basica/cara","pelo-corto/pelo"]:
   figura(hoja,p,fila,cuadro,68)
@@ -808,7 +900,7 @@ func representar():
  gestos.clear()
  var raton=mirilla()
  # A quién iría la mano se ve antes de pulsar la tecla.
- var elegida=a_mano() if not estado.get("npc") and not estado.get("pelea") and not panel.visible else ""
+ var elegida=mano.id if mano!=null and mano.id else "-"
  for t in estado.actores:
   var p=posiciones.get(t.id,Vector2(t.x,t.y)*T)
   escenario.efecto={}
@@ -821,6 +913,7 @@ func representar():
   if not estado.get("pelea") and t.get("clase","") in ["npc","player","object"] and p.distance_to(visual)<T*7. and escenario.a_la_vista(p/T) and Geometry2D.get_closest_point_to_segment(raton,escenario.pantalla(p/T,.35),sobre(t.id,p,25)).distance_to(raton)<27:
    ajuste.contorno=.9
   if elegida==t.id:ajuste.contorno=.9
+  if t.get("clase","") in ["npc","player"]:ajuste.velo=velo(t.id,p)
   p+=ajuste.empuje
   escenario.efecto=ajuste
   if t.get("enEscena"):etiquetas.append([p,"▶ En escena"])
@@ -862,7 +955,8 @@ func representar():
      # El que se abre lleva un cajón salido o la luz roja: así se distingue de los que son decorado.
      var modelo={"archivo":"archivero-2","maquina":"maquina-2"}.get(t.tipo,t.tipo.replace("gacha","gacha-"))
      if not escenario.suelta(modelo,p,frente_de(t,p,"A" if t.tipo=="archivo" else "M")):pieza(t.tipo,p)
-    if not estado.get("pelea") and not t.get("especial") and cercano(p):
+    # Si ya se le ofrece con la E, su nombre sobra.
+    if not estado.get("pelea") and not t.get("especial") and elegida!=t.id and cercano(p):
      etiquetas.append([p,{"caja":"Caja","archivo":"Archivo","maquina":"Máquina"}.get(t.tipo,"Gacha")])
    "patrulla":
     for i in 3:
@@ -984,23 +1078,29 @@ func dibujar_hud(h):
   h.draw_string_outline(Tema.negrita(),pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,5,Color("100b18"))
   h.draw_string(Tema.negrita(),pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,Tema.ORO)
  golpes.dibujar(h,Tema.negrita())
- if rendimiento:
-  placa(h,Rect2(20,646 if estado.get("pelea") else 156,270,30),Tema.NOCHE,Color(0,0,0,0),6)
-  rotulo(h,"%d FPS   ·   %.1f MiB"%[Engine.get_frames_per_second(),OS.get_static_memory_usage()/1048576.],32,(666 if estado.get("pelea") else 176),14,Tema.ORO,Tema.cifras())
  var pelea=estado.get("pelea")
+ var libre=pendientes(h,18. if pelea else 154.)
+ if rendimiento:
+  placa(h,Rect2(20,libre,270,30),Tema.NOCHE,Color(0,0,0,0),6)
+  rotulo(h,"%d FPS   ·   %.1f MiB"%[Engine.get_frames_per_second(),OS.get_static_memory_usage()/1048576.],32,libre+20,14,Tema.ORO,Tema.cifras())
  # En pelea la ficha baja a una franja: arriba quedan libres los jefes grandes.
  ficha_hud(h,Vector2(20,640) if pelea else Vector2(20,18),pelea)
  var nivel="NIVEL %s    ·    %d, %d"%[estado.nivel,estado.x,estado.y]
  var ancho_nivel=Tema.cifras().get_string_size(nivel,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+40
  placa(h,Rect2(640-ancho_nivel/2,18,ancho_nivel,38),Color(Tema.NOCHE,.88),Color(Tema.BORDE,.45),19)
  rotulo(h,nivel,640-ancho_nivel/2+20,43,15,Tema.ORO,Tema.cifras())
- var lista=[["F2","Mesa web"],["I","Mochila"],["C","Ficha"]]
- if estado.get("compartida") and not pelea:lista.insert(1,["J","Encargos"])
+ var lista=[["I","Mochila"],["C","Ficha"],["F2","Mesa web"]]
+ if estado.get("compartida"):lista=[["T","Narrar"],["J","Encargos"],["I","Mochila"],["C","Ficha"],["F2","Web"]]
  if pelea:lista=[["P","Combate"],["F2","Mesa web"]]
+ zonas=[]
  if not panel.visible:
   var largo=Tema.atajos(h,Vector2(0,0),lista,13,true)
   placa(h,Rect2(1260-largo-28,18,largo+28,38),Color(Tema.NOCHE,.88),Color(Tema.BORDE,.45),19)
-  Tema.atajos(h,Vector2(1260-largo-14,43),lista,13)
+  var x=1246.-largo
+  for par in lista:
+   var w=Tema.atajos(h,Vector2(x,43),[par],13)
+   zonas.append([Rect2(x-8,18,w+16,38),par[0]])
+   x+=w+20
  if reloj<aviso_hasta and aviso_texto:
   var a=clampf((aviso_hasta-reloj)*2.5,0,1)
   var w=Tema.texto().get_string_size(aviso_texto,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+48
@@ -1009,23 +1109,20 @@ func dibujar_hud(h):
   h.draw_string(Tema.texto(),Vector2(640-w/2,y+26),aviso_texto,HORIZONTAL_ALIGNMENT_CENTER,w,16,Color(Tema.MARFIL,a))
  if pelea or panel.visible:return
  if reloj<hasta:
-  var a=clampf((hasta-reloj)*1.5,0,1)*clampf((reloj-(hasta-6))*4,0,1)
+  var a=clampf((hasta-reloj)*1.5,0,1)*clampf((reloj-desde)*4,0,1)
   placa(h,Rect2(281,124,718,64),Color(Tema.NOCHE,.94*a),Color(Tema.ORO,.6*a))
   var cabe=Tema.texto().get_string_size(noticia,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x<680
   h.draw_multiline_string(Tema.texto(),Vector2(300,162 if cabe else 150),noticia,HORIZONTAL_ALIGNMENT_CENTER,680,16,2,Color(Tema.ORO,a))
- var accion=""
- if estado.get("caida"):accion="Muerte definitiva" if estado.caida.muerto else "Tirada de supervivencia"
- elif not estado.get("acciones",[]).is_empty():accion="Examinar"
- elif estado.get("junto") and not estado.get("puerta"):accion="Ver encargos"
- elif estado.get("puerta") and estado.opciones.is_empty():accion="Cruzar puerta"
- elif estado.get("npc") and estado.opciones.is_empty():accion="Hablar"
- elif a_mano():accion="Domesticar"
- if accion and estado.opciones.is_empty() and visita.u<.5:
-  var tecla="J" if accion=="Ver encargos" else "E"
-  var w=Tema.atajos(h,Vector2.ZERO,[[tecla,accion]],15,true)+36
+ var accion=[]
+ if estado.get("caida"):accion=[["E","Muerte definitiva" if estado.caida.muerto else "Tirada de supervivencia"]]
+ elif mano!=null:
+  accion=[["E",mano.ops[0].texto if mano.ops.size()==1 else "Examinar "+mano.nombre]]
+  if cosas().size()>1:accion.append(["Tab","+%d"%(cosas().size()-1)])
+ if accion and visita.u<.5:
+  var w=Tema.atajos(h,Vector2.ZERO,accion,15,true)+36
   var centro=sobre("yo",visual,86)+Vector2(0,-26+3*sin(reloj*3))
   placa(h,Rect2(centro.x-w/2,centro.y-20,w,38),Color(Tema.NOCHE,.92),Color(Tema.ORO,.55),19)
-  Tema.atajos(h,Vector2(centro.x-w/2+18,centro.y+5),[[tecla,accion]],15)
+  Tema.atajos(h,Vector2(centro.x-w/2+18,centro.y+5),accion,15)
  if estado.opciones.is_empty() and not estado.fin:
   # Por dónde sigue la misión: una flecha en el suelo, a un paso de quien juega.
   var meta=Vector2(estado.dx,estado.dy).normalized()
@@ -1070,6 +1167,32 @@ func dibujar_hud(h):
   Tema.tecla(h,Vector2(x+16,674),"E" if i==0 else "2",14)
   rotulo(h,estado.opciones[i],x+52,675,17,Color("1a1226") if i==0 else Tema.MARFIL,Tema.negrita())
 
+# Dónde quedó cada atajo de arriba, para quien usa el ratón.
+var zonas=[]
+
+# Lo que espera una respuesta, con la tecla que lo abre. Devuelve hasta dónde llega.
+func pendientes(h,y):
+ var r=[]
+ var dados=estado.get("dados",[])
+ if dados.size():r.append(["R","Tu DM te pide "+dados[0].expr+("  ·  "+dados[0].label if dados[0].label else "")+("   +%d"%(dados.size()-1) if dados.size()>1 else ""),true])
+ var t=estado.get("turno",{})
+ match t.get("espera",""):
+  "tirar":r.append(["T","Lanza el D20 de tu acción",true])
+  "dm":r.append(["T","Tu DM está viendo tu acción",false])
+  _:
+   if t.get("dm") and t.seq>leido:r.append(["T","Tu DM contestó",true])
+ if estado.get("fijo"):r.append(["","Tu DM detuvo el movimiento",false])
+ for x in r:
+  var s=x[1]
+  while Tema.texto().get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x>380:s=s.left(-2).strip_edges().trim_suffix("…")+"…"
+  var w=Tema.texto().get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+(66 if x[0] else 32)
+  var late=.45+.4*absf(sin(reloj*2.6)) if x[2] and not cine.reducir else .85 if x[2] else .3
+  placa(h,Rect2(20,y,w,36),Color(Tema.NOCHE,.92),Color(Tema.ORO,late),18)
+  if x[0]:Tema.tecla(h,Vector2(34,y+23),x[0],13)
+  rotulo(h,s,68 if x[0] else 36,y+23,15,Tema.ORO if x[2] else Tema.MARFIL)
+  y+=44
+ return y
+
 func teclas():
  if desde_arriba:return [["WASD","Caminar"],["← →","Girar"],["Rueda","Acercar"],["V","Vista en persona"]]
  return [["WASD","Caminar"],["Mayús","Correr"],["Ratón","Mirar"],["V","Vista desde arriba"]]+([["Clic","Tomar el ratón"]] if suelto else [["Esc","Soltar el ratón"]])
@@ -1078,7 +1201,14 @@ var aviso_fin=0.
 var aviso_rumbo=Vector2.ZERO
 var relatos={}
 var noticia=""
+var desde=0.0
 var hasta=0.0
+
+# Una noticia arriba, en el centro. Lo que no cabe en dos líneas se corta: entero está en su ventana.
+func anunciar(texto,segundos=6.):
+ noticia=texto if texto.length()<=165 else texto.left(160).strip_edges()+"…"
+ desde=reloj
+ hasta=reloj+segundos
 
 func mundo_vivo(v):
  var m=v.get("mundo",{})
@@ -1096,15 +1226,13 @@ func mundo_vivo(v):
   aviso_rumbo={"temblor":Vector2(.23,.32),"jefe":Vector2(.24,-.62),"apagon":Vector2(-.45,-.22)}.get(r.get("tipo",""),Vector2(.45,-.36))
   aviso_fin=reloj+1.8
   if relatos.size()>128:relatos.erase(relatos.keys()[0])
-  noticia=str(r.get("titulo",""))+"   ·   "+str(r.get("texto",""))
-  hasta=reloj+6
+  anunciar(str(r.get("titulo",""))+"   ·   "+str(r.get("texto","")))
  for e in v.get("expediciones",{}).get("mias",[]):
   if not e.get("aviso"):continue
   var id="exp-%d-%d"%[e.id,e.aviso.n]
   if relatos.has(id):continue
   relatos[id]=true
-  noticia=e.aviso.titulo+"   ·   "+e.aviso.texto
-  hasta=reloj+6
+  anunciar(e.aviso.titulo+"   ·   "+e.aviso.texto)
 
 func abrir_diario():
  audio.sonar("click")

@@ -54,6 +54,9 @@ vec4 noche(vec3 p){
 }
 
 // Lo que queda pegado a la cámara se deshace en puntos para no tapar la vista.
+float grano(vec2 pixel){ return fract(52.9829189*fract(dot(pixel,vec2(.06711056,.00583715)))); }
 bool estorba(float lejos, vec2 pixel){
- return ojo.x<.5 && lejos<luz_gente.w && lejos*2./luz_gente.w-1.<fract(52.9829189*fract(dot(pixel,vec2(.06711056,.00583715))));
+ return ojo.x<.5 && lejos<luz_gente.w && lejos*2./luz_gente.w-1.<grano(pixel);
 }
+// Y quien se cruza entre la cámara y quien juega se ve a medias.
+bool deja_ver(float velo, vec2 pixel){ return velo>0. && velo>grano(pixel); }

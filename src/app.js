@@ -554,13 +554,14 @@ function ofertas(m,seat){
   const p=m.tokens.find(t=>t.kind==="player"&&t.seat===seat);
   if(!p||m.locked)return [];
   const lista=[];
-  for(const [x,y] of [[p.x-1,p.y],[p.x+1,p.y],[p.x,p.y+1],[p.x,p.y-1]]){
+  // Al lado, como todo lo demás: también en diagonal. Primero los que quedan de frente.
+  for(const [x,y] of [[-1,0],[1,0],[0,1],[0,-1],[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>[p.x+a,p.y+b])){
     if(x<0||y<0||x>=m.cols||y>=m.rows||m.fog[y*m.cols+x]!=="1")continue;
     const tienda=tiendas[m.props[y*m.cols+x]];
     if(!tienda)continue;
     for(const [item,precio] of tienda.lista){
       const it=lore.items.get(item);
-      if(it)lista.push({x,y,item,precio,name:tienda.nombre+" · "+it.nombre,kind:"tienda"});
+      if(it)lista.push({x,y,item,precio,name:tienda.nombre+" · "+it.nombre,kind:"tienda",img:it.img||"",rareza:it.rareza||"",descripcion:it.descripcion||""});
     }
   }
   return lista;

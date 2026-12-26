@@ -33,6 +33,10 @@ static func es_local(o):
  var r=RegEx.create_from_string("^http://(localhost|127\\.0\\.0\\.1)(:\\d+)?$")
  return r.search(str(o))!=null
 
+# Lo que no es moverse ni pelear: narrar, tirar, abrir, comprar… y lo que hay a mano para hacerlo.
+const Tramites=preload("res://Tramites.gd")
+var tramites=Tramites.new(self)
+
 func _init(tablas={}):
  if tablas:opacas=tablas
 
@@ -153,6 +157,7 @@ static func unir_mapa(nuevo,previo):
   var p=m.get("patch",{}).get(k)
   if p!=null:m[k]=p if p is String else coser(previo[k],p)
   elif not m.has(k):m[k]=previo[k]
+ if not m.has("labels") and previo:m.labels=previo.get("labels",[])
  m.erase("packed")
  m.erase("patch")
  return m
@@ -305,15 +310,9 @@ func entorno(m,p):
  if mundo==null:mundo={}
  var expediciones=m.get("expediciones",{})
  if expediciones==null:expediciones={}
- var cerca=func(t):return t!=null and dist(t,p)<=1
- var acciones=[]
- for e in mundo.get("eventos",[]):
-  var i=e.get("interaccion")
-  if i:
-   for o in i.opciones:acciones.append({"texto":o.texto+("  ·  Dado" if o.get("tirada") else ""),"accion":"evento","id":e.id,"opcion":o.id})
- for t in m.tokens:
-  if t.get("expedicion") and t.get("kind")=="object" and cerca.call(t):acciones.append({"texto":"Examinar "+t.name,"accion":"examinar","ficha":t.id})
- var r={"mundo":mundo,"expediciones":expediciones,"acciones":acciones,"junto":cerca.call(expediciones.get("tablon"))}
+ var tablon=expediciones.get("tablon")
+ var r={"mundo":mundo,"expediciones":expediciones,"junto":tablon!=null and dist(tablon,p)<=1,"cerca":tramites.a_mano(p),
+  "dados":mesa.get("diceRequests",[]),"turno":tramites.turno(),"fijo":m.get("locked",false)}
  if m.get("cine"):r.relato=m.cine
  return r
 
@@ -375,19 +374,10 @@ func estado(b={}):
  if pelea:
   for f in pelea.fighters:
    if f.get("dead"):caidos[f.token]=true
- var puerta=null
- for d in m.get("doors",[]):
-  if dist(p,d)<=1 and abierta.call(d):
-   puerta={"x":d.x,"y":d.y}
-   break
  var lugar=mesa.get("place") if mesa.get("place") and mesa.place.get("id")==m.place else null
  var actores=[]
- var npcs=[]
- var domas=[]
  for t in m.tokens:
   if t==p or not visible.call(t):continue
-  if t.get("kind")=="npc" and dist(p,t)<=1:npcs.append(t.id)
-  if t.get("doma"):domas.append(t.id)
   var especial=t.get("suceso") or t.get("expedicion") or t.id=="tablon"
   var a={"id":t.id,"x":t.x,"y":t.y,"clase":t.get("kind",""),"radio":t.get("radio",0),"enEscena":t.get("enEscena",false),
    "tipo":tipo(t),"color":color(t),"danza":t.get("danza",false),"caido":caidos.has(t.id),"animo":t.get("animo"),"gesto":t.get("gesto"),"especial":especial,"look":t.get("look")}
@@ -399,7 +389,7 @@ func estado(b={}):
   actores.append(a)
  var v=entorno(m,p)
  v.merge({"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"cols":cols,"nivel":lugar.get("code","") if lugar else "",
-  "puerta":puerta,"npc":npcs[0] if npcs else null,"npcs":npcs,"domas":domas,"caida":caida(ficha) if pelea==null else null,"rescate":ficha.get("rescate"),"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
+  "caida":caida(ficha) if pelea==null else null,"rescate":ficha.get("rescate"),"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
   "actores":actores,"look":p.get("look"),"x":p.x,"y":p.y,"dx":0,"dy":0,"rev":revision,"alcance":alcance,"total":total,"direccion":direccion,
   "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"manos":preload("res://Objeto3D.gd").manos(ficha),"velocidad":ficha.get("velocidad",0),"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"plano":m,
   "web":origen})
@@ -433,6 +423,7 @@ func panel(b):
  var op=b.get("accion","")
  if op in ["evento","examinar","aceptar","cobrar","abandonar"]:return await resolver(b)
  if op in ["pelea","use","end","move","dodge","flee"] and (op=="pelea" or b.get("fight")):return await combate(b)
+ if op in Tramites.ACCIONES:return await tramites.atender(b)
  if op in ["open","choose","end"]:
   var t=await pedir({"kind":"talk","op":op,"token":b.get("token"),"node":b.get("node"),"i":b.get("i")})
   if t.has("error"):return t
@@ -461,17 +452,20 @@ func supervivencia(op):
  var s=mesa.sheets[str(seat)]
  var antes=s.get("rescate")
  var salio=""
+ var tirada=null
  if op=="sobrevivir":
   var r=await pedir({"kind":"sheet","op":op,"player":seat,"rev":s.rev})
   if not r.has("error"):r=await pedir({"kind":"state"})
   if r.has("error"):return r
   s=mesa.sheets[str(seat)]
   salio=s.log[0].message
+  var n=RegEx.create_from_string("intento \\d+: (\\d+)").search(salio)
+  if n:tirada={"id":"vida-%d"%s.rev,"lados":100,"valores":[int(n.get_string(1))],"nueva":true}
   actualizar({})
   if s.get("rescate")!=antes:return null
  var c=caida(s)
- if c==null:return {"tipo":"Resultado","name":"Sigues con vida","text":salio} if salio else null
- c.merge({"tipo":"Supervivencia","name":"Muerte definitiva" if c.muerto else "Entre la vida y la muerte","salio":salio})
+ if c==null:return {"tipo":"Resultado","name":"Sigues con vida","text":salio,"tirada":tirada} if salio else null
+ c.merge({"tipo":"Supervivencia","name":"Muerte definitiva" if c.muerto else "Entre la vida y la muerte","salio":salio,"tirada":tirada})
  return c
 
 func combate(b):
@@ -506,6 +500,7 @@ func resolver(b):
   if dado:detalle.append("%s · %s contra %s"%[dado.stat,dado.total,dado.dif])
   if x.get("premio"):detalle.append(x.premio.texto)
   r={"tipo":"Resultado","name":x.nombre,"text":x.texto,"detalle":"   ".join(detalle)}
+  if dado:r.tirada={"id":"mundo-%d"%Time.get_ticks_msec(),"lados":20,"valores":[dado.dado],"mod":dado.get("mod",0),"total":dado.total,"nueva":true}
  else:
   var op="interactuar" if b.accion=="examinar" else b.accion
   var x=await pedir({"kind":"expedicion","op":op,"id":b.get("id"),"ficha":b.get("ficha")})

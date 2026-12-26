@@ -13,7 +13,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] La oficina de la caída, al empezar la Llegada, sigue siendo un dibujo plano visto desde arriba.
 - [ ] El sello de la Alianza no se puede pisar y tapa la vista por regla (`src/tiles.js`), aunque ahora mide un palmo. En Godot ya no tapa la luz ni la cámara. ¿Se podrá subir?
 - [ ] Cerrar la web a los jugadores. Solo cuando Godot cubra la lista que sigue: antes se quedarían sin poder crear su personaje.
-- [ ] Llevar a Godot lo que un jugador todavía solo puede hacer en la web: crear su personaje y elegir apariencia, repartir puntos y elegir habilidades, narrar una acción y tirar los dados que pide el DM, gachas y compras, abrir contenedores, reparto del botín, pelea declarada, técnicas con opciones, pedir un ataque, y ver sus relaciones y compañeros.
+- [x] En Godot ya se narra, se tira lo que pide el DM, se abren cajas, se juega a las gachas y se compra (25/12). Los dados ruedan en 3D hasta el número del servidor. Las tiendas venden también en diagonal. Probado con la mesa de demostración en Windows, con el DM contestando desde fuera.
+- [ ] Llevar a Godot lo que un jugador todavía solo puede hacer en la web: crear su personaje y elegir apariencia, repartir puntos y elegir habilidades, reparto del botín, pelea declarada, técnicas con opciones, pedir un ataque, escribirle otra cosa al DM en una charla, y ver sus relaciones y compañeros.
 - [x] Un solo escenario en el cliente. Llegada por el mapa de Node, F2, cámara 3D, zoom, puertas, actores, combate y diario. DM en navegador.
 - [x] Prueba táctica con dos Pudercerdos. Los 112 centros de casilla volvieron a su coordenada al proyectarlos con el panel abierto.
 - [ ] Recorrer las puertas de los niveles 4 y 6 en ambos sentidos en pantalla. Revisar dobles hojas, paredes interpuestas, portales, agujeros y todos los jefes.

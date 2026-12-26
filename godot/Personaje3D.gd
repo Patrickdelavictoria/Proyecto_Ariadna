@@ -26,7 +26,7 @@ var alto:=1.8       # metros hasta lo más alto del modelo, para los rótulos
 var tendido:=0.0    # 0 de pie, 1 en el suelo
 var fijo:=false     # se queda mirando hacia donde está mientras dura su gesto
 var propios=[]      # materiales de este cuerpo solo: se copian la primera vez que recibe un golpe o lo eligen
-var marca=Vector2.ZERO
+var marca=Vector3.ZERO
 
 # La cámara del juego mira desde arriba: el cuello y la cabeza se levantan un poco, y el pelo largo sigue colgando.
 class Mirada extends SkeletonModifier3D:
@@ -212,8 +212,8 @@ func andar():
  hacer(k,clampf(rapidez/(r if k=="correr" else c),.6,1.7))
 
 # Destello de golpe y contorno de elegido, como Figura.gdshader en las figuras 2D.
-func marcar(destello,contorno):
- var v=Vector2(destello,contorno)
+func marcar(destello,contorno,velo=0.):
+ var v=Vector3(destello,contorno,velo)
  if v==marca:return
  marca=v
  if propios.is_empty():
@@ -226,7 +226,9 @@ func marcar(destello,contorno):
     propios.append(m)
  for m in propios:
   m.set_shader_parameter("destello",destello)
+  m.set_shader_parameter("velo",velo)
   m.next_pass.set_shader_parameter("contorno",contorno)
+  m.next_pass.set_shader_parameter("velo",velo)
 
 # d: hacia dónde camina en el mapa. El cuerpo se recuesta un poco hacia la cámara para que se le vea la cara. tranquilo: nadie pelea y puede hacer lo suyo.
 func colocar(p,d,anda,lente,dt,recuesta,caido=false,tranquilo=false,viveza=16.):

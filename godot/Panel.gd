@@ -3,6 +3,10 @@ signal pedido(datos)
 const Tema=preload("res://Tema.gd")
 const Objeto3D=preload("res://Objeto3D.gd")
 const VisorObjeto=preload("res://VisorObjeto.gd")
+const Dados=preload("res://Dados.gd")
+const Narrar=preload("res://panel/Narrar.gd")
+const Azar=preload("res://panel/Azar.gd")
+const Tienda=preload("res://panel/Tienda.gd")
 const ORO=Tema.ORO
 const MARFIL=Tema.MARFIL
 var cuerpo
@@ -55,14 +59,136 @@ func dicho(valor,n):
 func cantidad(n):
  return str(n).trim_suffix(".0")
 
-# Las imágenes de Maple están en lore/img y las de los objetos nuevos en media/items. null si no está en este equipo.
+# C, P, O, Pt, E y D: cada moneda vale cien de la anterior. El dinero se guarda en cobre.
+static func monedas(n):
+ n=int(n)
+ var r=[]
+ for k in ["C","P","O","Pt","E","D"]:
+  var v=n if k=="D" else n%100
+  if v:r.push_front("%d %s"%[v,k])
+  n=0 if k=="D" else int(n/100)
+ return "  ·  ".join(r) if r else "0 C"
+
+# Las imágenes de Maple están en lore/img y las demás del juego en media. null si no está en este equipo.
 var retratos={}
 func imagen_de(nombre):
  if not nombre:return null
- var ruta=ProjectSettings.globalize_path("res://../media/items/" if str(nombre).begins_with("/media/items/") else "res://../lore/img/")+str(nombre).get_file()
- if not retratos.has(ruta) and FileAccess.file_exists(ruta):
-  retratos[ruta]=ImageTexture.create_from_image(Image.load_from_file(ruta))
- return retratos.get(ruta)
+ nombre=str(nombre)
+ if retratos.has(nombre):return retratos[nombre]
+ var suya=RegEx.create_from_string("^/media/(items|gachas)/[a-z0-9-]+[.]webp$").search(nombre)!=null
+ var ruta=ProjectSettings.globalize_path("res://.."+nombre if suya else "res://../lore/img/"+nombre.get_file())
+ if FileAccess.file_exists(ruta):retratos[nombre]=ImageTexture.create_from_image(Image.load_from_file(ruta))
+ return retratos.get(nombre)
+
+# Lo que subió un DM no está en este equipo: se pide a la mesa y aparece al llegar.
+func pintar(foto,nombre):
+ var ya=imagen_de(nombre)
+ if ya==null and RegEx.create_from_string("^up-[0-9a-f]{24}[.](webp|png|jpg)$").search(str(nombre)) and get_parent().directo:
+  var r=await get_parent().directo.http(HTTPClient.METHOD_GET,"/banner/"+nombre,"",[],false)
+  if r.estado==200:ya=textura(r.cuerpo)
+  if ya:retratos[nombre]=ya
+ if ya and is_instance_valid(foto):foto.texture=ya
+ return ya!=null
+
+static func textura(bytes,tope=1024):
+ if bytes.is_empty():return null
+ var img=Image.new()
+ var err=ERR_INVALID_DATA
+ match bytes[0]:
+  82:err=img.load_webp_from_buffer(bytes)
+  137:err=img.load_png_from_buffer(bytes)
+  255:err=img.load_jpg_from_buffer(bytes)
+ if err!=OK:return null
+ var escala=float(tope)/max(img.get_width(),img.get_height())
+ if escala<1.:img.resize(maxi(1,int(img.get_width()*escala)),maxi(1,int(img.get_height()*escala)),Image.INTERPOLATE_BILINEAR)
+ return ImageTexture.create_from_image(img)
+
+# Imagen de un objeto con su tono: algunos premios son el mismo dibujo en otro color.
+func dibujo(nombre,lado,giro=null):
+ var foto=estampa(null,Vector2(lado,lado))
+ pintar(foto,nombre)
+ if giro:
+  foto.material=ShaderMaterial.new()
+  foto.material.shader=preload("res://Tinte.gdshader")
+  foto.material.set_shader_parameter("giro",float(giro))
+ return foto
+
+func rodando():
+ return find_children("*","PanelContainer",true,false).any(func(n):return n is Dados and n.rodando)
+
+func suena(k):
+ var a=get_parent().get("audio") if get_parent() else null
+ if a:a.sonar(k)
+
+# Una bandeja con los dados de la tirada. «luego» escribe lo que salió y no se ve hasta que caen.
+func bandeja(t,luego=Callable()):
+ var b=Dados.new()
+ cuerpo.add_child(b)
+ var caja=VBoxContainer.new()
+ caja.add_theme_constant_override("separation",9)
+ cuerpo.add_child(caja)
+ b.poner(t,quieto.call())
+ if luego.is_valid():
+  var normal=cuerpo
+  cuerpo=caja
+  luego.call()
+  cuerpo=normal
+ if b.rodando:
+  caja.hide()
+  suena("dado")
+  b.caen.connect(func():
+   caja.show()
+   suena(t.get("suena","cae")))
+ return b
+
+# Lo que salió, en grande.
+func resultado(n,nota="",color=ORO):
+ var l=texto(cantidad(n),46,color,Tema.titulo())
+ l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ if nota:
+  l=texto(nota,17)
+  l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
+func raya():
+ var r=ColorRect.new()
+ r.color=Color(Tema.BORDE,.3)
+ r.custom_minimum_size=Vector2(0,1)
+ cuerpo.add_child(r)
+
+# Un renglón con imagen, nombre, detalle y, si hace falta, algo a la derecha.
+func renglon(img,nombre,nota="",derecha=null,giro=null,lado=44,fuerte=false):
+ var marco=PanelContainer.new()
+ marco.add_theme_stylebox_override("panel",Tema.caja(Tema.NOCHE_CLARA,Color(ORO,.65) if fuerte else Color(Tema.BORDE,.2),9,8,0))
+ cuerpo.add_child(marco)
+ var fila=HBoxContainer.new()
+ fila.add_theme_constant_override("separation",12)
+ marco.add_child(fila)
+ if img:fila.add_child(dibujo(img,lado,giro))
+ var normal=cuerpo
+ cuerpo=VBoxContainer.new()
+ cuerpo.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ cuerpo.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ cuerpo.add_theme_constant_override("separation",2)
+ fila.add_child(cuerpo)
+ texto(nombre,18 if fuerte else 16,ORO if fuerte else MARFIL)
+ if nota:texto(nota,14,Tema.TENUE)
+ cuerpo=normal
+ if derecha is String:
+  var l=texto(derecha,16,ORO,Tema.cifras())
+  l.reparent(fila)
+  l.autowrap_mode=TextServer.AUTOWRAP_OFF
+  l.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ elif derecha:
+  derecha.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+  fila.add_child(derecha)
+
+# Un botón suelto, para ponerlo donde haga falta.
+func pulsador(label,fn,vale=true):
+ var b=Button.new()
+ b.text=label
+ b.disabled=not vale
+ b.pressed.connect(fn)
+ return b
 
 func estampa(textura,lado):
  var foto=TextureRect.new()
@@ -96,7 +222,14 @@ func cerrar():
   await t.finished
  hide()
 
+var rollo:ScrollContainer
 func mostrar(d):
+ # Al repintarla con datos nuevos se queda por donde se iba leyendo. Una tirada nueva se ve desde arriba.
+ var bajado=0
+ var foco=-1
+ if visible and d and datos.get("tipo")==d.get("tipo"):
+  if is_instance_valid(rollo) and not (d.get("tirada") and d.tirada.get("nueva",true) and not Dados.vistas.has(d.tirada.id)):bajado=rollo.scroll_vertical
+  foco=botones().find(get_viewport().gui_get_focus_owner())
  for c in get_children():
   remove_child(c)
   c.queue_free()
@@ -132,6 +265,7 @@ func mostrar(d):
  sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
  sc.size_flags_vertical=Control.SIZE_EXPAND_FILL
  col.add_child(sc)
+ rollo=sc
  cuerpo=VBoxContainer.new()
  cuerpo.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  cuerpo.add_theme_constant_override("separation",9)
@@ -140,10 +274,20 @@ func mostrar(d):
   "Encargos":diario(d)
   "Supervivencia":supervivencia(d)
   "Explorar":
-   for o in d.acciones:boton(o.texto,func():pedido.emit(o.duplicate()))
+   for c in d.cosas:
+    if d.cosas.size()>1 and c.ops.size()>1:texto(c.nombre,18,ORO)
+    for o in c.ops:boton(o.texto,func():pedido.emit(o.duplicate()))
   "Resultado":
-   texto(d.text,20)
-   if d.get("detalle"):texto(d.detalle,16,ORO)
+   var cuenta=func():
+    texto(d.text,20)
+    if d.get("detalle"):texto(d.detalle,16,ORO)
+   if d.get("tirada"):bandeja(d.tirada,cuenta)
+   else:cuenta.call()
+  "Narrar":Narrar.pintar(self,d)
+  "Dados":Azar.dados(self,d)
+  "Caja":Azar.caja(self,d)
+  "Gacha":Azar.gacha(self,d)
+  "Tienda":Tienda.pintar(self,d)
   "Pelea":pelea(d)
   "Charla":
    charla(d)
@@ -152,7 +296,7 @@ func mostrar(d):
     boton(o.text,func():pedido.emit({"accion":"choose","token":d.token,"node":d.node,"i":o.i}))
   "Ficha":
    texto("%s   ·   %s    /    Nivel %s"%[d.raza,d.raiz,cantidad(d.nivel)],20)
-   texto("Experiencia   %s / %s     ·     Monedas   %s"%[cantidad(d.xp),cantidad(d.xpMax),cantidad(d.dinero)],17,ORO)
+   texto("Experiencia   %s / %s     ·     Monedas   %s"%[cantidad(d.xp),cantidad(d.xpMax),monedas(d.dinero)],17,ORO)
    for grupo in [d.stats,d.derived]:
     var linea=""
     for k in grupo:
@@ -190,6 +334,18 @@ func mostrar(d):
      boton(("◆  " if d.equip.values().has(r.uid) else "")+r.nombre+"   × "+cantidad(r.cant),func():indice=j;mostrar(d),r.get("img"))
  cuerpo=col
  boton("Cerrar    ·    Esc",cerrar)
+ enfocar(foco)
+ if bajado:
+  await get_tree().process_frame
+  if is_instance_valid(sc):sc.scroll_vertical=bajado
+ sc.set_deferred("follow_focus",true)
+
+func botones():return find_children("*","Button",true,false).filter(func(b):return b.is_visible_in_tree() and not b.disabled)
+
+# Con el teclado: Tab o las flechas pasan de un botón a otro y Enter pulsa. Empieza en el primero, que casi siempre es lo que se vino a hacer.
+func enfocar(n):
+ var lista=botones()
+ if lista.size() and not get_viewport().gui_get_focus_owner() is TextEdit:lista[clampi(n,0,lista.size()-1)].grab_focus()
 
 # Lo que un NPC acaba de dar. El texto ya lo dice; aquí se ve.
 func entrega(r):
@@ -385,6 +541,11 @@ func salida_encargo(e):
 # A 0 PV: hasta cinco intentos. Las mismas metas y los mismos textos que la ficha de la web.
 const METAS=[90,80,70,60,50]
 func supervivencia(d):
+ if d.get("tirada"):bandeja(d.tirada,intento.bind(d))
+ else:intento(d)
+
+func intento(d):
+ if d.get("tirada"):resultado(d.tirada.valores[0])
  if d.salio:texto(d.salio,17,ORO)
  if d.muerto:
   texto("Tu personaje no sobrevivió al quinto intento. Habla con tu DM para crear otro.",20)
@@ -462,18 +623,9 @@ func charla(d):
   elif get_parent().directo:
    var r=await get_parent().directo.http(HTTPClient.METHOD_GET,ruta,"",[],false)
    if r.estado==200:bytes=r.cuerpo
-  if bytes.is_empty() or not is_instance_valid(foto) or not foto.is_inside_tree():return
-  var img=Image.new()
-  var err=ERR_INVALID_DATA
-  match bytes[0]:
-   82:err=img.load_webp_from_buffer(bytes)
-   137:err=img.load_png_from_buffer(bytes)
-   255:err=img.load_jpg_from_buffer(bytes)
-  if err!=OK:return
-  if max(img.get_width(),img.get_height())>512:
-   var escala=512./max(img.get_width(),img.get_height())
-   img.resize(maxi(1,int(img.get_width()*escala)),maxi(1,int(img.get_height()*escala)),Image.INTERPOLATE_BILINEAR)
+  var cara=textura(bytes,512)
+  if cara==null or not is_instance_valid(foto) or not foto.is_inside_tree():return
   if caras.size()>=16:caras.erase(caras.keys()[0])
-  caras[ruta]=ImageTexture.create_from_image(img)
+  caras[ruta]=cara
  foto.texture=caras[ruta]
  marco.show()

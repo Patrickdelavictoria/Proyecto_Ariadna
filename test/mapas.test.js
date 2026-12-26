@@ -295,6 +295,7 @@ test("A0 B0 · tiendas, compras con saldo, distancia, repetición y permisos",as
     await api(dm,accion("move",{token,x,y}));
     const antes=await leer(),oferta=antes.map.compras.find(o=>o.item===item);
     assert.equal(oferta.precio,precio);
+    assert.ok("img" in oferta&&"rareza" in oferta&&"descripcion" in oferta);
     const b={kind:"comprar",item,x:oferta.x,y:oferta.y,precio:0,rev:antes.sheets[1].rev};
     await api(p1,b);
     await api(p1,b,409);

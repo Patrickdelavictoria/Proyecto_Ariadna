@@ -7,6 +7,7 @@ render_mode cull_back, ambient_light_disabled, specular_disabled;
 uniform sampler2D textura : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
 uniform sampler2D rampas : filter_nearest, repeat_disable, hint_default_white;
 uniform float destello = 0.;
+uniform float velo = 0.;
 uniform vec4 tinte_golpe : source_color = vec4(1.,.25,.2,1.);
 varying flat int fila;
 varying flat float limpia;
@@ -23,7 +24,7 @@ vec3 tono(float v, float e, int f, float s){
 }
 void vertex(){ pies = MODEL_MATRIX[3].xyz; fila = int(COLOR.r*255.+.5); limpia = step(.5, COLOR.g); suave = step(.5, COLOR.b); plana = step(.5, COLOR.a); }
 void fragment(){
- if(estorba(-VERTEX.z, FRAGCOORD.xy)) discard;
+ if(estorba(-VERTEX.z, FRAGCOORD.xy) || deja_ver(velo, FRAGCOORD.xy)) discard;
  vec3 n = normalize(NORMAL);
  if(plana > .5){
   n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));

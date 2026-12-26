@@ -80,7 +80,7 @@ func poner(id,nombre,p,rumbo,anda,calma,efecto={},caido=false,frente=null):
  n.calma=calma
  n.set_meta("cuadro",Engine.get_process_frames())
  if id=="yo":n.equipar(j.estado.get("manos",[]))
- n.marcar(efecto.get("destello",0.),efecto.get("contorno",0.))
+ n.marcar(efecto.get("destello",0.),efecto.get("contorno",0.),efecto.get("velo",0.))
  var tranquilo=not j.estado.get("pelea") and not j.cine.reducir and not j.habla_con(id)
  n.colocar(j.escenario.punto(p/j.T,efecto.get("salto",0.)/j.T),rumbo,anda,j.escenario.lente,get_process_delta_time(),RECUESTA*smoothstep(0.,1.,j.escenario.lente.modo),caido,tranquilo,16. if j.estado.get("pelea") else 11. if anda else 5.)
  escuchar(n,p)

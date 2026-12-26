@@ -7,6 +7,7 @@ uniform sampler2D textura : source_color, filter_nearest;
 uniform float destello=0.;
 uniform vec4 tinte_golpe : source_color=vec4(1.,.25,.2,1.);
 uniform float contorno=0.;
+uniform float velo=0.;
 uniform vec4 contorno_color : source_color=vec4(1.,.84,.45,1.);
 uniform vec2 pies;      // en qué punto del suelo está: ahí se mira cuánta luz le da
 void vertex(){
@@ -31,7 +32,7 @@ void fragment(){
    a=contorno;
   }
  }
- if(a<.5 || estorba(-VERTEX.z,FRAGCOORD.xy)) discard;
+ if(a<.5 || estorba(-VERTEX.z,FRAGCOORD.xy) || deja_ver(velo,FRAGCOORD.xy)) discard;
  vec4 n=noche(vec3(pies.x,0.,pies.y));
  color=mix(color,n.rgb,n.a);
  // Primero blanco y después el color del golpe, como el parpadeo de la web.

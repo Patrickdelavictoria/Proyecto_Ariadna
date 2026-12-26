@@ -6,7 +6,7 @@ extends SceneTree
 #   espera:s · mapa:1 (ya hay nivel) · listo:1 (y se puede andar) · omite:1 (salta la cinemática) · elige:n · hace:clip · npc:quien,clip
 #   anda:dx,dy,casillas (en el mapa) · va:x,y (en línea recta hasta esa casilla) · ve:quien (hasta quedar a su lado) · corre:1 · gira:dx,dy
 #   sigue:s (por donde manda la misión, hasta que haya algo que elegir o una escena) · mira:dx,dy (hacia dónde mira la cámara) · alza:grados · lejos:metros · arriba:1 (la vista de arriba) · zoom:n · acerca:n,s
-#   hud:0 · tecla:F10 · pide:pelea · boton:parte de su texto · cierra:1 · objetivo:quien · raton:quien,altura (mueve la ventana hasta que el puntero queda encima)
+#   hud:0 · tecla:F10 · pide:pelea · boton:parte de su texto · escribe:texto · baja:píxeles · cierra:1 · objetivo:quien · raton:quien,altura (mueve la ventana hasta que el puntero queda encima)
 #   foto:nombre · serie:nombre,segundos,cada · traza:quien,segundos (qué movimiento lleva y a qué velocidad) · golpes:segundos (cada efecto de la pelea)
 #   mide:segundos (cuadros por segundo y en qué se va el tiempo) · haz:expresión (sobre el juego, por ejemplo haz:escenario.sol.hide())
 var l
@@ -111,6 +111,13 @@ func guion():
     if b.is_empty():print("SIN BOTÓN ",v[0]," · hay ",l.panel.find_children("*","Button",true,false).map(func(x):return x.text))
     else:b[0].pressed.emit()
    "cierra":l.panel.hide()
+   "escribe":
+    var campos=l.panel.find_children("*","TextEdit",true,false)+l.panel.find_children("*","LineEdit",true,false)
+    if campos.is_empty():print("SIN DÓNDE ESCRIBIR")
+    else:
+     campos[0].text=orden.trim_prefix("escribe:")
+     campos[0].emit_signal("text_changed") if campos[0] is TextEdit else campos[0].emit_signal("text_changed",campos[0].text)
+   "baja":l.panel.rollo.scroll_vertical=int(v[0])
    "objetivo":
     for x in l.golpes.luchadores.values():
      if x.name==v[0]:l.panel.objetivo=x.fid
