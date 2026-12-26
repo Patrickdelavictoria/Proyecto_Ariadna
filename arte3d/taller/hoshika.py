@@ -133,6 +133,7 @@ def media_(U, V_):
     for z in (.312, .291, .273): C = tinta(C, trazo(X, Z, [(0, z), (.05, z + .005), (.11, z - .004), (.18, z + .004), (.28, z)], .0016, .0016), '#17111f')
     return C
 MD = K.azulejo('media', (832, 384, 896, 512), 'media', media_); K.pierna(LEG, lambda i, j: 'piel' if i < 2 else None, NL=10, uvf=lambda p, i, j: MD(j / 10, (LEG[i][0] - .236) / .364))
+tobillos(M, K.eje, LEG[-1], (K.ROD.lerp(K.TOB, .85).z - .004, .0270, .0290), (.100, .160), None, 10, uvf=lambda p, i, j: MD(j / 10, .03))      # la media sigue hasta el tobillo por dentro de la bota: asi la falda tapa la pierna entera con cualquier zapato
 
 # ---- botas blancas: vuelta con estrella, lengueta morada, correas y suela gruesa
 h = horma(BOTA, 1.25, .97, 1.02); su_ = lambda f: .043 + .012 * float(suave(-.01, -.055, f)); ZZ, ZC, ZS = K.calzado(h['PF'], h['SU'], su_, [(.120, .0470, .0570), (.160, .0460, .0545), (.1800, .0475, .0560), (.1845, .0570, .0655), (.220, .0580, .0670), (.256, .0595, .0690)], (None, lambda i, j: 'media', None, 'suela'), pie=h['pie'], arco=(.014, -.018, .034), sube=(.100, .160), dibujo=('blanco', (384, 256, 576, 512), (768, 256, 1024, 384), (640, 512, 896, 544)))

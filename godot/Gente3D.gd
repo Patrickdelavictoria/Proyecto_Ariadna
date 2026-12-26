@@ -28,11 +28,8 @@ func _init(juego):
 func _ready():
  suavizar()
 
-# Los modelos ya abiertos se guardan sueltos, fuera de la escena: hay que soltarlos al cerrar.
 func _exit_tree():
- for n in Personaje3D.escenas.values():
-  if n:n.free()
- Personaje3D.escenas.clear()
+ Personaje3D.soltar()
 
 # Los bordes de los modelos se suavizan. En 2D no hace falta y se ahorra.
 func suavizar():
@@ -80,6 +77,7 @@ func poner(id,nombre,p,rumbo,anda,calma,efecto={},caido=false,frente=null):
  n.calma=calma
  n.set_meta("cuadro",Engine.get_process_frames())
  if id=="yo":n.equipar(j.estado.get("manos",[]))
+ n.vestir(efecto.get("viste",[]))
  n.marcar(efecto.get("destello",0.),efecto.get("contorno",0.),efecto.get("velo",0.))
  var tranquilo=not j.estado.get("pelea") and not j.cine.reducir and not j.habla_con(id)
  n.colocar(j.escenario.punto(p/j.T,efecto.get("salto",0.)/j.T),rumbo,anda,j.escenario.lente,get_process_delta_time(),RECUESTA*smoothstep(0.,1.,j.escenario.lente.modo),caido,tranquilo,16. if j.estado.get("pelea") else 11. if anda else 5.)
@@ -144,6 +142,7 @@ func posar(giro):
  encuadrar(posa.alto*1.14,posa.alto*.5)
  posa.hacer("reposo")
  posa.equipar(j.estado.get("manos",[]))
+ posa.vestir(j.estado.get("viste"))
  posa.transform=Transform3D(Basis(Vector3.UP,giro),Vector3.ZERO)
 
 # Quien no salió en este cuadro se esconde y deja de gastar.

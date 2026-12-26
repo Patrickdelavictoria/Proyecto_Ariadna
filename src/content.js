@@ -51,7 +51,7 @@ function rangeOf(a) {
 const fml = (v, what) => { const x = str(v, 120) || "0"; try { compile(x); } catch (e) { fail(what + ": " + e.message); } return x; };
 
 // Imágenes aceptadas: las del catálogo (lore/img), las subidas por un DM y las incluidas en media/.
-export const imageOk = (img, images) => !img || /^[0-9a-f]{16}\.webp$/.test(img) || /^\/media\/(items|gachas|npcs)\/[a-z0-9-]+\.webp$/.test(img) || (/^up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(img) && (!images || images.exists(img)));
+export const imageOk = (img, images) => !img || /^[0-9a-f]{16}\.webp$/.test(img) || /^\/media\/(items|items\/ropa|gachas|npcs)\/[a-z0-9-]+\.webp$/.test(img) || (/^up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(img) && (!images || images.exists(img)));
 const cleanImg = (v, old, images) => { const img = str(v, 120); return imageOk(img, images) ? img : old?.img ?? ""; };
 
 // ---------- efectos y pasivas (ver docs/EFECTOS.md) ----------
@@ -122,7 +122,7 @@ export function cleanItem(i, old, id, images) {
   };
   if (it.dano_base) try { compile(it.dano_base); } catch (e) { fail("Daño base: " + e.message); }
   // Lo que solo existe en código (efectos de caramelos, cartas y dados) no se toca desde la página.
-  for (const key of ["efecto", "hue", "ficha"]) if (old?.[key] != null) it[key] = old[key];
+  for (const key of ["efecto", "hue", "ficha", "prenda"]) if (old?.[key] != null) it[key] = old[key];
   // Pieza de chibi que se ve al equiparlo (se comprueba que exista al guardar).
   const pieza = str(i.pieza, 48);
   if (pieza) it.pieza = pieza;

@@ -18,7 +18,20 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [x] La pelea entera en Godot, sin F2 (26/12): ir, atacar, habilidades con reparto, cantidades y casillas, esquiva, huir, ronda declarada, registro y botín. Visto en la mesa de demostración: pelea táctica con Pudercerdos y con Papa Jhons, botín, y duelo pedido a otro jugador. Con prueba automática pero sin ver en una partida: reparto, cantidades, casillas de invocación, ronda declarada, derrota y «fuera de combate».
 - [x] Gente y ataques en Godot (26/12). N enseña a quien se conoce y quién acompaña. En la charla se le escribe otra cosa al DM, se pide compañía (rueda el D20), se contrata, se despide y se pide atacar. A otro jugador se le pide desde Tab. Visto en la mesa de demostración con el DM contestando desde fuera.
 - [ ] Llevar a Godot lo último que un jugador solo puede hacer en la web: elegir apariencia. Los chibis se descontinúan: saldrá del cuerpo base y de la ropa por piezas del punto siguiente.
-- [ ] **Cuerpo y ropa separados (Patrick, 26/12).** Vale para todos los personajes 3D, los nueve que hay y los nuevos. Cada uno pasa a ser un cuerpo base liso, tipo maniquí, sin detalle anatómico e igual para todos, y la ropa y los objetos que hoy trae puestos se convierten en objetos del juego, de rareza Común y sin efecto. Así el equipo que se ve en 3D sustituye a la prenda de su ranura en vez de encimarse. Los modelos aprobados no se borran.
+- [x] **Cuerpo y ropa separados (26/12).** Lo pidió Patrick para todos los personajes 3D. Los nueve que hay son ya un cuerpo base (lo suyo más un maniquí liso, sin detalle anatómico e igual para todos) y su ropa por prendas: 57 objetos Comunes, sin efecto y con icono (`lore/ropa.json`). Con su ropa de origen cada quien se dibuja punto por punto como estaba aprobado. Lo que se equipa con figura ocupa su casilla y quita de ahí la prenda de origen. Las prendas pasan de un personaje a otro. Visto dentro del juego con la mesa de demostración: el DM da la prenda, se equipa desde la mochila, se ve puesta y se quita desde la ficha. Guía en `arte3d/LEEME.md`.
+- [ ] Ropa: supuestos que Patrick no ha confirmado.
+  - «Igual para todos» se entendió como el mismo maniquí, hecho a la medida del esqueleto de cada quien y del color de su piel. El brazo derecho de Vincere es de metal.
+  - Casillas elegidas: gorros y adornos del pelo en casco, lentes en cara, chaquetas, abrigos y vestidos en armadura, mochilas en capa, pantalones, faldas y medias en piernas, cadenas, bufanda y aretes en talismán, y las cadenas de la cola de Hoshika en especial.
+  - Una prenda junta lo que va con ella: la falda de Shiro Lin lleva sus calcetas, la de Sakury sus correas y el abrigo de Sebastián su camisa y su corbata.
+  - Tope de vértices: 6000 con la ropa de origen, como antes, y 7200 contando el cuerpo base que esa ropa tapa.
+  - A cinco modelos aprobados se les añadió lo que antes no hacía falta: el tramo de media o de pierna que va dentro de la bota (Alice, Hoshika, Sakury y Shiro Lin), el pelo de Dranx bajo la capucha, la coronilla de Shiro Lin bajo la gorra y el antebrazo de metal de Vincere. Con su ropa no se ve.
+- [ ] Ropa: el atuendo de origen no está en la ficha de nadie y no se puede quitar. Solo cede cuando otra cosa ocupa su casilla. Quitárselo, elegirlo y ver esas casillas como ocupadas va con la apariencia en Godot.
+- [ ] Ropa de otro personaje: lo que aún no queda bien.
+  - Se ajusta a los huesos pero no cambia de talla. En alguien más alto una manga queda corta, y bajo una prenda ceñida puede asomar el cuerpo (las calcetas de Shiro Lin en otra pierna).
+  - El pelo no se esconde bajo un gorro ajeno: la capucha de Dranx deja pasar el pelo de Caldemora.
+  - En la cabeza de tiburón de Brando los lentes no se ven.
+  - La piel de una prenda no pasa a otro, ni se queda si su dueño se la cambia: Brando sin su abrigo enseña el torso liso del cuerpo base. Las medias de Hoshika están pintadas en su pierna y se van con su falda.
+- [ ] Ropa: la mochila de la web del DM no se ha mirado en un navegador con los iconos nuevos. La mesa sí los sirve.
 - [ ] **Entrega de GPT (26/12), sin integrar.** Es `Ariadna-Entrega-3D-v3.zip` y lo tiene Patrick: 121 modelos de inventario (64 objetos nuevos, del 90 al 153), 23 equipables con 46 piezas por ranura y tres planos ampliados con 19 estructuras y 24 superficies. El campamento del Lobby pasa de 47 × 47 a 77 × 77 casillas, el Nivel 4 de 144 × 96 a 256 × 192 y el Nivel 6 de 126 × 51 a 210 × 90. Patrick pidió integrarlo todo, mapas incluidos, con animaciones de ambiente y pruebas dentro del juego. Las reglas de los objetos nuevos y hasta dónde llega la zona segura del campamento son de Diana.
 - [x] Un solo escenario en el cliente. Llegada por el mapa de Node, F2, cámara 3D, zoom, puertas, actores, combate y diario. DM en navegador.
 - [x] Prueba táctica con dos Pudercerdos. Los 112 centros de casilla volvieron a su coordenada al proyectarlos con el panel abierto.
@@ -182,6 +195,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 ## Para la junta con Diana
 
+- [ ] **Ropa de los personajes (26/12/2026).** Las 57 prendas que traían puestas los nueve personajes 3D ya son objetos. Patrick las pidió Comunes y sin efecto «por ahora». ¿Alguna debe dar algo o ser de otra rareza? ¿Se pueden regalar, vender o perder?
 - [ ] **Caldemora (25/12/2026).** Idea de Patrick, ya en el juego. Falta lo que decide ella:
   - Su raza. Tiene orejas puntiagudas y una cola larga acabada en punta de flecha. Hoy no dice ninguna.
   - Dónde vive y qué hace en la historia. Hoy aparece por el Nivel 0, fuera del campamento.

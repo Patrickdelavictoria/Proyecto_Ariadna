@@ -91,6 +91,15 @@ for k, (nom, x0) in enumerate((('mechones', 0), ('mechones_rojos', 128))):
     if k: t = np.clip((T_ - .10) / .52, 0, 1); C = tinta(C, borde(.22 * np.sin(np.pi * np.clip(t * .96 + .02, 0, 1)) ** .55 - np.abs(U - 2.02 + .30 * np.sin(T_ * 4.4))) * (T_ > .14), '#c23a58'); C = tinta(C, borde(.07 * np.sin(np.pi * t) - np.abs(U - 1.92 + .30 * np.sin(T_ * 4.4))) * (T_ > .2), '#e07f92', .8)
     C = tinta(C, borde(U - 3.0), '#a699b3'); C = tinta(C, borde(.16 + on(6, .06) - np.abs(U - 4.0 - on(3, .2))) * borde(U - 3.02), '#b23a5c' if k else '#7d6f8f', .9 if k else .6); P.pinta(Z_, C, vista=True)
 um, umr = UMS
+# la coronilla: cierra la cabeza por arriba. Cabe entera dentro de la gorra y baja justo hasta su borde, asi que con ella puesta no se ve
+M.pieza = 'coronilla'; M.liso = True; M.linea = 0; NK, TK = 14, (.50, .40, .29, .17, .04); zk = lambda a: float(np.interp(abs(a), [0, 90, 180], [1.4650, 1.4555, 1.4285])); an = []
+for z, f in ((None, 1), (1.474, 1), (1.492, .90), (1.506, .68), (1.515, .38)):
+    fila = []
+    for j in range(NK): a = -180 + 360 * j / NK; z_ = zk(a) if z is None else z; k = float(suave(1.47, 1.32, z_)) if z is None else 0; x, y = se(rad(a), (.0985 - .014 * k + (.0012 if z is None else .0005)) * f, (.1140 - .012 * k + (.0012 if z is None else .0005)) * f, 2.1); fila.append(V((x, y + .022 + .004 * k, z_)))
+    an.append(fila)
+ix = M.tubo(an, cab, None, tapa0=False, uvf=lambda p, i, j: um(None, .03, 1.2), uvc=lambda i, j: [um(None, t, c) for t, c in ((TK[i], (.2, 2.3)[j % 2]), (TK[i], (2.3, .2)[j % 2]), (TK[i + 1], (2.3, .2)[j % 2]), (TK[i + 1], (.2, 2.3)[j % 2]))]); M.v[-1] = (0, .022, 1.5195)
+for fila in ix[2:]:
+    for a in fila: M.li[a] = .25      # el borde, sin linea: asomaria por la banda de la gorra
 fuera_ = lambda c: (lambda p: V((p.x * c, max(p.y - .02, .01), .18)))
 M.pieza = 'patillas'; M.linea = .55
 for s, q in S2: mecha(M, [(s * .096, .042, 1.442, .010, .005), (s * .110, .050, 1.411, .0135, .006), (s * .129, .054, 1.385, .0095, .005), (s * .153, .054, 1.3625, 0, 0)], V((s * .45, -.85, .25)), cab, None, m=4, sec=SEC4, uvf=um)      # el que se abre hacia fuera
@@ -417,6 +426,7 @@ SHO = [(.800, .0640, .0720), (.740, .0665, .0720), (.6900, .0668, .0705), (.6920
 ZPI = P.zona('pierna', (896, 512, 1024, 704), ani(PIEL_, 1), True, 'piel'); aes = lambda i, j: (i, j)
 for s, q in S2:
     M.pieza = 'short'; M.linea = .7; M.tubo(ani(SHO, s), w_pierna, 'forro', tapa0=False, tapa1=False); M.pieza = 'piernas'; M.liso = True; M.linea = .8; M.tubo(ani(PIEL_, s), w_pierna, None, uvf=ZPI.uv, tapa0=False, tapa1=False); M.pieza = 'medias'; M.tubo(ani(MED, s), w_pierna, 'media', tapa0=False, tapa1=False); M.liso = False
+tobillos(M, eje_p, MED[-1], (ROD.lerp(TOB, .85).z - .004, .0300, .0330), (.085, .150), 'media', NL)      # la media sigue por dentro de la bota: asi la falda tapa la pierna entera con cualquier zapato
 X, Y, Z = ZPI.puntos(); G_ = np.interp(ZPI.J, range(NL + 1), [0, 40, 80, 120, 160, 200, 240, 280, 320, 360]); G_ = np.where(G_ > 180, G_ - 360, G_); l_ = np.radians(G_) * .050; C = lienzo(X, '#f3dccf')      # l_: metros hacia fuera, desde el frente
 C = tinta(C, borde(Z - .6660 - .0060 * np.cos(l_ * 40)), '#dba79b', .95); C = tinta(C, poligono(l_, Z, [(-.034, .462), (-.020, .449), (.002, .4445), (.022, .450), (.032, .466), (.026, .448), (.012, .428), (.0, .4205), (-.012, .427), (-.026, .446)]), '#dba79b', .9)      # sombra bajo la falda y bajo la rodilla
 for t in ([(-.030, .470), (-.024, .456), (-.017, .447)], [(.028, .474), (.023, .458), (.015, .448)]): C = tinta(C, trazo(l_, Z, t, .0024), '#bd857b', .85)

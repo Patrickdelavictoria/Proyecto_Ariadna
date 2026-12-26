@@ -240,7 +240,33 @@ lock(1, c_([(-38, 1496, 5), (-36, 1462, 10), (-26, 1436, 10), (-14, 1415, 6), (-
 lock(1, c_([(22, 1548, 3), (15, 1506, 7.6), (7, 1474, 8.6), (7, 1451, 6), (17, 1430, 0)]), 9); lock(0, c_([(-21, 1562, 4), (-34, 1526, 9.4), (-34, 1493, 11), (-17, 1465, 9.8), (2, 1447, 6), (19, 1430, 0)]), 11, m=7)
 lock(3, [(-22, 148, 1566, 5), (-50, 160, 1548, 9), (-78, 166, 1537, 8.6), (-106, 168, 1537, 5.4), (-134, 166, 1549, 0)]); lock(1, [(-86, 134, 1494, 5), (-114, 146, 1464, 10), (-142, 156, 1441, 9.4), (-170, 160, 1430, 6), (-201, 160, 1434, 0)]); lock(1, [(-100, 104, 1470, 5), (-120, 94, 1436, 9), (-134, 86, 1409, 7.6), (-150, 80, 1381, 0)], m=5)
 lock(1, [(-42, 156, 1549, 5), (-72, 170, 1518, 10.4), (-106, 175, 1493, 10.4), (-140, 175, 1482, 7.6), (-168, 172, 1483, 4.4), (-193, 168, 1497, 0)], m=7)      # los que barren hacia fuera
-M.liso = False; M.linea = 1.0; P.redondos['pelo'] = P.redondos['pelo_lado'] = ((0, -.030, 1.465), (.165, .190, .150), .72)
+# ---- la coronilla: el pelo que queda bajo la capucha. Solo se ve sin ella: la masa morada baja en gajos desde el remolino hasta la nuca y por debajo asoman los dorados
+M.pieza = 'maniqui_coronilla'; M.linea = .30; CZ, CX, CY, CH, CC = 1.485, .1035, .1215, .119, -.033      # donde empieza a cerrarse la cupula, medio ancho, medio fondo, alto y centro
+
+
+def coro(a, z, g=0.0):
+    """Punto del casco de pelo. a: grados, 0 al frente y 180 en la nuca; z: altura; g: cuanto mas afuera."""
+    k = math.sqrt(max(0.0, 1 - ((z - CZ) / CH) ** 2)) if z > CZ else 1 - .22 * float(suave(CZ, 1.36, z)); x, y = se(rad(a), (CX + g) * k, (CY + g) * k, 2.2); return V((x, y + CC, z))
+
+
+def gajo(var, a, zs, ws, da=0.0, g=.004, d=0, m=4):
+    """Mechon que baja por el casco. a: por donde nace; zs: alturas; ws: medios anchos en milimetros; da: cuanto gira hasta la punta."""
+    l = []
+    for i, (z, w) in enumerate(zip(zs, ws)): p = coro(a + da * (i / (len(zs) - 1)) ** 2, z, g); l.append((p.x * 1000, -p.y * 1000, z * 1000, w))
+    lock(var, l, d, m=m, piel=False)
+
+
+NC, TC = 12, (.05, .25, .50, .76, 1.0); orilla = lambda a: float(np.interp(abs(a), [0, 60, 90, 120, 150, 180], [1.535, 1.530, 1.478, 1.410, 1.370, 1.364]))      # hasta donde baja: por delante lo tapan los mechones de la frente; en la nuca llega al cuello
+M.tubo([[coro(a, CZ + CH - (CZ + CH - orilla(a)) * t) for a in (-180 + 360 * j / NC for j in range(NC))] for t in TC], cab, None, tapa1=False, uvf=lambda p, i, j: ZP_.uv(None, .03, 2.5 / 4),
+       uvc=lambda i, j: [ZP_.uv(None, .62 * v, (2 + .04 + .92 * u) / 4) for v, u in ((TC[i], 0), (TC[i], 1), (TC[i + 1], 1), (TC[i + 1], 0))])
+gajo(2, 180, (1.588, 1.548, 1.495, 1.445, 1.398), (9, 25, 30, 22, 0), 7)
+for s in (1, -1):
+    gajo(2, s * 150, (1.586, 1.545, 1.495, 1.448, 1.408), (9, 25, 29, 21, 0), -s * 9); gajo(2, s * 119, (1.584, 1.545, 1.500, 1.458, 1.424), (9, 24, 28, 20, 0), s * 7)
+    gajo(2, s * 87, (1.582, 1.550, 1.512, 1.478, 1.450), (8, 20, 23, 16, 0), -s * 6); gajo(2, s * 52, (1.590, 1.568, 1.545, 1.522), (7, 16, 14, 0), s * 10, m=3)
+    gajo(0, s * 166, (1.468, 1.430, 1.396, 1.366), (11, 17, 12, 0), s * 5, g=.001); gajo(3, s * 136, (1.474, 1.440, 1.406, 1.380), (11, 17, 12, 0), -s * 6, g=.001)
+gajo(1, 180, (1.452, 1.418, 1.384, 1.352), (10, 15, 11, 0), -5, g=.001)
+M.pieza = 'pelo'
+M.liso = False; M.linea = 1.0; P.redondos['pelo'] = P.redondos['pelo_lado'] = P.redondos['maniqui_coronilla'] = ((0, -.030, 1.465), (.165, .190, .150), .72)
 ZP_.puntos(); J_, T_ = ZP_.J, ZP_.I; C = lienzo(J_, '#cf9437'); K_ = np.clip(np.floor(J_ * 4), 0, 3); U = np.clip((J_ * 4 - K_ - .04) / .92, 0, 1); en = lambda k: (K_ == k) * 1.0; zig = lambda a, b, n, s=0: a + (b - a) * np.abs(((U * n + s) % 1) * 2 - 1)      # U: a lo ancho del mechon; T_: de la raiz a la punta; K_: que pintura
 for k, base, lado, luz, vivo, raya_, sr in ((0, '#d29a3a', '#a96a2b', '#e6b44f', '#f2cd74', '#8a5426', .14), (1, '#cd9436', '#a4662a', '#e2ae49', '#eec669', '#834e25', .30), (3, '#a96d31', '#85522a', '#bd853b', '#c9954a', '#643822', .20)):
     D = lienzo(J_, base); D = tinta(D, difumina(poligono(U, T_, [(.70, .00), (1.02, .00), (1.02, 1.02), (.48, 1.02), (.58, .76), (.72, .42)]), 2), lado, .90)      # filo en sombra

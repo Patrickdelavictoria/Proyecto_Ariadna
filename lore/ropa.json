@@ -1,0 +1,100 @@
+{
+ "nota": "La ropa que trae puesta cada personaje 3D, convertida en objetos. La clave es el nombre de su archivo en media/3d. De cada prenda: su ranura, las piezas del modelo que la forman («hebillas:pierna,pie» son solo los trozos de esa pieza que se mueven con esos huesos) y los trozos del cuerpo base que tapa del todo (torso, cintura, cadera, brazo, antebrazo, mano, muslo, pierna, tobillo y pie; «brazo» son los dos y «brazo_izq» solo ese; «coronilla» es el pelo que alguien guarda bajo una capucha o un casco cerrado, y solo la tapa lo que cubre toda la cabeza). «piel»: lo que su dueño enseña de sí con esa prenda y no es tela (las piernas bajo una falda, el pecho bajo un abrigo abierto): sus piezas van en lugar de los trozos del cuerpo base que dice su «tapa» y solo se le ven a él; a otro personaje le pasa la tela, y debajo se le ve su propio cuerpo base. «vista» e «icono» son para su retrato (arte3d/taller/iconos.mjs). «cabe», «color» y «sin» son para el cuerpo base (arte3d/taller/maniqui.py). «cabeza» solo hace falta en quien no tiene cara humana: dónde irían sus ojos [alto, al frente], su coronilla y el medio ancho de su cara, en metros desde el hueso de la cabeza; con eso le ajustan los gorros y lentes de otros, y los suyos a los demás. Guía: arte3d/LEEME.md.",
+ "personajes": {
+  "alice": {
+   "prendas": [
+    { "id": "mono_de_alice", "nombre": "Moño de Alice", "ranura": "casco", "piezas": ["mono"], "tapa": [] },
+    { "id": "vestido_de_alice", "nombre": "Vestido de Alice", "ranura": "armadura", "piezas": ["vestido_cuerpo", "botones", "cuello_blanco", "mono_cuello", "volantes", "falda", "enagua", "pololos", "manga_izq", "puno_izq", "manga_der", "puno_der"], "tapa": ["torso", "cintura", "cadera"], "piel": { "piezas": ["brazo_izq", "brazo_der"], "tapa": ["brazo", "antebrazo"] } },
+    { "id": "delantal_de_alice", "nombre": "Delantal de Alice", "ranura": "cinturon", "piezas": ["delantal", "delantal_volante", "cinto_blanco", "mono_delantal"], "tapa": [] },
+    { "id": "cadena_de_alice", "nombre": "Cadena de Alice", "ranura": "talisman", "piezas": ["cadena", "cruz"], "tapa": [] },
+    { "id": "medias_de_alice", "nombre": "Medias de Alice", "ranura": "piernas", "piezas": ["medias", "tobillos"], "tapa": ["muslo", "pierna"] },
+    { "id": "botas_de_alice", "nombre": "Botas de Alice", "ranura": "botas", "piezas": ["bota_izq", "suela_izq", "piel_bota_izq", "agujetas_izq", "bota_der", "suela_der", "piel_bota_der", "agujetas_der"], "tapa": ["tobillo", "pie"] }
+   ]
+  },
+  "brando": {
+   "cabeza": { "ojos": [0.02, 0.105], "cima": 0.172, "ancho": 0.085 },
+   "prendas": [
+    { "id": "gorra_de_brando", "nombre": "Gorra de Brando", "ranura": "casco", "piezas": ["gorra", "gorra_adorno"], "tapa": [] },
+    { "id": "abrigo_de_brando", "nombre": "Abrigo de Brando", "ranura": "armadura", "piezas": ["abrigo", "botones", "solapas", "cuello_abrigo", "manga_izq", "puno_izq", "manga_der", "puno_der"], "tapa": ["brazo", "antebrazo"], "piel": { "piezas": ["torso"], "tapa": ["torso", "cintura"] } },
+    { "id": "cadena_de_brando", "nombre": "Cadena de Brando", "ranura": "talisman", "piezas": ["cadena"], "tapa": [] },
+    { "id": "cinturones_de_brando", "nombre": "Cinturones de Brando", "ranura": "cinturon", "piezas": ["cinturones", "hebillas"], "tapa": [] },
+    { "id": "pantalon_de_brando", "nombre": "Pantalón de Brando", "ranura": "piernas", "piezas": ["pantalon"], "tapa": ["cintura", "cadera", "muslo"] },
+    { "id": "botas_de_brando", "nombre": "Botas de Brando", "ranura": "botas", "icono": "uno", "piezas": ["bota_izq", "suela_izq", "bota_der", "suela_der"], "tapa": ["tobillo", "pie"] }
+   ]
+  },
+  "caldemora": {
+   "prendas": [
+    { "id": "chamarra_de_caldemora", "nombre": "Chamarra de Caldemora", "ranura": "armadura", "piezas": ["chamarra", "cuello_alto", "jalador", "puno_izq", "puno_der"], "tapa": ["torso", "cintura", "brazo", "antebrazo"] },
+    { "id": "cinturon_de_caldemora", "nombre": "Cinturón de Caldemora", "ranura": "cinturon", "piezas": ["cinturon", "hebilla", "tira"], "tapa": [] },
+    { "id": "pants_de_caldemora", "nombre": "Pants de Caldemora", "ranura": "piernas", "piezas": ["pantalon", "trabillas"], "tapa": ["cadera", "muslo", "pierna"] },
+    { "id": "tenis_de_caldemora", "nombre": "Tenis de Caldemora", "ranura": "botas", "piezas": ["calzado_izq", "suela_izq", "calzado_der", "suela_der", "agujetas"], "tapa": ["tobillo", "pie"] }
+   ]
+  },
+  "dranx": {
+   "prendas": [
+    { "id": "capucha_de_dranx", "nombre": "Capucha de Dranx", "ranura": "casco", "piezas": ["capucha", "orejas", "insignia_capucha"], "tapa": ["coronilla"] },
+    { "id": "sudadera_de_dranx", "nombre": "Sudadera de Dranx", "ranura": "armadura", "piezas": ["playera", "cuello_playera", "chaqueta", "vivo", "manga_izq", "manga_der", "cuello_capucha", "solapas", "cordones", "colgante"], "tapa": ["torso", "cintura", "brazo", "antebrazo"] },
+    { "id": "mochila_de_dranx", "nombre": "Mochila de Dranx", "ranura": "capa", "piezas": ["tirante_izq", "tirante_der", "mochila", "mochila_tapa", "mochila_bolsas", "mochila_correas", "mochila_oro", "mochila_adornos", "mochila_cintas", "peluche"], "tapa": [] },
+    { "id": "pantalon_de_dranx", "nombre": "Pantalón de Dranx", "ranura": "piernas", "piezas": ["pantalon", "bolsa_izq", "correa_lado_izq", "correa_izq", "cordon_cadera_izq", "cintas_izq", "bolsa_der", "correa_lado_der", "correa_der", "cordon_cadera_der", "cintas_der"], "tapa": ["cintura", "cadera", "muslo"] },
+    { "id": "tenis_de_dranx", "nombre": "Tenis de Dranx", "ranura": "botas", "piezas": ["tenis_izq", "suela_izq", "lengueta_izq", "agujetas_izq", "tenis_der", "suela_der", "lengueta_der", "agujetas_der"], "tapa": ["tobillo", "pie"] }
+   ]
+  },
+  "hoshika": {
+   "prendas": [
+    { "id": "adorno_de_hoshika", "nombre": "Adorno de Hoshika", "ranura": "casco", "piezas": ["adorno"], "tapa": [] },
+    { "id": "chaqueta_de_hoshika", "nombre": "Chaqueta de Hoshika", "ranura": "armadura", "piezas": ["camisa", "chaqueta", "cierre", "capucha", "cordones", "estrellas", "emblema", "manga_izq", "manga_der"], "tapa": ["torso", "cintura", "brazo", "antebrazo"] },
+    { "id": "cinturon_de_hoshika", "nombre": "Cinturón de Hoshika", "ranura": "cinturon", "piezas": ["cinturon", "hebilla"], "tapa": [] },
+    { "id": "falda_de_hoshika", "nombre": "Falda de Hoshika", "ranura": "piernas", "piezas": ["falda", "short"], "tapa": ["cintura", "cadera"], "piel": { "piezas": ["piernas", "tobillos"], "tapa": ["muslo", "pierna"] } },
+    { "id": "botas_de_hoshika", "nombre": "Botas de Hoshika", "ranura": "botas", "piezas": ["calzado_izq", "suela_izq", "calzado_der", "suela_der", "estrellas_bota", "hebillas"], "tapa": ["tobillo", "pie"] },
+    { "id": "cadenas_de_hoshika", "nombre": "Cadenas de Hoshika", "ranura": "especial", "piezas": ["cadenas_cola"], "tapa": [] }
+   ]
+  },
+  "sakury": {
+   "prendas": [
+    { "id": "corona_de_sakury", "nombre": "Corona de flores de Sakury", "ranura": "casco", "piezas": ["corona", "enredaderas:cabeza"], "tapa": [] },
+    { "id": "aretes_de_sakury", "nombre": "Aretes de Sakury", "ranura": "talisman", "piezas": ["aretes"], "tapa": [] },
+    { "id": "chaqueta_de_sakury", "nombre": "Chaqueta de Sakury", "ranura": "armadura", "piezas": ["camisa", "cuello_camisa", "mono", "chaqueta", "cierre", "cuello_chaqueta", "manga_izq", "manga_der", "flores"], "tapa": ["torso", "cintura", "brazo", "antebrazo"] },
+    { "id": "falda_de_sakury", "nombre": "Falda de Sakury", "ranura": "piernas", "piezas": ["falda", "short", "correas", "hebillas:muslo", "enredaderas:muslo", "listones:cola_izq,cola_der,cola_m_izq,cola_m_der"], "tapa": ["cadera"], "piel": { "piezas": ["piernas", "tobillos"], "tapa": ["muslo", "pierna"] } },
+    { "id": "botas_de_sakury", "nombre": "Botas de Sakury", "ranura": "botas", "piezas": ["calzado_izq", "suela_izq", "calzado_der", "suela_der", "correas_bota", "flores_bota", "enredaderas:pierna,pie", "hebillas:pierna,pie", "listones:pierna"], "tapa": ["tobillo", "pie"] },
+    { "id": "mochila_de_sakury", "nombre": "Mochila de Sakury", "ranura": "capa", "piezas": ["mochila", "mochila_asa", "mochila_bolsas", "emblemas", "tirantes", "faroles", "hebillas:mochila,pecho"], "tapa": [] }
+   ]
+  },
+  "sebastian": {
+   "prendas": [
+    { "id": "lentes_de_sebastian", "nombre": "Lentes de Sebastián", "ranura": "cara", "piezas": ["lentes"], "tapa": [] },
+    { "id": "abrigo_de_sebastian", "nombre": "Abrigo de Sebastián", "ranura": "armadura", "piezas": ["camisa", "botones", "cuello_camisa", "nudo_corbata", "chaqueta", "solapas", "boton_solapa", "cuello_abrigo", "botones_cuello", "faldon_izq", "faldon_der", "bordados", "rombos", "cadenas_abrigo", "correas_cadera", "cinturon_atras", "correas_atras", "listones", "manga_izq", "manga_der", "broche_puno", "brazalete", "trabilla_hombro", "hebillas:brazo,pecho"], "tapa": ["torso", "cintura", "brazo", "antebrazo"] },
+    { "id": "hombreras_de_sebastian", "nombre": "Hombreras de Sebastián", "ranura": "hombrera", "piezas": ["hombreras", "tachuelas"], "tapa": [] },
+    { "id": "cadenas_de_sebastian", "nombre": "Cadenas de Sebastián", "ranura": "talisman", "piezas": ["broche", "cadenas", "dije"], "tapa": [] },
+    { "id": "guantes_de_sebastian", "nombre": "Guantes de Sebastián", "ranura": "guantes", "piezas": ["mano_izq", "mano_der", "guantes"], "tapa": ["mano"] },
+    { "id": "cinturon_de_sebastian", "nombre": "Cinturón de Sebastián", "ranura": "cinturon", "piezas": ["cinturon", "trabillas", "broche_plata", "hebillas:cadera"], "tapa": [] },
+    { "id": "pantalon_de_sebastian", "nombre": "Pantalón de Sebastián", "ranura": "piernas", "piezas": ["pantalon", "correas_muslo", "correa_gema", "gema_muslo", "hebillas:muslo"], "tapa": ["cintura", "cadera", "muslo"] },
+    { "id": "botas_de_sebastian", "nombre": "Botas de Sebastián", "ranura": "botas", "piezas": ["calzado_izq", "suela_izq", "calzado_der", "suela_der", "correas_bota", "hebillas:pierna,pie"], "tapa": ["tobillo", "pie"] }
+   ]
+  },
+  "shiro-lin": {
+   "prendas": [
+    { "id": "gorra_de_shiro_lin", "nombre": "Gorra de Shiro Lin", "ranura": "casco", "piezas": ["gorra", "visera", "galon", "insignia"], "tapa": [] },
+    { "id": "joyas_de_shiro_lin", "nombre": "Joyas de Shiro Lin", "ranura": "talisman", "icono": "uno", "piezas": ["aretes", "broche"], "tapa": [] },
+    { "id": "abrigo_de_shiro_lin", "nombre": "Abrigo de Shiro Lin", "ranura": "armadura", "piezas": ["abrigo", "botones", "cuello_abrigo", "correas", "cadenas", "manga_izq", "brazalete", "emblema", "manga_der", "faldon_izq", "faldon_der", "carteras", "hebillas:pecho,torso"], "tapa": ["torso", "cintura", "brazo", "antebrazo"] },
+    { "id": "hombreras_de_shiro_lin", "nombre": "Hombreras de Shiro Lin", "ranura": "hombrera", "piezas": ["hombrera_izq", "hombrera_der"], "tapa": [] },
+    { "id": "guantes_de_shiro_lin", "nombre": "Guantes de Shiro Lin", "ranura": "guantes", "piezas": ["mano_izq", "mano_der"], "tapa": ["mano"] },
+    { "id": "cintos_de_shiro_lin", "nombre": "Cintos de Shiro Lin", "ranura": "cinturon", "piezas": ["cintos", "estrella", "hebillas:cadera"], "tapa": [] },
+    { "id": "falda_de_shiro_lin", "nombre": "Falda de Shiro Lin", "ranura": "piernas", "piezas": ["falda", "short", "medias", "tobillos", "correas_muslo", "adornos_muslo"], "tapa": ["cintura", "cadera"], "piel": { "piezas": ["piernas"], "tapa": ["muslo", "pierna"] } },
+    { "id": "botas_de_shiro_lin", "nombre": "Botas de Shiro Lin", "ranura": "botas", "piezas": ["bota_izq", "suela_izq", "correas_bota", "bota_der", "suela_der", "hebillas:pierna,pie"], "tapa": ["tobillo", "pie"] },
+    { "id": "mochila_de_shiro_lin", "nombre": "Mochila de Shiro Lin", "ranura": "capa", "piezas": ["mochila", "mochila_tapa", "mochila_bolsas", "mochila_correas", "mochila_oro", "mochila_engrane", "conejo", "tirantes", "cintas_izq", "cintas_der"], "tapa": [] }
+   ]
+  },
+  "vincere": {
+   "color": { "brazo_der": "metal", "antebrazo_der": "metal" },
+   "prendas": [
+    { "id": "boina_de_vincere", "nombre": "Boina de Vincere", "ranura": "casco", "piezas": ["gorra", "visera", "adornos_gorra"], "tapa": [] },
+    { "id": "bufanda_de_vincere", "nombre": "Bufanda de Vincere", "ranura": "talisman", "piezas": ["bufanda", "nudo", "puntas_bufanda"], "tapa": [] },
+    { "id": "chaqueta_de_vincere", "nombre": "Chaqueta de Vincere", "ranura": "armadura", "piezas": ["camisa", "cuello_camisa", "nudo_corbata", "chaqueta", "parches", "manga_izq", "manga_der", "neon:hombro,brazo,antebrazo"], "tapa": ["torso", "cintura", "brazo", "antebrazo"] },
+    { "id": "pulsera_de_vincere", "nombre": "Pulsera de Vincere", "ranura": "pulsera", "piezas": ["pulsera"], "tapa": [] },
+    { "id": "pantalon_de_vincere", "nombre": "Pantalón de Vincere", "ranura": "piernas", "piezas": ["pantalon", "correas_cintura", "bolsas", "cintas", "bolsillos", "neon:muslo,pierna", "hebillas:muslo"], "tapa": ["cadera", "muslo"] },
+    { "id": "tenis_de_vincere", "nombre": "Tenis de Vincere", "ranura": "botas", "piezas": ["calzado_izq", "suela_izq", "calzado_der", "suela_der", "agujetas", "aro_neon", "jaladera"], "tapa": ["tobillo", "pie"] },
+    { "id": "mochila_de_vincere", "nombre": "Mochila de Vincere", "ranura": "capa", "piezas": ["mochila", "mochila_asa", "mochila_bolsa", "mochila_correas", "mochila_lados", "credencial", "robot", "tirantes", "hebillas:mochila,pecho"], "tapa": [] }
+   ]
+  }
+ }
+}

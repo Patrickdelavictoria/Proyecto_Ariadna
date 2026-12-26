@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { conMecanica } from "./objetos.js";
 import crypto from "node:crypto";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { evaluate } from "./formula.js";
 import { bloqueado, aplicarPlantilla, cleanAvatar, lookOf } from "./chibi.js";
 import { crear, pasivaRaiz, sobrevivir } from "./creacion.js";
@@ -124,13 +125,20 @@ export function basico(nivel = 0) {
   return t % 2 ? (t + 3) / 2 + "d6" : t / 2 + "d6+1d10";
 }
 
+// La ropa que trae puesta cada personaje 3D (ropa.json, junto al lore), como objetos: Comunes y sin efecto. «prenda» dice de qué modelo es su figura.
+export const prendas = (ropa) => Object.entries(ropa?.personajes || {}).flatMap(([de, p]) => (p.prendas || []).map((x) => ({
+  id: x.id, img: "/media/items/ropa/" + x.id.replaceAll("_", "-") + ".webp", nombre: x.nombre, descripcion: x.descripcion || "Ropa de diario. No da ninguna ventaja: solo cambia cómo se ve quien la lleva.",
+  tipo: "Ropa", rareza: "Común", slot: x.ranura, prenda: de, bonos: [], habilidades: [], pasivas: [], efectos: [] })));
+// Las prendas con figura que alguien lleva equipadas: es lo que los demás ven de su equipo.
+export const vestido = (s, lore) => equippedItems(s, lore).filter((i) => i.prenda).map((i) => i.id);
+
 export function loadLore(file, catalog) {
-  const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  const raw = JSON.parse(fs.readFileSync(file, "utf8")), deRopa = path.join(path.dirname(file instanceof URL ? fileURLToPath(file) : file), "ropa.json");
   // Sprite y vista de cada personaje importado (lore/apariencias.json, junto al lore).
   let looks = {};
   try { looks = JSON.parse(fs.readFileSync(path.join(path.dirname(file), "apariencias.json"), "utf8")); } catch {}
   const items = new Map(raw.items.map((i) => [i.id, conMecanica(i)]));
-  for (const b of [...Object.values(BUILTIN), ...Object.values(GACHA_ITEMS)]) items.set(b.id, conMecanica(b));
+  for (const b of [...Object.values(BUILTIN), ...Object.values(GACHA_ITEMS), ...prendas(fs.existsSync(deRopa) ? JSON.parse(fs.readFileSync(deRopa, "utf8")) : null)]) items.set(b.id, conMecanica(b));
   return {
     source: raw.source,
     formulas: raw.formulas,

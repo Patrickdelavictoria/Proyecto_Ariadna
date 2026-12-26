@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { apodo, esBorrador, huella, JUEGO, RAIZ, TOPE } from "../arte3d/taller/a_glb.mjs";
+import { apodo, esBorrador, huella, JUEGO, RAIZ, TOPE, TOPE_TODO, TROZOS, trozos, vestuario } from "../arte3d/taller/a_glb.mjs";
 import { apodo as apodoDelJuego } from "../godot/llegada.mjs";
 
 const modelos = () => fs.readdirSync(JUEGO).filter((f) => f.endsWith(".glb"));      // las carpetas de al lado son de muebles y superficies
@@ -24,12 +24,30 @@ test("Personajes 3D · cada modelo del juego sale de su proyecto de Blockbench t
 
 test("Personajes 3D · mismo tope de vértices, movimientos, imagen y peso para todos", () => {
   for (const f of proyectos) {
-    const quien = path.basename(f, ".bbmodel"), { j, bin, kb } = abre(delJuego(f)), v = j.bufferViews[j.images[0].bufferView];
-    assert.ok(j.asset.extras.vertices <= TOPE, `${quien} tiene ${j.asset.extras.vertices} vértices`);
+    const quien = path.basename(f, ".bbmodel"), { j, bin, kb } = abre(delJuego(f)), v = j.bufferViews[j.images[0].bufferView], e = j.asset.extras;
+    assert.ok(e.vestido <= TOPE, `${quien} tiene ${e.vestido} vértices con su ropa`);
+    assert.ok(e.vertices <= TOPE_TODO, `${quien} tiene ${e.vertices} vértices contando el cuerpo base que su ropa tapa`);
     for (const k of ["pose", "reposo", "caminar", "correr", "golpe"]) assert.ok(j.animations.some((a) => a.name === k), `${quien} no tiene «${k}»`);
     assert.deepEqual([j.images.length, bin.readUInt32BE(v.byteOffset + 16), bin.readUInt32BE(v.byteOffset + 20)], [1, 1024, 1024], quien);
     assert.ok(j.nodes[0].extras.andar.caminar > 0 && j.nodes[0].extras.andar.correr > j.nodes[0].extras.andar.caminar, `${quien}: sin velocidad de paso`);
     assert.ok(kb < 1200, `${quien} pesa ${Math.round(kb)} KB`);
+  }
+});
+
+test("Personajes 3D · cada quien trae su cuerpo base y su ropa en partes sueltas", () => {
+  for (const f of proyectos) {
+    const quien = path.basename(f, ".bbmodel"), { j } = abre(delJuego(f)), raiz = j.nodes[0], partes = raiz.children.map((i) => j.nodes[i]).filter((n) => n.mesh != null).map((n) => n.name);
+    const ropa = vestuario(JSON.parse(fs.readFileSync(f.replace(/bbmodel$/, "json"), "utf8")).nombre), sin = new Set(trozos(ropa.sin)), piezas = new Set(ropa.prendas.flatMap((p) => p.piezas));
+    assert.ok(ropa.prendas.length, `${quien} no tiene su ropa en lore/ropa.json`);
+    assert.equal(partes[0], "cuerpo", quien);
+    // El cuerpo base es el mismo para todos: solo falta el trozo que alguien no tiene, y la mano va aparte solo debajo de un guante.
+    for (const t of TROZOS) assert.equal(partes.includes("maniqui_" + t), t.startsWith("mano_") ? piezas.has(t) : !sin.has(t), `${quien}: maniqui_${t}`);
+    // La piel que alguien enseña con una prenda va en su propia parte, detrás de ella: a otro personaje solo le pasa la tela.
+    assert.deepEqual(partes.filter((n) => n !== "cuerpo" && !n.startsWith("maniqui_")), ropa.prendas.flatMap((p) => p.piel ? [p.id, "piel_" + p.id] : [p.id]), quien);
+    for (const p of ropa.prendas.filter((x) => x.piel)) assert.ok(p.piel.tapa.length && !p.piel.tapa.some((t) => p.tapa.includes(t)), `${p.id}: su piel no sustituye ningún trozo, o uno que ya tapa la tela`);
+    assert.ok(raiz.extras.cabeza?.ojos?.length === 2 && raiz.extras.cabeza.cima > raiz.extras.cabeza.ojos[0] && raiz.extras.cabeza.ancho > 0, `${quien}: no dice dónde tiene la cara, y sin eso no le ajustan los gorros de otros`);
+    assert.deepEqual(raiz.extras.ropa, Object.fromEntries(ropa.prendas.map((p) => [p.id, { ranura: p.ranura, tapa: p.tapa, ...(p.piel ? { piel: p.piel.tapa } : {}) }])), quien);
+    for (const n of raiz.children.map((i) => j.nodes[i]).filter((n) => n.mesh != null)) assert.equal(n.skin, 0, `${quien}: ${n.name} no sigue al esqueleto`);
   }
 });
 

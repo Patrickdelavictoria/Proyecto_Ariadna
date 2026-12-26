@@ -403,7 +403,7 @@ func estado(b={}):
   if t==p or not visible.call(t):continue
   var especial=t.get("suceso") or t.get("expedicion") or t.id=="tablon"
   var a={"id":t.id,"x":t.x,"y":t.y,"clase":t.get("kind",""),"radio":t.get("radio",0),"enEscena":t.get("enEscena",false),
-   "tipo":tipo(t),"color":color(t),"danza":t.get("danza",false),"caido":caidos.has(t.id),"animo":t.get("animo"),"gesto":t.get("gesto"),"especial":especial,"look":t.get("look")}
+   "tipo":tipo(t),"color":color(t),"danza":t.get("danza",false),"caido":caidos.has(t.id),"animo":t.get("animo"),"gesto":t.get("gesto"),"especial":especial,"look":t.get("look"),"viste":t.get("viste")}
   if t.get("kind")=="object" and t.get("container") and t.container.get("key")=="caja-carton":
    a.cartonAbierto=t.container.get("opened",false)
   if t.get("kind")=="player" or especial:a.nombre=t.name
@@ -414,7 +414,7 @@ func estado(b={}):
  v.merge({"ficha":int(ficha.rev),"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"fase":pelea.status if pelea else null,"botin":botin(),"cierre":cierre(ficha),
   "huyo":mesa.get("fights",[]).any(func(f):return f.status!="end" and suyo(f)!=null and suyo(f).get("fled")),"cols":cols,"nivel":lugar.get("code","") if lugar else "",
   "caida":caida(ficha) if pelea==null else null,"rescate":ficha.get("rescate"),"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
-  "actores":actores,"look":p.get("look"),"x":p.x,"y":p.y,"dx":0,"dy":0,"rev":revision,"alcance":alcance,"total":total,"direccion":direccion,
+  "actores":actores,"look":p.get("look"),"viste":p.get("viste"),"x":p.x,"y":p.y,"dx":0,"dy":0,"rev":revision,"alcance":alcance,"total":total,"direccion":direccion,
   "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"manos":preload("res://Objeto3D.gd").manos(ficha),"velocidad":ficha.get("velocidad",0),"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"plano":m,
   "web":origen})
  return v

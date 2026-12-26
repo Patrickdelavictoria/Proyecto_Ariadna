@@ -2342,6 +2342,138 @@
      "v2j"
     ]
    }
+  },
+  "maniqui_cadera": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_cintura": {
+   "linea": 0.8,
+   "suave": true,
+   "puntos": {
+    "0": [
+     "vw",
+     "vx",
+     "vy",
+     "vz",
+     "v10",
+     "v11",
+     "v12",
+     "v13",
+     "v14",
+     "v15",
+     "v16",
+     "v17",
+     "v18",
+     "v19",
+     "v1a",
+     "v1b",
+     "v1c",
+     "v1d",
+     "v1e",
+     "v1f",
+     "v1g",
+     "v1h",
+     "v1i",
+     "v1j",
+     "v1k",
+     "v1l",
+     "v1m",
+     "v1n",
+     "v1o",
+     "v1p",
+     "v1q",
+     "v1r"
+    ]
+   }
+  },
+  "maniqui_torso": {
+   "linea": 0.8,
+   "suave": true,
+   "puntos": {
+    "0": [
+     "v2p",
+     "v2q",
+     "v2r",
+     "v2s",
+     "v2t",
+     "v2u",
+     "v2v",
+     "v2w",
+     "v2x",
+     "v2y",
+     "v2z",
+     "v30",
+     "v31",
+     "v32",
+     "v33",
+     "v34",
+     "v35",
+     "v36",
+     "v37",
+     "v38",
+     "v39",
+     "v3a",
+     "v3b",
+     "v3c",
+     "v3d",
+     "v3e",
+     "v3f",
+     "v3g",
+     "v3h",
+     "v3i",
+     "v3j",
+     "v3k"
+    ]
+   }
+  },
+  "maniqui_brazo_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_antebrazo_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_brazo_der": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_antebrazo_der": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_muslo_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_pierna_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_tobillo_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_muslo_der": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_pierna_der": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_tobillo_der": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_pie_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_pie_der": {
+   "linea": 0.8,
+   "suave": true
   }
  }
 }

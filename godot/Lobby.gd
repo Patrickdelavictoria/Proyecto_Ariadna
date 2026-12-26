@@ -1007,6 +1007,7 @@ func representar():
   # El modelo 3D ya da su propia sombra.
   if not gente.tiene(quien):escenario.huella(sombra,p,.48 if t.tipo=="viruta" else .8*(1+2*t.get("radio",0)))
   var ajuste=golpes.ajuste(t.id)
+  ajuste.viste=t.get("viste")
   var suelo=golpes.en_suelo(t.id,t.get("caido",false))
   # Contorno dorado bajo el cursor: con quién se puede hablar o qué se puede abrir.
   if not estado.get("pelea") and t.get("clase","") in ["npc","player","object"] and p.distance_to(visual)<T*7. and escenario.a_la_vista(p/T) and Geometry2D.get_closest_point_to_segment(raton,escenario.pantalla(p/T,.35),sobre(t.id,p,25)).distance_to(raton)<27:
@@ -1081,6 +1082,7 @@ func representar():
  var mi_modelo=mi_nombre()
  if not gente.tiene(mi_modelo):escenario.huella(sombra,pj,.92)
  var propio=golpes.ajuste("yo")
+ propio.viste=estado.get("viste")
  pj+=propio.empuje
  escenario.efecto=propio
  # En pelea lo mueve Node: camina hacia la casilla que le confirmaron.

@@ -48,6 +48,7 @@ button:focus-visible,canvas:focus-visible{outline:3px solid var(--oro);outline-o
     <fieldset id="quien"><legend>Personaje</legend></fieldset>
     <fieldset id="movimiento"><legend>Movimiento</legend></fieldset>
     <fieldset id="camara"><legend>Cámara</legend></fieldset>
+    <fieldset id="ropa"><legend>Ropa</legend></fieldset>
     <fieldset><legend>Editar</legend>
       <button type="button" id="editar">Abrir en Blockbench</button>
       <button type="button" id="carpeta">Abrir su carpeta</button>
@@ -80,7 +81,7 @@ async function ver(id, otra) {
   $('aviso').textContent = 'Cargando…'
   try { await visor.ver(id, otra); $('aviso').textContent = ''; history.replaceState(null, '', '#' + id); datos() } catch (e) { $('aviso').textContent = 'No se pudo cargar el modelo.'; console.error(e) }
 }
-async function lista() { const r = await (await fetch('/lista')).json(); gente = r.gente; tope = r.tope; visor.mandos({ quien: $('quien'), movimiento: $('movimiento'), camara: $('camara'), gente: () => gente.map((x) => [x.id, x.nombre]), alVer: (id) => { dice('Edita en Blockbench y guarda con Ctrl+S: aquí se actualiza solo.'); ver(id) } }) }
+async function lista() { const r = await (await fetch('/lista')).json(); gente = r.gente; tope = r.tope; visor.mandos({ quien: $('quien'), movimiento: $('movimiento'), camara: $('camara'), ropa: $('ropa'), gente: () => gente.map((x) => [x.id, x.nombre]), alVer: (id) => { dice('Edita en Blockbench y guarda con Ctrl+S: aquí se actualiza solo.'); ver(id) } }) }
 const pide = async (que) => { const r = await fetch('/' + que + '/' + visor.estado.quien, { method: 'POST' }); if (!r.ok) dice(await r.text() || 'No se pudo abrir.', true); else if (que === 'editar') dice('Blockbench se está abriendo. Guarda con Ctrl+S y aquí se actualiza solo.') }
 $('editar').onclick = () => pide('editar'); $('carpeta').onclick = () => pide('carpeta')
 $('ver-lamina').onclick = () => { const s = $('escena').classList.toggle('con-lamina'); $('ver-lamina').setAttribute('aria-pressed', s) }

@@ -78,11 +78,11 @@ void main(){ if(ancho<.02) discard;      // donde la linea mide 0 no hay linea (
   async function cargar(bytes) {
     const lector = new THREE.GLTFLoader()
     lector.register((p) => { p.textureLoader = new THREE.TextureLoader(); return { name: 'imagenes' } })
-    const g = await new Promise((ok, mal) => lector.parse(bytes, '', ok, mal)), contornos = []
+    const g = await new Promise((ok, mal) => lector.parse(bytes, '', ok, mal)), contornos = [], partes = {}
     g.scene.traverse((o) => {
       if (!o.isMesh) return
       const [pintura, linea] = pintar(o); o.material = pintura; o.castShadow = o.receiveShadow = true; o.frustumCulled = false
-      const l = new THREE.SkinnedMesh(o.geometry, linea); l.bind(o.skeleton, o.bindMatrix); l.frustumCulled = false; contornos.push([o.parent, l])
+      const l = new THREE.SkinnedMesh(o.geometry, linea); l.bind(o.skeleton, o.bindMatrix); l.frustumCulled = false; contornos.push([o.parent, l]); (partes[o.name] ??= []).push(o, l)
     })
     for (const [padre, l] of contornos) padre.add(l)
     const mezcla = new THREE.AnimationMixer(g.scene), acciones = {}, datos = {}, bocas = [], bucle = Object.fromEntries((g.parser.json.animations ?? []).map((a) => [a.name, a.extras?.bucle !== false]))
@@ -94,9 +94,14 @@ void main(){ if(ancho<.02) discard;      // donde la linea mide 0 no hay linea (
         for (let i = 0; i < t.values.length; i += 3) if (v.fromArray(t.values, i).distanceTo(h.position) > .01 && !bocas.some((x) => x.h === h)) bocas.push({ h, dentro: h.position.clone(), fuera: v.clone() })
       }
     }
-    let andar = {}, alza = 12; g.scene.traverse((o) => { if (o.userData.andar) { andar = o.userData.andar; alza = o.userData.alza ?? 12 } })
+    let andar = {}, alza = 12, ropa = {}; g.scene.traverse((o) => { if (o.userData.andar) { andar = o.userData.andar; alza = o.userData.alza ?? 12; ropa = o.userData.ropa ?? {} } })
     const cabeza = g.scene.getObjectByName('cabeza'), cuelgan = (cabeza?.children ?? []).filter((h) => h.children.some((x) => x.isBone) || /^(mechon|trencita)/.test(h.name))
-    return { cuerpo: g.scene, mezcla, acciones, datos, andar, alza, cabeza, cuelgan, limpios: [], bocas, actual: null }
+    return { cuerpo: g.scene, mezcla, acciones, datos, andar, alza, cabeza, cuelgan, limpios: [], bocas, actual: null, partes, ropa }
+  }
+  // Qué partes se ven. viste: sin decir nada, su ropa de origen; 'nada', solo el cuerpo base; una lista, esas prendas; { solo: [...] }, nada más que esas partes.
+  function vestir(p, viste) {
+    const puestas = viste === 'nada' ? [] : Array.isArray(viste) ? viste : Object.keys(p.ropa), tapa = new Set(puestas.flatMap((id) => [...(p.ropa[id]?.tapa ?? []), ...(p.ropa[id]?.piel ?? [])]))      // la piel que alguien enseña con una prenda («piel_<prenda>») va en lugar de esos trozos del cuerpo base
+    for (const [n, l] of Object.entries(p.partes)) { const v = viste?.solo ? viste.solo.includes(n) : n === 'cuerpo' || (n.startsWith('maniqui_') ? !tapa.has(n.slice(8)) : puestas.includes(n) || (n.startsWith('piel_') && puestas.includes(n.slice(5)))); for (const o of l) o.visible = v }
   }
   // cada tanto parpadea, solo si el movimiento de turno no mueve ya los parpados (caminar, correr)
   function parpadear(p, clip, dt) {
@@ -118,5 +123,5 @@ void main(){ if(ancho<.02) discard;      // donde la linea mide 0 no hay linea (
   function avanza(p, dt) { baja(p); p.mezcla.update(dt); for (const { h, dentro, fuera } of p.bocas) h.position.copy(h.position.distanceTo(dentro) > h.position.distanceTo(fuera) ? fuera : dentro) }
   // deja a un personaje quieto en el instante t de un movimiento
   function congelar(p, clip, t) { baja(p); for (const n in p.acciones) p.acciones[n].stop(); const a = p.acciones[clip]; if (a) { a.reset().play(); a.paused = true; a.time = t; p.mezcla.update(0) } }
-  return { dibujante, escena, luz, tinta, sol, sombra, enfoca, cargar, congelar, parpadear, avanza, levanta }
+  return { dibujante, escena, luz, tinta, sol, sombra, enfoca, cargar, congelar, parpadear, avanza, levanta, vestir }
 }

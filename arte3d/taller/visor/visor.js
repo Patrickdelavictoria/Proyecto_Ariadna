@@ -17,7 +17,7 @@ self.crearVisor = function ({ lienzo, traer, suelo, libre = false, alCargar }) {
   const rad = Math.PI / 180, FOV = 22, Y = new THREE.Vector3(0, 1, 0), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches
   const motor = crearMotor(lienzo), { dibujante, escena, luz, sombra } = motor, camara = new THREE.PerspectiveCamera(FOV, 1, .5, 60), base = new THREE.Group()
   dibujante.setPixelRatio(Math.min(devicePixelRatio, 2)); escena.add(base)
-  const estado = { quien: null, movimiento: 'pose', camara: 'cuerpo', giro: 0, tocado: false }, listos = {}, extra = { pitch: 0, zoom: 1, sube: 0 }
+  const estado = { quien: null, movimiento: 'pose', camara: 'cuerpo', ropa: 'origen', giro: 0, tocado: false }, listos = {}, extra = { pitch: 0, zoom: 1, sube: 0 }
   let visto = null, ficha = {}, c = null, vel = 0
 
   // ---------- suelo del juego: se mueve a la velocidad de sus pasos
@@ -71,13 +71,15 @@ void main(){ vec3 c=texture2D(mapa,vec2(p.x+corrido.x,-(p.y+corrido.y))/6.).rgb;
     const cambia = estado.quien !== id; estado.quien = id; pinta()
     const p = await modelo(id, otra); if (estado.quien !== id) return
     if (visto === p) return p
-    const t = !cambia && visto?.actual ? visto.actual.time : 0; ficha = self.FICHAS[id] ?? {}; base.clear(); base.add(p.cuerpo); visto = p
+    const t = !cambia && visto?.actual ? visto.actual.time : 0; ficha = self.FICHAS[id] ?? {}; base.clear(); base.add(p.cuerpo); visto = p; motor.vestir(p, estado.ropa === 'nada' ? 'nada' : undefined)
     if (cambia) { estado.giro = ficha.giro ?? 0; if (!libre) estado.tocado = false }
     const k = p.acciones[estado.movimiento] && (!cambia || p.datos[estado.movimiento].bucle) ? estado.movimiento : p.acciones.pose ? 'pose' : Object.keys(p.acciones)[0]
     p.actual = null; for (const n in p.acciones) p.acciones[n].stop(); mover(k); if (t && p.actual) p.actual.time = Math.min(t, p.datos[k].dur)
     alCargar?.(p, id); pinta(); return p
   }
   function mirar(k) { estado.camara = k; Object.assign(extra, { pitch: 0, zoom: 1, sube: 0 }); pinta() }
+  // con su ropa de origen o solo el cuerpo base que lleva debajo
+  function vestir(k) { estado.ropa = k; if (visto) motor.vestir(visto, k === 'nada' ? 'nada' : undefined); pinta() }
 
   // ---------- botones
   let cajas = null
@@ -86,7 +88,7 @@ void main(){ vec3 c=texture2D(mapa,vec2(p.x+corrido.x,-(p.y+corrido.y))/6.).rgb;
     const l = JSON.stringify(opciones); if (caja.dataset.l !== l) { caja.dataset.l = l; for (const x of caja.querySelectorAll('button')) x.remove(); for (const [id, texto] of opciones) { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.textContent = texto; b.onclick = () => alElegir(id); caja.append(b) } }
     for (const b of caja.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === elegido)
   }
-  function pinta() { if (!cajas) return; fila(cajas.quien, cajas.gente(), estado.quien, cajas.alVer); if (visto) fila(cajas.movimiento, lista(), estado.movimiento, mover); fila(cajas.camara, [['cuerpo', 'Cuerpo'], ['cara', 'Cara'], ['juego', 'Como en el juego']], estado.camara, mirar) }
+  function pinta() { if (!cajas) return; fila(cajas.quien, cajas.gente(), estado.quien, cajas.alVer); if (visto) fila(cajas.movimiento, lista(), estado.movimiento, mover); fila(cajas.camara, [['cuerpo', 'Cuerpo'], ['cara', 'Cara'], ['juego', 'Como en el juego']], estado.camara, mirar); fila(cajas.ropa, [['origen', 'Con su ropa'], ['nada', 'Cuerpo base']], estado.ropa, vestir) }
 
   // ---------- girar con el dedo, el ratón o las flechas; en la versión de casa, también inclinar y acercar
   let dedo = null, impulso = 0

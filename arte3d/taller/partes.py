@@ -186,3 +186,13 @@ def mano(M, q, en, d, up, fr, k, piel, muneca, HU=None, seg=4, reposo=(-6, 16, 3
 def puno(P, q, g=0, fal=None, pulgar=0):
     """Dobla los dedos hacia la palma (g grados), la segunda articulacion (fal) y el pulgar."""
     m = 1 if q == '.L' else -1; lat = V((0, m, 0)); P.gira('dedos' + q, (lat, g)); P.gira('falange' + q, (lat, g if fal is None else fal)); P.gira('pulgar' + q, (lat, pulgar), ('Z', -m * pulgar * .5))
+
+
+def tobillos(M, eje, arriba, abajo, sube, mat, NL=9, uvf=None, pieza='tobillos'):
+    """La pierna o la media sigue por dentro de la bota hasta el tobillo, y ahi se mueve con ella. Asi su prenda tapa la pierna entera, con cualquier zapato.
+    eje(z): centro de la pierna izquierda; arriba: el ultimo anillo (z, rx, ry) de la pierna; abajo: el del tobillo; sube: entre que alturas pasa su bota del pie a la pierna."""
+    antes = (M.pieza, M.liso); M.pieza = pieza; M.liso = True
+    for l, q in ((1, '.L'), (-1, '.R')):
+        w = lambda p, i=0, j=0, q=q: (lambda k: mez(('pie' + q, 1 - k), ('pierna' + q, k)))(float(suave(sube[0], sube[1], p[2])))
+        M.tubo([[V((l * (c.x + rx * math.sin(TAU * j / NL)), c.y - ry * math.cos(TAU * j / NL), z)) for j in range(NL)] for z, rx, ry in (arriba, abajo) for c in (eje(z),)], w, mat, uvf=uvf, tapa0=False, tapa1=False)
+    M.pieza, M.liso = antes

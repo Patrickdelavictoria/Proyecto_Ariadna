@@ -1402,6 +1402,140 @@
     ]
    }
   },
+  "maniqui_coronilla": {
+   "linea": 0.3,
+   "redondo": {
+    "centro": [
+     0.0,
+     1.8239,
+     0.0374
+    ],
+    "radio": [
+     0.2054,
+     0.1867,
+     0.2366
+    ],
+    "cuanto": 0.72
+   },
+   "puntos": {
+    "0.03": [
+     "v1p",
+     "v1q",
+     "v1r",
+     "v1s",
+     "v26",
+     "v27",
+     "v28",
+     "v29",
+     "v2n",
+     "v2o",
+     "v2p",
+     "v2q",
+     "v34",
+     "v35",
+     "v36",
+     "v37",
+     "v3l",
+     "v3m",
+     "v3n",
+     "v3o",
+     "v3y",
+     "v3z",
+     "v40",
+     "v41",
+     "v4f",
+     "v4g",
+     "v4h",
+     "v4i",
+     "v4w",
+     "v4x",
+     "v4y",
+     "v4z",
+     "v5d",
+     "v5e",
+     "v5f",
+     "v5g",
+     "v5u",
+     "v5v",
+     "v5w",
+     "v5x",
+     "v6b",
+     "v6c",
+     "v6d",
+     "v6e",
+     "v6o",
+     "v6p",
+     "v6q",
+     "v6r",
+     "v75",
+     "v76",
+     "v77",
+     "v78",
+     "v7m",
+     "v7n",
+     "v7o",
+     "v7p"
+    ],
+    "0.18": [
+     "v1t",
+     "v1u",
+     "v1v",
+     "v1w",
+     "v2a",
+     "v2b",
+     "v2c",
+     "v2d",
+     "v2r",
+     "v2s",
+     "v2t",
+     "v2u",
+     "v38",
+     "v39",
+     "v3a",
+     "v3b",
+     "v3p",
+     "v3q",
+     "v3r",
+     "v3s",
+     "v42",
+     "v43",
+     "v44",
+     "v45",
+     "v4j",
+     "v4k",
+     "v4l",
+     "v4m",
+     "v50",
+     "v51",
+     "v52",
+     "v53",
+     "v5h",
+     "v5i",
+     "v5j",
+     "v5k",
+     "v5y",
+     "v5z",
+     "v60",
+     "v61",
+     "v6f",
+     "v6g",
+     "v6h",
+     "v6i",
+     "v6s",
+     "v6t",
+     "v6u",
+     "v6v",
+     "v79",
+     "v7a",
+     "v7b",
+     "v7c",
+     "v7q",
+     "v7r",
+     "v7s",
+     "v7t"
+    ]
+   }
+  },
   "capucha": {
    "linea": 1.0
   },
@@ -1672,6 +1806,138 @@
   },
   "cola": {
    "linea": 1.0
+  },
+  "maniqui_cadera": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_cintura": {
+   "linea": 0.8,
+   "suave": true,
+   "puntos": {
+    "0": [
+     "vw",
+     "vx",
+     "vy",
+     "vz",
+     "v10",
+     "v11",
+     "v12",
+     "v13",
+     "v14",
+     "v15",
+     "v16",
+     "v17",
+     "v18",
+     "v19",
+     "v1a",
+     "v1b",
+     "v1c",
+     "v1d",
+     "v1e",
+     "v1f",
+     "v1g",
+     "v1h",
+     "v1i",
+     "v1j",
+     "v1k",
+     "v1l",
+     "v1m",
+     "v1n",
+     "v1o",
+     "v1p",
+     "v1q",
+     "v1r"
+    ]
+   }
+  },
+  "maniqui_torso": {
+   "linea": 0.8,
+   "suave": true,
+   "puntos": {
+    "0": [
+     "v2p",
+     "v2q",
+     "v2r",
+     "v2s",
+     "v2t",
+     "v2u",
+     "v2v",
+     "v2w",
+     "v2x",
+     "v2y",
+     "v2z",
+     "v30",
+     "v31",
+     "v32",
+     "v33",
+     "v34",
+     "v35",
+     "v36",
+     "v37",
+     "v38",
+     "v39",
+     "v3a",
+     "v3b",
+     "v3c",
+     "v3d",
+     "v3e",
+     "v3f",
+     "v3g",
+     "v3h",
+     "v3i",
+     "v3j",
+     "v3k"
+    ]
+   }
+  },
+  "maniqui_brazo_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_antebrazo_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_brazo_der": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_antebrazo_der": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_muslo_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_pierna_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_tobillo_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_muslo_der": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_pierna_der": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_tobillo_der": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_pie_izq": {
+   "linea": 0.8,
+   "suave": true
+  },
+  "maniqui_pie_der": {
+   "linea": 0.8,
+   "suave": true
   }
  }
 }

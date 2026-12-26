@@ -1,8 +1,16 @@
 extends Node3D
 # Un personaje 3D: un .glb de media/3d, hecho en arte3d/. Elige solo entre reposo, caminar y correr según lo rápido que se mueva de verdad.
+# El archivo trae el cuerpo, el maniquí que va debajo de la ropa (en trozos) y cada prenda por separado. Aquí se cosen en una sola malla las partes que se ven.
 static var escenas={}
+static var hechuras={}      # por archivo: sus partes, la ropa que trae de origen y lo que hace falta para coserlas
+static var catalogo=null    # de qué modelo es cada prenda y en qué ranura va (lore/ropa.json)
+# En estas ranuras cabe más de una cosa: lo que se trae de origen solo se quita cuando ya no queda sitio.
+const CUPO={"hombrera":2,"anillo":8,"pulsera":2,"reliquia":5,"talisman":5,"especial":3}
 var anim:AnimationPlayer
 var modelo:Node3D
+var archivo:=""
+var figura:MeshInstance3D
+var puesto=[]       # las prendas con figura que lleva según su ficha
 const Objeto3D=preload("res://Objeto3D.gd")
 var manos=Vector2i.ZERO
 var soportes=[]
@@ -61,20 +69,158 @@ static func abrir(ruta):
  var n=doc.generate_scene(est)
  var datos={}
  for m in est.json.get("materials",[]):datos[m.get("name","")]=m.get("extras",{})
+ var extras=est.json.nodes[0].get("extras",{})
+ var h={"partes":{},"pinturas":{},"ropa":extras.get("ropa",{}),"cabeza":extras.get("cabeza"),"cosidas":{},"ajenas":{},"huesos":n.find_children("*","Skeleton3D",true,false)[0]}
+ var lienzo:MeshInstance3D
  for malla in n.find_children("*","MeshInstance3D",true,false):
+  var tramos=[]
   for i in malla.mesh.get_surface_count():
    var o=malla.mesh.surface_get_material(i)
-   malla.set_surface_override_material(i,pintura(o.albedo_texture,datos.get(o.resource_name,{})))
+   if not h.pinturas.has(o.resource_name):h.pinturas[o.resource_name]=pintura(o.albedo_texture,datos.get(o.resource_name,{}))
+   tramos.append([h.pinturas[o.resource_name],malla.mesh.surface_get_arrays(i)])
+  h.partes[String(malla.name)]=tramos
+  if lienzo==null:lienzo=malla
+  else:malla.free()
+ h.piel=lienzo.skin
+ lienzo.name="figura"
+ lienzo.mesh=coser(h,a_la_vista(h,h.ropa.keys(),{}))
+ hechuras[ruta]=h
  var a=n.find_children("*","AnimationPlayer",true,false)[0]
  for x in est.json.get("animations",[]):
   if a.has_animation(x.name):a.get_animation(x.name).loop_mode=Animation.LOOP_LINEAR if x.get("extras",{}).get("bucle",true) else Animation.LOOP_NONE
  n.set_meta("ojos",completar(a,n.find_children("*","Skeleton3D",true,false)[0]))
- # La caja viene en el archivo: la malla con esqueleto no la da hasta que se dibuja.
- n.set_meta("alto",est.json.accessors[int(est.json.meshes[0].primitives[0].attributes.POSITION)].max[1])
- n.set_meta("andar",est.json.nodes[0].get("extras",{}).get("andar",{}))
- n.set_meta("alza",est.json.nodes[0].get("extras",{}).get("alza",12.))
+ # La altura viene en el archivo: la malla con esqueleto no da su caja hasta que se dibuja.
+ n.set_meta("alto",extras.get("alto",est.json.accessors[int(est.json.meshes[0].primitives[0].attributes.POSITION)].max[1]))
+ n.set_meta("andar",extras.get("andar",{}))
+ n.set_meta("alza",extras.get("alza",12.))
  escenas[ruta]=n
  return n
+
+# Los modelos abiertos se guardan sueltos, fuera de la escena: hay que soltarlos al cerrar.
+static func soltar():
+ for n in escenas.values():
+  if n:n.free()
+ escenas.clear()
+ hechuras.clear()
+
+# Lo que se ve: el cuerpo, las prendas puestas y los trozos del maniquí que ninguna tapa del todo.
+# La piel que su dueño enseña con una prenda (las piernas bajo su falda) va en lugar de esos trozos, salvo que otra cosa ya los tape todos.
+# A otro personaje no le pasa: lleva la tela sobre su propio cuerpo base.
+static func a_la_vista(h,puestas,tapa):
+ for id in puestas:
+  for t in h.ropa[id].get("tapa",[]):tapa[t]=true
+ var l=["cuerpo"]
+ var suya={}
+ for id in puestas:
+  var propia=h.ropa[id].get("piel",[])
+  if propia.any(func(t):return not tapa.has(t)):
+   l.append("piel_"+id)
+   for t in propia:suya[t]=true
+ for k in h.partes:
+  if k.begins_with("maniqui_") and not tapa.has(k.substr(8)) and not suya.has(k.substr(8)):l.append(k)
+ l.append_array(puestas)
+ return l
+
+# Una sola malla con las partes que se ven: así cada personaje es un dibujo y no uno por prenda. mas: tramos sueltos, de prendas de otro modelo.
+static func coser(h,nombres,mas=[]):
+ var tramos=[]
+ for k in nombres:tramos.append_array(h.partes.get(k,[]))
+ tramos.append_array(mas)
+ var juntos={}
+ for t in tramos:
+  var a=t[1]
+  if not juntos.has(t[0]):
+   juntos[t[0]]=a.duplicate(true)
+   continue
+  var j=juntos[t[0]]
+  var base=j[Mesh.ARRAY_VERTEX].size()
+  var desde=j[Mesh.ARRAY_INDEX].size()
+  for c in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_COLOR,Mesh.ARRAY_BONES,Mesh.ARRAY_WEIGHTS,Mesh.ARRAY_INDEX]:j[c].append_array(a[c])
+  var ind=j[Mesh.ARRAY_INDEX]
+  for i in range(desde,ind.size()):ind[i]+=base
+  j[Mesh.ARRAY_INDEX]=ind
+ var malla=ArrayMesh.new()
+ for p in juntos:
+  var a=juntos[p]
+  a[Mesh.ARRAY_TANGENT]=null
+  malla.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+  malla.surface_set_material(malla.get_surface_count()-1,p)
+ return malla
+
+static func prenda(id):
+ if catalogo==null:
+  catalogo={}
+  var f=FileAccess.open(ProjectSettings.globalize_path("res://").path_join("../lore/ropa.json").simplify_path(),FileAccess.READ)
+  var j=JSON.parse_string(f.get_as_text()) if f else null
+  for de in j.get("personajes",{}) if j is Dictionary else []:
+   for p in j.personajes[de].get("prendas",[]):catalogo[p.id]={"de":de,"ranura":p.ranura}
+ return catalogo.get(id)
+
+static func union(h,i):
+ var n=String(h.piel.get_bind_name(i))
+ return n if n!="" else h.huesos.get_bone_name(h.piel.get_bind_bone(i))
+
+# Una prenda hecha para otro cuerpo: cada punto sigue a sus huesos hasta donde este cuerpo los tiene. Lo que colgaba de un hueso que aquí no existe se queda con el más cercano de su rama.
+# Las cabezas no miden lo mismo: lo que va en una pasa a la otra de cara a cara (ojos con ojos, coronilla con coronilla y a lo ancho de cada una) y queda fijo a la cabeza.
+static func ajena(a,id,ruta):
+ if a.ajenas.has(id):return a.ajenas[id]
+ a.ajenas[id]=[]
+ if not FileAccess.file_exists(ruta) or abrir(ruta)==null:return []
+ var de=hechuras[ruta]
+ var mias={}
+ for i in a.piel.get_bind_count():mias[union(a,i)]=i
+ var cab=de.huesos.find_bone("cabeza")
+ var cara=null
+ if cab>=0 and mias.has("cabeza") and de.get("cabeza") and a.get("cabeza"):
+  var o=de.cabeza
+  var w=a.cabeza
+  var k=float(w.ancho)/float(o.ancho)
+  var ky=(float(w.cima)-float(w.ojos[0]))/(float(o.cima)-float(o.ojos[0]))
+  cara=a.huesos.get_bone_global_rest(a.huesos.find_bone("cabeza"))*Transform3D(Basis.from_scale(Vector3(k,ky,k)),Vector3(0.,float(w.ojos[0])-float(o.ojos[0])*ky,float(w.ojos[1])-float(o.ojos[1])*k))*de.huesos.get_bone_global_rest(cab).affine_inverse()
+ var destino=[]
+ var paso=[]
+ for i in de.piel.get_bind_count():
+  var b=de.huesos.find_bone(union(de,i))
+  var arriba=b
+  while cara!=null and arriba>=0 and arriba!=cab:arriba=de.huesos.get_bone_parent(arriba)
+  if cara!=null and arriba==cab:
+   destino.append(mias["cabeza"])
+   paso.append(cara)
+   continue
+  while b>=0 and not mias.has(de.huesos.get_bone_name(b)):b=de.huesos.get_bone_parent(b)
+  var n=de.huesos.get_bone_name(b) if b>=0 else ""
+  destino.append(mias.get(n,0))
+  paso.append(a.huesos.get_bone_global_rest(a.huesos.find_bone(n))*de.huesos.get_bone_global_rest(b).affine_inverse() if b>=0 else Transform3D())
+ # Al estirar, las caras se inclinan al revés que los puntos.
+ var derecho=paso.map(func(x):return x.basis.inverse().transposed())
+ for t in de.partes.get(id,[]):
+  var arr=t[1].duplicate(true)
+  var puntos=arr[Mesh.ARRAY_VERTEX]
+  var normales=arr[Mesh.ARRAY_NORMAL]
+  var uniones=arr[Mesh.ARRAY_BONES]
+  var pesos=arr[Mesh.ARRAY_WEIGHTS]
+  var por=uniones.size()/puntos.size()
+  for v in puntos.size():
+   var p=Vector3.ZERO
+   var d=Vector3.ZERO
+   var total=0.
+   for k in por:
+    var w=pesos[v*por+k]
+    var x=paso[uniones[v*por+k]]
+    var g=derecho[uniones[v*por+k]]
+    uniones[v*por+k]=destino[uniones[v*por+k]]
+    if w<=0.:continue
+    total+=w
+    p+=x*puntos[v]*w
+    d+=g*normales[v]*w
+   if total>0.:
+    puntos[v]=p/total
+    normales[v]=d.normalized()
+  arr[Mesh.ARRAY_VERTEX]=puntos
+  arr[Mesh.ARRAY_NORMAL]=normales
+  arr[Mesh.ARRAY_BONES]=uniones
+  a.ajenas[id].append([t[0],arr])
+ return a.ajenas[id]
 
 # Cada movimiento lleva todas las pistas: lo que no toca vuelve a su sitio, y si se corta un grito la boca no se queda abierta.
 # «deterministic» también lo hace, pero al pasar de un movimiento a otro enseña un poco la postura de armado: se abren los brazos y asoma lo que cada quien trae guardado.
@@ -132,8 +278,10 @@ static func pintura(textura,x):
 func poner(ruta):
  var n=abrir(ruta)
  if n==null:return false
+ archivo=ruta
  modelo=n.duplicate()
  add_child(modelo)
+ figura=modelo.find_children("figura","MeshInstance3D",true,false)[0]
  paso=n.get_meta("andar",{})
  alza=n.get_meta("alza",12.)
  alto=n.get_meta("alto",1.8)
@@ -154,6 +302,48 @@ func poner(ruta):
  gestos=Array(anim.get_animation_list()).filter(func(k):return k.begins_with("gesto_"))
  ocio=randf_range(5.,14.)
  return true
+
+# ids: las prendas con figura que lleva puestas según su ficha. Cada una ocupa su ranura y quita de ahí la que el modelo traía de origen;
+# lo demás de origen se queda. Donde nada tapa, se ve el cuerpo base.
+func vestir(ids):
+ var l=[]
+ for x in ids if ids is Array else []:
+  if x is String and prenda(x)!=null and not l.has(x):l.append(x)
+ if l==puesto:return
+ puesto=l
+ var h=hechuras[archivo]
+ var llenas={}
+ var mias=[]
+ var ajenas=[]
+ for id in l:
+  var r=prenda(id).ranura
+  llenas[r]=llenas.get(r,0)+1
+  if h.ropa.has(id):mias.append(id)
+  else:ajenas.append(id)
+ var suyas=[]
+ for id in h.ropa:
+  var r=h.ropa[id].ranura
+  if id in mias:suyas.append(id)
+  elif llenas.get(r,0)<CUPO.get(r,1):
+   llenas[r]=llenas.get(r,0)+1
+   suyas.append(id)
+ ajenas.sort()
+ var clave=",".join(suyas)+"|"+",".join(ajenas)
+ if not h.cosidas.has(clave):
+  var tapa={}
+  var mas=[]
+  for id in ajenas:
+   var ruta=archivo.get_base_dir().path_join(prenda(id).de+".glb")
+   mas.append_array(ajena(h,id,ruta))
+   for t in hechuras[ruta].ropa.get(id,{}).get("tapa",[]) if hechuras.has(ruta) else []:tapa[t]=true
+  h.cosidas[clave]=coser(h,a_la_vista(h,suyas,tapa),mas)
+ figura.mesh=h.cosidas[clave]
+ # El destello y el contorno iban en copias de la pintura de la malla anterior.
+ for i in figura.get_surface_override_material_count():figura.set_surface_override_material(i,null)
+ propios.clear()
+ var v=marca
+ marca=Vector3.ZERO
+ marcar(v.x,v.y,v.z)
 
 # La ficha manda. Cambiar de arma no reinicia la animación ni altera el inventario.
 func equipar(ids):
@@ -217,13 +407,11 @@ func marcar(destello,contorno,velo=0.):
  if v==marca:return
  marca=v
  if propios.is_empty():
-  for malla in modelo.find_children("*","MeshInstance3D",true,false):
-   if malla.get_parent() is BoneAttachment3D:continue
-   for i in malla.mesh.get_surface_count():
-    var m=malla.get_surface_override_material(i).duplicate()
-    m.next_pass=m.next_pass.duplicate()
-    malla.set_surface_override_material(i,m)
-    propios.append(m)
+  for i in figura.mesh.get_surface_count():
+   var m=figura.mesh.surface_get_material(i).duplicate()
+   m.next_pass=m.next_pass.duplicate()
+   figura.set_surface_override_material(i,m)
+   propios.append(m)
  for m in propios:
   m.set_shader_parameter("destello",destello)
   m.set_shader_parameter("velo",velo)

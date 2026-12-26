@@ -53,7 +53,7 @@ def justas(L, tol):
 class Personaje:
     def __init__(s, nombre, titulo, T=1024, muestras=(896, 384, 1024, 768), celda=16, linea=.0085, escala=1.0):
         """escala: agranda o achica al personaje entero al guardar (las medidas del guion no cambian)."""
-        s.nombre, s.titulo, s.T, s.linea, s.escala = nombre, titulo, T, linea, escala; s.M = Malla(); s.A = np.ones((T, T, 3)) * srgb('#8a7f96'); s.col = {}; s.zonas = []; s.ram = dict(RAMPAS); s.mu, s.ce = muestras, celda; s.limpias = set(); s.suaves = set(); s.redondos = {}; s.tinte = 0; s.alza = None; s.HU = {}; s.clips = {}; s.pie = {}
+        s.nombre, s.titulo, s.T, s.linea, s.escala = nombre, titulo, T, linea, escala; s.M = Malla(); s.A = np.ones((T, T, 3)) * srgb('#8a7f96'); s.col = {}; s.zonas = []; s.ram = dict(RAMPAS); s.mu, s.ce = muestras, celda; s.limpias = set(); s.suaves = set(); s.redondos = {}; s.tinte = 0; s.alza = None; s.HU = {}; s.clips = {}; s.pie = {}; s.maniqui = True      # maniqui: lleva debajo el cuerpo base de todos (maniqui.py)
 
     # ---- colores
     def rampa(s, nombre, tonos, cortes, vista=None): s.ram[nombre] = (tonos, cortes, len(tonos) // 2 if vista is None else vista); return nombre
@@ -96,6 +96,7 @@ class Personaje:
 
     def guarda(s):
         ES = s.escala; bb = lambda p: [round(-float(p[0]) * PX * ES, 4), round(float(p[2]) * PX * ES, 4), round(float(p[1]) * PX * ES, 4)]; M, T = s.M, s.T; idd = lambda *a: str(uuid.uuid5(ID, 'ariadna/' + s.nombre + '/' + '/'.join(map(str, a)))); el, ramas = [], []
+        if s.maniqui: from maniqui import maniqui; maniqui(s)
         faltan = {b for w in M.w for b in w} - set(s.HU); assert not faltan, 'huesos sin definir: %s' % faltan
         # ---- piezas: una malla de Blockbench por nombre y tipo de cara
         grupos = {}

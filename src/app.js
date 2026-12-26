@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { tiendas } from "./campamento.js";
-import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems, CAIDO, itemOf, current } from "./rules.js";
+import { newSheet, upgradeSheet, sheetFromTemplate, applyOp, present, publicItem, loadLore, equippedItems, CAIDO, itemOf, current, vestido } from "./rules.js";
 import { PORCENTAJES } from "./creacion.js";
 import { activeFightOf, fightsFor } from "./combat.js";
 import { ensureGachas, listGachas, rollGacha, recentDice, pendingDice, logPull } from "./gachas.js";
@@ -600,6 +600,9 @@ async function dressTokens(sql, map, mapRow) {
     for (const t of map.tokens) if (t.kind === "player") {
       const sh = bySeat.get(t.seat);
       t.look = sh ? lookOf(sh, lore, equippedItems(sh, lore)) : lore.chibi.default;
+      // En 3D se ve la ropa con figura que lleve equipada (Personaje3D.gd).
+      const viste = sh ? vestido(sh, lore) : [];
+      if (viste.length) t.viste = viste;
       const subida = subidaVisible(sh, mapRow.place);
       if (subida) t.subida = subida;
     }
@@ -690,7 +693,7 @@ async function uploadAudio(req, DB, email, origin) {
 }
 
 // Recursos públicos (logo, favicon, íconos y carteles de gachas): se ven también en la pantalla de acceso.
-const mediaFile = /^\/media\/(marca\.webp|piezas\.png|favicon\.png|apple-touch-icon\.png|(?:gachas|items|ui)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp)|vistas\/[a-z0-9-]+\.(?:png|webp)|invocaciones\/[a-z0-9-]+\/[a-z]+\.png)$/;
+const mediaFile = /^\/media\/(marca\.webp|piezas\.png|favicon\.png|apple-touch-icon\.png|(?:gachas|items|items\/ropa|ui)\/[a-z0-9-]+\.webp|chibi\/[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|webp)|vistas\/[a-z0-9-]+\.(?:png|webp)|invocaciones\/[a-z0-9-]+\/[a-z]+\.png)$/;
 function media(p) {
   try {
     const body = fs.readFileSync(path.join(here, "..", p));

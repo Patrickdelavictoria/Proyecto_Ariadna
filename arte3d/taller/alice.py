@@ -294,6 +294,8 @@ ani = lambda s: [[V((s * (c.x + rx * math.sin(TAU * j / NL)), c.y - ry * math.co
 ZL = P.zona('medias', (704, 512, 896, 768), ani(1), True, 'blanco')
 for s in (1, -1): M.tubo(ani(s), w_pierna, None, uvf=ZL.uv, tapa0=False, tapa1=False)
 X, Y, Z = ZL.puntos(); C = lienzo(X, BLANCO); a = np.degrees(np.arctan2(X - .075, -Y)); C = tinta(C, borde(.0155 - np.abs(((Z - .4640 + .0025 * np.cos(np.radians(a * 3))) % .0620) - .0155)), '#33262f'); P.pinta(ZL, C); M.liso = False
+# las medias siguen hasta el tobillo por dentro de la bota: asi tapan la pierna entera con cualquier zapato
+tobillos(M, eje_p, PIE_[-1], (ROD.lerp(TOB, .85).z - .004, .0300, .0310), (.085, .145), 'blanco', NL)
 M.pieza = 'pololos'; f0 = len(M.f); NB = 12; M.tubo([[V((r * math.sin(TAU * j / NB) * 1.12, -r * .95 * math.cos(TAU * j / NB) + .002, z)) for j in range(NB)] for z, r in ((.800, .088), (.700, .112), (.600, .122), (.535, .118), (.505, .095))], lambda p, i=0, j=0: mez(('cadera', .35 + .65 * float(suave(.52, .64, p[2]))), ('muslo.L', .65 * float(suave(.64, .52, p[2]) * suave(-.03, .05, p[0]))), ('muslo.R', .65 * float(suave(.64, .52, p[2]) * suave(.03, -.05, p[0])))), 'blanco', tapa0=False)
 
 # ================================================= botas con piel y agujetas

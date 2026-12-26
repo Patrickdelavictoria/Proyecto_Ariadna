@@ -64,7 +64,7 @@ func imagen_de(nombre):
  if retratos.has(nombre):return retratos[nombre]
  # La dirección de una hoja animada lleva su versión.
  var limpia=nombre.get_slice("?",0)
- var suya=RegEx.create_from_string("^/media/(items|gachas|vistas|chibi/combate|invocaciones/[a-z0-9-]+)/[a-z0-9_-]+[.](webp|png)$").search(limpia)!=null
+ var suya=RegEx.create_from_string("^/media/(items|items/ropa|gachas|vistas|chibi/combate|invocaciones/[a-z0-9-]+)/[a-z0-9_-]+[.](webp|png)$").search(limpia)!=null
  var ruta=ProjectSettings.globalize_path("res://.."+limpia if suya else "res://../lore/img/"+limpia.get_file())
  if FileAccess.file_exists(ruta):
   var img=Image.load_from_file(ruta)

@@ -7,19 +7,20 @@
 <script src="motor3d.js"></script>
 <script>
 // hoja(cuadros, {ancho, alto, columnas}): dibuja una hoja de fotos y la devuelve como imagen.
-// cuadro: {m, clip, t, giro, pitch, az, x, y, alto, fov, recuesta, alza, solo} o {lam: 'alice/lamina.jpg', r: [x0,y0,x1,y1]} o los dos con mezcla
-const rad = Math.PI / 180, motor = crearMotor(document.getElementById('c'), { alfa: false, conservar: true }), listos = {}, fotos = {}
+// cuadro: {m, clip, t, giro, pitch, az, x, y, alto, fov, recuesta, alza, solo, viste} o {lam: 'alice/lamina.jpg', r: [x0,y0,x1,y1]} o los dos con mezcla
+// viste: 'nada' (solo el cuerpo base), una lista de prendas, o { solo: [partes] }. Con fondo 'nada' la hoja sale sin fondo.
+const rad = Math.PI / 180, motor = crearMotor(document.getElementById('c'), { alfa: true, conservar: true }), listos = {}, fotos = {}
 const camara = new THREE.PerspectiveCamera(22, 1, .1, 60), base = new THREE.Group(); motor.escena.add(base)
 const Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), eje = new THREE.Vector3()
 async function modelo(m) { return listos[m] ??= await motor.cargar(await (await fetch('/personajes/' + m + '/' + m + '.glb?' + Date.now())).arrayBuffer()) }
 async function lamina(f) { return fotos[f] ??= await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = '/personajes/' + f }) }
 async function hoja(cuadros, { ancho = 640, alto = 640, columnas = 2, fondo = '#c39f38' } = {}) {
-  const filas = Math.ceil(cuadros.length / columnas), h = document.createElement('canvas'), x = h.getContext('2d'); h.width = ancho * columnas; h.height = alto * filas; x.fillStyle = fondo; x.fillRect(0, 0, h.width, h.height); x.imageSmoothingQuality = 'high'
-  motor.dibujante.setPixelRatio(1); motor.dibujante.setSize(ancho, alto, false); motor.escena.background = new THREE.Color(fondo); camara.aspect = ancho / alto
+  const filas = Math.ceil(cuadros.length / columnas), h = document.createElement('canvas'), x = h.getContext('2d'); h.width = ancho * columnas; h.height = alto * filas; const hueco = fondo === 'nada'; if (!hueco) { x.fillStyle = fondo; x.fillRect(0, 0, h.width, h.height) } x.imageSmoothingQuality = 'high'
+  motor.dibujante.setPixelRatio(1); motor.dibujante.setSize(ancho, alto, false); motor.escena.background = hueco ? null : new THREE.Color(fondo); motor.dibujante.setClearColor(0, hueco ? 0 : 1); camara.aspect = ancho / alto
   for (let i = 0; i < cuadros.length; i++) {
     const c = cuadros[i], X = i % columnas * ancho, Z = Math.floor(i / columnas) * alto
     if (c.m) {
-      const p = await modelo(c.m); base.clear(); base.add(p.cuerpo); motor.congelar(p, c.clip ?? 'pose', c.t ?? 0); motor.levanta(p, c.alza ?? 0)
+      const p = await modelo(c.m); base.clear(); base.add(p.cuerpo); motor.vestir(p, c.viste); motor.congelar(p, c.clip ?? 'pose', c.t ?? 0); motor.levanta(p, c.alza ?? 0)
       const fov = c.fov ?? 22, pi = (c.pitch ?? 0) * rad, az = (c.az ?? 0) * rad, a = c.alto ?? 2.2, lejos = a / 2 / Math.tan(fov * rad / 2), cx = c.x ?? 0, cy = c.y ?? 1
       camara.fov = fov; camara.updateProjectionMatrix(); camara.position.set(cx + Math.sin(az) * Math.cos(pi) * lejos, cy + Math.sin(pi) * lejos, Math.cos(az) * Math.cos(pi) * lejos); camara.lookAt(cx, cy, 0)
       motor.luz.set(-.36, .73, .58).normalize().applyAxisAngle(Y, az); motor.enfoca(cx, cy, a < 1.1 ? Math.hypot(a / 2, a / 2 * camara.aspect, .2) : 0); motor.tinta.value = c.linea ?? .0080
@@ -33,7 +34,7 @@ async function hoja(cuadros, { ancho = 640, alto = 640, columnas = 2, fondo = '#
       for (let k = m0; k <= m1; k++) { const v = Z + alto / 2 - (k * c.rej - cy) * e; x.strokeStyle = k % 5 ? '#0af6' : '#f0fc'; x.beginPath(); x.moveTo(X, v); x.lineTo(X + ancho, v); x.stroke(); if (k % 2 === 0) { x.fillStyle = '#fffd'; x.fillRect(X, v - 7, 30, 13); x.fillStyle = '#000'; x.fillText(Math.round(k * c.rej * 1000), X + 2, v + 4) } }
     }
     if (c.nota) { x.fillStyle = '#000a'; x.fillRect(X, Z, ancho, 22); x.fillStyle = '#fff'; x.font = '15px sans-serif'; x.fillText(c.nota, X + 6, Z + 16) }
-    x.strokeStyle = '#0006'; x.strokeRect(X + .5, Z + .5, ancho - 1, alto - 1)
+    if (!hueco) { x.strokeStyle = '#0006'; x.strokeRect(X + .5, Z + .5, ancho - 1, alto - 1) }
   }
   return h.toDataURL('image/png')
 }

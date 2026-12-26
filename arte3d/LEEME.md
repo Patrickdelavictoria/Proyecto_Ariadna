@@ -65,12 +65,26 @@ Por el nombre: «Shiro Lin» usa `media/3d/shiro-lin.glb`. Vale para NPC y para 
 
 ## Lo que cumplen todos
 
-- Hasta 6000 vértices y una sola imagen de 1024 × 1024.
+- Hasta 6000 vértices con su ropa de origen, 7200 contando el cuerpo base que esa ropa tapa, y una sola imagen de 1024 × 1024.
 - Movimientos `pose`, `reposo`, `caminar`, `correr` y `golpe`. Opcionales: `parpadeo`, `saludo` y `risa`.
 - Los que empiezan por `gesto_` son lo suyo de cada quien: `gesto_cafe` de Vincere, `gesto_flor` de Sakury, `gesto_estrella` de Hoshika, `gesto_reloj` de Sebastián y `gesto_poste` de Caldemora. El juego los hace solo cada 14 a 28 segundos si está quieto y sin pelea. Para añadir uno basta con llamarlo así en Blockbench. Si algo tiene que sonar en mitad de uno, se apunta en `SUENA` (`godot/Gente3D.gd`) con su segundo.
 - La altura de su ficha, medida hasta la cabeza sin gorra, orejas ni adornos. Alice (1,40 m), Brando (1,95 m), Hoshika (1,60 m) y Sebastián (1,85 m) no la tienen: es un supuesto.
 
 `test/personajes-3d.test.js` lo comprueba.
+
+## Cuerpo y ropa
+
+Cada modelo lleva dos cosas separadas, su cuerpo base y su ropa. Así una prenda se cambia por otra sin romper al personaje.
+
+- **Cuerpo base.** Lo suyo (cabeza, pelo, orejas, manos, cola y lo que usa en sus gestos) más un maniquí liso y sin rasgos. `taller/maniqui.py` lo arma igual para todos, a la medida del esqueleto de cada quien y del color de su piel. Va en trozos: torso, cintura, cadera y, por lado, brazo, antebrazo, muslo, pierna, tobillo y pie. En Blockbench son las piezas `maniqui_…`: no las edites, se rehacen con el modelo.
+- **Ropa.** `lore/ropa.json` dice qué piezas del modelo forman cada prenda, en qué casilla del equipo va y qué trozos del cuerpo base tapa del todo. Cada prenda es además un objeto del juego: Común, sin efecto y con su icono en `media/items/ropa`.
+- **Piel de una prenda** (`piel` en la tabla). Lo que su dueño enseña con ella y no es tela: el pecho de Brando bajo su abrigo, las piernas bajo una falda. Solo se le ve a él. A otro personaje le pasa la tela, y debajo se le ve su propio cuerpo base.
+- **En el juego.** De origen cada quien lleva toda su ropa, sin tenerla en la ficha. Lo que equipa con figura ocupa su casilla y quita de ahí la prenda de origen. Al quitárselo, vuelve. `godot/Personaje3D.gd` cose en una sola malla lo que se ve.
+- **Prendas de otro.** Se ajustan a los huesos de quien las lleva, sin cambiar de talla. Gorros y lentes se ajustan además a su cara. Para eso cada modelo dice dónde tiene los ojos y la coronilla: sale solo de la pieza `cara` y de los huesos `parpado…`, y quien no tiene cara humana lo dice con `cabeza` en la tabla.
+
+Al cambiar la tabla, `node arte3d/taller/a_glb.mjs` rehace los `.glb` y `node arte3d/taller/iconos.mjs` los iconos. Los dos admiten nombres de carpeta para hacer solo esos. En `Ver personajes.bat` se elige «Con su ropa» o «Cuerpo base».
+
+`test/ropa.test.js` y `test/ropa-3d.gd` lo comprueban.
 
 ## Hacer uno nuevo
 
@@ -78,6 +92,7 @@ Necesita Blender 5.1 y Node. Cada personaje es un guion en `taller/` que usa las
 
 - `sh taller/haz.sh alice` rehace el proyecto y el `.glb`. Si alguien editó el `.bbmodel` a mano, se detiene y no lo pisa.
 - Uno nuevo nace como borrador: su carpeta lleva un `.gitignore` y ni git ni el juego lo ven. Llama a la carpeta como su archivo del juego, por ejemplo `kaien-arashi`. Cuando Patrick lo apruebe: `node taller/a_glb.mjs --aprueba kaien-arashi`.
+- Nace con cuerpo y ropa separados. El maniquí se pone solo. Apunta sus prendas en `lore/ropa.json` y haz que cada una tape trozos enteros del cuerpo base. La piel que se ve debe ser el propio maniquí, sin piezas de piel dentro de una prenda. La cabeza va completa bajo un gorro. Llama `cara` a la pieza de su cara y `parpado…` a los huesos de sus párpados.
 - Fotos: `mira.mjs` (cualquier ángulo y movimiento), `tira.mjs` (un movimiento en cuadros), `encima.mjs` (la cara encimada con su lámina, con regla) y `patina.mjs` (cuánto resbalan los pies).
 
 ## Verlo dentro del juego
