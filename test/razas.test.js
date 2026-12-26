@@ -189,6 +189,13 @@ test("Fénix renace una vez; Tenshi aguanta a 0 PV; Hebi reduce el daño al baja
   const g = mesa(["Fénix"], [[5, 4]]); g.foes[0].e.abilities = [{ id: "x", name: "X", tipo: "verdadero", base: "9999", lado: "enemigo", objetivo: "uno" }];
   const pega = (z) => { z.eng.use(z.foes[0], 0, z.x.fid); z.hit(); };
   pega(g); assert.ok(g.x.e.cur.pv > 0 && !g.x.e.dead); g.full(g.foes[0]); pega(g); assert.ok(g.x.e.dead);
+  // Al renacer pierde los estados pasajeros y, con ellos, lo que le daban de más esa ronda (salió en npm run razas, con «The Best»).
+  const r = mesa(["Fénix"], [[5, 4]]); r.foes[0].e.abilities = g.foes[0].e.abilities;
+  (r.x.e.st ||= []).push({ nombre: "The Best", turnos: 3, mult: { PA: 2, PM: 2 } });
+  const doble = r.eng.D(r.x.e); Object.assign(r.x.e.cur, { pa: Math.floor(doble.PA), pm: Math.floor(doble.PM) });
+  pega(r); const queda = r.eng.D(r.x.e);
+  assert.ok(!r.x.e.dead && Math.floor(queda.PA) < Math.floor(doble.PA));
+  assert.ok(r.x.e.cur.pa <= Math.floor(queda.PA) && r.x.e.cur.pm <= Math.floor(queda.PM), "renace sin los PA ni el movimiento del estado que perdió");
   const t = mesa(["Tenshi"], [[5, 4]]); t.foes[0].e.abilities = [{ id: "x", name: "X", tipo: "verdadero", base: "1000", lado: "enemigo", objetivo: "uno" }];
   pega(t); assert.equal(t.x.e.cur.pv, 0); assert.ok(!t.x.e.dead); assert.ok(t.x.e.cur.pe < 5000);
   for (let i = 0; i < 12; i++) { t.full(t.foes[0]); if (t.f.status === "combat") pega(t); }

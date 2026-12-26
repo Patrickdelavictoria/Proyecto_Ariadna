@@ -84,8 +84,12 @@ export function vida(M) {
     const phoenix = traits(e, "revive")[0];
     if (phoenix && !spent(e, "revive", phoenix.dias).length) {
       spend(e, "revive", phoenix.dias);
+      const antes = D(e);
       e.st = (e.st || []).filter(duradero);
       if (phoenix.estado) e.st.push({ ...structuredClone(phoenix.estado), de: x.fid, propio: true, ...(phoenix.estado.dias || phoenix.estado.meses ? { caduca: caduca(phoenix.estado) } : {}) });
+      // Con los estados pasajeros se va lo que daban de más esta ronda: los PA y el movimiento no quedan por encima del máximo.
+      const ahora = D(e);
+      for (const [k, K] of [["pa", "PA"], ["pm", "PM"]]) if (Math.floor(ahora[K]) < Math.floor(antes[K])) e.cur[k] = Math.min(e.cur[k], Math.floor(ahora[K]));
       e.cur.pv = Math.max(1, Math.floor(D(e).PV * phoenix.pv / 100));
       fx("rescue", { to: x.fid, from: x.fid });
       return note + ". ✦ " + e.name + " renace de sus cenizas con " + e.cur.pv + " PV";
