@@ -6,7 +6,7 @@ export async function panel(a,b){
  const {jugador,seat}=a
  const op=b.accion
  if(['evento','examinar','aceptar','cobrar','abandonar'].includes(op))return resolver(a,b)
- if(["pelea","use","end","move","dodge","flee"].includes(op)&&(op==="pelea"||b.fight))return combate(a,b)
+ if(op==='pelea'||b.fight)return combate(a,b)
  // «choose» también es elegir raza, desde la ficha.
  if(['open','choose','end'].includes(op)&&!b.race){
   const {talk}=await jugador({kind:'talk',op,token:b.token,node:b.node,i:b.i})

@@ -1,7 +1,9 @@
 extends RefCounted
-# Lo que un jugador hace fuera de la pelea: crear su personaje, su ficha, narrar, tirar lo que pide su DM, abrir cajas, usar gachas y comprar.
+# Lo que un jugador hace fuera de la pelea: crear su personaje, su ficha, narrar, tirar lo que pide su DM, abrir cajas, usar gachas, comprar,
+# tratar con la gente que conoce y pedirle a su DM atacar a alguien.
 # Cada trámite manda una intención a la mesa y devuelve lo que enseña Panel.gd. El resultado siempre es del servidor.
-const ACCIONES=["narrar","actuar","lanzar","inspeccionar","dados","tirar","caja","abrir","gacha","girar","repetir","tienda","comprar","creacion","crear"]
+const ACCIONES=["narrar","actuar","lanzar","inspeccionar","dados","tirar","caja","abrir","gacha","girar","repetir","tienda","comprar","creacion","crear",
+ "relaciones","acompanar","decir","atacar","retirar"]
 const HORA=3600000.
 var m        # Mesa.gd
 
@@ -203,16 +205,100 @@ func comprar(b):
  if fallo:return {"error":fallo}
  return tienda(b,str(que.name).get_slice(" · ",1) if que else "Compra hecha")
 
+# ---------- la gente ----------
+# A quién conoce y qué los une. «firma» cambia cuando cambia algo de eso: Lobby.gd repinta la ventana.
+func gente():return m.mesa.get("npcs",[])
+func firma():return hash(gente())
+
+func relaciones(_b={},hecho=""):
+ var lugar=m.mesa.get("place")
+ return {"tipo":"Relaciones","name":"Tu gente","gente":gente(),"firma":firma(),"aqui":int(lugar.id) if lugar else -1,"hecho":hecho}
+
+func conocido(id):
+ for n in gente():
+  if id!=null and int(n.id)==int(id):return n
+ return null
+
+# La conversación abierta, tal como la mandó la mesa. A la ventana se le suma lo que se le puede pedir a esa persona.
+# «dice» sustituye su última frase y «tirada» rueda el dado con que se le quiso convencer.
+var habla=null
+func platica(vista,dice="",tirada=null):
+ habla=vista
+ if vista==null:return null
+ var c={"tipo":"Charla"}
+ c.merge(vista)
+ if dice:c.text=dice
+ if tirada:c.tirada=tirada
+ c.trato=trato(vista)
+ return c
+
+# Que acompañe, contratarlo, despedirse o atacarlo: lo que la mesa dice que se puede con cada quien (ofertas, en src/companeros.js).
+# La gente del mundo vivo va de paso: no se queda a pelear.
+func trato(v):
+ var t=ficha_del_mapa(v.get("token")) if m.mapa else null
+ var n=conocido(v.get("npc"))
+ return {"espera":espera(),"puede":n.get("puede") if n else null,"sigue":n.get("sigue") if n else null,"dinero":int(ficha().get("dinero",0)),"pedido":pide(),
+  "ataca":t!=null and t.get("kind")=="npc" and t.get("npc")!=null and not t.get("suceso")}
+
+# Pedirle que acompañe (un D20 con su Carisma, una vez al día), contratarlo o despedirse. Lo resuelve la mesa.
+func acompanar(b):
+ var r=await m.pedir({"kind":"companion","op":str(b.modo),"npc":int(b.npc)})
+ if r.has("error"):
+  m.leer()
+  return r
+ # Quién acompaña a quién llega con el estado.
+ await m.pedir({"kind":"state"})
+ m.actualizar({})
+ var dice=str(r.get("texto",""))
+ if b.get("desde")=="Relaciones" or habla==null:return relaciones({},dice)
+ var tirada=null
+ if r.get("dado"):
+  var bono=int(r.get("bono",0))
+  tirada={"id":"convence-%d-%d"%[int(b.npc),Time.get_ticks_msec()],"lados":20,"valores":[int(r.dado)],"mod":bono,"total":int(r.dado)+bono,"nueva":true,"suena":"victoria" if r.get("ok") else "falla"}
+  # Lo que salió se cuenta como un gesto, igual que en la web.
+  dice="*Sacas %d%s.* %s"%[int(r.dado),(" + %d"%bono if bono>0 else " − %d"%-bono) if bono else "",dice]
+ return platica(habla,dice,tirada)
+
+# Lo que el diálogo no contempla: se le dice de palabra y contesta el DM, como cualquier otra acción.
+func decir(b):
+ if espera():return {"error":"Tu DM todavía no ha respondido tu acción anterior. Mírala en «Narrar»."}
+ var fallo=await manda({"kind":"act","action":"Con %s: %s"%[habla.name if habla else "alguien",str(b.get("texto","")).strip_edges()],"last":seq()})
+ if fallo:return {"error":fallo}
+ await despedir()
+ return narrar()
+
+func despedir():
+ if habla==null:return
+ habla=null
+ await m.pedir({"kind":"talk","op":"end"})
+
+# ---------- atacar a alguien ----------
+# El jugador lo pide junto a su objetivo y su DM decide si hay pelea. Nadie más se entera hasta entonces.
+func pide():return not m.mesa.get("attacks",[]).is_empty()
+
+func atacar(b):
+ var fallo=await manda({"kind":"attack","op":"ask","token":str(b.get("token",""))})
+ if fallo:return {"error":fallo}
+ await despedir()
+ return null
+
+func retirar(_b={}):
+ var fallo=await manda({"kind":"attack","op":"cancel"})
+ if fallo:return {"error":fallo}
+ return platica(habla) if habla!=null else null
+
 # ---------- lo que hay a mano ----------
 # Todo lo que queda a una casilla y lo que se puede hacer con ello. Lobby.gd ofrece lo que se tiene de frente y con Tab enseña el resto.
-# «lado» marca lo que casi siempre está al lado, como quien acompaña: no tapa a lo demás.
+# «lado» marca lo que casi siempre está al lado, como quien acompaña: no tapa a lo demás. «aparte» es lo que no se hace
+# sin querer, como atacar a otro jugador: solo sale en la lista de Tab, y pregunta antes.
 func a_mano(p):
  var mapa=m.mapa
  var r=[]
  if mapa.get("locked") or ficha().get("dead") or m.en_pelea()!=null:return r
  var cols=int(mapa.cols)
  var libre=espera()==""
- var pon=func(id,x,y,nombre,ops,lado=false):r.append({"id":id,"x":int(x),"y":int(y),"nombre":nombre,"ops":ops,"lado":lado})
+ var pon=func(id,x,y,nombre,ops,lado=false,aparte=false):r.append({"id":id,"x":int(x),"y":int(y),"nombre":nombre,"ops":ops,"lado":lado,"aparte":aparte})
+ var pedido=pide()
  var sucesos={}
  var mundo=mapa.get("mundo") if mapa.get("mundo") else {}
  for e in mundo.get("eventos",[]):
@@ -232,7 +318,10 @@ func a_mano(p):
    if not t.container.get("opened"):pon.call(t.id,t.x,t.y,t.name,[{"texto":("Abrir " if una_vez(t.container.key) else "Usar ")+t.name,"accion":"caja","token":t.id}])
   elif t.get("gacha"):pon.call(t.id,t.x,t.y,t.name,[{"texto":"Usar "+t.name,"accion":"gacha","gacha":t.gacha}])
   elif t.get("doma"):pon.call(t.id,t.x,t.y,t.name,[{"texto":"Domesticar","accion":"llevar","token":t.id}])
+  elif clase=="player" and not pedido:
+   pon.call(t.id,t.x,t.y,t.name,[{"texto":"Atacar a %s…"%t.name,"accion":"atacar","token":t.id,"pregunta":"¿Atacar a %s? Tu DM decide si empieza la pelea."%t.name,"no":"Mejor no","si":"Sí, atacar"}],false,true)
   elif clase=="object" and libre:pon.call(t.id,t.x,t.y,t.name,[{"texto":"Examinar "+t.name,"accion":"inspeccionar","token":t.id,"x":t.x,"y":t.y}])
+ if pedido:pon.call("ataque",p.x,p.y,"Tu ataque",[{"texto":"Retirar la petición de ataque","accion":"retirar"}],false,true)
  var puestos={}
  for o in mapa.get("compras",[]):puestos[[int(o.x),int(o.y)]]=str(o.name).get_slice(" · ",0)
  for c in puestos:pon.call("",c[0],c[1],puestos[c],[{"texto":"Comprar en "+puestos[c],"accion":"tienda","x":c[0],"y":c[1]}])

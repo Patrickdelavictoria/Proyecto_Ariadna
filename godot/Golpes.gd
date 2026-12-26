@@ -14,6 +14,10 @@ var suelo:={}      # a quién se ve ya caído
 var seat:=0
 var proyectil:MeshInstance3D
 var objetivo_token:=""
+var apunta_token:=""      # a quien se tiene bajo el puntero
+var estrena=null          # la pelea que empezó estando ya en el nivel: se ve desde su primer golpe
+var vistas:={}            # la vida que se ve de cada quien: baja cuando le llega el golpe, no cuando lo dice Node
+var vidas:={}             # la misma, acercándose poco a poco para las barras
 
 # Duración de cada efecto en segundos, como TIME en public/battle.js. Con muchos en espera van más deprisa: una bandada
 # entera da veinte golpes en un turno.
@@ -46,15 +50,17 @@ func color_de(e):
 func recibir(f):
  if not f is Dictionary or not f.has("fighters") or not f.has("id"):return
  if f.get("seat")!=null:seat=int(f.seat)
- if str(f.id)!=str(pelea):luchadores.clear()
+ if str(f.id)!=str(pelea):
+  luchadores.clear()
+  vistas.clear()
+  vidas.clear()
  pelea=f.id
  rev=int(f.get("rev",0))
  for x in f.fighters:luchadores[x.fid]=x
  var id=str(f.id)
  var seq=int(f.get("fxSeq",0))
  if not ultimo.has(id):
-  ultimo[id]=seq
-  return
+  ultimo[id]=0 if id==str(estrena) else seq
  for e in f.get("fx",[]):
   if int(e.k)>ultimo[id]:cola.append(e)
  cola=intercalar(cola)
@@ -79,6 +85,20 @@ func intercalar(l):
     if r[-1].type!="guard":break
   i=j
  return r
+
+# Ya se vio todo lo que pasó.
+func quietos():return actual==null and cola.is_empty()
+
+const EFECTO={"hit":-1.,"heal":1.}
+# Con cuánto empezó alguien de quien aún no se ha visto ningún golpe.
+func de_antes(x):
+ var n=float(x.pv)
+ for e in cola:
+  if e.get("to")==x.fid and e.get("amount"):n-=float(e.amount)*EFECTO.get(e.type,0.)
+ return clampf(n,0.,x.maxPv)
+
+func vida(x):return vistas.get(x.fid,float(x.pv))
+func parte(x):return clampf(vidas.get(x.fid,vida(x))/maxf(1.,x.maxPv),0.,1.)
 
 func token_de(fid):
  var x=luchadores.get(fid)
@@ -124,10 +144,15 @@ func ajuste(token):
   r.empuje=e.empuje
   r.salto=e.salto
   r.destello=e.destello
- if token==objetivo_token and objetivo_token!="":r.contorno=1.0
+ if token!="" and token in [objetivo_token,apunta_token]:r.contorno=1.0
  return r
 
 func _process(dt):
+ for fid in luchadores:
+  var x=luchadores[fid]
+  if quietos():vistas[fid]=float(x.pv)
+  elif not vistas.has(fid):vistas[fid]=de_antes(x)
+  vidas[fid]=vistas[fid] if not vidas.has(fid) or j.cine.reducir else lerpf(vidas[fid],vistas[fid],1.-exp(-9.*dt))
  for k in estados:
   var e=estados[k]
   e.destello=move_toward(e.destello,0,dt*3.2)
@@ -157,6 +182,9 @@ func encarar(de,a):
 var vistos:=0
 func empezar(e):
  vistos+=1
+ if EFECTO.has(e.type) and e.get("amount") and luchadores.has(e.get("to")):
+  var x=luchadores[e.to]
+  vistas[e.to]=clampf(vida(x)+float(e.amount)*EFECTO[e.type],0.,x.maxPv)
  var dur=DURACION.get(e.type,.3)*(1.35 if e.get("fuerte") else 1.0)/clampf(cola.size()/8.,1.,3.)
  var de=token_de(e.get("from"))
  var a=token_de(e.get("to"))

@@ -47,7 +47,7 @@ wss.on('connection',(ws,req)=>{
   if(b.op==='salir')return salir()
   if(!q)return
   if(b.op==='panel')return enviar(b.fondo?{pelea:await panel(a,b)}:{panel:await panel(a,b)})
-  if(['andar','cruzar','elegir','ver','finCine'].includes(b.op))await actualizar(b)
+  if(['andar','cruzar','elegir','ver','finCine','soltar'].includes(b.op))await actualizar(b)
  }))
  serie(async()=>{
   a=await mesa()

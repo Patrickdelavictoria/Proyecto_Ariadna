@@ -52,7 +52,7 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
   if(r.status!==303)throw Error('La mesa no reconoce a «'+como+'».')
   cookie=r.headers.get('set-cookie').split(';')[0]
  }
- let mesa={},mapa=null,seat,pedido=0,puesto=0,cerrado=false,enVivo=false,direccion=0,revision=0
+ let mesa={},mapa=null,seat,pedido=0,puesto=0,cerrado=false,enVivo=false,direccion=0,revision=0,suelta=null
  async function pedir(body){
   const n=++pedido
   let r
@@ -80,7 +80,7 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
  async function releer(){mapa=null;await pedir({kind:'state'})}
 
  // Tiempo real. Los avisos juntos se atienden con una sola lectura y una caída se reintenta sola.
- let ws,espera=900,reloj,leyendo=false,otra=false,vista=''
+ let ws,espera=900,reloj,lectura=null,otra=false,vista=''
  function mirar(){
   if(ws?.readyState!==WebSocket.OPEN||!mapa)return
   const clave=mapa.place+'/'+mapa.shape
@@ -88,13 +88,15 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
   vista=clave
   ws.send(JSON.stringify({type:'watch',place:mapa.place,shape:mapa.shape,rev:mapa.rev}))
  }
- async function leer(){
-  if(leyendo){otra=true;return}
-  leyendo=true
-  try{do{otra=false;await pedir({kind:'state'})}while(otra&&!cerrado)}
-  catch(e){if(e.status!==503)console.error(e.message)}
-  finally{leyendo=false}
-  if(!cerrado)alCambiar()
+ // Quien espera a leer() tiene al volver un estado pedido después de llamarla: si ya había una lectura en marcha, se espera a la siguiente.
+ function leer(){
+  if(lectura){otra=true;return lectura}
+  return lectura=(async()=>{
+   try{do{otra=false;await pedir({kind:'state'})}while(otra&&!cerrado)}
+   catch(e){if(e.status!==503)console.error(e.message)}
+   finally{lectura=null}
+   if(!cerrado)alCambiar()
+  })()
  }
  function conectar(){
   if(cerrado)return
@@ -121,7 +123,9 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
  async function accion(b={}){
   let aviso=''
   const yo=()=>mapa?.tokens.find(t=>t.mine)
-  const enPelea=()=>mesa.fights?.find(f=>f.status!=='end'&&f.fighters.some(x=>x.seat===seat))
+  // La pelea que tiene en pantalla. Quien huyó ya no está dentro, y de la que ya se vio acabar solo queda el reparto.
+  if(b.op==='soltar')suelta=b.pelea
+  const enPelea=()=>mesa.fights?.find(f=>f.status!=='end'&&f.id!==suelta&&f.fighters.some(x=>x.seat===seat&&!x.fled))
   if(b.rev===revision&&!enPelea()&&yo()){
    const p=yo(),path=b.op==='andar'&&camino(b,p)
    try{
@@ -152,7 +156,7 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
   const puerta=m.doors.find(d=>dist(p,d)<=1&&abierta(d))
   const lugar=mesa.place?.id===m.place?mesa.place:null
   return {
-   ...entorno(m,p),peleaRev:pelea?.rev,pelea:pelea?.id,cols:m.cols,nivel:lugar?.code||'',puerta:puerta?{x:puerta.x,y:puerta.y}:null,
+   ...entorno(m,p),peleaRev:pelea?.rev,pelea:pelea?.id,fase:pelea?.status,botin:mesa.fights?.filter(f=>f.status==='loot'&&f.id===suelta).map(f=>({id:f.id,rev:f.rev}))[0]||null,huyo:!!mesa.fights?.some(f=>f.status!=='end'&&f.fighters.some(x=>x.seat===seat&&x.fled)),cols:m.cols,nivel:lugar?.code||'',puerta:puerta?{x:puerta.x,y:puerta.y}:null,
    npc:npcs[0],npcs,domas:cerca.filter(t=>t.doma).map(t=>t.id),caida:pelea?null:caida(ficha),rescate:ficha.rescate||null,confirmacion:b.op==='andar',compartida:true,
    titulo:lugar?.name||'Exploración',linea:'',opciones:[],
    actores:cerca.map(t=>({...carton(t),id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:!!t.enEscena,tipo:tipo(t),color:color(t),danza:!!t.danza,caido:caidos.has(t.id),

@@ -295,9 +295,27 @@ static func tipo(t):
  if r==null:return "otro"
  return "viruta" if r.get_string(1)=="21" else "enemigo_"+r.get_string(1)
 
+# La pelea que tiene en pantalla. Quien huyó ya no está dentro.
+var suelta=null         # la que ya se vio acabar: queda repartir el botín, pero se vuelve a andar
 func en_pelea():
  for f in mesa.get("fights",[]):
-  if f.status!="end" and f.fighters.any(func(x):return x.get("seat")!=null and int(x.seat)==seat):return f
+  if f.status!="end" and f.id!=suelta and suyo(f)!=null and not suyo(f).get("fled"):return f
+ return null
+
+func suyo(f):
+ for x in f.fighters:
+  if x.get("seat")!=null and int(x.seat)==seat:return x
+ return null
+
+# El reparto que espera a su DM, y cómo salió de la última pelea: lo cuenta el registro de su ficha.
+func botin():
+ for f in mesa.get("fights",[]):
+  if f.status=="loot" and f.id==suelta:return {"id":f.id,"rev":f.rev}
+ return null
+
+static func cierre(ficha):
+ for x in ficha.get("log",[]).slice(0,4):
+  if str(x.message).begins_with("Fin de «"):return {"at":x.created,"texto":x.message}
  return null
 
 func yo():
@@ -314,7 +332,8 @@ func entorno(m,p):
  if expediciones==null:expediciones={}
  var tablon=expediciones.get("tablon")
  var r={"mundo":mundo,"expediciones":expediciones,"junto":tablon!=null and dist(tablon,p)<=1,"cerca":tramites.a_mano(p),
-  "dados":mesa.get("diceRequests",[]),"turno":tramites.turno(),"fijo":m.get("locked",false)}
+  "dados":mesa.get("diceRequests",[]),"turno":tramites.turno(),"fijo":m.get("locked",false),
+  "ataque":tramites.pide(),"conocidos":tramites.firma(),"trato":tramites.trato(tramites.habla) if tramites.habla!=null else null}
  if m.get("cine"):r.relato=m.cine
  return r
 
@@ -392,7 +411,8 @@ func estado(b={}):
   if t.get("sigue")!=null and int(t.sigue)==seat:a.mio=true
   actores.append(a)
  var v=entorno(m,p)
- v.merge({"ficha":int(ficha.rev),"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"cols":cols,"nivel":lugar.get("code","") if lugar else "",
+ v.merge({"ficha":int(ficha.rev),"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"fase":pelea.status if pelea else null,"botin":botin(),"cierre":cierre(ficha),
+  "huyo":mesa.get("fights",[]).any(func(f):return f.status!="end" and suyo(f)!=null and suyo(f).get("fled")),"cols":cols,"nivel":lugar.get("code","") if lugar else "",
   "caida":caida(ficha) if pelea==null else null,"rescate":ficha.get("rescate"),"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
   "actores":actores,"look":p.get("look"),"x":p.x,"y":p.y,"dx":0,"dy":0,"rev":revision,"alcance":alcance,"total":total,"direccion":direccion,
   "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"manos":preload("res://Objeto3D.gd").manos(ficha),"velocidad":ficha.get("velocidad",0),"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"plano":m,
@@ -418,25 +438,24 @@ func atender(b):
  if b.get("op")=="panel":
   var r=await panel(b)
   if r is Dictionary and r.has("error"):return {"error":r.error}
+  # Despedirse de una charla no trae nada que enseñar: su ventana ya se cerró sola y puede haber otra abierta.
+  if b.get("accion")=="end":return null
   return {"pelea":r} if b.get("fondo") else {"panel":r}
- if b.has("op") and not b.op in ["andar","cruzar","ver"]:return null
+ if b.has("op") and not b.op in ["andar","cruzar","ver","soltar"]:return null
+ if b.get("op")=="soltar":suelta=b.pelea
  return {"estado":await estado(b)}
 
 # Puente limitado a intenciones del jugador. Nunca se manda un asiento o un rol elegido aquí.
 func panel(b):
  var op=b.get("accion","")
  if op in ["evento","examinar","aceptar","cobrar","abandonar"]:return await resolver(b)
- if op in ["pelea","use","end","move","dodge","flee"] and (op=="pelea" or b.get("fight")):return await combate(b)
+ if op=="pelea" or b.get("fight")!=null:return await combate(b)
  if op in Tramites.ACCIONES:return await tramites.atender(b)
  # «choose» también es elegir raza, desde la ficha.
  if op in ["open","choose","end"] and not b.has("race"):
   var t=await pedir({"kind":"talk","op":op,"token":b.get("token"),"node":b.get("node"),"i":b.get("i")})
   if t.has("error"):return t
-  if op!="end" and t.get("talk"):
-   var c={"tipo":"Charla"}
-   c.merge(t.talk)
-   return c
-  return null
+  return tramites.platica(t.get("talk") if op!="end" else null)
  if op in ["caida","sobrevivir"]:return await supervivencia(op)
  if op in ["llevar","soltar"]:
   var r=await pedir({"kind":"mascota","op":op,"token":b.get("token")})
@@ -465,26 +484,28 @@ func supervivencia(op):
  c.merge({"tipo":"Supervivencia","name":"Muerte definitiva" if c.muerto else "Entre la vida y la muerte","salio":salio,"tirada":tirada})
  return c
 
+# Cada jugada y los datos que la acompañan. «que» es la acción que se declara. La misma lista está en godot/combate.mjs.
+const JUGADAS={"use":["ab","target","x","y","otros","cant"],"end":[],"flee":[],"move":["x","y"],"dodge":["esquivar","contra","todos"],
+ "declare":["fid","que","ab","target","x","y","otros","cant","esquivar"],"vote":["loot"],"seguir":[]}
+
+# Devuelve la pelea tal como la ve este jugador. Sin jugada, la que ya trajo la última lectura.
 func combate(b):
- if b.get("accion") in ["use","end","dodge","move","flee"]:
+ if JUGADAS.has(b.accion):
   if not (b.get("rev") is float or b.get("rev") is int):return {"error":"Actualiza el turno"}
-  var cuerpo={"kind":"fight","op":b.accion,"approach":true}
-  for k in ["fight","rev","ab","target","x","y","esquivar"]:
-   if b.has(k):cuerpo[k]=int(b[k]) if k in ["rev","ab","x","y"] and b[k]!=null else b[k]
+  var cuerpo={"kind":"fight","op":b.accion,"fight":b.fight,"rev":int(b.rev),"approach":true}
+  for k in JUGADAS[b.accion]:
+   if b.get(k)!=null:cuerpo["accion" if k=="que" else k]=int(b[k]) if k in ["ab","x","y"] else b[k]
   var r=await pedir(cuerpo)
-  if r.has("error"):return r
- var e=await pedir({"kind":"state"})
- if e.has("error"):return e
- var f=null
- for x in e.get("fights",[]):
-  if x.status=="combat":
-   f=x
-   break
- if f==null and e.get("fights",[]).size():f=e.fights[0]
- if f==null:return {"tipo":"Pelea","name":"Sin combate","fighters":[],"status":"libre"}
- var out={"tipo":"Pelea","seat":seat}
- out.merge(f)
- return out
+  # Si algo cambió entretanto, se relee para que el siguiente intento ya salga bien.
+  if r.has("error"):
+   leer()
+   return r
+  actualizar({})
+ # La que se pidió por su número: sigue ahí mientras se reparte el botín. Si no, la que tiene en pantalla.
+ var suya=en_pelea()
+ for f in mesa.get("fights",[]):
+  if b.get("fight")!=null and f.id==b.fight and suyo(f)!=null:suya=f
+ return suya.merged({"seat":seat}) if suya!=null else {"fighters":[]}
 
 func resolver(b):
  var r

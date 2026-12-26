@@ -69,5 +69,5 @@ export async function mesa({tutorial=true}={}){
  }
  // Corta las conexiones abiertas, como una red que falla. El servidor sigue en pie.
  const cortar=()=>{for(const s of abiertas)s.destroy()}
- return {retrato,cortar,base:DB.db,notificar:(place=1)=>live.notify({place}),app,sql,origin,seat,ficha,objeto,jugador,close(){live.close();server.close();server.closeAllConnections();DB.close();rmSync(tmp,{recursive:true,force:true})}}
+ return {retrato,cortar,base:DB.db,notificar:(place=1)=>live.notify({place}),app,sql,origin,seat,ficha,objeto,jugador,director:dm,close(){live.close();server.close();server.closeAllConnections();DB.close();rmSync(tmp,{recursive:true,force:true})}}
 }

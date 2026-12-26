@@ -299,6 +299,7 @@ func pieza(p,sitio,pocos):
   if pocos and (final*c.n).y<.1 and p[0]!=4:continue
   if rotulo(k,p[2],p[0])=="":continue
   var l=Label3D.new()
+  l.set_meta("cara",k)
   l.text=rotulo(k,p[2],p[0])
   l.font=Tema.titulo()
   l.font_size=96
@@ -319,7 +320,7 @@ func pieza(p,sitio,pocos):
  var suelo=INF
  for q in s.malla.get_faces():suelo=minf(suelo,(final*q).y)
  var viene=Vector3(randf_range(.75,1.),0,randf_range(-.5,.5)).normalized()
- return {"nodo":nodo,"cuerpo":cuerpo,"sombra":sombra,"material":m,"sitio":sitio,"final":final,"suelo":-suelo,"viene":viene,
+ return {"nodo":nodo,"cuerpo":cuerpo,"sombra":sombra,"material":m,"sitio":sitio,"final":final,"suelo":-suelo,"viene":viene,"sale":p[1],"tono":p[3],
   "eje":(viene.cross(Vector3.UP)+Vector3(randf_range(-.4,.4),randf_range(-.4,.4),randf_range(-.4,.4))).normalized(),
   "vueltas":randf_range(9.,13.),"tarde":piezas.size()*.055,"dura":randf_range(1.15,1.4)}
 
@@ -364,9 +365,14 @@ func cae_uno():
   vista.render_target_update_mode=SubViewport.UPDATE_ONCE
   caen.emit()
 
-# Un 20 o un 1 naturales se notan, solo si lo que se tiró fue 1d20.
+# Al quedar quietos, la cara que salió se distingue de las de al lado: en un dado de muchas caras la que mira
+# hacia quien juega se lee casi mejor que la de arriba. Un 20 o un 1 naturales se notan además en el dado, solo si lo que se tiró fue 1d20.
 func brillar():
  var v=tirada.get("valores",[])
+ if v.is_empty():return
+ for p in piezas:
+  for l in p.cuerpo.get_children():
+   if l is Label3D and l.get_meta("cara")!=p.sale:l.modulate=Color("fff4d8").lerp(p.tono,.62)
  if int(tirada.get("lados",0))!=20 or v.size()!=1 or tirada.get("llano"):return
  if int(v[0])==20:piezas[0].material.set_shader_parameter("brillo",.6)
  if int(v[0])==1:

@@ -110,6 +110,8 @@ func prisa():
 
 var panel=preload("res://Panel.gd").new()
 var golpes=preload("res://Golpes.gd").new()
+var combate=preload("res://Combate.gd").new()
+const NADA=[]
 var gente=preload("res://Gente3D.gd").new(self)
 var visita=preload("res://Visita.gd").new(self)
 var platica:=0.0          # de 0 a 1: al hablar con alguien la cámara se acerca a los dos
@@ -154,9 +156,17 @@ func _ready():
  add_child(audio)
  add_child(panel)
  panel.pedido.connect(hacer)
+ combate.j=self
+ add_child(combate)
+ # Cada jugada vuelve con la pelea entera, sin abrir ninguna ventana.
+ combate.pedido.connect(func(b):
+  b.op="panel"
+  b.fondo=true
+  enviar(b))
  add_child(cine)
  cine.instalar(audio,captura)
  panel.quieto=func():return cine.reducir
+ combate.quieto=panel.quieto
  cine.libre.connect(func():
   enviar({"op":"finCine"})
   if prueba:avanzar_prueba(estado))
@@ -283,25 +293,26 @@ func recibir():
 func atender(d):
  if d.has("pelea"):
   golpes.recibir(d.pelea)
-  if panel.visible and panel.datos.get("tipo")=="Pelea" and d.pelea.get("rev",-1)!=panel.revision:panel.mostrar(d.pelea)
+  combate.recibir(d.pelea)
+  # El registro o el reparto que se tenga abierto se pone al día.
+  if panel.visible and panel.datos.get("tipo") in ["Pelea","Botín"] and combate.f!=null:panel.mostrar(panel.datos.merged({"pelea":combate.f},true))
+  if prueba_pelea:probar_pelea.call_deferred()
+  if captura:verificar_turno()
   return
  if d.has("panel"):
   if d.panel is Dictionary and d.panel.get("regalo"):audio.sonar("objeto")
   if d.panel is Dictionary and d.panel.get("suena"):audio.sonar(d.panel.suena)
-  if d.panel is Dictionary and d.panel.get("tipo")=="Pelea":
-   golpes.recibir(d.panel)
-   if prueba_pelea:probar_pelea.call_deferred(d.panel)
   if d.panel is Dictionary and d.panel.get("tipo") in ["Mochila","Ficha"]:
    estado.manos=preload("res://Objeto3D.gd").manos(d.panel)
   if d.panel is Dictionary and d.panel.get("tipo")=="Narrar":leida()
   # Terminó de crear su personaje.
   if d.panel==null and creando():cine.agregar([nacer(panel.datos.datos.name)])
   panel.mostrar(d.panel)
-  if captura and panel.visible and panel.datos.tipo=="Pelea":verificar_turno()
   return
  if d.has("error"):
   # Un rechazo del servidor es parte del juego («No llegas a ese objetivo»): se avisa en pantalla, no en la consola.
   avisar(d.error)
+  combate.fallo()
   if panel.visible:panel.avisa(d.error)
  if d.has("web"):web=d.web
  if d.has("estado"):
@@ -343,15 +354,31 @@ func atender(d):
    if v.fin and not estado.get("fin",false) and not v.get("escenas",[]):audio.sonar("victoria")
    mensaje=v.aviso
   if v.get("pelea")!=estado.get("pelea"):
-   audio.cambiar("batalla" if v.get("pelea") else "lobby")
-   if v.get("pelea") and not prueba:enviar({"op":"panel","accion":"pelea"})
-   if not v.get("pelea") and panel.visible and panel.datos.get("tipo")=="Pelea":panel.cerrar()
-  # Cada cambio de la pelea trae sus golpes, con el panel abierto o cerrado.
-  if v.get("pelea") and v.get("peleaRev")!=null and int(v.peleaRev)!=pelea_vista:
-   pelea_vista=int(v.peleaRev)
-   enviar({"op":"panel","accion":"pelea","fondo":true})
+   if v.get("pelea"):
+    # La que empieza estando ya en el nivel se ve desde su primer golpe. Lo que se tuviera abierto se cierra para verla.
+    if estado.has("x"):golpes.estrena=v.pelea
+    pelea_vista=-1
+    if panel.visible and not creando():panel.cerrar()
+   else:fin_de_pelea(v)
+  var musica="batalla" if v.get("pelea") and v.get("fase","combat")=="combat" else "lobby"
+  if audio.tema!=musica:audio.cambiar(musica)
+  # Cada cambio de la pelea, o de su reparto, se pide entero: trae los golpes que faltan por ver.
+  var viva=v.get("pelea") if v.get("pelea") else v.botin.id if v.get("botin") else null
+  var su_rev=v.get("peleaRev") if v.get("pelea") else v.botin.rev if v.get("botin") else null
+  if viva!=null and su_rev!=null and int(su_rev)!=pelea_vista:
+   pelea_vista=int(su_rev)
+   enviar({"op":"panel","accion":"pelea","fight":viva,"fondo":true})
+  # Al cerrarla su DM, la ficha cuenta lo que se llevó.
+  var cierre=v.get("cierre")
+  if cierre_visto!=null and cierre and cierre.at!=cierre_visto:anunciar(cierre.texto,9.)
+  if v.has("x"):cierre_visto=cierre.at if cierre else 0
   if v.has("turno"):del_dm(v,estado)
+  # Pedir un ataque queda entre quien lo pide y su DM: se le dice cuando llega y cuando deja de estar pendiente.
+  if estado.has("x") and v.has("x") and v.get("ataque",false)!=estado.get("ataque",false):
+   if v.ataque:anunciar("Se lo pediste a tu DM. Nadie más lo sabe todavía.",6.)
+   elif not v.get("pelea"):anunciar("Tu ataque ya no está pendiente.",5.)
   estado=v
+  combate.remarcar()
   if v.get("compartida"):
    mundo_vivo(v)
    visita.recibir(v)
@@ -360,8 +387,7 @@ func atender(d):
 
   if v.get("escenas",[]).size()>0:cine.agregar(v.escenas)
   if prueba and not cine.ocupado:
-   if prueba_pelea:
-    if v.get("pelea") and not panel.visible and fase_pelea==0:enviar({"op":"panel","accion":"pelea"})
+   if prueba_pelea:pass
    elif directo:prueba_mesa(v)
    else:avanzar_prueba(v)
 
@@ -374,6 +400,18 @@ func poner_al_dia(v):
    elif quedan!=panel.datos.cosas:explorar(quedan)
   "Encargos":
    if panel.datos.junto!=v.get("junto",false):panel.cerrar()
+  "Relaciones":
+   if v.has("conocidos") and v.conocidos!=panel.datos.get("firma"):enviar({"op":"panel","accion":"relaciones"})
+  "Charla":
+   # Quien se aleja ya no escucha. Y lo que se le puede pedir cambia con lo que pase entretanto.
+   if v.get("compartida"):
+    var quien=v.actores.filter(func(a):return a.id==panel.datos.get("token"))
+    if quien.is_empty() or maxi(absi(int(quien[0].x)-int(v.x)),absi(int(quien[0].y)-int(v.y)))>1:panel.cerrar()
+    elif v.get("trato")!=null and panel.datos.get("trato")!=null and v.trato!=panel.datos.trato and not panel.rodando():panel.mostrar(panel.datos.merged({"trato":v.trato},true))
+  "Pelea":
+   if not v.get("pelea"):panel.cerrar()
+  "Botín":
+   if not v.get("botin") and not v.get("pelea"):panel.cerrar()
   "Narrar":
    if panel.datos.marca!=v.turno.marca:enviar({"op":"panel","accion":"narrar"})
   "Dados":
@@ -496,18 +534,21 @@ func puente():
    latido=reloj+10
   while ws.get_available_packet_count(): recibir()
 
-func probar_pelea(d):
- if fase_pelea==3:return
- var yo=null
- for a in d.fighters:
-  if a.get("seat")!=null and int(a.seat)==int(d.seat):yo=a
+# Con --pelea: toca una casilla azul, ataca y espera a ver los golpes. Cada versión de la pelea que llega da un paso.
+var probando=false
+func probar_pelea():
+ if probando or fase_pelea==3:return
+ probando=true
+ await paso_de_pelea()
+ probando=false
+
+func paso_de_pelea():
+ var d=combate.f
+ var yo=combate.yo
  # Tras el ataque da igual de quién sea el turno: pudo ser el último golpe de la pelea.
- if yo==null or fase_pelea<2 and d.turn!=yo.fid:
-  await get_tree().create_timer(.5).timeout
-  enviar({"op":"panel","accion":"pelea"})
-  return
+ if d==null or yo==null or fase_pelea<2 and d.turn!=yo.fid:return
  await get_tree().create_timer(.4).timeout
- if fase_pelea==0 and not panel.celdas.is_empty():
+ if fase_pelea==0 and not combate.celdas.is_empty():
   # La casilla azul más cerca de un rival y, a la par, la que más se aleja en diagonal: ahí se notaría un corrimiento.
   var col=int(estado.cols)
   var rivales=[]
@@ -518,10 +559,11 @@ func probar_pelea(d):
    for r in rivales:cerca=minf(cerca,maxf(absf(r.x-c.x),absf(r.y-c.y)))
    return cerca*100-absf(c.x-estado.x)-absf(c.y-estado.y)
   var mejor=null
-  for id in panel.celdas:
+  for id in combate.celdas:
    var c=Vector2(id%col,int(id/col))
    var en=escenario.pantalla(c)
-   if en.x>=660 or en.x<20 or en.y<80 or en.y>690:continue
+   # Que se pueda tocar: a la vista, sin un mando encima y sin nadie delante.
+   if en.x<20 or en.x>940 or en.y<90 or en.y>530 or combate.tapado(en) or combate.apuntado(en)!=null:continue
    if mejor==null or nota.call(c)<nota.call(mejor):mejor=c
   if mejor!=null:
    fase_pelea=1
@@ -535,13 +577,11 @@ func probar_pelea(d):
    Input.parse_input_event(clic)
    return
  if fase_pelea<=1:
-  if casilla_pedida!=null:
-   await get_tree().create_timer(.3).timeout
-   print("Clic en la casilla ",casilla_pedida," · Node la dejó en ",Vector2(estado.x,estado.y))
+  if casilla_pedida!=null:print("Clic en la casilla ",casilla_pedida," · Node la dejó en ",Vector2(estado.x,estado.y))
   fase_pelea=2
   var rival=null
   var habilidad=null
-  for a in yo.abilities:
+  for a in combate.habilidades():
    if habilidad==null and a.usable and not a.manual and not a.get("pide") and a.get("lado")!="yo":
     for x in d.fighters:
      if x.fid in a.get("targets",[]) and x.side!=yo.side and not x.dead:
@@ -551,12 +591,13 @@ func probar_pelea(d):
    push_error("Sin rival o sin habilidad para probar")
    get_tree().quit(1)
    return
-  panel.objetivo=rival.fid
-  panel.mostrar(d)
+  combate.elegida=int(habilidad.i)
+  combate.objetivo=rival.fid
+  combate.armar()
   await get_tree().create_timer(.5).timeout
   foto("Pelea objetivo")
   print("Ataque ",habilidad.name," contra ",rival.name)
-  panel.turno(d,"use",{"ab":habilidad.i,"target":rival.fid})
+  combate.usar(habilidad,rival.fid)
   return
  if fase_pelea==2:
   fase_pelea=3
@@ -649,6 +690,10 @@ func enfocar(dt):
   lente.visita=aviso_rumbo*3.
   lente.asomo=.3*sin(PI*clampf((aviso_fin-reloj)/1.8,0.,1.))**2
  lente.panel=panel.tapa() if not cine.ocupado else 0.
+ var tapan=combate.cubre()
+ lente.cima=tapan[0]
+ lente.bajo=tapan[1]
+ lente.lado=tapan[2]
  lente.poner(estado.get("pelea")!=null or desde_arriba or lente.planta)
  lente.grupo=contendientes()
  if cine.reducir and lente.modo!=float(lente.arriba):lente.modo=float(lente.arriba)
@@ -723,7 +768,7 @@ func _input(e):
   gente.cambiar()
   avisar("Personajes en 3D" if gente.activo else "Personajes en 2D",1.4)
   return
- if e is InputEventMouseButton and e.pressed and e.button_index in [4,5] and not panel.visible:
+ if e is InputEventMouseButton and e.pressed and e.button_index in [4,5] and not panel.visible and not combate.tapado(e.position):
   escenario.lente.rueda(-1 if e.button_index==4 else 1)
   return
  if e is InputEventKey and e.pressed and e.keycode in [KEY_F6,KEY_F7,KEY_F8]:
@@ -737,13 +782,6 @@ func _input(e):
  if panel.visible and e is InputEventKey and e.pressed and e.keycode==KEY_F2:panel.cerrar()
  var tecla=e.keycode if e is InputEventKey and e.pressed and not e.echo else 0
  if panel.visible:
-  if panel.datos.tipo=="Pelea" and e is InputEventMouseButton and e.pressed and e.button_index==1 and e.position.x<680:
-   var pos=escenario.mapa(e.position).round()
-   if prueba_pelea:print("Clic en pantalla ",e.position," → casilla ",pos," · en la lista ",int(pos.y*estado.cols+pos.x) in panel.celdas)
-   if pos.x<0 or pos.x>=estado.cols or pos.y<0:return
-   if not estado.get("pelea"):return
-   if int(pos.y*estado.cols+pos.x) in panel.celdas:
-    panel.turno(panel.datos,"move",{"x":pos.x,"y":pos.y})
   if tecla==KEY_ESCAPE:panel.cerrar()
   elif VENTANAS.has(tecla) and not escribiendo():
    get_viewport().set_input_as_handled()
@@ -755,6 +793,15 @@ func _input(e):
  if not estado.has("x"):
   if VENTANAS.has(tecla):ventana(tecla)
   elif e is InputEventMouseButton and e.pressed and e.button_index==1:pulsar_atajo(e.position)
+  return
+ # En pelea, el teclado y el ratón son del tablero (Combate.gd).
+ if estado.get("pelea"):
+  if tecla and combate.tecla_de(tecla,e.shift_pressed):get_viewport().set_input_as_handled()
+  elif tecla in [KEY_LEFT,KEY_RIGHT]:escenario.lente.rodar(1 if tecla==KEY_LEFT else -1)
+  elif VENTANAS.has(tecla):ventana(tecla)
+  elif e is InputEventMouseButton and e.pressed and e.button_index==1 and not combate.tapado(e.position) and not pulsar_atajo(e.position):
+   if prueba_pelea:print("Clic en pantalla ",e.position," → casilla ",combate.casilla(e.position))
+   combate.tocar(e.position)
   return
  if true:
   if e is InputEventMouseButton and e.pressed and suelto:
@@ -773,7 +820,6 @@ func _input(e):
     explorar(cosas())
    elif tecla in [KEY_E,KEY_1,KEY_ENTER]:elegir(0)
    elif tecla==KEY_2:elegir(1)
-   elif tecla==KEY_N:abrir_web()
   if e is InputEventMouseButton and e.pressed and e.button_index==1:
    if e.position.y>645 and e.position.x>=160 and e.position.x<1120: elegir(int((e.position.x-160)/480))
    pulsar_atajo(e.position)
@@ -784,19 +830,25 @@ func pulsar_atajo(p):
   if z[0].has_point(p):
    if z[1]=="F2":abrir_web()
    else:ventana(OS.find_keycode_from_string(z[1]))
-   return
+   return true
+ return false
 
 # Cada ventana con su tecla. La misma tecla la cierra, y con una abierta se pasa a otra sin volver al juego.
-const VENTANAS={KEY_C:["ficha","Ficha"],KEY_I:["mochila","Mochila"],KEY_P:["pelea","Pelea"],KEY_J:["encargos","Encargos"],KEY_T:["narrar","Narrar"],KEY_R:["dados","Dados"]}
+const VENTANAS={KEY_C:["ficha","Ficha"],KEY_I:["mochila","Mochila"],KEY_P:["pelea","Pelea"],KEY_J:["encargos","Encargos"],KEY_T:["narrar","Narrar"],KEY_R:["dados","Dados"],KEY_N:["relaciones","Relaciones"]}
 func ventana(k):
  var v=VENTANAS.get(k)
  # Mientras no se está en ningún nivel solo se puede mirar lo propio.
  if v==null or not (estado.has("x") or estado.has("fuera") and k in [KEY_C,KEY_I]):return
+ # La P enseña el registro de la pelea o, cuando ya terminó, el reparto de su botín.
+ if k==KEY_P:
+  if panel.visible and panel.datos.get("tipo") in ["Pelea","Botín"]:panel.cerrar()
+  elif combate.f!=null and (estado.get("pelea") or estado.get("botin")):abrir_pelea("Botín" if estado.get("botin") else "Pelea")
+  return
  if panel.visible and panel.datos.get("tipo")==v[1]:
   panel.cerrar()
   return
- # La Llegada de prueba no tiene encargos ni un DM que conteste.
- if k in [KEY_J,KEY_T,KEY_R] and not estado.get("compartida"):return
+ # La Llegada de prueba no tiene encargos, ni conocidos, ni un DM que conteste.
+ if k in [KEY_J,KEY_T,KEY_R,KEY_N] and not estado.get("compartida"):return
  if k==KEY_J:
   if not estado.get("pelea"):abrir_diario()
  else:enviar({"op":"panel","accion":v[0]})
@@ -804,6 +856,23 @@ func ventana(k):
 func escribiendo():
  var foco=get_viewport().gui_get_focus_owner()
  return foco is TextEdit or foco is LineEdit
+
+# Se pintan con lo que ya se tiene de la pelea (panel/Pelea.gd).
+func abrir_pelea(tipo):
+ audio.sonar("click")
+ panel.mostrar({"tipo":tipo,"name":str(combate.f.name),"pelea":combate.f})
+
+# Ya se vio cómo acabó: se vuelve a andar mientras se reparte el botín.
+func soltar(ver):
+ enviar({"op":"soltar","pelea":combate.f.id})
+ if ver and not prueba and combate.f.get("loot"):abrir_pelea("Botín")
+
+# Dejó de estar en una pelea sin que quede nada por repartir: huyó, o su DM la quitó.
+var cierre_visto=null
+func fin_de_pelea(v):
+ if v.get("botin"):return
+ if v.get("huyo"):avisar("Escapaste de la pelea.",5.)
+ elif v.get("compartida") and (v.get("cierre")==null or v.cierre.at==cierre_visto):avisar("Tu DM canceló la pelea.",5.)
 
 # Una intención que sale de la pantalla. Casi todas las atiende la mesa y contesta con una ventana.
 func hacer(b):
@@ -834,6 +903,8 @@ func a_mano():
  var mejor=null
  var nota=INF
  for c in cosas():
+  # Lo que no se hace sin querer no va con la E: sale en la lista de Tab.
+  if c.get("aparte"):continue
   var v=(posiciones.get(c.id,Vector2(c.x,c.y)*T)-visual)/T
   var n=v.length()-1.5*v.normalized().dot(frente)+(9. if c.get("lado") else 0.)-(.3 if mano!=null and cual(mano)==cual(c) else 0.)
   if n<nota:
@@ -842,7 +913,7 @@ func a_mano():
  return mejor
 
 func usar(c):
- if c.ops.size()==1:hacer(c.ops[0].duplicate())
+ if c.ops.size()==1 and not c.ops[0].get("pregunta"):hacer(c.ops[0].duplicate())
  else:explorar([c])
 
 func explorar(lista):
@@ -922,10 +993,8 @@ func persona(p,fila,cuadro):
  for hoja in hojas_de(""):figura(hoja,p,fila,cuadro,68)
 
 func representar():
- var marcado=panel.visible and panel.datos.get("tipo")=="Pelea" and panel.objetivo!=""
- golpes.objetivo_token=golpes.token_de(panel.objetivo) if marcado else ""
  escenario.inicio(get_process_delta_time())
- escenario.marcar(panel.celdas if panel.visible and panel.datos.tipo=="Pelea" and estado.get("pelea") else [],int(estado.cols))
+ escenario.marcar(combate.marcas if combate.visible else NADA)
  etiquetas.clear()
  gestos.clear()
  var raton=mirilla()
@@ -1059,7 +1128,7 @@ var barras_vistas=[-1.0,-1.0,-1.0]
 # En pelea manda lo que le queda al luchador: la ficha no cambia hasta que la pelea se cierra.
 func medidas():
  var x=golpes.luchador("yo")
- if x!=null and x.has("maxPe"):return [[x.pv,x.maxPv],[x.pma,x.maxPma],[x.pe,x.maxPe]]
+ if x!=null and x.has("maxPe"):return [[golpes.vida(x),x.maxPv],[x.pma,x.maxPma],[x.pe,x.maxPe]]
  return [[estado.cur.pv,estado.max[0]],[estado.cur.pma,estado.max[1]],[estado.cur.pe,estado.max[2]]]
 
 func ficha_hud(h,pos,compacta):
@@ -1110,27 +1179,39 @@ func dibujar_hud(h):
   var pos=sobre(par[2] if par.size()>2 else "",par[0],68)-Vector2(100,6)
   h.draw_string_outline(Tema.negrita(),pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,5,Color("100b18"))
   h.draw_string(Tema.negrita(),pos,par[1],HORIZONTAL_ALIGNMENT_CENTER,200,14,Tema.ORO)
+ combate.dibujar(h)
  golpes.dibujar(h,Tema.negrita())
  var pelea=estado.get("pelea")
- var libre=pendientes(h,18. if pelea else 154.)
+ var libre=pendientes(h,84. if pelea else 154.)
  if rendimiento:
   placa(h,Rect2(20,libre,270,30),Tema.NOCHE,Color(0,0,0,0),6)
   rotulo(h,"%d FPS   ·   %.1f MiB"%[Engine.get_frames_per_second(),OS.get_static_memory_usage()/1048576.],32,libre+20,14,Tema.ORO,Tema.cifras())
- # En pelea la ficha baja a una franja: arriba quedan libres los jefes grandes.
- ficha_hud(h,Vector2(20,640) if pelea else Vector2(20,18),pelea)
- var nivel="NIVEL %s    ·    %d, %d"%[estado.nivel,estado.x,estado.y]
- var ancho_nivel=Tema.cifras().get_string_size(nivel,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+40
- placa(h,Rect2(640-ancho_nivel/2,18,ancho_nivel,38),Color(Tema.NOCHE,.88),Color(Tema.BORDE,.45),19)
- rotulo(h,nivel,640-ancho_nivel/2+20,43,15,Tema.ORO,Tema.cifras())
+ # En pelea la ficha baja junto a las habilidades, y arriba van los turnos y de quién es el momento (Combate.gd).
+ ficha_hud(h,Vector2(20,578) if pelea else Vector2(20,18),false)
+ if pelea:
+  # Con una ventana abierta la pelea no se ve: que no se le pase su turno.
+  var recado=combate.recado() if panel.visible else ""
+  if recado:
+   var w=Tema.negrita().get_string_size(recado,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+44
+   placa(h,Rect2(20,18,w,40),Color(Tema.NOCHE,.94),Color(Tema.ORO,.85 if cine.reducir else .5+.4*absf(sin(reloj*2.6))),20)
+   rotulo(h,recado,42,44,16,Tema.ORO,Tema.negrita())
  var lista=[["I","Mochila"],["C","Ficha"],["F2","Mesa web"]]
- if estado.get("compartida"):lista=[["T","Narrar"],["J","Encargos"],["I","Mochila"],["C","Ficha"],["F2","Web"]]
- if pelea:lista=[["P","Combate"],["F2","Mesa web"]]
+ if estado.get("compartida"):lista=[["T","Narrar"],["J","Encargos"],["N","Gente"],["I","Mochila"],["C","Ficha"],["F2","Web"]]
+ if pelea:lista=[["P","Registro"]]+([["T","Narrar"]] if estado.get("compartida") else [])+[["I","Mochila"],["C","Ficha"]]
+ var largo=Tema.atajos(h,Vector2.ZERO,lista,13,true)+28
+ if not pelea:
+  var nivel="NIVEL %s    ·    %d, %d"%[estado.nivel,estado.x,estado.y]
+  var ancho_nivel=Tema.cifras().get_string_size(nivel,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+40
+  # Va en el centro, salvo que los atajos de la derecha lleguen hasta ahí.
+  var centro=640. if panel.visible else minf(640,1260-largo-12-ancho_nivel/2)
+  placa(h,Rect2(centro-ancho_nivel/2,18,ancho_nivel,38),Color(Tema.NOCHE,.88),Color(Tema.BORDE,.45),19)
+  rotulo(h,nivel,centro-ancho_nivel/2+20,43,15,Tema.ORO,Tema.cifras())
  zonas=[]
- if not panel.visible:atajos_hud(h,lista,1260-(Tema.atajos(h,Vector2.ZERO,lista,13,true)+28)/2,18)
+ if not panel.visible:atajos_hud(h,lista,1260-largo/2,18)
  if reloj<aviso_hasta and aviso_texto:
   var a=clampf((aviso_hasta-reloj)*2.5,0,1)
   var w=Tema.texto().get_string_size(aviso_texto,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+48
-  var y=72 if estado.get("compartida") or not estado.opciones.is_empty() or panel.visible else 176
+  var y=132 if pelea and not panel.visible else 72 if estado.get("compartida") or not estado.opciones.is_empty() or panel.visible else 176
   placa(h,Rect2(640-w/2,y,w,40),Color(Color("3a1d26"),.94*a),Color(Tema.PELIGRO,.7*a),20)
   h.draw_string(Tema.texto(),Vector2(640-w/2,y+26),aviso_texto,HORIZONTAL_ALIGNMENT_CENTER,w,16,Color(Tema.MARFIL,a))
  if pelea or panel.visible:return
@@ -1215,21 +1296,27 @@ func pendientes(h,y):
   "dm":r.append(["T","Tu DM está viendo tu acción",false])
   _:
    if t.get("dm") and t.seq>leido:r.append(["T","Tu DM contestó",true])
+ if estado.get("botin"):r.append(["P","Botín por repartir" if combate.f!=null and combate.f.get("loot") else "Falta que tu DM cierre la pelea",true])
+ if estado.get("ataque"):r.append(["Tab","Tu DM está decidiendo tu ataque",false])
  if estado.get("fijo"):r.append(["","Tu DM detuvo el movimiento",false])
  for x in r:
   var s=x[1]
   while Tema.texto().get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x>380:s=s.left(-2).strip_edges().trim_suffix("…")+"…"
-  var w=Tema.texto().get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+(66 if x[0] else 32)
+  # El texto empieza después de su tecla, que no siempre es de una letra.
+  var tecla=maxf(22,Tema.cifras().get_string_size(x[0],HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+12)+12 if x[0] else 2.
+  var w=Tema.texto().get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+32+tecla
   var late=.45+.4*absf(sin(reloj*2.6)) if x[2] and not cine.reducir else .85 if x[2] else .3
   placa(h,Rect2(20,y,w,36),Color(Tema.NOCHE,.92),Color(Tema.ORO,late),18)
   if x[0]:Tema.tecla(h,Vector2(34,y+23),x[0],13)
-  rotulo(h,s,68 if x[0] else 36,y+23,15,Tema.ORO if x[2] else Tema.MARFIL)
+  rotulo(h,s,34+tecla,y+23,15,Tema.ORO if x[2] else Tema.MARFIL)
   y+=44
  return y
 
 func teclas():
- if desde_arriba:return [["WASD","Caminar"],["← →","Girar"],["Rueda","Acercar"],["V","Vista en persona"]]
- return [["WASD","Caminar"],["Mayús","Correr"],["Ratón","Mirar"],["V","Vista desde arriba"]]+([["Clic","Tomar el ratón"]] if suelto else [["Esc","Soltar el ratón"]])
+ # Si al lado solo hay cosas que no van con la E, se recuerda dónde están.
+ var al_lado=[["Tab","Aquí al lado"]] if mano==null and not cosas().is_empty() else []
+ if desde_arriba:return [["WASD","Caminar"],["← →","Girar"],["Rueda","Acercar"],["V","Vista en persona"]]+al_lado
+ return [["WASD","Caminar"],["Mayús","Correr"],["Ratón","Mirar"],["V","Vista desde arriba"]]+([["Clic","Tomar el ratón"]] if suelto else [["Esc","Soltar el ratón"]])+al_lado
 
 var aviso_fin=0.
 var aviso_rumbo=Vector2.ZERO
@@ -1281,14 +1368,14 @@ func cercano(p):
 
 func verificar_turno():
  await get_tree().create_timer(.75).timeout
- if not panel.visible or panel.datos.tipo!="Pelea":return
- for id in panel.celdas:
-  var col=int(estado.cols)
+ if not combate.visible or guardadas.has("Turno"):return
+ var col=int(estado.cols)
+ for id in combate.celdas:
   var p=Vector2(id%col,int(id/col))
   if escenario.mapa(escenario.pantalla(p)).round()!=p:
    push_error("La selección no coincide con la casilla "+str(p))
    return
- print("Casillas proyectadas y verificadas: ",panel.celdas.size())
+ print("Casillas proyectadas y verificadas: ",combate.celdas.size())
  foto("Turno")
 
 # Solo interpola hacia la posición confirmada. Node elige ánimo, destino y grupo.

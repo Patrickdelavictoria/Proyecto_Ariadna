@@ -879,25 +879,37 @@ func huella(textura,p,diametro):
  s.rotation.x=-PI/2.
  s.position=punto(p/48.,.028)
 
-# Casillas a las que se puede ir en un turno.
-var destinos
-var claves=[]
-func marcar(ids,cols):
- if ids==claves:return
- claves=ids.duplicate()
- if destinos==null:
-  destinos=MultiMeshInstance3D.new()
-  add_child(destinos)
+# Lo que se marca en el suelo durante una pelea: a dónde se puede ir, a quién se alcanza, zonas y turno.
+# Cada marca es [centro, lado en casillas, color, relleno], y las de después van encima. Lobby.gd pasa la misma lista hasta que cambia.
+var tinta_suelo
+var marcadas=[]
+func marcar(lista):
+ if is_same(lista,marcadas):return
+ marcadas=lista
+ if tinta_suelo==null:
+  tinta_suelo=MultiMeshInstance3D.new()
+  add_child(tinta_suelo)
   var m=MultiMesh.new()
   m.transform_format=MultiMesh.TRANSFORM_3D
+  m.use_colors=true
+  m.use_custom_data=true
   m.mesh=base
-  destinos.multimesh=m
-  var azul=ShaderMaterial.new()
-  azul.render_priority=-8
-  azul.shader=preload("res://Casillas.gdshader")
-  destinos.material_override=azul
- var m=destinos.multimesh
- m.instance_count=ids.size()
- for i in ids.size():
-  var p=Vector2(int(ids[i])%cols,int(ids[i]/cols))
-  m.set_instance_transform(i,Transform3D(Basis.IDENTITY,punto(p,.042)))
+  tinta_suelo.multimesh=m
+  var tinta=ShaderMaterial.new()
+  tinta.render_priority=-8
+  tinta.shader=preload("res://Casillas.gdshader")
+  tinta_suelo.material_override=tinta
+ var m=tinta_suelo.multimesh
+ m.instance_count=lista.size()
+ for i in lista.size():
+  var x=lista[i]
+  m.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3(x[1],1.,x[1])),punto(x[0],.042)))
+  m.set_instance_color(i,x[2])
+  m.set_instance_custom_data(i,Color(x[1],x[3],0,0))
+
+# La casilla que se tiene bajo el puntero, o null.
+var encima=null:
+ set(c):
+  if c==encima:return
+  encima=c
+  if tinta_suelo:tinta_suelo.material_override.set_shader_parameter("encima",c if c!=null else Vector2(-99,-99))

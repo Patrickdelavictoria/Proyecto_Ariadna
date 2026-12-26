@@ -108,7 +108,7 @@ export async function llegada(a,azar){
  m.tokens.push({id,kind:'object',container:'caja-carton',name:'Caja de cartón',...r.caja})
  await saveMap(sql,m)
  const f={pasos:0},registro=()=>loadMap(sql,a.ficha().place)
- let aviso='',direccion=0,revision=0
+ let aviso='',direccion=0,revision=0,suelta=null
  const texto=()=>{
   if(f.fin)return ['Bajo los fluorescentes  ·  Completada','El libro está en tu anillo. Alice te espera para la práctica. Puedes seguir explorando.']
   if(f.paquete)return ['Anillo de almacenamiento','Concéntrate en el anillo. Comprueba el contenido de tu mochila.',['Examinar el anillo']]
@@ -165,8 +165,12 @@ export async function llegada(a,azar){
   let m=await registro(),p=yo(m)
   if(!p)return {fuera:true}
   aviso=''
-  const pelea=await activeFightOf(sql,seat)
-  const peleaRev=pelea?(await sql("SELECT rev FROM fights WHERE id=?",pelea.id).first())?.rev:undefined
+  // La pelea que tiene en pantalla. Quien huyó ya no está dentro, y de la que ya se vio acabar solo queda el reparto.
+  if(b.op==='soltar')suelta=b.pelea
+  const lid=await activeFightOf(sql,seat)
+  const fila=lid&&await sql("SELECT rev,status,(SELECT json_extract(x.value,'$.fled') FROM json_each(state,'$.fighters') x WHERE json_extract(x.value,'$.seat')=?) fled FROM fights WHERE id=?",seat,lid.id).first()
+  const botin=fila?.status==='loot'&&lid.id===suelta?{id:lid.id,rev:fila.rev}:null
+  const pelea=fila&&!fila.fled&&!botin?lid:null
   let lobby=m.place===1
   if(lobby)activar(m,p)
   if(b.rev===revision&&!pelea){
@@ -211,7 +215,7 @@ export async function llegada(a,azar){
   const {place,cols,rows,shape,shapeSame,packed,patch,fog,tiles,props}=mapView(m,{dm:false,seat,shapeKnown:b.plano||''})
   const npcs=m.tokens.filter(t=>t.kind==='npc'&&!t.hidden&&visible(t)&&dist(p,t)<=1).map(t=>t.id)
   const puerta=m.doors.find(d=>d.to&&!d.locked&&dist(p,d)<=1&&m.fog[indice(m,d)]==='1')
-  const vista={peleaRev,pelea:pelea?.id,cols:m.cols,nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npcs[0],npcs,habla,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,total,direccion,aviso,
+  const vista={peleaRev:pelea?fila.rev:undefined,pelea:pelea?.id,fase:pelea?fila.status:undefined,botin,huyo:!!fila?.fled,cols:m.cols,nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npcs[0],npcs,habla,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,total,direccion,aviso,
    nombre:ficha.name,manos:manos(datos),cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,plano:{place,cols,rows,shape,shapeSame,packed,patch,fog,tiles,props}}
   if(lobby&&a.estrenos)vista.escenas=a.estrenos(guiones(f,p,r))
   if(vista.escenas?.length||b.op==='finCine'){

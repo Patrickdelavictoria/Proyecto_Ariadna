@@ -107,8 +107,9 @@ func guion():
     Input.parse_input_event(e)
    "pide":l.enviar({"op":"panel","accion":v[0]})
    "boton":
-    var b=l.panel.botones().filter(func(x):return x.text.contains(v[0]) or str(x.name).contains(v[0]))
-    if b.is_empty():print("SIN BOTÓN ",v[0]," · hay ",l.panel.botones().map(func(x):return x.text if x.text else str(x.name)))
+    var todos=(l.panel.botones() if l.panel.visible else [])+l.combate.botones()
+    var b=todos.filter(func(x):return x.text.contains(v[0]) or str(x.name).contains(v[0]))
+    if b.is_empty():print("SIN BOTÓN ",v[0]," · hay ",todos.map(func(x):return x.text if x.text else str(x.name)))
     else:b[0].pressed.emit()
    "cierra":l.panel.hide()
    "escribe":
@@ -120,7 +121,34 @@ func guion():
    "baja":l.panel.rollo.scroll_vertical=int(v[0])
    "objetivo":
     for x in l.golpes.luchadores.values():
-     if x.name==v[0]:l.panel.objetivo=x.fid
+     if x.name==v[0]:l.combate.objetivo=x.fid
+    l.combate.armar()
+   "clic":
+    # Un clic de verdad en una casilla (x,y) o sobre alguien de la pelea, por su nombre.
+    var en=donde(l,v)
+    if en==null:print("SIN DÓNDE TOCAR ",v)
+    else:
+     var e=InputEventMouseButton.new()
+     e.button_index=MOUSE_BUTTON_LEFT
+     e.pressed=true
+     e.position=root.get_final_transform()*en
+     Input.parse_input_event(e)
+     print("CLIC ",v," en ",en.round()," · tapado ",l.combate.tapado(en))
+   "pelea":
+    # Cómo está la pelea para quien juega.
+    var f=l.combate.f
+    if f==null:print("SIN PELEA · estado.pelea ",l.estado.get("pelea")," · botín ",l.estado.get("botin"))
+    else:
+     var yo=l.combate.yo
+     print("PELEA ",f.id," rev ",f.rev," ",f.status," ",f.mode," ronda ",f.round," · turno de ",l.combate.luchador(f.turn).name if l.combate.luchador(f.turn) else f.turn," · pendiente ",f.get("pending")!=null," · yo en ",l.combate.sitio(yo)," PA ",yo.get("pa")," PM ",yo.get("pm")," · casillas ",l.combate.celdas.size()," · marcas ",l.combate.marcas.size()," · objetivo ",l.combate.luchador(l.combate.objetivo).name if l.combate.objetivo else "nadie")
+     for x in f.fighters:print("   ",x.name," ",x.side," en ",l.combate.sitio(x)," PV ",x.pv,"/",x.maxPv," se ve ",l.golpes.vida(x)," ",x.st," ","caído" if x.dead else "")
+   "puntero":
+    # La ventana se mueve hasta dejar el puntero, que no se toca, sobre una casilla (x,y) o sobre alguien de la pelea.
+    var en=donde(l,v)
+    if en==null:print("SIN DÓNDE APUNTAR ",v)
+    else:
+     DisplayServer.window_set_position(DisplayServer.mouse_get_position()-Vector2i(root.get_final_transform()*en))
+     for i in 4:await process_frame
    "raton":
     var q=de(v[0])
     var ahi=root.get_final_transform()*l.escenario.lente.unproject_position(q.position+q.basis.y*q.alto*float(v[1]))
@@ -141,6 +169,14 @@ func guion():
    "golpes":await golpes(float(v[0])*1000)
    _:push_error("Orden desconocida "+k)
  quit(0)
+
+# Dónde cae en la pantalla una casilla (x,y) o alguien de la pelea, por su nombre.
+func donde(l,v):
+ if v.size()>1:return l.escenario.pantalla(Vector2(float(v[0]),float(v[1])))
+ for x in l.combate.f.fighters if l.combate.f!=null else []:
+  var id=l.golpes.token_de(x.fid)
+  if x.name==v[0] and l.golpes.lugar(id)!=null:return l.combate.cabeza(x,id,l.golpes.lugar(id),26)
+ return null
 
 func mide(ms):
  var n=0

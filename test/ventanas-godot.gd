@@ -2,9 +2,13 @@ extends SceneTree
 # godot --headless --path godot --script ../test/ventanas-godot.gd
 # Dados: cada sólido tiene sus caras, las opuestas suman lo mismo y queda a la vista la que salió.
 # Ventanas: cada una se abre con lo que arma Tramites.gd a partir de una mesa de mentira y sus botones piden lo que dicen.
+# Gente: a quién se conoce, la charla con lo que se le puede pedir a cada quien, decirle otra cosa y pedir un ataque.
+# Pelea: Combate.gd con peleas de mentira, tal como las manda la mesa: lo que se toca y se teclea pide la jugada que toca.
 const Dados=preload("res://Dados.gd")
 const PanelJuego=preload("res://Panel.gd")
 const Tramites=preload("res://Tramites.gd")
+const Combate=preload("res://Combate.gd")
+const Golpes=preload("res://Golpes.gd")
 
 # Hace de Mesa.gd: guarda lo que se le pide y cambia lo que haga falta.
 class Falsa:
@@ -39,6 +43,8 @@ func probar():
  await ventanas()
  await personaje()
  await creacion()
+ await pelea()
+ await gente()
  a_mano()
  print("OK · Dados y ventanas de Godot, %d comprobaciones"%vistas if fallos==0 else "%d de %d comprobaciones fallan"%[fallos,vistas])
  quit(1 if fallos else 0)
@@ -91,6 +97,12 @@ func pulsa(parte):
  bien(false,"no hay botón «%s» en %s"%[parte,botones()])
  return {}
 func dice(parte):return panel.find_children("*","Label",true,false).any(func(l):return parte in l.text)
+# Lo que dice alguien en una charla.
+func cuenta(parte):return panel.find_children("*","RichTextLabel",true,false).any(func(l):return parte in l.get_parsed_text())
+func boton_de(parte):
+ for b in panel.find_children("*","Button",true,false):
+  if parte in b.text:return b
+ return null
 
 func mesa_falsa():
  var m=Falsa.new()
@@ -318,6 +330,104 @@ func creacion():
  bien(panel.find_child("Nombre",true,false).text=="Alba","se puede volver a cambiar quién es")
  panel.free()
 
+func gente():
+ var m=mesa_falsa()
+ var t=Tramites.new(m)
+ var yo=m.mesa.sheets["2"]
+ m.mesa.place={"id":1.,"code":"0","name":"Lobby"}
+ panel=PanelJuego.new()
+ root.add_child(panel)
+ panel.quieto=func():return true
+ panel.pedido.connect(func(b):pedido=b)
+ # A quién conoce, por el vínculo que los une.
+ panel.mostrar(t.relaciones())
+ bien(dice("Todavía no conoces a nadie"),"sin conocidos lo dice")
+ m.mesa.npcs=[
+  {"id":3.,"name":"Brando","title":"Guardia","raza":"Tora","img":"","description":"Vigila la puerta norte.","place":1.,"updated":5.,"relation":"Amistoso","note":"Te debe una.","sigue":{"mio":true,"hasta":null,"modo":"dm"}},
+  {"id":4.,"name":"Edwin","title":null,"raza":null,"img":"","description":"","place":2.,"updated":5.,"relation":"Aliado","note":"","puede":{"convencer":true,"intentado":false,"contratar":50.,"dias":2.}},
+  {"id":5.,"name":"Noire","title":"","raza":"","img":"","description":"","place":null,"updated":5.,"relation":"Hostil","note":"","caido":true}]
+ panel.mostrar(t.relaciones())
+ var rotulos=panel.find_children("*","Label",true,false).map(func(l):return l.text)
+ bien(rotulos.find("ALIADOS   1")>=0 and rotulos.find("ALIADOS   1")<rotulos.find("AMISTADES   1") and rotulos.find("AMISTADES   1")<rotulos.find("ENEMISTADES   1"),"agrupa por vínculo, de aliados a enemistades")
+ bien(dice("Te acompaña   ·   sin plazo") and dice("Podría acompañarte") and dice("Fuera de combate.") and dice("Está en tu nivel.") and dice("Te debe una.") and dice("Tora   ·   Guardia"),"cuenta quién es cada quien y cómo está")
+ bien(not dice("Vigila la puerta norte."),"lo que se sabe de alguien va plegado")
+ pulsa("sabe 3")
+ bien(dice("Vigila la puerta norte."),"y se despliega")
+ pulsa("Despedirme")
+ bien(pulsa("Sí, despedirme")=={"accion":"acompanar","modo":"leave","npc":3,"desde":"Relaciones"},"despedirse pregunta antes")
+ m.cambia=func(c):
+  if c.kind!="companion":return null
+  m.mesa.npcs[0].erase("sigue")
+  return {"texto":"Brando se queda aquí."}
+ panel.mostrar(await t.atender({"accion":"acompanar","modo":"leave","npc":3,"desde":"Relaciones"}))
+ bien(m.pedidos.slice(-2)==[{"kind":"companion","op":"leave","npc":3},{"kind":"state"}] and not dice("Te acompaña") and panel.aviso.text=="Brando se queda aquí.","la mesa lo despide y la lista se pone al día")
+ # La charla: lo que dice, lo que se le contesta y lo que se le puede pedir.
+ m.cambia=func(_c):pass
+ m.mapa.tokens.append_array([{"id":"n4","kind":"npc","npc":4.,"name":"Edwin","x":5.,"y":4.},{"id":"mundo-9","kind":"npc","npc":null,"name":"Desconocido","x":4.,"y":5.,"suceso":9.}])
+ var vista={"token":"n4","npc":4.,"known":true,"name":"Edwin","title":"Herrero","relation":"Aliado","img":"","face":"alegre","node":"p1","text":"*Sonríe.* Hola, Dranx.",
+  "options":[{"i":0.,"text":"¿Quién eres?","presenta":true},{"i":1.,"text":"Adiós.","fin":true}]}
+ panel.mostrar(t.platica(vista))
+ bien(dice("ALEGRE") and dice("Aliado") and cuenta("Sonríe. Hola, Dranx.") and boton_de("Te presentas")!=null and boton_de("Termina la charla")!=null,"se ve su gesto, el vínculo y a dónde lleva cada respuesta")
+ bien(pulsa("¿Quién eres?")=={"accion":"choose","token":"n4","node":"p1","i":0.},"contesta lo que se elige")
+ bien(pulsa("Pedirle que me acompañe")=={"accion":"acompanar","modo":"ask","npc":4.},"se le puede pedir que acompañe")
+ m.cambia=func(c):
+  if c.kind!="companion":return null
+  m.mesa.npcs[1].erase("puede")
+  m.mesa.npcs[1].sigue={"mio":true,"hasta":1767000000000.,"modo":"carisma"}
+  return {"ok":true,"dado":14.,"bono":2.,"texto":"Edwin acepta ir contigo 2 días."}
+ panel.mostrar(await t.atender({"accion":"acompanar","modo":"ask","npc":4.}))
+ bien(panel.datos.tirada.valores==[14] and panel.datos.tirada.total==16 and cuenta("Sacas 14 + 2. Edwin acepta ir contigo") and dice("Te acompaña   ·   hasta el") and boton_de("Pedirle")==null,"se ve el D20, lo que contesta y que ya le acompaña")
+ pulsa("Que deje de acompañarme")
+ bien(pulsa("Sí, despedirme")=={"accion":"acompanar","modo":"leave","npc":4.},"en la charla también se le puede despedir")
+ m.mesa.npcs[1].erase("sigue")
+ m.mesa.npcs[1].puede={"convencer":true,"intentado":true,"contratar":50.,"dias":2.}
+ panel.mostrar(t.platica(vista))
+ bien(boton_de("Hoy ya se lo pediste")!=null and boton_de("Hoy ya se lo pediste").disabled,"solo se le pide una vez al día")
+ pulsa("Contratar")
+ bien(dice("¿Contratar a Edwin por 50 C?") and pulsa("Sí, contratar")=={"accion":"acompanar","modo":"hire","npc":4.},"contratar dice el precio y pregunta antes")
+ yo.dinero=20.
+ panel.mostrar(t.platica(vista))
+ bien(boton_de("No te alcanza")!=null and boton_de("No te alcanza").disabled,"sin dinero no se contrata")
+ yo.dinero=60.
+ # Atacarle es una petición a su DM. Mientras está pendiente solo se puede retirar.
+ panel.mostrar(t.platica(vista))
+ pulsa("Atacar")
+ bien(dice("¿Atacar a Edwin? Tu DM decide si empieza la pelea.") and pulsa("Sí, atacar")=={"accion":"atacar","token":"n4"},"atacar pregunta antes")
+ m.cambia=func(c):
+  if c.kind=="attack":m.mesa.attacks=[{"id":"a1","player":2.,"target":null,"npc":4.,"place":1.}] if c.op=="ask" else []
+ bien((await t.atender({"accion":"atacar","token":"n4"}))==null and m.pedidos.slice(-2)==[{"kind":"attack","op":"ask","token":"n4"},{"kind":"talk","op":"end"}] and t.habla==null and t.pide(),"lo pide a su DM y la charla termina")
+ panel.mostrar(t.platica(vista))
+ bien(dice("Tu DM está decidiendo tu ataque.") and boton_de("Atacar")==null and pulsa("Retirar la petición")=={"accion":"retirar"},"con una petición pendiente solo se puede retirar")
+ panel.mostrar(await t.atender({"accion":"retirar"}))
+ bien(m.pedidos.back()=={"kind":"attack","op":"cancel"} and not t.pide() and boton_de("Atacar")!=null,"al retirarla se puede volver a pedir")
+ # Quien va de paso no acompaña ni se queda a pelear.
+ panel.mostrar(t.platica({"token":"mundo-9","known":false,"name":"Desconocido","relation":"","img":"","face":"neutral","node":"","text":"Sigue su ronda.","options":[]}))
+ bien(boton_de("Atacar")==null and boton_de("acompañe")==null and dice("Dile algo: te contesta tu DM."),"a quien va de paso solo se le habla")
+ # Decirle otra cosa: la recibe el DM como una acción.
+ panel.mostrar(t.platica(vista))
+ var campo=panel.find_child("Decir",true,false)
+ pedido=null
+ campo.text_submitted.emit("")
+ bien(pedido==null and panel.aviso.text=="Escribe primero qué le dices.","sin texto no manda nada")
+ campo.text="¿Has visto a Brando?"
+ campo.text_changed.emit(campo.text)
+ panel.mostrar(t.platica(vista))
+ campo=panel.find_child("Decir",true,false)
+ bien(campo.text=="¿Has visto a Brando?","lo que se iba escribiendo sigue ahí si la ventana se repinta")
+ campo.text_submitted.emit(campo.text)
+ bien(pedido=={"accion":"decir","token":"n4","texto":"¿Has visto a Brando?"},"Enter manda lo escrito")
+ m.cambia=func(c):
+  if c.kind=="act":m.mesa.turns.append({"seq":8.,"action":c.action,"skill":"Carisma","roll":null,"final":null})
+ panel.mostrar(await t.atender({"accion":"decir","token":"n4","texto":"¿Has visto a Brando?"}))
+ bien(m.pedidos.slice(-2)==[{"kind":"act","action":"Con Edwin: ¿Has visto a Brando?","last":0},{"kind":"talk","op":"end"}] and panel.datos.tipo=="Narrar" and pulsa("Lanzar")=={"accion":"lanzar"},"el DM lo recibe como una acción y falta tirar")
+ panel.mostrar(t.platica(vista))
+ bien(panel.find_child("Decir",true,false)==null and dice("Antes lanza el D20"),"con una acción a medias no se le dice otra cosa")
+ m.mesa.turns[0].roll=12.
+ panel.mostrar(t.platica(vista))
+ bien(panel.find_child("Decir",true,false)==null and dice("Tu DM todavía no ha respondido"),"ni mientras el DM no conteste")
+ bien((await t.atender({"accion":"decir","token":"n4","texto":"x"})).has("error"),"y la mesa no recibe otra")
+ panel.free()
+
 func a_mano():
  var m=mesa_falsa()
  var t=Tramites.new(m)
@@ -334,3 +444,254 @@ func a_mano():
  bien(not "inspeccionar" in ops.call(),"con una acción pendiente no se inspecciona otra cosa")
  m.mapa.locked=true
  bien(ops.call().is_empty(),"con el mapa detenido no hay nada que hacer")
+ # Otro jugador al lado: pedir atacarle va aparte, solo en la lista, y pregunta antes.
+ m.mapa.locked=false
+ m.mapa.tokens.append({"id":"p3","kind":"player","seat":3.,"name":"Mira","x":3.,"y":5.})
+ var otra=t.a_mano(p).filter(func(c):return c.id=="p3")
+ bien(otra.size()==1 and otra[0].aparte and otra[0].ops[0].accion=="atacar" and "¿Atacar a Mira?" in otra[0].ops[0].pregunta,"a otro jugador se le puede pedir atacar, aparte")
+ bien(t.a_mano(p).filter(func(c):return not c.aparte).map(func(c):return c.ops[0].accion)==["open","gacha","tienda","cruzar"],"y lo demás sigue igual")
+ panel=PanelJuego.new()
+ root.add_child(panel)
+ panel.quieto=func():return true
+ panel.pedido.connect(func(b):pedido=b)
+ panel.mostrar({"tipo":"Explorar","name":"Aquí al lado","cosas":t.a_mano(p)})
+ pulsa("Atacar a Mira")
+ var pide=pulsa("Sí, atacar")
+ bien(pide.get("accion")=="atacar" and pide.get("token")=="p3","en la lista pregunta antes de pedirlo")
+ panel.free()
+ m.mesa.attacks=[{"id":"a1","player":2.,"target":3.,"npc":null,"place":1.}]
+ bien(not t.a_mano(p).any(func(c):return c.id=="p3") and t.a_mano(p).any(func(c):return c.id=="ataque" and c.aparte and c.ops[0].accion=="retirar"),"con una petición pendiente se ofrece retirarla")
+
+# Hace de Lobby.gd para Combate.gd: lo justo para que la pelea se arme, se toque y se dibuje. Una casilla mide 10 píxeles.
+class Lente:
+ var basis=Basis.IDENTITY
+ func unproject_position(v):return Vector2(v.x,v.z)*10.-Vector2(0,v.y*10.)
+ func derecha():return Vector2(1,0)
+ func frente():return Vector2(0,-1)
+class Suelo:
+ var lente=Lente.new()
+ var encima=null
+ func mapa(p):return p/10.
+ func pantalla(c):return c*10.
+ func a_la_vista(_c):return true
+ func punto(c,alto):return Vector3(c.x,alto,c.y)
+class Cine:
+ var ocupado=false
+ var reducir=true
+class Tapa:
+ var visible=false
+class Juego extends Node:
+ const T=48
+ var estado={}
+ var reloj=100.
+ var cine=Cine.new()
+ var panel=Tapa.new()
+ var escenario=Suelo.new()
+ var golpes
+ var arte={}
+ var posiciones={}
+ var visual=Vector2.ZERO
+ var avisos=[]
+ var sueltas=[]
+ func avisar(t,_s=3.):avisos.append(t)
+ func placa(h,r,color,_borde=null,_radio=0):h.draw_rect(r,color)
+ func sobre(_id,en_mapa,alto):return en_mapa/T*10.-Vector2(0,alto*.2)
+ func soltar(ver):sueltas.append(ver)
+
+func luchador(fid,token,lado,nombre,extra={}):
+ return {"fid":fid,"token":token,"side":lado,"seat":null,"name":nombre,"img":"","look":null,"sprite":null,"dead":false,"fled":false,"pv":30.,"maxPv":40.,"st":[],"objeto":false,"npc":false,"auto":false,"torreta":false}.merged(extra,true)
+
+func habilidad(i,nombre,extra={}):
+ return {"i":float(i),"estilo":"corte","manual":false,"name":nombre,"tipo":"activa","pa":1.,"lado":"enemigo","objetivo":"uno","desc":"Pega.","usable":true,"range":1.,"targets":["e1"],"reach":["e1","e2"]}.merged(extra,true)
+
+# La pelea 7 vista desde la plaza 2: Dranx y una Viruta contra dos Pudercerdos. Los números llegan con decimales, como en JSON.
+func pelea_falsa(extra={},suyas=null):
+ var mias=suyas if suyas!=null else [habilidad(0,"Golpe"),habilidad(1,"Aullido",{"usable":false,"blocked":"Se recarga: 2 turnos","objetivo":"todos"}),habilidad(2,"Curitas",{"lado":"yo","targets":["yo1"],"reach":["yo1"]})]
+ var yo=luchador("yo1","ty","A","Dranx",{"seat":2.,"cells":[1011.,1110.],"reservas":[],"pma":20.,"maxPma":55.,"pe":30.,"maxPe":78.,"pa":4.,"pm":5.,"maxPa":4.,"maxPm":5.,"abilities":mias})
+ return {"id":7.,"rev":3.,"seat":2.,"name":"Prueba","mode":"tactica","status":"combat","round":1.,"turn":"yo1","order":["yo1","a1","e1","e2"],
+  "fighters":[yo,luchador("a1","ta","A","Viruta",{"auto":true}),luchador("e1","t1","B","Pudercerdo 1"),luchador("e2","t2","B","Pudercerdo 2",{"st":["Sangrado"]})],
+  "pending":null,"fx":[],"fxSeq":0.,"log":[{"round":1.,"text":"Ronda 1. Iniciativa: Dranx 16  [d20=3]"}],"loot":[],"zonas":[],"decl":{},"declared":[]}.merged(extra,true)
+
+func pelea():
+ var j=Juego.new()
+ root.add_child(j)
+ j.golpes=Golpes.new()
+ j.golpes.j=j
+ j.add_child(j.golpes)
+ j.golpes.set_process(false)
+ var c=Combate.new()
+ c.j=j
+ j.add_child(c)
+ c.quieto=func():return true
+ var pedidos=[]
+ c.pedido.connect(func(b):pedidos.append(b))
+ j.estado={"pelea":7.,"cols":100.,"x":10.,"y":10.,"actores":[{"id":"ta","x":9.,"y":10.,"clase":"npc"},{"id":"t1","x":12.,"y":10.,"clase":"enemy","tipo":"pudercerdo"},{"id":"t2","x":15.,"y":10.,"clase":"enemy","tipo":"pudercerdo"}]}
+ j.visual=Vector2(10,10)*j.T
+ # Como en Lobby.gd: la pelea que manda la mesa pasa por los golpes y por la pantalla.
+ var llega=func(f):
+  j.golpes.recibir(f)
+  c.recibir(f)
+  c._process(0.)
+ # Lo último que pidió. La mesa «contesta», y así puede pedir otra cosa.
+ var ultimo=func():
+  c.fallo()
+  return pedidos.pop_back() if pedidos else null
+ var nombres=func():return c.botones().map(func(b):return str(b.name))
+ var toca=func(n):
+  for b in c.botones():
+   if str(b.name)==n:
+    b.pressed.emit()
+    return true
+  return false
+ var lee=func(parte):return c.base.find_children("*","Label",true,false).any(func(l):return parte in l.text)
+
+ # Su turno: ve a dónde llega y a quién alcanza, y lo que toca es la jugada.
+ llega.call(pelea_falsa())
+ bien(c.visible and c.actor()!=null and c.celdas==[1011,1110],"en su turno puede actuar y ve a dónde llega")
+ bien(c.habilidad()!=null and c.habilidad().name=="Golpe" and c.objetivo=="e1","arma lo primero que pega y apunta a quien tiene a tiro")
+ bien(c.marcas.size()==5,"en el suelo van dos casillas, dos rivales y de quién es el turno: %d"%c.marcas.size())
+ bien(["hab 1","Usar","Terminar turno","Huir"].all(func(n):return n in nombres.call()),"tiene sus mandos: %s"%[nombres.call()])
+ c.tocar(Vector2(11,10)*10.)
+ bien(ultimo.call()=={"accion":"move","fight":7.,"rev":3.,"x":11,"y":10},"tocar una casilla azul es ir")
+ c.tocar(Vector2(12,10)*10.)
+ bien(ultimo.call()=={"accion":"use","fight":7.,"rev":3.,"ab":0,"target":"e1"},"tocar a un rival es atacarle")
+ bien(c.tecla_de(KEY_TAB) and c.objetivo=="e2","Tab apunta al siguiente")
+ bien(c.tecla_de(KEY_ENTER) and ultimo.call()=={"accion":"use","fight":7.,"rev":3.,"ab":0,"target":"e2"},"Enter usa lo armado sobre quien se apunta")
+ c.tocar(Vector2(11,10)*10.)
+ c.tocar(Vector2(12,10)*10.)
+ bien(pedidos.size()==1,"hasta que la mesa contesta no sale otra jugada")
+ ultimo.call()
+ bien(c.tecla_de(KEY_3) and c.tecla_de(KEY_ENTER) and ultimo.call()=={"accion":"use","fight":7.,"rev":3.,"ab":2,"target":"yo1"},"lo que es para uno mismo se usa con el botón")
+ bien(c.tecla_de(KEY_1) and c.tecla_de(KEY_F) and ultimo.call()=={"accion":"end","fight":7.,"rev":3.},"F termina el turno")
+ bien(toca.call("Huir") and c.dudando and toca.call("Sí, huir") and ultimo.call()=={"accion":"flee","fight":7.,"rev":3.},"huir se pregunta antes")
+ c.elegir(1)
+ bien(c.mirada==1 and c.habilidad().name=="Golpe" and "Se recarga" in j.avisos.back() and not "Usar" in nombres.call(),"la que no se puede usar se lee con su porqué, y sigue armada la de antes")
+ bien(c.tecla_de(KEY_ESCAPE) and c.mirada==-1 and "Usar" in nombres.call(),"Esc vuelve a la armada")
+ c.tecla_de(KEY_D)
+ j.reloj+=.1
+ c._process(0.)
+ bien(ultimo.call()=={"accion":"move","fight":7.,"rev":3.,"x":11,"y":10},"D da un paso hacia la derecha de la pantalla")
+ c.tecla_de(KEY_W)
+ j.reloj+=.1
+ c._process(0.)
+ bien(pedidos.is_empty() and "no llegas" in j.avisos.back(),"y no pide ir a donde no llega")
+
+ # Turno de otro, y golpes de otro que aún se están viendo.
+ llega.call(pelea_falsa({"turn":"e1","rev":4.}))
+ c.tocar(Vector2(11,10)*10.)
+ bien(c.actor()==null and pedidos.is_empty() and j.avisos.back()=="Espera tu turno." and c.momento()[1]=="rival" and c.celdas.is_empty(),"en turno ajeno no pide nada y se le dice")
+ llega.call(pelea_falsa({"rev":5.,"fxSeq":2.,"fx":[{"k":1.,"type":"attack","from":"e1","to":"a1"},{"k":2.,"type":"hit","from":"e1","to":"a1","amount":4.}]}))
+ bien(c.viendo()!=null and c.viendo().fid=="e1" and c.actor()==null and c.espera()=="Todavía actúa Pudercerdo 1." and c.momento()[2]=="Turno enemigo:  Pudercerdo 1","mientras se ven los golpes de otro, el momento es suyo")
+ bien(j.golpes.de_antes(c.luchador("a1"))==34.,"y la vida que se ve es la de antes del golpe")
+ j.golpes.cola.clear()
+ c._process(0.)
+ bien(c.actor()!=null and c.celdas.size()==2 and c.por_decir.any(func(x):return x[0]=="Es tu turno") or c.cartel!=null and c.cartel[0]=="Es tu turno","al acabar de verlos vuelve a ser su turno, y se le avisa")
+
+ # Le atacan: decide con una tecla.
+ llega.call(pelea_falsa({"rev":6.,"turn":"e1","pending":{"atk":"e1","tgt":"yo1","ab":"Embestida","crit":true,"uso":"u1","mine":true,"puede":true,"contra":{"nombre":"Contragolpe","vida":3.,"vuelve":9.},"final":5.,"lleno":9.,"mortal":true,"unica":true,"quedan":3.}}))
+ bien(c.momento()[1]=="decide" and c.opciones().size()==5 and c.recado().begins_with("¡Te atacan!"),"le atacan: tiene que decidir")
+ bien(lee.call("Es a vida o muerte") and lee.call("¡Crítico!"),"y se le dice lo que se juega")
+ bien(c.tecla_de(KEY_1) and ultimo.call()=={"accion":"dodge","fight":7.,"rev":6.,"esquivar":false},"1 lo recibe")
+ bien(c.tecla_de(KEY_3) and ultimo.call()=={"accion":"dodge","fight":7.,"rev":6.,"contra":true},"3 lo devuelve")
+ bien(toca.call("Esquivar los 3") and ultimo.call()=={"accion":"dodge","fight":7.,"rev":6.,"esquivar":true,"todos":true},"y puede decidir de una vez todos los golpes")
+ llega.call(pelea_falsa({"rev":7.,"pending":{"atk":"yo1","tgt":"e1","ab":"Golpe","mine":false,"final":5.,"lleno":5.,"mortal":false,"unica":false,"quedan":1.}}))
+ bien(c.actor()==null and c.momento()[2]=="Esperando a Pudercerdo 1" and c.espera().begins_with("Falta que alguien decida"),"mientras otro decide, espera")
+
+ # Golpes que se reparten, cantidades a elegir y casillas donde colocar.
+ llega.call(pelea_falsa({"rev":8.},[habilidad(0,"Lluvia",{"reparte":3.,"range":4.,"targets":["e1","e2"]})]))
+ c.tocar(Vector2(12,10)*10.)
+ c.tocar(Vector2(15,10)*10.)
+ bien(c.marcados==["e1","e2"] and pedidos.is_empty(),"los golpes que se reparten se marcan antes")
+ bien(c.tecla_de(KEY_ENTER) and ultimo.call()=={"accion":"use","fight":7.,"rev":8.,"ab":0,"target":"e1","otros":["e2"]},"y se lanzan juntos")
+ var sangre=habilidad(0,"Armas de sangre",{"pide":{"cant":[0.,1.],"fijo":{"mana":2.},"lista":[{"nombre":"Daga","max":3.,"vida":4.,"paso":1.},{"nombre":"Lanza","max":20.,"mana":1.}]}})
+ llega.call(pelea_falsa({"rev":9.},[sangre]))
+ bien(toca.call("más 0") and c.elige_cuanto(sangre)==[1,1] and c.suma(sangre).vida==4. and c.suma(sangre).mana==3.,"elige cuánto gastar y ve lo que suma")
+ c.tocar(Vector2(12,10)*10.)
+ bien(ultimo.call()=={"accion":"use","fight":7.,"rev":9.,"ab":0,"target":"e1","cant":[1,1]},"y lo manda con la jugada")
+ c.elegida=-1
+ llega.call(pelea_falsa({"rev":10.},[habilidad(0,"Invocar planta",{"tipo":"invocacion","lado":"yo","spots":[1012.,1013.],"targets":["yo1"],"reach":["yo1"]})]))
+ bien(c.habilidad()==null,"una invocación no se arma sola")
+ c.elegir(0)
+ bien(c.marcas.filter(func(m):return m[2]==Combate.VERDE).size()==2,"enseña dónde se puede colocar")
+ c.tocar(Vector2(12,10)*10.)
+ bien(ultimo.call()=={"accion":"use","fight":7.,"rev":10.,"ab":0,"target":"yo1","x":12,"y":10},"se coloca tocando la casilla")
+ c.elegir(0)
+ bien(c.tecla_de(KEY_ENTER) and ultimo.call()=={"accion":"use","fight":7.,"rev":10.,"ab":0,"target":"yo1"},"o al azar con el botón")
+
+ # Ronda declarada: todos eligen y su DM resuelve.
+ llega.call(pelea_falsa({"rev":11.,"mode":"declarada","turn":null,"round":2.}))
+ bien(c.momento()[2]=="Elige tu acción","en una ronda declarada todos eligen a la vez")
+ c.tocar(Vector2(11,10)*10.)
+ bien(ultimo.call()=={"accion":"declare","fight":7.,"rev":11.,"fid":"yo1","que":"mover","esquivar":"auto","x":11,"y":10},"declara a dónde va")
+ c.tocar(Vector2(15,10)*10.)
+ bien(ultimo.call()=={"accion":"declare","fight":7.,"rev":11.,"fid":"yo1","que":"atacar","esquivar":"auto","ab":0,"target":"e2"},"o a quién ataca, aunque quede lejos")
+ bien(c.tecla_de(KEY_F) and ultimo.call()=={"accion":"declare","fight":7.,"rev":11.,"fid":"yo1","que":"nada","esquivar":"auto"},"o que no hace nada")
+ llega.call(pelea_falsa({"rev":12.,"mode":"declarada","turn":null,"round":2.,"declared":["yo1"],"decl":{"yo1":{"accion":"atacar","ab":0.,"target":"e2","esquivar":"auto"}}}))
+ bien(c.momento()[2]=="Ya elegiste" and lee.call("Declaraste «Golpe» sobre Pudercerdo 2."),"se ve lo que declaró")
+ bien(toca.call("si me atacan si") and ultimo.call()=={"accion":"declare","fight":7.,"rev":12.,"fid":"yo1","que":"atacar","esquivar":"si","ab":0.,"target":"e2"},"y puede cambiar qué hará si le atacan")
+
+ # Lo que va sobre las figuras se dibuja con cualquiera de ellas.
+ var lienzo=Control.new()
+ var pintadas=[0]
+ lienzo.draw.connect(func():
+  c.dibujar(lienzo)
+  pintadas[0]+=1)
+ root.add_child(lienzo)
+ var jefe=pelea_falsa({"rev":13.,"turn":"e1","zonas":[{"nombre":"Niebla","x":12.,"y":10.,"radio":1.,"quedan":2.,"side":"B"}]})
+ jefe.fighters[2].jefe={"grado":"A","titulo":"El Gran Maestro","pizza":true}
+ var vistas_=[pelea_falsa({"rev":13.}),jefe,pelea_falsa({"rev":14.,"mode":"declarada","turn":null}),pelea_falsa({"rev":15.,"turn":"e1","pending":{"atk":"e1","tgt":"yo1","ab":"Embestida","mine":true,"puede":false,"final":5.,"lleno":9.,"mortal":false,"unica":false,"quedan":1.}})]
+ for f in vistas_:
+  llega.call(f)
+  lienzo.queue_redraw()
+  await process_frame
+  await process_frame
+ bien(pintadas[0]>=vistas_.size(),"se dibuja en cada caso: %d de %d"%[pintadas[0],vistas_.size()])
+ bien(c.cubre()[0]==.11,"sin jefe a la vista, arriba solo tapa la fila de turnos")
+ llega.call(jefe)
+ bien(c.jefe=="e1" and c.cubre()[0]==.18 and c.lider.get_child_count()==1,"el jefe lleva su barra arriba")
+ lienzo.free()
+
+ # El final: se dice cómo acabó y se suelta a quien juega para repartir.
+ llega.call(pelea_falsa({"rev":16.,"status":"loot","turn":null,"loot":[{"uid":"b1","nombre":"Patas","cant":2.,"img":"","rareza":"Común","votes":[]}]}))
+ bien(Combate.final_de(c.f,2)=="¡Victoria!" and c.por_decir.any(func(x):return x[0]=="¡Victoria!") and j.sueltas.is_empty() and c.jefe=="","al acabar dice cómo terminó, y la barra del jefe se va")
+ j.reloj+=3.
+ c._process(0.)
+ bien(j.sueltas==[true],"y un momento después suelta a quien juega para repartir el botín")
+ bien(Combate.final_de({"tregua":true},2)=="Tregua" and Combate.final_de({"defeat":true},2)=="Derrota" and Combate.final_de({"fled":true},2)=="El grupo escapó","cada final tiene su nombre")
+ var duelo={"pvp":true,"ganan":"B","fighters":[{"seat":2.,"side":"A"},{"seat":3.,"side":"B"}]}
+ bien(Combate.final_de(duelo,2)=="Derrota" and Combate.final_de(duelo,3)=="¡Victoria!","entre jugadores cada bando ve el suyo")
+ bien(Combate.breve("Dranx usa Golpe: Pudercerdo 1: 4 de daño (4 tras defensa) · sangra  [d20=7]")=="Dranx usa Golpe" and Combate.limpio("Esquiva (8 > 5)  [d100=7]")=="Esquiva (8 > 5)","lo último del registro va sin dados ni detalle")
+ bien(Combate.renglones("uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce",60,13).size()==2,"y no pasa de dos renglones")
+ bien(Combate.junta(["a","b","c"])=="a, b y c" and Combate.contados(["x","x","y"])==["x ×2","y"],"los nombres se juntan y se cuentan")
+ # La que se encuentra ya acabada al entrar no se anuncia: se suelta enseguida.
+ var d=Combate.new()
+ d.j=j
+ j.add_child(d)
+ d.quieto=c.quieto
+ j.sueltas.clear()
+ d.recibir(pelea_falsa({"id":8.,"status":"loot","turn":null}))
+ j.estado.pelea=8.
+ d._process(0.)
+ d._process(0.)
+ bien(j.sueltas==[false] and d.por_decir.is_empty(),"la que ya estaba acabada se suelta sin anunciarla")
+ j.free()
+
+ # El registro y el reparto del botín (panel/Pelea.gd).
+ panel=PanelJuego.new()
+ root.add_child(panel)
+ panel.quieto=func():return true
+ panel.pedido.connect(func(b):pedido=b)
+ panel.mostrar({"tipo":"Pelea","name":"Prueba","pelea":pelea_falsa({"round":2.,"log":[{"round":1.,"text":"Ronda 1. Iniciativa: Dranx 16"},{"round":1.,"text":"Dranx usa Golpe"},{"round":2.,"text":"Ronda 2."}]})})
+ bien(dice("Dranx usa Golpe") and dice("RONDA 2") and dice("RONDA 1"),"el registro va por rondas")
+ pulsa("Quiénes")
+ bien(dice("Pudercerdo 2") and dice("Sangrado") and dice("TU BANDO") and dice("RIVALES"),"y se ve quién pelea y cómo está")
+ pulsa("Registro")
+ var reparto=pelea_falsa({"status":"loot","loot":[{"uid":"m","nombre":"Monedas","money":150.,"img":""},{"uid":"b1","nombre":"Patas de Pudercerdo","cant":2.,"img":"","rareza":"Común","votes":[]}]})
+ panel.mostrar({"tipo":"Botín","name":"Prueba","pelea":reparto})
+ bien(dice("Nadie lo ha pedido") and dice("Se reparten entre todos") and pulsa("voto Patas")=={"accion":"vote","fight":7.,"rev":3.,"loot":"b1","fondo":true},"lo que quiere del botín se pide")
+ reparto.loot[1].votes=[2.,3.]
+ panel.mostrar({"tipo":"Botín","name":"Prueba","pelea":reparto})
+ bien(botones().any(func(b):return "Ya no lo quiero" in b) and dice("Lo pidieron Dranx y Alguien"),"y se ve quién más lo pidió")
+ panel.mostrar({"tipo":"Botín","name":"Prueba","pelea":pelea_falsa()})
+ bien(dice("cuando la pelea termina"),"antes de acabar no hay nada que repartir")
+ panel.free()

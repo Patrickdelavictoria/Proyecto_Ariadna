@@ -34,6 +34,9 @@ var visita:=Vector2.ZERO
 var asomo:=0.0
 var panel:=0.           # qué parte de la pantalla tapa una ventana a la derecha: lo importante se deja a la izquierda
 var grupo:=[]           # en pelea, dónde están los demás desde quien juega y cuánto ocupan
+var cima:=0.            # qué parte tapan arriba y abajo los mandos de la pelea
+var bajo:=0.
+var lado:=0.            # y a la derecha, en alturas de pantalla
 var a_mano:=false       # la rueda manda sobre el encuadre de la pelea
 var crece:=Vector3.UP   # hacia dónde crecen las figuras planas
 var roce:=1.0           # a menos de estos metros un cuerpo se deshace para no tapar la vista
@@ -171,17 +174,20 @@ func situar():
 
 # En pelea caben todos los que pelean, mientras no estén demasiado lejos. Devuelve los metros a lo alto y el centro, en el plano de la pantalla.
 func encuadre():
- if grupo.is_empty() or a_mano:return [zoom,Vector2.ZERO]
+ # El centro de lo que queda libre entre los mandos.
+ var sube=Vector2(lado*.5,(cima-bajo)*.5)
+ if grupo.is_empty() or a_mano:return [zoom,sube*zoom]
  var r=Basis.from_euler(Vector3(PICADO,_diag,0))
  var caja=Rect2(-1.,-.8,2.,2.6)
  for q in grupo:
   var v=Vector3(q[0].x,0,q[0].y)
   caja=caja.merge(Rect2(v.dot(r.x)-1.-q[1],v.dot(r.y)-.8-q[1],2.+2.*q[1],2.6+2.*q[1]))
- var ancho=1.6-1.55*panel
- var alto=clampf(maxf(caja.size.x/ancho,caja.size.y/.8),minf(zoom,9.8),17.)
+ var ancho=1.6-1.55*panel-lado
+ var alza_util=minf(.8,.95-cima-bajo)
+ var alto=clampf(maxf(caja.size.x/ancho,caja.size.y/alza_util),minf(zoom,9.8),17.)
  # Quien juega nunca se sale.
- var sobra=(Vector2(alto*ancho,alto*.8)-Vector2(2.,2.6)).max(Vector2.ZERO)*.5
- return [alto,caja.get_center().clamp(-sobra,sobra)]
+ var sobra=(Vector2(alto*ancho,alto*alza_util)-Vector2(2.,2.6)).max(Vector2.ZERO)*.5
+ return [alto,caja.get_center().clamp(-sobra,sobra)+sube*alto]
 
 # p: dónde pisa quien juega. alto: lo que mide. mira: hacia dónde tiene la cara.
 func seguir(p:Vector3,alto:float,mira:Vector2,dt:float):
