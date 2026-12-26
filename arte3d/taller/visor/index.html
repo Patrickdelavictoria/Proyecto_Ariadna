@@ -29,6 +29,7 @@ button[aria-pressed=true]{background:var(--oro);border-color:var(--oro);color:#2
 button:focus-visible,canvas:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
 .datos{margin:0;color:var(--tenue);font-size:14px}
 .datos b{color:var(--marfil)}
+.datos a{color:var(--oro)}
 .barra{height:6px;border-radius:3px;background:var(--panel);overflow:hidden;margin:6px 0}
 .barra i{display:block;height:100%;background:var(--oro)}
 .estado{border:1px solid var(--borde);border-radius:8px;padding:10px 12px;font-size:14px}
@@ -43,7 +44,7 @@ button:focus-visible,canvas:focus-visible{outline:3px solid var(--oro);outline-o
     <div class="lado"><canvas id="lienzo" tabindex="0" aria-label="Personaje en 3D. Usa las flechas izquierda y derecha para girarlo."></canvas><p id="aviso" role="status">Cargando…</p></div>
   </section>
   <aside>
-    <h1>Personajes 3D</h1>
+    <div><h1>Personajes 3D</h1><p class="datos"><a href="muebles.html">Ver muebles y trastos</a></p></div>
     <fieldset id="quien"><legend>Personaje</legend></fieldset>
     <fieldset id="movimiento"><legend>Movimiento</legend></fieldset>
     <fieldset id="camara"><legend>Cámara</legend></fieldset>

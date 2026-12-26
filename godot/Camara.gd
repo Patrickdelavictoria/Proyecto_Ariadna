@@ -97,7 +97,7 @@ func sacudir(duracion,fuerza):
 func frente():return Vector2(-sin(rotation.y),-cos(rotation.y))
 func derecha():return Vector2(cos(rotation.y),-sin(rotation.y))
 
-func corte():return 100. if modo<=0. else lerpf(Terreno.TECHO,CORTE,smoothstep(0.,.55,modo))
+func corte():return 100. if modo<=0. else lerpf(Terreno.ALTO,CORTE,smoothstep(0.,.55,modo))
 
 # Qué parte del tramo está despejada para la cámara.
 func despejado(a:Vector3,b:Vector3)->float:

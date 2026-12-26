@@ -1,20 +1,27 @@
 extends Node3D
 # El nivel en 3D: una casilla, un metro. Se levanta por trozos de 12 × 12 con lo que quien juega conoce (Terreno.gd): primero lo cercano y
-# sin gastar más que unos milisegundos por cuadro. En cada trozo los suelos son una malla, las paredes y los techos otra, los muebles un lote
-# de cubos y los dibujos planos otro. Las puertas van sueltas porque se mueven. La luz de todos está en Claridad.gdshaderinc.
+# sin gastar más que unos milisegundos por cuadro. En cada trozo los suelos son una malla, las paredes y los techos otra, los muebles van en
+# lotes por modelo (Piezas.gd) y lo que aún no lo tiene, en uno de cubos y otro de dibujos planos. Las puertas van sueltas porque se mueven.
+# La luz de todos está en Claridad.gdshaderinc.
 const Terreno=preload("res://Terreno.gd")
+const Piezas=preload("res://Piezas.gd")
 const LADO=12
 const VISTA=46.         # metros a la redonda que se tienen levantados
-const TECHO=Terreno.TECHO
 const PUERTA=Terreno.PUERTA
+const MAMPARA=Terreno.MAMPARA
 const HUELGO=.002       # las piezas vecinas se pisan esto, para que no asome el fondo entre ellas
 const SUELOS="uv.fjamocbrnthpxesiz"
-const PAREDES="ABCDEFGHwklqyNOP"
-const MUEBLES="12lAHkB0DNXwqz"
+const PAREDES="wklqyNOP"
+# Las imágenes de media/3d/superficies. Las demás letras siguen con el pixel art de la web.
+const SUELO={"a":"alfombra","m":"humeda","e":"salida","j":"neblina","u":"ciruela","s":"tablones","f":"ruta","o":"oficina","v":"terracota","i":"mojado","c":"concreto","b":"azulejo","z":"damero"}
+const PARED={"w":"papel","q":"ladrillo","k":"concreto","l":"azulejo","y":"mampara"}
+const METRICA=256       # en el número de una capa: su imagen cubre dos metros
+const MUEBLES="lwq"
 const TENDIDOS="WT5VK6O"
 const COLGADOS="Exg"
 var j
 var terreno
+var piezas=Piezas.new()
 var lente=preload("res://Camara.gd").new()
 var sol=DirectionalLight3D.new()
 var trozos={}           # casilla de la rejilla: lo que hay levantado ahí
@@ -25,20 +32,21 @@ var usados=0
 var sprites=[]
 var base=PlaneMesh.new()
 var cubo=BoxMesh.new()
-var malla_hoja
 var obra=ShaderMaterial.new()
 var alzado=ShaderMaterial.new()
 var vidrio=ShaderMaterial.new()
 var enseres=ShaderMaterial.new()
-var portal=ShaderMaterial.new()
 var dibujos=ShaderMaterial.new()
+var hoyo=ShaderMaterial.new()
 var capa_suelo:=PackedInt32Array()
 var capa_pared:=PackedInt32Array()
 var capa_objeto:=PackedInt32Array()
 var capa_techo:=0
+var capa_nave:=0
+var capa_zocalo:=0
+var capa_cornisa:=0
 var capa_tapa:=0
-var capa_tubo:=0
-var capa_marco:=0
+var capa_perfil:=0
 var foco:=PackedFloat32Array()      # hasta dónde alumbra cada letra de objeto; el suelo va en foco_suelo
 var foco_suelo:=PackedFloat32Array()
 var tono:=PackedColorArray()
@@ -47,6 +55,7 @@ var img_luz:Image
 var tex_luz:ImageTexture
 var img_visto:Image
 var tex_visto:ImageTexture
+var charcos:=false      # en el Nivel 0 la moqueta húmeda son manchas sobre la alfombra de al lado; en los demás, un suelo como otro
 var luz_nueva:=false
 var visto_nuevo:=false
 var asoman={}           # casillas recién descubiertas: aparecen poco a poco
@@ -67,22 +76,30 @@ func _ready():
  vidrio.shader=load("res://Vidrio.gdshader")
  dibujos.shader=load("res://Cartel.gdshader")
  enseres.shader=load("res://Mueble.gdshader")
- portal.shader=enseres.shader
- portal.set_shader_parameter("tinte",Color("b98cff"))
+ hoyo.shader=load("res://Agujero.gdshader")
 
 # ---------- lo que se pinta una vez ----------
-# tablas: media/godot/piezas.json. Las capas salen por ahora del pixel art de la web, a 2 metros por imagen.
+# tablas: media/godot/piezas.json. Cada capa cubre 2 × 2 metros.
 func preparar(juego,tablas):
  j=juego
  terreno=Terreno.new(tablas)
  lente.terreno=terreno
+ piezas.terreno=terreno
+ Piezas.abrir()
  var atlas=j.atlas.get_image()
  atlas.convert(Image.FORMAT_RGBA8)
  for l in [capa_suelo,capa_pared,capa_objeto]:
   l.resize(256)
   l.fill(-1)
  var capas:Array[Image]=[]
+ var dir=ProjectSettings.globalize_path("res://../media/3d/superficies").simplify_path()
+ var imagen=func(n):
+  capas.append(Image.load_from_file(dir.path_join(n+".jpg")))
+  return capas.size()-1|METRICA
  for k in SUELOS:
+  if SUELO.has(k):
+   capa_suelo[k.unicode_at(0)]=imagen.call("suelo-"+SUELO[k])
+   continue
   capa_suelo[k.unicode_at(0)]=capas.size()
   var m=Image.create(96,96,false,Image.FORMAT_RGBA8)
   for v in 4:m.blit_rect(atlas,Rect2i(j.piezas["t"+k+str(v)]),Vector2i(v%2*48,v/2*48))
@@ -90,37 +107,39 @@ func preparar(juego,tablas):
  # Sin construir: en la web se ve la imagen del nivel; aquí, concreto.
  capa_suelo[46]=capa_suelo[99]
  for k in PAREDES:
-  capa_pared[k.unicode_at(0)]=capas.size()
-  if es_placa(k.unicode_at(0)):
-   capas.append(atlas.get_region(Rect2i(j.piezas["t"+k+"0"])))
+  if PARED.has(k):
+   capa_pared[k.unicode_at(0)]=imagen.call("pared-"+PARED[k])
    continue
+  capa_pared[k.unicode_at(0)]=capas.size()
   var m=Image.create(96,30,false,Image.FORMAT_RGBA8)
   for v in 2:
    var r=j.piezas["t"+k+str(v)]
    m.blit_rect(atlas,Rect2i(r.position.x,r.position.y+17,48,30),Vector2i(v*48,0))
   capas.append(m)
- capa_techo=capas.size()
- var t=Image.create(96,96,false,Image.FORMAT_RGBA8)
- t.fill(Color("cfc494"))
- for i in [0,48]:
-  t.fill_rect(Rect2i(i,0,1,96),Color("a89c6c"))
-  t.fill_rect(Rect2i(0,i,96,1),Color("a89c6c"))
- capas.append(t)
- for c in ["2b2233","fffbe0","8f8a72"]:
+ capa_techo=imagen.call("techo-paneles")
+ capa_nave=imagen.call("techo-nave")
+ capa_zocalo=imagen.call("moldura-madera")
+ capa_cornisa=imagen.call("moldura-techo")
+ capa_tapa=capas.size()
+ capa_perfil=capa_tapa+1
+ for c in ["2b2233","9aa0ac"]:
   var m=Image.create(4,4,false,Image.FORMAT_RGBA8)
   m.fill(Color(c))
   capas.append(m)
- capa_tapa=capa_techo+1
- capa_tubo=capa_techo+2
- capa_marco=capa_techo+3
  for m in capas:
   m.convert(Image.FORMAT_RGB8)
-  m.resize(480,480,Image.INTERPOLATE_NEAREST)
+  if m.get_width()!=512:m.resize(512,512,Image.INTERPOLATE_NEAREST)
   m.generate_mipmaps()
  var arte=Texture2DArray.new()
  arte.create_from_images(capas)
  obra.set_shader_parameter("capas",arte)
+ obra.set_shader_parameter("encharcado",float(capa_suelo[105]&255))
  alzado.set_shader_parameter("capas",arte)
+ var sucio=Image.load_from_file(dir.path_join("manchas.jpg"))
+ sucio.generate_mipmaps()
+ sucio=ImageTexture.create_from_image(sucio)
+ obra.set_shader_parameter("manchas",sucio)
+ alzado.set_shader_parameter("manchas",sucio)
  var planos:Array[Image]=[]
  for k in j.piezas:
   if k[0]!="p" or k.length()!=2:continue
@@ -135,47 +154,30 @@ func preparar(juego,tablas):
   for k in par[0]:
    par[1][k.unicode_at(0)]=5.5 if k=="L" else 3.5
    par[2][k.unicode_at(0)]=Color(par[0][k])
- malla_hoja=hoja_de_puerta()
-
-# De la bisagra (x 0) al canto (x 1): se estira a lo ancho de cada puerta.
-func hoja_de_puerta():
- var st=SurfaceTool.new()
- st.begin(Mesh.PRIMITIVE_TRIANGLES)
- var pon=func(c,x,y,z,sx,sy,sz):
-  st.set_color(Color(c))
-  var b=BoxMesh.new()
-  b.size=Vector3(sx,sy,sz)
-  var a=b.get_mesh_arrays()
-  for i in a[Mesh.ARRAY_INDEX]:
-   st.set_normal(a[Mesh.ARRAY_NORMAL][i])
-   st.set_uv(Vector2.ZERO)
-   st.add_vertex(a[Mesh.ARRAY_VERTEX][i]+Vector3(x,y,z))
- pon.call("9a6238",.5,1.025,0.,1.,2.05,.045)
- for y in [.55,1.47]:
-  pon.call("7e4c2a",.5,y,0.,.68,.74 if y<1. else .8,.055)
-  pon.call("a96f42",.5,y,0.,.56,.62 if y<1. else .68,.062)
- for z in [-.055,.055]:pon.call("e2b45c",.9,1.,z,.055,.06,.05)
- return st.commit()
 
 # ---------- el plano ----------
 # Devuelve true si es otro nivel.
-func construir(plano,p:Vector2):
+func construir(plano,p:Vector2,lobby:bool):
+ terreno.lobby=lobby and int(plano.cols)==300 and int(plano.rows)==300
  var cambian=terreno.poner(plano)
+ charcos=lobby
+ if cambian==null or cambian.size():piezas.olvidar()
  if cambian==null:
   for t in trozos.values():t.queue_free()
   for h in hojas.values():h.nodo.queue_free()
   trozos.clear()
   hojas.clear()
+  terreno.cerradas.clear()
   sucios.clear()
   apagados.clear()
   asoman.clear()
   fallan={}
   cerca=[]
   img_luz=Image.create(terreno.cols,terreno.rows,false,Image.FORMAT_RGBA8)
-  img_visto=Image.create(terreno.cols,terreno.rows,false,Image.FORMAT_RG8)
+  img_visto=Image.create(terreno.cols,terreno.rows,false,Image.FORMAT_RGB8)
   var i=terreno.visto.find(Terreno.SI)
   while i>=0:
-   img_visto.set_pixel(i%terreno.cols,i/terreno.cols,Color.RED)
+   anotar(Vector2i(i%terreno.cols,i/terreno.cols),1.,0.)
    i=terreno.visto.find(Terreno.SI,i+1)
   tex_luz=ImageTexture.create_from_image(img_luz)
   tex_visto=ImageTexture.create_from_image(img_visto)
@@ -185,15 +187,23 @@ func construir(plano,p:Vector2):
   return true
  for c in cambian:
   if terreno.conocida(c.x,c.y):
-   if img_visto.get_pixel(c.x,c.y).r==0.:asoman[c]=0.
+   var antes=img_visto.get_pixel(c.x,c.y)
+   if antes.r==0.:asoman[c]=0.
+   else:anotar(c,antes.r,antes.g)
   else:
    asoman.erase(c)
-   img_visto.set_pixel(c.x,c.y,Color.BLACK)
+   anotar(c,0.,0.)
    visto_nuevo=true
+  # Lo que ocupa varias casillas lo pone la primera, que puede estar en otro trozo.
+  var n=3 if terreno.objeto(c.x,c.y) in "sGp" else 1
   for d in [Vector2i(-1,-1),Vector2i(1,-1),Vector2i(-1,1),Vector2i(1,1)]:
-   sucios[trozo_de(c+d)]=true
+   sucios[trozo_de(c+d*n)]=true
    apagados[trozo_de(c+d*6)]=true
  return false
+
+# Lo que leen los shaders de cada casilla: en rojo, si se conoce; en verde, cuánto falla su luz; en azul, si la alfombra está mojada.
+func anotar(c,rojo,verde):
+ img_visto.set_pixel(c.x,c.y,Color(rojo,verde,1. if charcos and terreno.suelos[c.y*terreno.cols+c.x]==109 else 0.))
 
 func trozo_de(c):return Vector2i(floori(c.x/float(LADO)),floori(c.y/float(LADO)))
 
@@ -219,9 +229,7 @@ func rodear(p:Vector2):
  for k in trozos.keys():
   var n=Vector2(k-c).length()
   if n>r+3.:
-   for h in trozos[k].get_meta("puertas",[]):
-    hojas[h].nodo.queue_free()
-    hojas.erase(h)
+   for h in trozos[k].get_meta("puertas",[]):quitar_hoja(h)
    trozos[k].queue_free()
    trozos.erase(k)
   else:trozos[k].visible=n<=r+.3
@@ -239,11 +247,16 @@ func avanzar(p:Vector2,dt:float):
    if not apagados.has(c):continue
    alumbrar(c)
    if Time.get_ticks_usec()>fin:break
+ # Más lejos, la línea de tinta mide menos que un punto de la pantalla.
+ var trazo=15. if lente.modo>0. else 7.
+ for c in cerca:
+  var t=trozos.get(c)
+  if t!=null:t.get_meta("tinta").visible=Rect2(Vector2(c*LADO),Vector2(LADO,LADO)).grow(trazo).has_point(p)
  if asoman.size():
   visto_nuevo=true
   for c in asoman.keys():
    asoman[c]+=dt/.35
-   img_visto.set_pixel(c.x,c.y,Color(minf(1.,asoman[c]),img_visto.get_pixel(c.x,c.y).g,0))
+   anotar(c,minf(1.,asoman[c]),img_visto.get_pixel(c.x,c.y).g)
    if asoman[c]>=1.:asoman.erase(c)
  if luz_nueva:tex_luz.update(img_luz)
  if visto_nuevo:tex_visto.update(img_visto)
@@ -266,7 +279,7 @@ func parpadean(luces):
     toca[k]=maxf(toca[k],1.-Vector2(k-c).length()/6.)
  fallan=luces.duplicate()
  for c in toca:
-  if c.x>=0 and c.y>=0 and c.x<terreno.cols and c.y<terreno.rows:img_visto.set_pixel(c.x,c.y,Color(img_visto.get_pixel(c.x,c.y).r,minf(1.,toca[c]*1.6),0))
+  if c.x>=0 and c.y>=0 and c.x<terreno.cols and c.y<terreno.rows:anotar(c,img_visto.get_pixel(c.x,c.y).r,minf(1.,toca[c]*1.6))
  visto_nuevo=true
 
 # ---------- un trozo ----------
@@ -279,7 +292,7 @@ class Malla:
  # Cuatro esquinas en el sentido del reloj, vistas de frente.
  func cara(a:Vector3,b:Vector3,d:Vector3,e:Vector3,normal:Vector3,ua:Vector2,ub:Vector2,ud:Vector2,ue:Vector2,capa:int,clase:int):
   var k=v.size()
-  var color=Color8(capa,clase*32,0)
+  var color=Color8(capa&255,clase*32,255 if capa&METRICA else 0)
   v.append(a);v.append(b);v.append(d);v.append(e)
   u.append(ua);u.append(ub);u.append(ud);u.append(ue)
   for q in 4:
@@ -304,6 +317,20 @@ class Malla:
   var u0=(a.dot(l)+.5*(l.x+l.y))*.5
   var u1=u0+a.distance_to(b)*.5
   cara(Vector3(a.x,y1,a.y),Vector3(b.x,y1,b.y),Vector3(b.x,y0,b.y),Vector3(a.x,y0,a.y),Vector3(-l.y,0,l.x),Vector2(u0,alto),Vector2(u1,alto),Vector2(u1,alto),Vector2(u0,alto),capa,2)
+ # Un listón pegado a ese mismo tramo: su frente y el canto que queda a la vista, el de arriba o el de abajo. Sobra por los lados para que
+ # dos se encuentren en las esquinas.
+ func liston(a:Vector2,b:Vector2,y0:float,y1:float,fondo:float,capa:int,arriba:=true):
+  var l=(b-a).normalized()
+  var f=Vector2(-l.y,l.x)*fondo
+  var u0=(a.dot(l)+.5*(l.x+l.y))*.5
+  var u1=u0+a.distance_to(b)*.5
+  a-=l*fondo
+  b+=l*fondo
+  var p=a+f
+  var q=b+f
+  cara(Vector3(p.x,y1,p.y),Vector3(q.x,y1,q.y),Vector3(q.x,y0,q.y),Vector3(p.x,y0,p.y),Vector3(-l.y,0,l.x),Vector2(u0,0),Vector2(u1,0),Vector2(u1,1),Vector2(u0,1),capa,4)
+  if arriba:cara(Vector3(a.x,y1,a.y),Vector3(b.x,y1,b.y),Vector3(q.x,y1,q.y),Vector3(p.x,y1,p.y),Vector3.UP,Vector2(u0,.02),Vector2(u1,.02),Vector2(u1,.08),Vector2(u0,.08),capa,4)
+  else:cara(Vector3(p.x,y0,p.y),Vector3(q.x,y0,q.y),Vector3(b.x,y0,b.y),Vector3(a.x,y0,a.y),Vector3.DOWN,Vector2(u0,.98),Vector2(u1,.98),Vector2(u1,.9),Vector2(u0,.9),capa,4)
  func hecha():
   var a=[]
   a.resize(Mesh.ARRAY_MAX)
@@ -320,6 +347,8 @@ var cubos=[]
 var tintes=[]
 var planos=[]
 var estampas=[]
+var hoyos=[]
+var orillas=[]
 func levantar(c:Vector2i):
  sucios.erase(c)
  var t=trozos.get(c)
@@ -339,10 +368,12 @@ func levantar(c:Vector2i):
  tintes.clear()
  planos.clear()
  estampas.clear()
+ hoyos.clear()
+ orillas.clear()
  var x0=c.x*LADO
  var y0=c.y*LADO
  var puertas=[]
- # Letra de cada casilla del trozo y de las que lo rodean, y qué es: 0 sin conocer, 1 abierta, 2 maciza.
+ # Letra de cada casilla del trozo y de las que lo rodean, y qué es: 0 sin conocer, 1 abierta, 2 maciza. De las abiertas, su techo.
  var w=LADO+2
  var s:=PackedByteArray()
  s.resize(w*w)
@@ -350,6 +381,8 @@ func levantar(c:Vector2i):
  o.resize(w*w)
  var q:=PackedByteArray()
  q.resize(w*w)
+ var h:=PackedFloat32Array()
+ h.resize(w*w)
  var hay=false
  for y in w:
   for x in w:
@@ -361,6 +394,7 @@ func levantar(c:Vector2i):
    s[n]=terreno.suelos[i]
    o[n]=terreno.objetos[i]
    q[n]=2 if k&Terreno.PARED and s[n]!=103 and s[n]!=121 else 1
+   if q[n]==1:h[n]=terreno.alto(x0+x-1,y0+y-1)
  if hay:
   # Suelo y techo, por tiras de la misma pieza.
   for y in range(1,LADO+1):
@@ -372,20 +406,24 @@ func levantar(c:Vector2i):
      continue
     var x1=x
     if q[n]==2:
-     if es_placa(s[n]):
-      # Desde arriba, la placa de un edificio se lee sobre su pared cortada.
-      alto.lamina(Vector3(x-1.5,TECHO,y-1.5),Vector3(x-.5,TECHO,y-1.5),Vector3(x-.5,TECHO,y-.5),Vector3(x-1.5,TECHO,y-.5),Vector3.UP,capa_pared[s[n]],2)
-      x+=1
-      continue
-     while x1<LADO and q[n+x1-x+1]==2 and not es_placa(s[n+x1-x+1]):x1+=1
-     alto.plano(x-1.5,x1-.5,y-1.5,y-.5,TECHO,capa_tapa,2)
+     while x1<LADO and q[n+x1-x+1]==2:x1+=1
+     alto.plano(x-1.5,x1-.5,y-1.5,y-.5,Terreno.ALTO,capa_tapa,2)
      x=x1+1
      continue
     var l=piso(s,q,n,w)
-    var techo=con_techo(s[n])
-    while x1<LADO and q[n+x1-x+1]==1 and piso(s,q,n+x1-x+1,w)==l and con_techo(s[n+x1-x+1])==techo:x1+=1
+    while x1<LADO and q[n+x1-x+1]==1 and piso(s,q,n+x1-x+1,w)==l:x1+=1
     suelo.plano(x-1.5-HUELGO,x1-.5+HUELGO,y-1.5-HUELGO,y-.5+HUELGO,0.,capa_suelo[l],0)
-    if techo:alto.plano(x-1.5-HUELGO,x1-.5+HUELGO,y-1.5-HUELGO,y-.5+HUELGO,TECHO,capa_techo,1,true)
+    x=x1+1
+   x=1
+   while x<=LADO:
+    var n=y*w+x
+    if q[n]!=1 or not con_techo(s[n]):
+     x+=1
+     continue
+    var l=techo_de(s[n],h[n])
+    var x1=x
+    while x1<LADO and q[n+x1-x+1]==1 and h[n+x1-x+1]==h[n] and con_techo(s[n+x1-x+1]) and techo_de(s[n+x1-x+1],h[n])==l:x1+=1
+    alto.plano(x-1.5-HUELGO,x1-.5+HUELGO,y-1.5-HUELGO,y-.5+HUELGO,h[n],l,5 if l==capa_nave else 1,true)
     x=x1+1
   # Paredes: cada cara la pone la casilla abierta que la mira, también por tiras.
   for d in [Vector2i(0,-1),Vector2i(0,1),Vector2i(-1,0),Vector2i(1,0)]:
@@ -396,11 +434,16 @@ func levantar(c:Vector2i):
     while k<=LADO:
      var n=fila*w+k if d.x==0 else k*w+fila
      var l=muro(s,q,n,dn,w)
+     var y0_=0.
      if l==0:
-      k+=1
-      continue
+      # El escalón entre dos techos de distinta altura.
+      if q[n]!=1 or q[n+dn]!=1 or h[n+dn]>=h[n] or s[n+dn]==100 or s[n]==100 or not con_techo(s[n]) or not con_techo(s[n+dn]):
+       k+=1
+       continue
+      y0_=h[n+dn]
      var k1=k
-     while k1<LADO and muro(s,q,n+(k1-k+1)*paso,dn,w)==l:k1+=1
+     if l:
+      while k1<LADO and muro(s,q,n+(k1-k+1)*paso,dn,w)==l and h[n+(k1-k+1)*paso]==h[n]:k1+=1
      # De izquierda a derecha para quien la mira.
      var a=Vector2(k-1.5,fila-1+d.y*.5) if d.x==0 else Vector2(fila-1+d.x*.5,k-1.5)
      var b=Vector2(k1-.5,fila-1+d.y*.5) if d.x==0 else Vector2(fila-1+d.x*.5,k1-.5)
@@ -408,25 +451,26 @@ func levantar(c:Vector2i):
       var z=a
       a=b
       b=z
-     var letra=l&255
-     if l&256:alto.lienzo(a,b,PUERTA,TECHO+.02,TECHO,capa_pared[letra])
-     elif letra==121:alto.lienzo(a,b,-.02,Terreno.MAMPARA,Terreno.MAMPARA,capa_pared[letra])
-     else:alto.lienzo(a,b,-.02,TECHO+.02,TECHO,capa_pared[letra])
+     var letra=l&255 if l else 113 if es_nave(h[n]) else 119
+     var tope=h[n]
+     alto.lienzo(a,b,PUERTA if l&256 else y0_ if l==0 else -.02,tope+.02,tope,capa_pared[letra])
+     if letra==119:alto.liston(a,b,tope-.10,tope,.035,capa_cornisa,false)
+     if l and l<256 and letra in [119,113]:alto.liston(a,b,0.,.13,.028,capa_zocalo)
      k=k1+1
   # Lo que hay en cada casilla.
   for y in range(1,LADO+1):
    for x in range(1,LADO+1):
     var n=y*w+x
     var p=Vector2(x-1,y-1)
-    if q[n]==2 and es_placa(s[n]):placa(alto,q,s[n],n,w,p)
+    if q[n]==2 and es_placa(s[n]):placa(q,s[n],n,w,p)
     if q[n]!=1:continue
     match s[n]:
      100:
       alto.plano(p.x-.5-HUELGO,p.x+.5+HUELGO,p.y-.5-HUELGO,p.y+.5+HUELGO,PUERTA,capa_pared[119],2,true)
       puertas.append(umbral(Vector2i(x0+x-1,y0+y-1),p,false))
-     103:ventana(cristal,s,q,n,w,p)
-     121:alto.plano(p.x-.5,p.x+.5,p.y-.5,p.y+.5,Terreno.MAMPARA,capa_tapa,2)
-    if o[n]!=46:objeto(char(o[n]),p,Vector2i(x0+x-1,y0+y-1),alto,puertas)
+     103:ventana(cristal,s,q,n,w,p,h[n])
+     121:mampara(alto,s,q,n,w,p)
+    if o[n]!=46:objeto(char(o[n]),p,Vector2i(x0+x-1,y0+y-1),alto,puertas,h[n])
  for par in [[suelo,obra],[alto,alzado],[cristal,vidrio]]:
   if par[0].v.is_empty():continue
   var m=MeshInstance3D.new()
@@ -436,10 +480,10 @@ func levantar(c:Vector2i):
   t.add_child(m)
  if cubos.size():t.add_child(lote(cubo,enseres,cubos,tintes,false))
  if planos.size():t.add_child(lote(base,dibujos,planos,estampas,true))
- for h in t.get_meta("puertas",[]):
-  if h not in puertas and hojas.has(h):
-   hojas[h].nodo.queue_free()
-   hojas.erase(h)
+ if hoyos.size():t.add_child(lote(base,hoyo,hoyos,orillas,true))
+ piezas.lotes(t)
+ for k in t.get_meta("puertas",[]):
+  if k not in puertas:quitar_hoja(k)
  t.set_meta("puertas",puertas)
 
 func lote(malla,material,sitios,datos,propios):
@@ -456,32 +500,32 @@ func lote(malla,material,sitios,datos,propios):
  var n=MultiMeshInstance3D.new()
  n.multimesh=m
  n.material_override=material
- n.custom_aabb=AABB(Vector3(-1.5,-.1,-1.5),Vector3(LADO+2,TECHO+.6,LADO+2))
+ n.custom_aabb=AABB(Vector3(-1.5,-.1,-1.5),Vector3(LADO+2,Terreno.ALTO+.6,LADO+2))
  if propios:n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  return n
 
 # Las placas de los edificios (A a H) son un tramo de su pared con el rótulo colgado, por cada lado desde el que se ve.
 func es_placa(l:int)->bool:return l>=65 and l<=72
-func placa(alto,q,l,n,w,p):
- for d in [Vector2(0,1),Vector2(1,0),Vector2(0,-1),Vector2(-1,0)]:
-  if q[n+int(d.y)*w+int(d.x)]!=1:continue
-  var c=p+d*.52
-  var a=c-Vector2(d.y,-d.x)*.43
-  var b=c+Vector2(d.y,-d.x)*.43
-  alto.lamina(Vector3(a.x,2.3,a.y),Vector3(b.x,2.3,b.y),Vector3(b.x,1.44,b.y),Vector3(a.x,1.44,a.y),Vector3(d.x,0,d.y),capa_pared[l],4)
+func placa(q,l,n,w,p):
+ var nombre="placa-"+char(l+32)
+ for d in Piezas.CUATRO:
+  if q[n+d.y*w+d.x]==1:piezas.una(nombre,p+Vector2(d),Piezas.giro(d))
+ # Desde arriba se lee tendida sobre su pared cortada. Hasta que baja con la cámara, esta copia queda dentro del muro.
+ piezas.acostada(nombre,p)
 
 func con_techo(l:int)->bool:return l!=100 and l not in [110,116,104,112,120]
+# Las alturas vienen de una lista de decimales cortos: 4,4 ya no es exactamente 4,4.
+func es_nave(alto:float)->bool:return alto>Terreno.ALTO-.1
+func techo_de(l:int,alto:float)->int:return capa_pared[107] if l==99 else capa_nave if es_nave(alto) else capa_techo
 
-# Bajo una puerta, un cristal o una mampara sigue el suelo de al lado.
+# Bajo una puerta, un cristal o una mampara sigue el suelo de al lado. Una «w» abierta está detrás de un mostrador (Terreno._marca).
 func piso(s:PackedByteArray,q:PackedByteArray,n:int,w:int)->int:
- var l=s[n]
- if l!=100 and l!=103 and l!=121:return l
- for d in [1,-1,w,-w]:
+ if propio(s[n]):return s[n]
+ for d in [1,-1,w,-w,2,-2,2*w,-2*w]:
   var m=n+d
-  if m<0 or m>=s.size() or q[m]!=1:continue
-  var k=s[m]
-  if k!=100 and k!=103 and k!=121:return k
+  if m>=0 and m<s.size() and q[m]==1 and propio(s[m]):return s[m]
  return 97
+func propio(l:int)->bool:return l!=100 and l!=103 and l!=121 and l!=119 and not (charcos and l==109)
 
 # Qué pared ve la casilla n hacia d: su letra, 0 si no hay, y con 256 si es el paño que va encima de una puerta.
 func muro(s:PackedByteArray,q:PackedByteArray,n:int,d:int,w:int)->int:
@@ -492,9 +536,7 @@ func muro(s:PackedByteArray,q:PackedByteArray,n:int,d:int,w:int)->int:
   for k in [m+1,m-1,m+w,m-w]:
    if k>=0 and k<q.size() and q[k]==2 and not es_placa(s[k]):return s[k]
   return 113
- if q[m]==0 or s[n]==121:return 0
- if s[m]==121:return 121
- if s[m]!=100 or s[n]==100:return 0
+ if q[m]==0 or s[m]!=100 or s[n]==100:return 0
  # La pared que sigue a los lados de la puerta, saltando su pareja.
  var l=1 if absi(d)==w else w
  for k in [m+l,m-l,m+2*l,m-2*l]:
@@ -502,17 +544,40 @@ func muro(s:PackedByteArray,q:PackedByteArray,n:int,d:int,w:int)->int:
  return 0
 
 # El cristal va por el medio de su casilla, en la dirección de sus vecinos.
-func ventana(cristal,s,q,n,w,p):
+func ventana(cristal,s,q,n,w,p,alto):
  var une=func(m):return q[m]==2 or s[m]==103
  var x=une.call(n-1) or une.call(n+1)
  var z=une.call(n-w) or une.call(n+w)
- if x or not z:cristal.lienzo(p-Vector2(.5,0),p+Vector2(.5,0),0.,TECHO,TECHO,0)
- if z:cristal.lienzo(p-Vector2(0,.5),p+Vector2(0,.5),0.,TECHO,TECHO,0)
+ if x or not z:cristal.lienzo(p-Vector2(.5,0),p+Vector2(.5,0),0.,alto,alto,0)
+ if z:cristal.lienzo(p-Vector2(0,.5),p+Vector2(0,.5),0.,alto,alto,0)
 
-func bloque(p,color,x,y,z,sx,sy,sz,cortado=false):
+# Una mampara es un panel delgado del centro de su casilla a cada vecina con la que sigue, con un perfil de metal arriba y abajo.
+func mampara(alto,s,q,n,w,p):
+ var lados=[]
+ for d in Piezas.CUATRO:
+  var m=n+d.y*w+d.x
+  if q[m]==2 or q[m]==1 and s[m] in [103,121]:lados.append(d)
+ if lados.is_empty():lados=[Vector2i(1,0),Vector2i(-1,0)]
+ var g=.045
+ for d in lados:
+  # Dos brazos enfrentados son un solo tramo recto.
+  var recto=lados.has(-d)
+  if recto and (d.x<0 or d.y<0):continue
+  var e=Vector2(d)
+  var a=p-e*(.5 if recto else g)
+  var b=p+e*.5
+  var o=Vector2(-e.y,e.x)*g
+  for t in [[a+o,b+o],[b-o,a-o]]:
+   alto.lienzo(t[0],t[1],0.,MAMPARA,MAMPARA,capa_pared[121])
+   alto.liston(t[0],t[1],MAMPARA-.05,MAMPARA,.012,capa_perfil)
+   alto.liston(t[0],t[1],0.,.06,.012,capa_perfil)
+  alto.lienzo(a-o,a+o,0.,MAMPARA,MAMPARA,capa_perfil)
+  var r=Rect2(a-o,Vector2.ZERO).expand(b+o).expand(a+o)
+  alto.plano(r.position.x,r.end.x,r.position.y,r.end.y,MAMPARA,capa_perfil,2)
+
+func bloque(p,color,x,y,z,sx,sy,sz):
  cubos.append(Transform3D(Basis.from_scale(Vector3(sx,sy,sz)),Vector3(p.x+x,y,p.y+z)))
- # Los marcos de las puertas se cortan desde arriba igual que las paredes.
- tintes.append(Color(Color(color),.5 if cortado else 1.))
+ tintes.append(Color(color))
 
 # Un dibujo de la web: tendido en el suelo o sobre una mesa, o de pie y mirando a la cámara.
 func dibujo(p,k,y=.012,de_pie=0.,lado=1.):
@@ -521,78 +586,54 @@ func dibujo(p,k,y=.012,de_pie=0.,lado=1.):
  planos.append(Transform3D(Basis.from_scale(Vector3(lado,1,lado)),Vector3(p.x,y,p.y)))
  estampas.append(Color(i,de_pie,0,0))
 
-func objeto(k,p,casilla,alto,puertas):
+func objeto(k,p,casilla,alto,puertas,tope):
+ if piezas.poner(k,casilla,p):return
  match k:
-  "L":
-   alto.plano(p.x-.62,p.x+.62,p.y-.32,p.y+.32,TECHO-.008,capa_marco,1,true)
-   alto.plano(p.x-.56,p.x+.56,p.y-.26,p.y+.26,TECHO-.016,capa_tubo,3,true)
-  "C","R","h":
+  "C","h":
    var capa=capa_pared[119 if k=="C" else 107]
    for d in [Vector2(0,1),Vector2(1,0),Vector2(0,-1),Vector2(-1,0)]:
     var l=Vector2(d.y,-d.x)*.34
-    alto.lienzo(p+d*.34-l,p+d*.34+l,-.02,TECHO+.02,TECHO,capa)
-   alto.plano(p.x-.34,p.x+.34,p.y-.34,p.y+.34,TECHO,capa_tapa,2)
+    alto.lienzo(p+d*.34-l,p+d*.34+l,-.02,tope+.02,tope,capa)
+    if k=="C":
+     alto.liston(p+d*.34-l,p+d*.34+l,0.,.13,.028,capa_zocalo)
+     alto.liston(p+d*.34-l,p+d*.34+l,tope-.10,tope,.035,capa_cornisa,false)
+   alto.plano(p.x-.34,p.x+.34,p.y-.34,p.y+.34,Terreno.ALTO,capa_tapa,2)
    if k=="h":
     for i in 4:bloque(p,"e0b13a" if i%2 else "26232b",0,.12+i*.2,0,.7,.2,.7)
   "J":puertas.append(umbral(casilla,p,true))
-  "s":
-   # El sello ocupa 3 × 3 y se dibuja una vez, desde la casilla del medio.
-   var medio=true
-   for d in [Vector2i(-1,-1),Vector2i(1,-1),Vector2i(-1,1),Vector2i(1,1)]:medio=medio and terreno.objeto(casilla.x+d.x,casilla.y+d.y)=="s"
-   if medio:dibujo(p,"s",.014,0.,3.)
+  "p":
+   # El pabellón ocupa 3 × 3 y es uno solo.
+   var t=piezas.medida(casilla,"p")
+   if t!=Vector2i.ZERO:dibujo(p+Vector2(t-Vector2i.ONE)*.5,"p",.0,1.,maxi(t.x,t.y))
   "6":
-   dibujo(p,"6")
-   # Se unen los agujeros vecinos.
-   for d in [Vector2i(1,0),Vector2i(0,1),Vector2i(-1,0),Vector2i(0,-1)]:
-    if terreno.objeto(casilla.x+d.x,casilla.y+d.y)=="6":bloque(p,"0b0814",d.x*.27,.008,d.y*.27,.56,.012,.56)
+   # Qué casillas de alrededor también son agujero: varias juntas forman uno solo.
+   var junto=0
+   for i in 8:
+    var d=[Vector2i(0,-1),Vector2i(1,0),Vector2i(0,1),Vector2i(-1,0),Vector2i(1,-1),Vector2i(1,1),Vector2i(-1,1),Vector2i(-1,-1)][i]
+    if terreno.objeto(casilla.x+d.x,casilla.y+d.y)=="6":junto|=1<<i
+   hoyos.append(Transform3D(Basis.IDENTITY,Vector3(p.x,.006,p.y)))
+   orillas.append(Color(junto,0,0,0))
   _:
    if k in MUEBLES:mueble(p,k)
    elif k in TENDIDOS:dibujo(p,k)
-   else:dibujo(p,k,1.6 if k in COLGADOS else .9 if k=="I" else .0,1.)
+   else:dibujo(p,k,1.6 if k in COLGADOS else .0,1.)
 
+# Lo que aún no tiene pieza: el gabinete del diner y dos mesas de trabajo.
 func mueble(p,k):
- var madera="83442c"
  var borde="452333"
- var laton="e5aa56"
- match k:
-  "1","2","l":
-   var tono={"1":"af3940","2":"375d91","l":"278988"}[k]
-   var ancho=.78 if k=="2" else .96
-   bloque(p,borde,0,.11,0,ancho-.06,.22,.62)
-   bloque(p,tono,0,.49,-.29,ancho,.56,.18)
-   bloque(p,"e3c794",0,.7,-.19,ancho-.08,.026,.02)
-   for s in [-1,1]:
-    bloque(p,tono,s*ancho*.195,.29,.04,ancho*.38,.17,.53)
-    bloque(p,tono,s*ancho*.44,.35,.02,ancho*.12,.32,.61)
-  "A","H":
-   var metal=k=="A"
-   bloque(p,"444355" if metal else borde,0,.59,0,.8,1.18,.54)
-   for n in 3:
-    var y=.21+n*.37
-    if metal:
-     bloque(p,"888ba0",0,y,.28,.72,.31,.05)
-     bloque(p,"343040",0,y+.04,.32,.24,.05,.04)
-    else:
-     bloque(p,madera,0,y-.14,.29,.79,.054,.08)
-     for b in 6:
-      bloque(p,["487b84","ad4651","d09b4e"][(b+n)%3],b*.11-.29,y,.28,.094,.21+.05*((b+n)%2),.09)
-   bloque(p,"a2a3af" if metal else madera,0,1.2,0,.84,.06,.58)
-  "k","B":
-   bloque(p,madera if k=="k" else "c18a56",0,.29,0,.71,.58,.65)
-   for x in [-.26,.26]:
-    bloque(p,borde if k=="k" else "dfac74",x,.3,0,.063,.61,.68)
-   bloque(p,laton,0,.4,.33,.21,.115,.02)
-  _:
-   var alto=.32 if k=="z" else .76 if k=="N" else .58
-   var ancho=.98 if k=="N" else .82
-   for x in [-.32,.32]:
-    for z in [-.2,.2]:bloque(p,borde,x,alto*.5,z,.08,alto,.08)
-   if k=="N":
-    bloque(p,"22345e",0,.34,0,.95,.68,.44)
-    bloque(p,laton,0,.13,.23,.93,.032,.03)
-   bloque(p,madera,0,alto-.055,0,ancho,.11,.62)
-   bloque(p,"bc7944",0,alto-.03,.31,ancho,.035,.014)
-   dibujo(p,k,alto+.009)
+ if k=="l":
+  bloque(p,borde,0,.11,0,.90,.22,.62)
+  bloque(p,"278988",0,.49,-.29,.96,.56,.18)
+  bloque(p,"e3c794",0,.7,-.19,.88,.026,.02)
+  for s in [-1,1]:
+   bloque(p,"278988",s*.19,.29,.04,.36,.17,.53)
+   bloque(p,"278988",s*.42,.35,.02,.12,.32,.61)
+  return
+ for x in [-.32,.32]:
+  for z in [-.2,.2]:bloque(p,borde,x,.29,z,.08,.58,.08)
+ bloque(p,"83442c",0,.525,0,.82,.11,.62)
+ bloque(p,"bc7944",0,.55,.31,.82,.035,.014)
+ dibujo(p,k,.589)
 
 # ---------- puertas ----------
 # c: su casilla. p: la misma dentro del trozo. Devuelve c.
@@ -611,25 +652,23 @@ func umbral(c:Vector2i,p:Vector2,es_portal:bool):
  # Dos puertas seguidas son una de dos hojas: cada una gira en su lado y no hay marco en medio.
  var doble=antes!=despues
  var signo=-1 if antes and not despues else 1
- var marco="3d2360" if es_portal else "5a3720"
  var e=Vector2(eje)
- for lado in [-1,1]:
-  if doble and lado==signo:continue
-  var q=e*lado*.47
-  bloque(p,marco,q.x,PUERTA*.5,q.y,.2 if a_lo_largo else .06,PUERTA,.06 if a_lo_largo else .2,true)
- bloque(p,marco,0,PUERTA-.02,0,.2 if a_lo_largo else 1.,.06,1. if a_lo_largo else .2,true)
- if es_portal:bloque(p,"bf96ff",0,.006,0,.1 if a_lo_largo else .94,.012,.94 if a_lo_largo else .1)
+ var giro=(-PI*.5 if a_lo_largo else 0.)+(PI if signo<0 else 0.)
+ piezas.una(("marco-portal" if es_portal else "marco")+("-medio" if doble else ""),p,giro)
  var nodo=hojas[c].nodo if hojas.has(c) else null
  if nodo==null:
-  nodo=MeshInstance3D.new()
-  nodo.mesh=malla_hoja
-  add_child(nodo)
- nodo.material_override=portal if es_portal else enseres
- var giro=(-PI*.5 if a_lo_largo else 0.)+(PI if signo<0 else 0.)
+  nodo=pieza_suelta()
+ vestir_suelta(nodo,Piezas.modelo("portal" if es_portal else "puerta"),false)
  var g=hojas[c] if hojas.has(c) else {"abre":0.,"hacia":1.}
  hojas[c]={"nodo":nodo,"par":c+eje*signo if doble else c,"bisagra":Vector2(c)-e*signo*.44,"giro":giro,"ancho":.93 if doble else .88,"abre":g.abre,"hacia":g.hacia}
  colgar(hojas[c])
  return c
+
+func quitar_hoja(c):
+ if not hojas.has(c):return
+ hojas[c].nodo.queue_free()
+ hojas.erase(c)
+ terreno.cerradas.erase(c)
 
 func colgar(h):
  h.nodo.position=Vector3(h.bisagra.x,0,h.bisagra.y)
@@ -659,6 +698,8 @@ func girar(dt:float):
    h.hacia=-1. if (quien-medio).dot(Vector2(-sin(h.giro),-cos(h.giro)))>0. else 1.
    if not c<h.par:j.audio.sonar("puerta",-p.distance_to(yo)*1.4)
   h.abre=move_toward(h.abre,1. if abre else 0.,dt*(3.4 if abre else 2.2))
+  if h.abre<.3:terreno.cerradas[c]=true
+  else:terreno.cerradas.erase(c)
   colgar(h)
 
 # ---------- luz ----------
@@ -733,6 +774,36 @@ func inicio(dt):
  girar(dt)
  usados=0
  cajas_usadas=0
+ sueltas_usadas=0
+
+# Una pieza con su línea de tinta, fuera de los lotes: las hojas de las puertas y lo que se abre o aparece en el mapa.
+func pieza_suelta():
+ var n=MeshInstance3D.new()
+ var linea=MeshInstance3D.new()
+ linea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ n.add_child(linea)
+ add_child(n)
+ return n
+
+func vestir_suelta(n,q,elegida):
+ n.mesh=q.malla
+ n.get_child(0).mesh=q.tinta
+ n.get_child(0).material_override=q.dorada if elegida else q.linea
+
+# Las que pone Lobby.gd en cada cuadro. giro: hacia dónde mira. Devuelve false si no existe esa pieza.
+var sueltas=[]
+var sueltas_usadas:=0
+func suelta(nombre,p,giro):
+ var q=Piezas.modelo(nombre)
+ if q==null:return false
+ if sueltas_usadas==sueltas.size():sueltas.append(pieza_suelta())
+ var n=sueltas[sueltas_usadas]
+ sueltas_usadas+=1
+ vestir_suelta(n,q,efecto.get("contorno",0.)>0.)
+ n.position=punto(p/48.,efecto.get("salto",0.)/48.)
+ n.rotation.y=giro
+ n.show()
+ return true
 
 # Una instancia por caja a la vista. Se reutilizan igual que las figuras del plano.
 var cajas=[]
@@ -798,6 +869,7 @@ func sprite(tex,p,tam,rect=Rect2(),tinte=Color.WHITE):
 func fin():
  for i in range(usados,sprites.size()):sprites[i].hide()
  for i in range(cajas_usadas,cajas.size()):cajas[i].hide()
+ for i in range(sueltas_usadas,sueltas.size()):sueltas[i].hide()
 
 # Sombra de contacto: siempre tendida en el suelo.
 func huella(textura,p,diametro):

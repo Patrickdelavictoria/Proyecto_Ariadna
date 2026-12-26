@@ -6,7 +6,9 @@ const OPACA=2       # tapa la vista
 const PARED=4
 const CONOCIDA=8
 const NADA=FIRME|OPACA      # lo que no se conoce ni se pisa ni deja ver
-const TECHO=3.      # metros del suelo al techo
+const TECHO=3.      # metros del suelo al techo, donde no hay otra medida (alto)
+const ALTO=4.4      # y donde más
+const ZONAS=[2.7,3.,3.,3.5]
 const PUERTA=2.1    # y al dintel de una puerta
 const MAMPARA=1.5
 const LADOS=[Vector2i(0,1),Vector2i(-1,0),Vector2i(1,0),Vector2i(0,-1),Vector2i(1,1),Vector2i(-1,1),Vector2i(1,-1),Vector2i(-1,-1)]
@@ -23,11 +25,14 @@ var marca:=PackedByteArray()      # lo que es cada casilla, con las constantes d
 var _suelo:PackedByteArray
 var _objeto:PackedByteArray
 var _raso:PackedByteArray      # suelos a cielo abierto
+var lobby:=false                  # es el Nivel 0
+var cerradas:={}                  # puertas que ahora mismo no dejan ver
 var _miradas:={}
 
 func _init(t):
  _suelo=marcas([[t.firmes.suelos,FIRME],[t.opacas.suelos,OPACA],[t.paredes,PARED]])
- _objeto=marcas([[t.firmes.objetos,FIRME],[t.opacas.objetos,OPACA]])
+ # El sello de la Alianza tapa la vista por regla, pero mide un palmo: ni la luz ni la cámara se topan con él.
+ _objeto=marcas([[t.firmes.objetos,FIRME],[t.opacas.objetos.replace("s",""),OPACA]])
  _raso=marcas([["nthpx",1]])
 
 static func marcas(l):
@@ -62,7 +67,7 @@ func poner(m):
   marca.fill(NADA)
   var i=visto.find(SI)
   while i>=0:
-   marca[i]=CONOCIDA|_suelo[suelos[i]]|_objeto[objetos[i]]
+   marca[i]=_marca(i)
    i=visto.find(SI,i+1)
   return null
  var cambian=[]
@@ -72,9 +77,20 @@ func poner(m):
   if visto.slice(a,b)==f0.slice(a,b) and suelos.slice(a,b)==s0.slice(a,b) and objetos.slice(a,b)==o0.slice(a,b):continue
   for i in range(a,b):
    if visto[i]==f0[i] and suelos[i]==s0[i] and objetos[i]==o0[i]:continue
-   marca[i]=CONOCIDA|_suelo[suelos[i]]|_objeto[objetos[i]] if visto[i]==SI else NADA
+   marca[i]=_marca(i) if visto[i]==SI else NADA
    cambian.append(Vector2i(i-a,y))
  return cambian
+
+func _marca(i:int)->int:
+ # Detrás de los mostradores del campamento el plano lleva pared, para que nadie quede encerrado. Aquí se ve como suelo.
+ if lobby and suelos[i]==119 and en_campamento(i%cols,i/cols):return CONOCIDA|FIRME
+ return CONOCIDA|_suelo[suelos[i]]|_objeto[objetos[i]]
+
+# Dentro de la muralla de la Alianza. Es el octágono de src/campamento.js.
+func en_campamento(x:int,y:int)->bool:
+ var a=absi(x-150)
+ var b=absi(y-150)
+ return maxi(maxi(a,b),a+b-16)<23
 
 func que(x:int,y:int)->int:
  return marca[y*cols+x] if x>=0 and y>=0 and x<cols and y<rows else NADA
@@ -89,11 +105,24 @@ func objeto(x,y):return char(objetos[y*cols+x]) if conocida(x,y) else " "
 # Se pisa y no tiene nada encima.
 func libre(c):return que(c.x,c.y)&(CONOCIDA|FIRME)==CONOCIDA and objetos[c.y*cols+c.x]==PUNTO
 
+# Metros del suelo al techo en esa casilla.
+func alto(x:int,y:int)->float:
+ if not conocida(x,y):return TECHO
+ var l=suelos[y*cols+x]
+ if l==99:return 4.2      # las naves de concreto
+ if not lobby or _raso[l]:return TECHO
+ # El campamento es una sola nave, con los techos más bajos dentro de cada local.
+ if en_campamento(x,y):return ALTO if l in [97,115,102] else 3.2
+ # En el resto del Nivel 0 el techo cambia de altura de una zona a otra.
+ var f=floori(y/12.)
+ var c=floori((x+f*5)/15.)
+ return ZONAS[(c*7+f*3+c*f)&3]
+
 # Metros hasta lo primero que hay por encima de la cabeza en esa casilla.
 func cielo(x:int,y:int)->float:
  if not conocida(x,y):return TECHO
  if _raso[suelos[y*cols+x]]:return 99.
- return PUERTA if suelos[y*cols+x]==100 else TECHO
+ return PUERTA if suelos[y*cols+x]==100 else alto(x,y)
 
 # Altura de lo que la cámara no atraviesa: 0 si la casilla está abierta. Lo que no se conoce no se dibuja, así que tampoco estorba:
 # en las zonas oscuras la cámara se queda en su sitio y no encima de quien juega.
@@ -101,7 +130,7 @@ func estorbo(x:int,y:int)->float:
  var q=que(x,y)
  if q&CONOCIDA==0:return 0.
  if q&PARED:return MAMPARA if suelos[y*cols+x]==121 else 99.
- return 99. if q&OPACA else 0.
+ return 99. if q&OPACA or cerradas.has(Vector2i(x,y)) else 0.
 
 # Igual que lineOfSight en src/maps.js: los dos extremos no cuentan.
 func ve(x0:int,y0:int,x1:int,y1:int)->bool:

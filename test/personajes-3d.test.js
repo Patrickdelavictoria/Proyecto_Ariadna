@@ -6,6 +6,7 @@ import path from "node:path";
 import { apodo, esBorrador, huella, JUEGO, RAIZ, TOPE } from "../arte3d/taller/a_glb.mjs";
 import { apodo as apodoDelJuego } from "../godot/llegada.mjs";
 
+const modelos = () => fs.readdirSync(JUEGO).filter((f) => f.endsWith(".glb"));      // las carpetas de al lado son de muebles y superficies
 const lee = (f) => JSON.parse(fs.readFileSync(path.join(RAIZ, "..", "..", f), "utf8"));
 const proyectos = fs.readdirSync(RAIZ).map((n) => path.join(RAIZ, n, n + ".bbmodel")).filter((f) => fs.existsSync(f) && !esBorrador(f));
 const abre = (f) => {
@@ -17,7 +18,7 @@ const delJuego = (proyecto) => path.join(JUEGO, apodo(JSON.parse(fs.readFileSync
 
 test("Personajes 3D · cada modelo del juego sale de su proyecto de Blockbench tal como está", () => {
   assert.ok(proyectos.length >= 4);
-  assert.deepEqual(fs.readdirSync(JUEGO).sort(), proyectos.map((f) => path.basename(delJuego(f))).sort());
+  assert.deepEqual(modelos().sort(), proyectos.map((f) => path.basename(delJuego(f))).sort());
   for (const f of proyectos) assert.equal(abre(delJuego(f)).j.asset.extras.huella, huella(f), `${path.basename(f)} cambió y no se pasó al juego: node arte3d/taller/a_glb.mjs ${path.basename(f, ".bbmodel")}`);
 });
 
@@ -38,6 +39,6 @@ test("Personajes 3D · los proyectos no llevan rutas del equipo de nadie", () =>
 
 test("Personajes 3D · el nombre del archivo lleva a alguien que existe", () => {
   const gente = new Set([...lee("lore/npcs.json").map((n) => n.name), ...lee("lore/maple.json").characters.map((c) => c.name)].map(apodoDelJuego));
-  for (const f of fs.readdirSync(JUEGO)) assert.ok(gente.has(path.basename(f, ".glb")), `Nadie se llama como ${f}`);
+  for (const f of modelos()) assert.ok(gente.has(path.basename(f, ".glb")), `Nadie se llama como ${f}`);
   for (const n of ["Shiro Lin", "Sebastián", " Kaien  Arashi "]) assert.equal(apodo(n), apodoDelJuego(n));
 });

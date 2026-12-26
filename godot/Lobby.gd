@@ -315,7 +315,7 @@ func atender(d):
     v.plano=plano
    vestir(v)
    var nuevo=Vector2(v.x,v.y)*T
-   var otro=escenario.construir(v.plano,nuevo/T)
+   var otro=escenario.construir(v.plano,nuevo/T,str(v.nivel)=="0")
    andar.gente(v.actores)
    # En pelea una jugada mueve varias casillas: se recorren. Fuera de ella, un salto así es una puerta o un agujero.
    if not estado.has("x") or otro or (confirmado.distance_to(nuevo)>T*12 if v.get("pelea") else andar.llega(v)):
@@ -769,6 +769,19 @@ func enemigo(t,p,suelo):
   return
  escenario.sprite(arte[t.tipo],p,Vector2.ONE*tam,Rect2(int(reloj*5)%3*lado,fila_de(rumbos.get(t.id,visual-p))*lado if t.tipo=="enemigo_1013" else 0,lado,lado))
 
+# Hacia dónde mira un trasto que se abre: a la sala, con la espalda en la pared. Las gachas de la plaza, unas a otras.
+func frente_de(t,p,k):
+ if t.tipo.begins_with("gacha"):
+  var medio=0.
+  var n=0
+  for o in estado.actores:
+   if o.tipo.begins_with("gacha"):
+    medio+=o.x
+    n+=1
+  medio-=t.x*n
+  if absf(medio)>.5*n:return PI*.5*signf(medio)
+ return escenario.piezas.giro(escenario.piezas.cara(Vector2i(int(t.x),int(t.y)),k))
+
 # Los tres de la patrulla no caben hombro con hombro en un pasillo: el hada y el neko van en las casillas libres de al lado.
 var puestos={}
 func puesto(c,i):
@@ -811,12 +824,15 @@ func representar():
   p+=ajuste.empuje
   escenario.efecto=ajuste
   if t.get("enEscena"):etiquetas.append([p,"▶ En escena"])
-  if t.id=="tablon" and piezas.has("pt"):
-   escenario.sprite(atlas,p-Vector2(12,6),Vector2(65,65),piezas.pt)
+  if t.id=="tablon":
+   # Detrás de quien lo atiende.
+   var d=escenario.terreno.despeje(int(t.x),int(t.y))
+   escenario.suelta("tablon",p-d*T*.62,escenario.piezas.giro(d))
   if t.get("especial"):
    if not estado.get("pelea") and cercano(p) and not habla_con(t.id):etiquetas.append([p,t.nombre,t.id])
    if t.clase=="object":
-    escenario.sprite(radio_mundo if "radio" in t.nombre.to_lower() else arte.bolsa,p,Vector2(36,38))
+    var trasto="radio" if "radio" in t.nombre.to_lower() else "mochila" if "mochila" in t.nombre.to_lower() else ""
+    if not (trasto and escenario.suelta(trasto,p,escenario.piezas.azar(Vector2i(int(t.x),int(t.y)))*TAU)):escenario.sprite(radio_mundo if trasto=="radio" else arte.bolsa,p,Vector2(36,38))
     continue
   if gente.tiene(quien):
    var falta=Vector2(t.x,t.y)*T-posiciones.get(t.id,p)
@@ -843,7 +859,9 @@ func representar():
     if t.get("nombre") and p.distance_to(visual)<T*3.5:etiquetas.append([p,t.nombre])
    "caja","archivo","maquina","gacha0","gacha1","gacha2","gacha3","gacha4":
     if not (t.has("cartonAbierto") and gente.activo and escenario.caja_carton(p,t.cartonAbierto)):
-     pieza(t.tipo,p)
+     # El que se abre lleva un cajón salido o la luz roja: así se distingue de los que son decorado.
+     var modelo={"archivo":"archivero-2","maquina":"maquina-2"}.get(t.tipo,t.tipo.replace("gacha","gacha-"))
+     if not escenario.suelta(modelo,p,frente_de(t,p,"A" if t.tipo=="archivo" else "M")):pieza(t.tipo,p)
     if not estado.get("pelea") and not t.get("especial") and cercano(p):
      etiquetas.append([p,{"caja":"Caja","archivo":"Archivo","maquina":"Máquina"}.get(t.tipo,"Gacha")])
    "patrulla":

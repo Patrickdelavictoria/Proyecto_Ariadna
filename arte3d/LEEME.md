@@ -1,4 +1,36 @@
-# Personajes 3D
+# Arte 3D
+
+| Para ver y cambiar | Abre | El original |
+| --- | --- | --- |
+| Personajes | `Ver personajes.bat` | `personajes/<quien>/<quien>.bbmodel` |
+| Muebles, puertas y trastos | `Ver muebles.bat` | `piezas/<mueble>.bbmodel` |
+| Suelos, paredes y techos | La carpeta `media/3d/superficies` | Esas mismas imágenes |
+| Armas, escudo, libros, tableta y caja de cartón | Python: `python3 -B arte3d/objetos/generar.py` | Los guiones de `objetos/` |
+| Qué hay en cada casilla del mapa | Construir, en la web del DM, o Tiled (`docs/TILED.md`) | El plano guardado en la mesa |
+
+El juego lee los `.glb` de `media`, que salen de esos originales. No los edites: se vuelven a escribir.
+
+## Muebles, puertas y trastos
+
+1. Doble clic en `Ver muebles.bat`. Busca el mueble, arrastra para girarlo y pulsa «Abrir en Blockbench».
+2. Cambia lo que quieras y guarda con Ctrl+S. El visor se actualiza solo y el mueble pasa al juego: lo ves al volver a abrir Godot, en todos los sitios donde esté puesto.
+
+Si guardas con el visor cerrado, pásalo con `node arte3d/taller/piezas.mjs escritorio`. Una prueba avisa si se olvida.
+
+- Medidas: 16 unidades de Blockbench son un metro y una casilla mide un metro. El suelo es la altura 0 y el frente mira al norte.
+- Valen cubos y mallas, sueltos o en grupos, con una sola imagen de hasta 512 × 512. El tope es de 1800 triángulos.
+- Una parte cuyo nombre empieza por «luz» brilla. Si empieza por «vidrio», deja ver a través.
+- **Uno nuevo:** guárdalo en `piezas/`, pásalo al juego y dile a `godot/Piezas.gd` (función `poner`) qué letra del plano lo lleva. Las letras están en `src/tiles.js`. Una letra sin mueble 3D sigue con su dibujo de la web.
+- **Desde el código:** los que hay salen de `taller/oficina.py`, `campamento.py` y `aparatos.py`, con el molde `pieza.py`. `sh arte3d/taller/piezas.sh oficina escritorio` rehace uno. Si lo editaste a mano, se detiene y no lo pisa.
+- El sello de la Alianza y las banderas seguidas son una sola pieza, del tamaño de todas sus casillas.
+
+## Suelos, paredes y techos
+
+Son imágenes de 512 × 512 que cubren 2 × 2 metros y se repiten sin que se note el corte. Píntalas en cualquier programa y guarda con el mismo nombre: Godot las lee al abrir. Las manchas grandes, la humedad y los charcos los pone el juego encima.
+
+`sh arte3d/taller/superficies.sh alfombra` rehace una desde el código y pisa lo que hayas pintado en ella.
+
+# Personajes
 
 ## Ver y editar
 
@@ -22,7 +54,9 @@ En Blender sirve el `.glb` para ver y sacar piezas, pero el juego sale del `.bbm
 ## Qué hay aquí
 
 - `personajes/<quien>/` — el proyecto de Blockbench y un `.json` con sombras, grosor de línea y velocidad de paso. La lámina de referencia y el `.glb` se quedan en el equipo, fuera del repositorio.
-- `taller/` — el código que los construye, el visor y las herramientas de prueba.
+- `piezas/` — un proyecto de Blockbench por mueble.
+- `objetos/` — el guion de las armas y los objetos de la mochila.
+- `taller/` — el código que los construye, los visores y las herramientas de prueba.
 - `../media/3d/` — lo que lee Godot.
 
 ## Cómo los encuentra el juego

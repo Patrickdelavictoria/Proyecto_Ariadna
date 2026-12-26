@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Muebles y trastos de Ariadna</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--noche:#15111e;--panel:#241c30;--borde:#5d4b58;--oro:#f3cf64;--marfil:#f4eedf;--tenue:#bfb4cf;--mal:#ff9d8a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--noche);color:var(--marfil);font:16px/1.5 "Segoe UI",Arial,sans-serif}
+main{height:100%;min-height:600px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px}
+.escena{position:relative;border:1px solid var(--borde);border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 50% 30%,#4a3a5e 0,#2a2138 48%,#181322 100%)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+canvas:active{cursor:grabbing}
+#aviso{position:absolute;left:12px;right:12px;bottom:12px;margin:0;text-align:center;color:var(--tenue);font-size:14px;pointer-events:none}
+aside{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:14px;min-height:0}
+h1{font:600 24px/1.2 Georgia,serif;color:var(--oro);margin:0}
+a{color:var(--oro)}
+input{width:100%;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--borde);background:var(--panel);color:var(--marfil);font:inherit}
+#lista{overflow:auto;display:grid;gap:6px;align-content:start;padding-right:4px}
+button{font:600 15px/1.25 "Segoe UI",Arial,sans-serif;color:var(--marfil);background:var(--panel);border:1px solid var(--borde);border-radius:8px;min-height:40px;padding:6px 14px;cursor:pointer;text-align:left}
+button:hover{border-color:var(--oro)}
+button[aria-pressed=true]{background:var(--oro);border-color:var(--oro);color:#241a08}
+button:focus-visible,canvas:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+.fila{display:flex;flex-wrap:wrap;gap:8px}
+.datos{margin:0;color:var(--tenue);font-size:14px}
+.datos b{color:var(--marfil)}
+.estado{border:1px solid var(--borde);border-radius:8px;padding:10px 12px;font-size:14px}
+.estado.mal{border-color:var(--mal);color:var(--mal)}
+.pie{display:grid;gap:12px}
+@media (max-width:760px){main{height:auto;grid-template-columns:minmax(0,1fr)}.escena{height:60vh}#lista{max-height:50vh}}
+</style>
+</head>
+<body>
+<main>
+  <section class="escena"><canvas id="lienzo" tabindex="0" aria-label="Mueble en 3D. Usa las flechas para girarlo y más o menos para acercarlo."></canvas><p id="aviso" role="status">Cargando…</p></section>
+  <aside>
+    <div><h1>Muebles y trastos</h1><p class="datos"><a href="/">Ver personajes</a></p></div>
+    <input id="busca" type="search" placeholder="Buscar" aria-label="Buscar un mueble">
+    <div id="lista"></div>
+    <div class="pie">
+      <p class="datos" id="datos"></p>
+      <div class="fila"><button type="button" id="editar">Abrir en Blockbench</button><button type="button" id="carpeta">Abrir su carpeta</button><button type="button" id="superficies">Suelos y paredes</button></div>
+      <div class="estado" id="estado" role="status">Edita en Blockbench y guarda con Ctrl+S: aquí se actualiza solo.</div>
+    </div>
+  </aside>
+</main>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), num = (x) => x.toLocaleString('es-MX'), QUIETO = 'Edita en Blockbench y guarda con Ctrl+S: aquí se actualiza solo.'
+const lienzo = $('lienzo'), dibujante = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true }), escena = new THREE.Scene(), camara = new THREE.PerspectiveCamera(28, 1, .05, 80), base = new THREE.Group()
+dibujante.setPixelRatio(Math.min(devicePixelRatio, 2)); escena.add(base)
+// Cuadros de un metro, como las casillas del mapa. La raya dorada es el frente.
+const metro = new THREE.GridHelper(6, 6, 0x8a7a9c, 0x5a4d6c); metro.material.transparent = true; metro.material.opacity = .55; metro.position.y = -.002; escena.add(metro)
+escena.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([[-.5, 0, .5], [.5, 0, .5], [-.5, 0, .5], [-.5, 0, .38], [.5, 0, .5], [.5, 0, .38]].map((p) => new THREE.Vector3(...p))), new THREE.LineBasicMaterial({ color: 0xf3cf64 })))
+// Lo mismo que los shaders del juego (Pieza y PiezaLinea): luz plana por cara, línea de tinta y vidrio.
+const TINTA = `attribute vec4 color; varying vec2 u; void main(){ vec3 n=color.rgb*2.-1.; vec3 p=position; if(dot(n,n)>.2) p+=normalize(n)*.0062; u=uv; vec4 m=modelViewMatrix*vec4(p,1.); m.xyz*=dot(n,n)>.2?1.001:1.003; gl_Position=projectionMatrix*m; }`
+const CUERPO = `attribute vec4 color; varying vec2 u; varying float luz; void main(){ u=uv; vec3 n=normalize(normal); luz=color.a>.5?1.:.80+.17*n.y+.19*dot(n.xz,vec2(-.35,.80)); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`
+const tela = (t) => new THREE.ShaderMaterial({ uniforms: { t: { value: t } }, vertexShader: CUERPO, fragmentShader: 'uniform sampler2D t; varying vec2 u; varying float luz; void main(){ gl_FragColor=vec4(texture2D(t,u).rgb*min(luz,1.06),1.); }' })
+const linea = (t) => new THREE.ShaderMaterial({ uniforms: { t: { value: t } }, side: THREE.BackSide, vertexShader: TINTA, fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ vec3 c=texture2D(t,u).rgb; gl_FragColor=vec4(mix(vec3(.106,.055,.141),c*c*vec3(.42,.34,.40),.55),1.); }' })
+const vidrio = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying float b; void main(){ vec4 m=modelViewMatrix*vec4(position,1.); b=1.-abs(dot(normalize(normalMatrix*normal),normalize(-m.xyz))); gl_Position=projectionMatrix*m; }', fragmentShader: 'varying float b; void main(){ gl_FragColor=vec4(.80,.92,1.,.10+.45*pow(b,2.5)); }' })
+let muebles = [], tope = 1800, quien = null, giro = .55, alza = .42, lejos = 1, medio = new THREE.Vector3(0, .5, 0), radio = 1, pide = 0
+const de = (id) => muebles.find((x) => x.id === id)
+
+function pinta() {
+  if (pide) return
+  pide = requestAnimationFrame(() => {
+    pide = 0; const w = lienzo.clientWidth, h = lienzo.clientHeight; if (!w || !h) return
+    if (lienzo.width !== Math.round(w * dibujante.getPixelRatio()) || lienzo.height !== Math.round(h * dibujante.getPixelRatio())) dibujante.setSize(w, h, false)
+    camara.aspect = w / h; camara.updateProjectionMatrix(); const d = radio / Math.sin(camara.fov * Math.PI / 360) / Math.min(1, camara.aspect) * 1.08 * lejos
+    camara.position.set(medio.x + Math.sin(giro) * Math.cos(alza) * d, medio.y + Math.sin(alza) * d, medio.z + Math.cos(giro) * Math.cos(alza) * d); camara.lookAt(medio); dibujante.render(escena, camara)
+  })
+}
+function dice(t, mal) { $('estado').textContent = t; $('estado').classList.toggle('mal', !!mal) }
+function datos() {
+  const x = de(quien); if (!x) return
+  $('datos').innerHTML = x.triangulos ? `<b></b><br>${num(x.triangulos)} de ${num(tope)} triángulos · ${x.medidas.map((v) => num(v)).join(' × ')} m · ${x.kb} KB` : '<b></b>'; $('datos').firstChild.textContent = x.titulo
+  if (x.error) dice(x.error, true); else if (x.avisos?.length) dice(x.avisos.join('. '), true)
+}
+function lista() {
+  const b = $('busca').value.trim().toLocaleLowerCase('es')
+  $('lista').replaceChildren(...muebles.filter((x) => !b || (x.titulo + ' ' + x.id).toLocaleLowerCase('es').includes(b)).map((x) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = x.titulo; e.setAttribute('aria-pressed', x.id === quien); e.onclick = () => { dice(QUIETO); ver(x.id) }; return e }))
+  if (!$('lista').children.length) { const p = document.createElement('p'); p.className = 'datos'; p.textContent = 'Ningún mueble se llama así.'; $('lista').append(p) }
+}
+async function ver(id, otra) {
+  const cambia = quien !== id; quien = id; lista(); if (!otra) $('aviso').textContent = 'Cargando…'
+  try {
+    const r = await fetch('/muebles/' + id + '.glb?' + Date.now()); if (!r.ok) throw Error('sin modelo')
+    const g = await new Promise(async (si, no) => new THREE.GLTFLoader().parse(await r.arrayBuffer(), '', si, no)); if (quien !== id) return
+    base.clear(); const caja = new THREE.Box3()
+    g.scene.traverse((o) => {
+      if (!o.isMesh) return; const claro = o.material.name === 'vidrio', t = o.material.map; if (t) t.encoding = THREE.LinearEncoding
+      const m = new THREE.Mesh(o.geometry, claro ? vidrio() : tela(t)); m.renderOrder = claro ? 2 : 0; base.add(m); if (!claro) base.add(new THREE.Mesh(o.geometry, linea(t))); o.geometry.computeBoundingBox(); caja.union(o.geometry.boundingBox)
+    })
+    if (cambia) { caja.getCenter(medio); radio = Math.max(.35, caja.getSize(new THREE.Vector3()).length() / 2); lejos = 1 }
+    $('aviso').textContent = 'Arrastra para girar. Rueda: acercar. Cada cuadro mide un metro y la raya dorada es el frente.'; history.replaceState(null, '', '#' + id); datos(); pinta()
+  } catch (e) { $('aviso').textContent = 'No se pudo cargar el modelo.'; datos(); console.error(e) }
+}
+const manda = async (que) => { const r = await fetch('/' + que, { method: 'POST' }); if (!r.ok) dice(await r.text() || 'No se pudo abrir.', true); return r.ok }
+$('editar').onclick = async () => { if (await manda('editar-mueble/' + quien)) dice('Blockbench se está abriendo. Guarda con Ctrl+S y aquí se actualiza solo.') }
+$('carpeta').onclick = () => manda('carpeta-mueble/' + quien)
+$('superficies').onclick = async () => { if (await manda('carpeta-superficies')) dice('Cada imagen cubre 2 × 2 metros. Píntala en el programa que quieras y guarda encima: Godot la usa al volver a abrirse.') }
+$('busca').oninput = lista
+let toma = null
+lienzo.onpointerdown = (e) => { toma = [e.clientX, e.clientY]; lienzo.setPointerCapture(e.pointerId) }
+lienzo.onpointermove = (e) => { if (!toma) return; giro -= (e.clientX - toma[0]) * .008; alza = Math.min(1.5, Math.max(-.3, alza + (e.clientY - toma[1]) * .006)); toma = [e.clientX, e.clientY]; pinta() }
+lienzo.onpointerup = lienzo.onpointercancel = () => { toma = null }
+lienzo.addEventListener('wheel', (e) => { e.preventDefault(); lejos = Math.min(3, Math.max(.35, lejos * Math.exp(e.deltaY * .001))); pinta() }, { passive: false })
+lienzo.onkeydown = (e) => { const k = { ArrowLeft: [-.15, 0, 1], ArrowRight: [.15, 0, 1], ArrowUp: [0, .12, 1], ArrowDown: [0, -.12, 1], '+': [0, 0, .88], '-': [0, 0, 1.14] }[e.key]; if (!k) return; e.preventDefault(); giro += k[0]; alza = Math.min(1.5, Math.max(-.3, alza + k[1])); lejos = Math.min(3, Math.max(.35, lejos * k[2])); pinta() }
+new ResizeObserver(pinta).observe(lienzo)
+const pideLista = async () => { const r = await (await fetch('/lista-muebles')).json(); muebles = r.muebles; tope = r.tope; lista() }
+;(async () => {
+  await pideLista(); if (!muebles.length) { $('aviso').textContent = 'No hay muebles en la carpeta.'; return }
+  await ver(de(location.hash.slice(1)) ? location.hash.slice(1) : 'escritorio')
+  const oye = new EventSource('/avisos')
+  oye.addEventListener('mueble', async (e) => { const x = JSON.parse(e.data); await pideLista(); if (x.error) { if (x.id === quien) dice(x.error, true); return } if (x.id === quien) await ver(quien, true); if (!x.avisos?.length) dice(`${x.titulo} se actualizó a las ${new Date().toLocaleTimeString('es-MX', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })} y ya está en el juego: ábrelo otra vez para verlo.`) })
+  oye.onerror = () => dice('Se cerró «Ver muebles». Vuelve a abrirlo para seguir viendo los cambios.', true); oye.onopen = () => { if ($('estado').classList.contains('mal') && !de(quien)?.error && !de(quien)?.avisos?.length) dice('Conectado de nuevo.') }
+})()
+</script>
+</body>
+</html>

@@ -18,13 +18,13 @@ export const esBorrador = (ruta) => existsSync(join(dirname(ruta), '.gitignore')
 const PX = 16, FPS = 30, PASOS = 16, rad = Math.PI / 180
 
 // ---------- numeros
-const suma = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], resta = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], por = (a, k) => [a[0] * k, a[1] * k, a[2] * k]
-const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], punto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const largo = (a) => Math.hypot(...a), unidad = (a) => { const l = largo(a) || 1; return por(a, 1 / l) }
+export const suma = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], resta = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], por = (a, k) => [a[0] * k, a[1] * k, a[2] * k]
+export const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], punto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const largo = (a) => Math.hypot(...a), unidad = (a) => { const l = largo(a) || 1; return por(a, 1 / l) }
 const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]]
-const qgira = (q, v) => { const u = [q[0], q[1], q[2]], t = por(cruz(u, v), 2); return suma(suma(v, por(t, q[3])), cruz(u, t)) }
+export const qgira = (q, v) => { const u = [q[0], q[1], q[2]], t = por(cruz(u, v), 2); return suma(suma(v, por(t, q[3])), cruz(u, t)) }
 const qinv = (q) => [-q[0], -q[1], -q[2], q[3]], eje = (k, g) => { const q = [0, 0, 0, Math.cos(g / 2)]; q[k] = Math.sin(g / 2); return q }
-const deEuler = (e) => qmul(eje(2, e[2] * rad), qmul(eje(1, e[1] * rad), eje(0, e[0] * rad)))      // orden ZYX, el de Blockbench
+export const deEuler = (e) => qmul(eje(2, e[2] * rad), qmul(eje(1, e[1] * rad), eje(0, e[0] * rad)))      // orden ZYX, el de Blockbench
 const qmez = (a, b, t) => { let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], s = 1; if (d < 0) { d = -d; s = -1 } const o = Math.acos(Math.min(1, d)), n = Math.sin(o); const [x, y] = n < 1e-5 ? [1 - t, t] : [Math.sin((1 - t) * o) / n, Math.sin(t * o) / n]; return a.map((v, i) => v * x + b[i] * y * s) }
 const lineal = (h) => [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4 })
 const num = (x) => { const n = typeof x === 'number' ? x : parseFloat(x); return Number.isFinite(n) ? n : 0 }
@@ -158,13 +158,13 @@ export function convierte(ruta, escribe = true) {
   return { nombre, borrador, archivo: sal, ...(escribe ? {} : { glb }), vertices: pts.length, triangulos, piezas: mallas.length, huesos: huesos.length, movimientos: animaciones.map((a) => a.name), kb: Math.round(glb.length / 1024), avisos }
 }
 // el orden en que Blockbench dibuja un cuadro (evita que quede cruzado)
-function ordena(k, P) {
+export function ordena(k, P) {
   const cruza = (b1, b2, arriba, x) => { const d = resta(P[b2], P[b1]), l = punto(d, d) || 1, c = suma(P[b1], por(d, punto(resta(P[arriba], P[b1]), d) / l)), n = resta(c, P[arriba]); return punto(n, resta(P[x], P[b2])) > 1e-9 * largo(n) }
   if (cruza(k[1], k[2], k[0], k[3])) return [k[2], k[0], k[1], k[3]]
   if (cruza(k[0], k[1], k[2], k[3])) return [k[0], k[2], k[1], k[3]]
   return k
 }
-function imagen(t, ruta) {
+export function imagen(t, ruta) {
   if (t.source?.startsWith('data:')) return Buffer.from(t.source.slice(t.source.indexOf(',') + 1), 'base64')
   for (const r of [t.relative_path && join(dirname(ruta), t.relative_path), t.path]) if (r && existsSync(r)) return readFileSync(r)
   throw Error('Falta la imagen ' + t.name)
