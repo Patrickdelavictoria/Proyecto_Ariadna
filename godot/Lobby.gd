@@ -293,6 +293,8 @@ func atender(d):
   if d.panel is Dictionary and d.panel.get("tipo")=="Pelea":
    golpes.recibir(d.panel)
    if prueba_pelea:probar_pelea.call_deferred(d.panel)
+  if d.panel is Dictionary and d.panel.get("tipo") in ["Mochila","Ficha"]:
+   estado.manos=preload("res://Objeto3D.gd").manos(d.panel)
   panel.mostrar(d.panel)
   if captura and panel.visible and panel.datos.tipo=="Pelea":verificar_turno()
   return

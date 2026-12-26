@@ -399,7 +399,7 @@ func estado(b={}):
  v.merge({"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"cols":cols,"nivel":lugar.get("code","") if lugar else "",
   "puerta":puerta,"npc":npcs[0] if npcs else null,"npcs":npcs,"domas":domas,"caida":caida(ficha) if pelea==null else null,"rescate":ficha.get("rescate"),"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
   "actores":actores,"look":p.get("look"),"x":p.x,"y":p.y,"dx":0,"dy":0,"rev":revision,"alcance":alcance,"total":total,"direccion":direccion,
-  "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"velocidad":ficha.get("velocidad",0),"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"plano":m,
+  "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"manos":preload("res://Objeto3D.gd").manos(ficha),"velocidad":ficha.get("velocidad",0),"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"plano":m,
   "web":origen})
  return v
 

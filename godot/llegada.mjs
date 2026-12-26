@@ -5,6 +5,17 @@ import {walkable,propAt} from '../src/tiles.js'
 import {cupo} from '../src/virutas.js'
 import {upgradeSheet,current} from '../src/rules.js'
 
+// Solo se dibujan los objetos de las manos de la ficha propia. Las copias se distinguen por uid.
+export function manos({equip,inv}){
+ return ['mano1','mano2'].map((slot,i)=>{
+  const uid=equip?.[slot]
+  if(!uid||i===1&&uid===equip.mano1)return 0
+  const ref=inv.find(r=>r.uid===uid)
+  const id=Number(ref?.item??ref?.id)
+  return Number.isSafeInteger(id)?id:0
+ })
+}
+
 const cama={x:134,y:137},alice={x:150,y:133}
 const punto=(m,i)=>({x:i%m.cols,y:Math.floor(i/m.cols)})
 const indice=(m,p)=>p.y*m.cols+p.x
@@ -194,7 +205,7 @@ export async function llegada(a,azar){
   const npcs=m.tokens.filter(t=>t.kind==='npc'&&!t.hidden&&visible(t)&&dist(p,t)<=1).map(t=>t.id)
   const puerta=m.doors.find(d=>d.to&&!d.locked&&dist(p,d)<=1&&m.fog[indice(m,d)]==='1')
   const vista={peleaRev,pelea:pelea?.id,cols:m.cols,nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npcs[0],npcs,habla,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,total,direccion,aviso,
-   nombre:ficha.name,cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,plano:{place,cols,rows,shape,shapeSame,packed,patch,fog,tiles,props}}
+   nombre:ficha.name,manos:manos(datos),cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,plano:{place,cols,rows,shape,shapeSame,packed,patch,fog,tiles,props}}
   if(lobby&&a.estrenos)vista.escenas=a.estrenos(guiones(f,p,r))
   if(vista.escenas?.length||b.op==='finCine'){
    p.enEscenaHasta=b.op==='finCine'?0:Date.now()+1000*vista.escenas.reduce((d,e)=>d+e.duracion,1)
