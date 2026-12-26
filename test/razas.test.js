@@ -8,7 +8,7 @@ import { engine, playerFighter } from "../src/combat.js";
 import { battlefield } from "../src/battlefield.js";
 import { compile, azarDeLista, azarDeSemilla } from "../src/formula.js";
 import { RACIALES, racialesDe } from "../src/raciales.js";
-import { loadLore, newSheet, addItem, gastarItem, abilitiesOf, current, applyOp, basico, upgradeSheet, sheetFromTemplate, hoy, DIA, derive } from "../src/rules.js";
+import { loadLore, newSheet, addItem, gastarItem, abilitiesOf, pasivasOf, current, applyOp, basico, upgradeSheet, sheetFromTemplate, hoy, DIA, derive } from "../src/rules.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "src/catalog.json"), "utf8"));
@@ -612,6 +612,51 @@ test("pistolagrapadoras: gastan grapas, marcan y Six seguido de Seven hace 67 de
   gastarItem(s, r, caja, 59);
   assert.ok(!s.inv.includes(r));
   assert.match(abilitiesOf(s, lore).find((a) => /Six/.test(a.name)).falta, /munición/);
+});
+
+test("armas y casco del Nivel 6: la lanza empiza, el casco atrapa, el Espresso Shooter gasta granos y la Cannoli-Nator dispara 1d10", () => {
+  const con = (...ids) => {
+    const s = newSheet();
+    for (const id of ids) addItem(s, lore.items.get(id), 1);
+    current(s, lore);
+    for (const id of ids) if (lore.items.get(id).slot) applyOp(s, { op: "equip", uid: s.inv.find((i) => i.item === id).uid }, { dm: false, lore });
+    return s;
+  };
+  const arma = (s) => abilitiesOf(s, lore).find((a) => String(a.id).startsWith("arma-"));
+  // Lanza de Chizanida: 5d6 a 2 casillas; quien la recibe pierde el 30 % de movimiento e iniciativa durante 3 turnos.
+  let s = con(97), t = mesa(["Sin raza"], [[6, 4], [7, 4]], { fichas: [s] }), foe = t.foes[0];
+  assert.deepEqual([arma(s).base, arma(s).alcance, arma(s).pa, arma(s).en], ["5d6", 2, 1, 5]);
+  const antes = t.eng.D(foe.e);
+  t.go(/Lanza/, foe); t.hit();
+  assert.equal(foe.e.st.find((k) => k.nombre === "Empizado")?.turnos, 3);
+  assert.deepEqual([t.eng.D(foe.e).PM, t.eng.D(foe.e).INI], [Math.floor(antes.PM * 0.7), Math.floor(antes.INI * 0.7)]);
+  t.full(t.x);
+  assert.throws(() => t.go(/Lanza/, t.foes[1]), /no llega/, "a 3 casillas ya no alcanza");
+  // Casco de Chizanida Pesado: +3 y +2 de defensa, y un 5 % de dejar inmóvil a quien golpea a su portador.
+  s = con(98);
+  assert.equal(pasivasOf(s, lore).find((p) => p.nombre === "Quesaraña").efectos[0].si.prob, 5);
+  t = mesa(["Sin raza"], [[5, 4]], { fichas: [s] }); foe = t.foes[0];
+  let atrapado = false;
+  for (let i = 0; i < 800 && !atrapado; i++) { t.full(t.x); t.full(foe); t.eng.use(foe, 0, t.x.fid); t.hit(); atrapado = foe.e.st.some((k) => k.nombre === "Quesaraña" && k.inmovil); }
+  assert.ok(atrapado, "el atacante acaba atrapado");
+  // Espresso Shooter: 6d6 a 18 casillas por 2 PA y 5 de energía, y un grano del paquete (50) por disparo.
+  s = con(105);
+  assert.match(arma(s).falta, /munición: Paquete de Granos Pesados/);
+  addItem(s, lore.items.get(103), 1);
+  const granos = s.inv.find((i) => i.item === 103).uid;
+  assert.deepEqual([arma(s).name, arma(s).base, arma(s).alcance, arma(s).pa, arma(s).en, arma(s).cant], ["Disparar Espresso Shooter", "6d6", 18, 2, 5, 50]);
+  assert.throws(() => applyOp(s, { op: "use", uid: granos }, { dm: false, lore }), /munición/);
+  t = mesa(["Sin raza"], [[22, 4], [23, 4]], { fichas: [s] });
+  t.go(/Espresso/, t.foes[0]); t.hit();
+  assert.equal(t.x.e.used[granos], 1);
+  t.full(t.x);
+  assert.throws(() => t.go(/Espresso/, t.foes[1]), /no llega/, "a 19 casillas ya no alcanza");
+  // Cannoli-Nator: de 1 a 10 cannolis de 10d4 a 20 casillas, sin munición mientras Diana no diga otra cosa.
+  s = con(149);
+  assert.deepEqual([arma(s).name, arma(s).base, arma(s).golpes, arma(s).alcance, arma(s).pa, arma(s).en, arma(s).falta], ["Atacar con Cannoli-Nator", "10d4", "1d10", 20, 1, 5, undefined]);
+  const vistos = new Set();
+  for (let i = 0; i < 80; i++) { t = mesa(["Sin raza"], [[24, 4]], { fichas: [s] }); t.go(/Cannoli/, t.foes[0]); let n = 0; while (t.S.pending.length) { t.eng.react(false); n++; } vistos.add(n); }
+  assert.ok(vistos.size > 3 && [...vistos].every((n) => n >= 1 && n <= 10), "golpes: " + [...vistos]);
 });
 
 test("el Heptaclípso suelta objetos que existen en el catálogo", () => {

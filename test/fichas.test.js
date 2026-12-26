@@ -80,8 +80,11 @@ test("libros: uno sin definir queda pendiente para el DM; al definirlo en el cat
   assert.equal(s.pendientes.length, 1);
   op(s, { op: "grant", name: "Eco", pendiente: s.pendientes[0].id }, true);
   assert.ok(s.abilities.some((a) => a.name === "Eco" && !a.racial));
-  const libro = cleanItem({ nombre: "Libro de habilidad: Onda Sónica", ensena: [{ nombre: "Onda Sónica", tipo: "magico", dano_base: "2d6", mana: 15, elemento: "sonido" }, { codigo: "MAG-BASICA-ACT-001" }] }, null, 5000);
-  const l2 = { ...lore, items: new Map(lore.items).set(5000, libro) };
+  // El libro está en el catálogo sin lo que enseña: definirlo es que un DM se lo añada desde la página.
+  const real = findItemByName(lore, "Libro de habilidad: Onda Sónica");
+  assert.ok(real && !real.ensena?.length);
+  const libro = cleanItem({ ...real, ensena: [{ nombre: "Onda Sónica", tipo: "magico", dano_base: "2d6", mana: 15, elemento: "sonido" }, { codigo: "MAG-BASICA-ACT-001" }] }, real, real.id);
+  const l2 = { ...lore, items: new Map(lore.items).set(real.id, libro) };
   s.abEquip = ["1", "2", "3", "4", "5"];
   assert.match(applyOp(s, { op: "use", uid: botin() }, { dm: false, lore: l2 }), /Onda Sónica, Manifestación Elemental Básica \(sin espacio para equipar 1\)/);
   assert.equal(s.abilities.find((a) => a.name === "Onda Sónica").base, "2d6");

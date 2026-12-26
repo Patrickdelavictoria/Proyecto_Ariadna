@@ -23,7 +23,7 @@ const arr = (v) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") 
 const arrObj = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
 const T = (o, keys, n = 1000) => Object.fromEntries(keys.map((k) => [k, str(o?.[k], n)]));
 const STAT_KEY = /^[A-Z][A-Z0-9_]{0,9}$/;
-export const SLOT_TYPES = Object.fromEntries([...new Set(SLOTS.map((s) => s.type))].map((t) => [t, SLOTS.find((s) => s.type === t).label.replace(/ \d+$/, "")]).concat([["dosmanos", "Arma a dos manos"]]));
+export const SLOT_TYPES = Object.fromEntries([...new Set(SLOTS.map((s) => s.type))].map((t) => [t, SLOTS.find((s) => s.type === t).label.replace(/ \d+$/, "")]).concat([["secundaria", "Escudo (una mano)"], ["dosmanos", "Arma a dos manos"]]));
 export { RAREZAS };
 export const RANGOS = ["F", "E", "D", "C", "B", "A", "S", "SS", "SSS", "EX"];
 const AMENAZA = ["hostilidad", "fisica", "magica", "mental", "biologica", "radiologica", "anomala", "ambiental", "espacial", "temporal", "social", "parasitaria"];
@@ -50,8 +50,8 @@ function rangeOf(a) {
 }
 const fml = (v, what) => { const x = str(v, 120) || "0"; try { compile(x); } catch (e) { fail(what + ": " + e.message); } return x; };
 
-// Imágenes aceptadas: las del catálogo (lore/img), las subidas por un DM y las incluidas en media/.
-export const imageOk = (img, images) => !img || /^[0-9a-f]{16}\.webp$/.test(img) || /^\/media\/(items|items\/ropa|gachas|npcs)\/[a-z0-9-]+\.webp$/.test(img) || (/^up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(img) && (!images || images.exists(img)));
+// Imágenes aceptadas: las del catálogo (lore/img), las subidas por un DM y las incluidas en media/ (items/3d: la foto del modelo de un objeto sin ilustración).
+export const imageOk = (img, images) => !img || /^[0-9a-f]{16}\.webp$/.test(img) || /^\/media\/(items|items\/ropa|items\/3d|gachas|npcs)\/[a-z0-9-]+\.webp$/.test(img) || (/^up-[0-9a-f]{24}\.(webp|png|jpg)$/.test(img) && (!images || images.exists(img)));
 const cleanImg = (v, old, images) => { const img = str(v, 120); return imageOk(img, images) ? img : old?.img ?? ""; };
 
 // ---------- efectos y pasivas (ver docs/EFECTOS.md) ----------

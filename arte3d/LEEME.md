@@ -6,9 +6,10 @@
 | Muebles, puertas y trastos | `Ver muebles.bat` | `piezas/<mueble>.bbmodel` |
 | Suelos, paredes y techos | La carpeta `media/3d/superficies` | Esas mismas imágenes |
 | Armas, escudo, libros, tableta y caja de cartón | Python: `python3 -B arte3d/objetos/generar.py` | Los guiones de `objetos/` |
+| Los demás objetos de la mochila (121, de la entrega de GPT) | Un visor de `.glb` sobre `media/items/3d/<id>.glb` | No está aquí: su proyecto de Blockbench viene en el ZIP de la entrega |
 | Qué hay en cada casilla del mapa | Construir, en la web del DM, o Tiled (`docs/TILED.md`) | El plano guardado en la mesa |
 
-El juego lee los `.glb` de `media`, que salen de esos originales. No los edites: se vuelven a escribir.
+El juego lee los `.glb` de `media`, que salen de esos originales. No los edites: se vuelven a escribir. La excepción son los 121 objetos de GPT, que llegaron ya hechos: su `.glb` es lo único que hay en el repositorio.
 
 ## Muebles, puertas y trastos
 
@@ -55,7 +56,7 @@ En Blender sirve el `.glb` para ver y sacar piezas, pero el juego sale del `.bbm
 
 - `personajes/<quien>/` — el proyecto de Blockbench y un `.json` con sombras, grosor de línea y velocidad de paso. La lámina de referencia y el `.glb` se quedan en el equipo, fuera del repositorio.
 - `piezas/` — un proyecto de Blockbench por mueble.
-- `objetos/` — el guion de las armas y los objetos de la mochila.
+- `objetos/` — los guiones de las armas y los objetos hechos aquí, e `iconos.gd`, que saca el icono de un objeto fotografiando su modelo (`godot --path godot -s ../arte3d/objetos/iconos.gd`, con ventana).
 - `taller/` — el código que los construye, los visores y las herramientas de prueba.
 - `../media/3d/` — lo que lee Godot.
 

@@ -166,12 +166,11 @@ static func detalle(p,d):
  if it==null:return
  var fuera=p.cuerpo
  p.rodillo("detalle")
- var id=Objeto3D.numero(it.get("id"))
- var modelo=Objeto3D.cargar(id)
+ var modelo=Objeto3D.cargar(it.get("id"))
  if modelo:
   var visor=VisorObjeto.new()
   p.cuerpo.add_child(visor)
-  visor.preparar(id,modelo,p.quieto,Vector2i(600,400))
+  visor.preparar(Objeto3D.numero(it.get("id")),modelo,p.quieto,Vector2i(600,400))
   visor.tooltip_text="Arrastra para girar. Doble clic para centrar."
  elif it.get("img"):p.cuerpo.add_child(p.dibujo(it.img,148,it.get("hue")))
  p.texto(it.nombre+("   ×"+p.cantidad(it.cant) if int(it.cant)>1 else ""),21,Tema.ORO,Tema.titulo())

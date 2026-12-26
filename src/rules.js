@@ -253,11 +253,11 @@ function cargador(s, lore, it) {
   return r && caja?.disparos ? { item: r.uid, cant: tiros(r, caja), municion: true } : { falta: "Necesitas munición: " + (caja?.nombre || "no está en el catálogo"), municion: true };
 }
 const weaponAttack = (it, carga = {}) => (it.dano_base ? [{
-  // Nombre corto para las de munición: «Disparar Six» se distingue de «Disparar Seven» en un botón de móvil.
-  id: "arma-" + it.id, name: carga.municion ? "Disparar " + it.nombre.split(" ").pop() : "Atacar con " + it.nombre, tipo: /m[aá]gic/i.test(it.tipo_dano) ? "magico" : "fisico",
+  // Nombre corto para las de munición: «Disparar Six» se distingue de «Disparar Seven» en un botón de móvil. «corto» lo elige el objeto.
+  id: "arma-" + it.id, name: carga.municion ? "Disparar " + (it.corto || it.nombre.split(" ").pop()) : "Atacar con " + (it.corto || it.nombre), tipo: /m[aá]gic/i.test(it.tipo_dano) ? "magico" : "fisico",
   pa: it.coste?.pa ?? 1, pm: it.coste?.pm ?? 0, mana: it.coste?.mana ?? 0, en: it.coste?.energia ?? 0,
   base: it.dano_base, dif: 0, elem: String(it.elemento || "").toLowerCase(), rareza: it.rareza, desc: it.tipo_dano || "", alcanza: it.alcanza, alcance: it.alcance, lado: it.lado || "enemigo", objetivo: it.objetivo || "uno",
-  efectos: it.efectos || [], golpes: 1, pasiva: false, pasivas: [], ...carga
+  efectos: it.efectos || [], golpes: it.golpes ?? 1, pasiva: false, pasivas: [], ...carga
 }] : []);
 
 // Pociones que sabe fabricar (Shironezumi) y, si tiene los ingredientes, de qué montones los saca: [{ it, cant, usa: [{ uid, n, cant }] | null }].
@@ -583,7 +583,8 @@ export function applyOp(s, b, { dm, lore, inFight, nivel }) {
     if (s.cur.pv > 0) s.dead = false;
     gastarItem(s, r, it, 1);
     const gained = [["PV", s.cur.pv - before.pv], ["maná", s.cur.pma - before.pma], ["energía", s.cur.pe - before.pe]].filter(([, v]) => v).map(([k, v]) => "+" + v + " " + k);
-    return "Usa " + it.nombre + (gained.length ? " · " + gained.join(", ") : "");
+    // Un consumible sin números (su carta pide un dado, abrir un paquete…) se gasta igual: que conste que falta aplicarlo.
+    return "Usa " + it.nombre + (gained.length ? " · " + gained.join(", ") : c.pv || c.mana || c.energia ? "" : " · su efecto lo aplica el DM");
   }
   // Collar Heptaclípso: prepara el bono para el próximo contenedor que abra.
   if (op === "suerte") {

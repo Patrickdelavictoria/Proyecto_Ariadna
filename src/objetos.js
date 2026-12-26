@@ -38,6 +38,16 @@ const OBJETOS = {
   botas_excalibur: { habilidades: [{ ...COMUN, id: "excalibur", name: "Excalibur", tipo: "efecto", contra: { pct: 10, casilla: 10, rareza: 2 }, vida: "A.PV*0.15", usos: 2, lado: "yo", rareza: "Raro", rango: "SS",
     desc: "Contraataque: cuando te atacan a distancia, devuelves el ataque de una patada. Quita a su dueño el 10 % del daño original, más otro 10 % por casilla recorrida. Cuesta 1 PA y el 15 % de tu vida máxima; 2 veces por combate. Guarda 1 PA al terminar tu turno." }] },
   // Tenis de Caldemora: % más rápido al andar por el mapa y % de PA que cada acción devuelve en pelea.
-  tenis_no_paso_nada: { pasivas: [pasiva("Paso Ligero", { velocidad: 15, ahorro_pa: 10 })] }
+  tenis_no_paso_nada: { pasivas: [pasiva("Paso Ligero", { velocidad: 15, ahorro_pa: 10 })] },
+  // Lo que sueltan las criaturas del Nivel 6 (90 a 153). Aquí solo va lo que su carta deja claro; lo demás, en docs/PENDIENTES.md.
+  // Lanza de Chizanida: llega a 2 casillas y deja «Empizado» (30 % menos de movimiento y de iniciativa, 3 turnos).
+  97: { alcance: 2, efectos: [{ cuando: "al_golpear", hacer: [{ estado: { nombre: "Empizado", turnos: 3, malo: true, mult: { PM: 0.7, INI: 0.7 } } }] }] },
+  // Casco de Chizanida Pesado: 5 % de dejar inmóvil un turno a quien golpea a su portador.
+  98: { pasivas: [pasiva("Quesaraña", { efectos: [{ cuando: "al_recibir_golpe", a: "objetivo", si: { prob: 5 }, hacer: [{ estado: { nombre: "Quesaraña", turnos: 1, malo: true, inmovil: true } }] }] })] },
+  // Paquete de Granos Pesados (50 por caja) y el Espresso Shooter que los dispara a 18 casillas.
+  103: { disparos: 50, balas: true },
+  105: { alcance: 18, municion: 103, corto: "Espresso Shooter" },
+  // Cannoli-Nator: 1d10 cannolis de 10d4 a 20 casillas.
+  149: { alcance: 20, golpes: "1d10", corto: "Cannoli-Nator" }
 };
 export const conMecanica = (it) => (it && OBJETOS[it.id] ? { ...it, ...OBJETOS[it.id] } : it);

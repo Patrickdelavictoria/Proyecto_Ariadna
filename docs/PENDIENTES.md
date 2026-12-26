@@ -32,7 +32,23 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
   - En la cabeza de tiburón de Brando los lentes no se ven.
   - La piel de una prenda no pasa a otro, ni se queda si su dueño se la cambia: Brando sin su abrigo enseña el torso liso del cuerpo base. Las medias de Hoshika están pintadas en su pierna y se van con su falda.
 - [ ] Ropa: la mochila de la web del DM no se ha mirado en un navegador con los iconos nuevos. La mesa sí los sirve.
-- [ ] **Entrega de GPT (26/12), sin integrar.** Es `Ariadna-Entrega-3D-v3.zip` y lo tiene Patrick: 121 modelos de inventario (64 objetos nuevos, del 90 al 153), 23 equipables con 46 piezas por ranura y tres planos ampliados con 19 estructuras y 24 superficies. El campamento del Lobby pasa de 47 × 47 a 77 × 77 casillas, el Nivel 4 de 144 × 96 a 256 × 192 y el Nivel 6 de 126 × 51 a 210 × 90. Patrick pidió integrarlo todo, mapas incluidos, con animaciones de ambiente y pruebas dentro del juego. Las reglas de los objetos nuevos y hasta dónde llega la zona segura del campamento son de Diana.
+- [x] **Entrega de GPT (26/12): objetos e inventario.** De `Ariadna-Entrega-3D-v3.zip`, que tiene Patrick, ya están en el juego los 64 objetos que sueltan las criaturas del Nivel 6 (ids 90 a 153 de `lore/maple.json`) y los 121 modelos de inventario. En la mochila de Godot se gira cualquier objeto con modelo (`media/items/3d/<id>.glb`): son 130, todos los del catálogo y 19 de los especiales. El icono de los 64 nuevos es una foto de su modelo, porque el arte recortado de las cartas no venía en la entrega. El botín de las criaturas 1001 a 1016 ya entrega sus objetos: se corrigieron 21 nombres que no casaban. Visto en la mesa de demostración: los iconos en la mochila y la Gabardina de Don Cannoli girando con sus datos.
+- [ ] Objetos del Nivel 6: lo que falta.
+  - Con mecánica propia hay cinco, los que su carta deja claros y el motor ya sabía hacer (`src/objetos.js`): la Lanza de Chizanida llega a 2 casillas y deja «Empizado», el Casco de Chizanida Pesado atrapa con «Quesaraña» a quien golpea, el Espresso Shooter dispara a 18 casillas y gasta granos de su paquete de 50, y la Cannoli-Nator da 1d10 golpes a 20 casillas. Los demás dan sus bonos y lo que restauran. Lo que queda lo aplica el DM leyendo la carta, y un consumible sin números lo avisa al usarlo.
+  - Por programar, con dado o tabla: Rebanada de Chizanida (92) y Caja de Donas del Tío Sam (119).
+  - Por programar, habilidades de equipo: Guantes de Sirebux Matcha (106), Anillo del Confitero Donus (120), las dos hombreras de Don Decibel y su conjunto (124 y 125), Gabardina de Don Cannoli (153), Escudo Pie (117), Hombrera Croissant (108, falta la provocación en el motor), Sombrero de Don Cannoli (152), Anillo del Coffe-Kraken (143, faltan sus dos cafés como objetos), Capa y Botas de Hidra Chizanida (101 y 100, el motor no distingue una patada), Mostacho de Papa Jhons (131) y Sombrero de Copa de Don Codo (140, descuento al comprar y domesticar).
+  - Por programar, fuera de pelea: Báculo y Pechera de Confitero (113 y 114, producir alimentos), Disco de Vinilo y Tocadiscos (123 y 127, música) y Kit de Repostería (148, 30 cannolis al día; falta el objeto Cannoli).
+  - Paquetes que se abren: de Rellenos (115), de Ingredientes Premium de Papa Jhons (130) y Coffe Deluxe (142). Falta como objetos lo que llevan dentro.
+  - Libros: los 14 de habilidad no tienen la ficha de lo que enseñan, hay dos aleatorios (121 y 139), dos de clase (134 y 146) y uno con requisitos (147). El juego no tiene clases.
+  - Las cartas las transcribió GPT. Desde aquí se cotejaron con la carta original 5 de las 64 (lanza, granos, Espresso Shooter, Cannoli-Nator y gabardina) y coinciden.
+  - Botín que sigue sin objeto: «Cafetera deluxe Marca Sirebux» y las monedas de cobre, plata y oro.
+  - Los contenedores sacan su premio del catálogo por categoría y rareza, así que ahora también pueden dar estos objetos. Está en «Para la junta con Diana».
+  - Las armas y el escudo nuevos no se ven todavía en la mano: va con los equipables del punto siguiente.
+  - Los modelos de GPT no tienen original editable en el repositorio. Sus 178 `.bbmodel` (34 MB) y sus convertidores se quedaron en el ZIP: piden numpy y Pillow, que no están en la laptop. Para editarlos habría que pasar el convertidor a Node, como el de los muebles.
+  - Una partida guardada antes del 16/12 en la que un DM hubiera creado objetos propios podría tenerlos con ids del 90 en adelante: taparían a los nuevos y heredarían su mecánica. Las mesas de prueba de ahora son posteriores.
+  - Sin ver: la mochila de la web del DM en un navegador con estos iconos.
+- [ ] **Entrega de GPT: equipables en el cuerpo.** 23 equipables con 46 piezas por ranura, con su colocación por personaje y hueso. Falta coserlos al personaje, que las armas y el escudo nuevos se vean en la mano y probarlo dentro del juego.
+- [ ] **Entrega de GPT: mapas.** Tres planos ampliados con 19 estructuras y 24 superficies: el campamento del Lobby pasa de 47 × 47 a 77 × 77 casillas, el Nivel 4 de 144 × 96 a 256 × 192 y el Nivel 6 de 126 × 51 a 210 × 90. Patrick pidió integrarlos con animaciones de ambiente y pruebas dentro del juego. Hasta dónde llega la zona segura del campamento es de Diana.
 - [x] Un solo escenario en el cliente. Llegada por el mapa de Node, F2, cámara 3D, zoom, puertas, actores, combate y diario. DM en navegador.
 - [x] Prueba táctica con dos Pudercerdos. Los 112 centros de casilla volvieron a su coordenada al proyectarlos con el panel abierto.
 - [ ] Recorrer las puertas de los niveles 4 y 6 en ambos sentidos en pantalla. Revisar dobles hojas, paredes interpuestas, portales, agujeros y todos los jefes.
@@ -274,6 +290,7 @@ Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nad
 **Libros**
 - [ ] **Qué enseña cada uno:** solo el Libro de Magia Básica está definido. Al leer cualquier otro, se gasta y queda pendiente para que el DM registre la habilidad. Faltan las de los 14 libros de habilidad con nombre que sueltan las criaturas, y las de los dos libros de clase (Pizzero Desenfrenado y Cafeinomano).
 - [ ] **Libros aleatorios** (Libro de Habilidad y Libro de Clases): ¿de qué lista sale lo que enseñan?
+- [ ] **Libros del Nivel 6:** el de Habilidad Aleatoria sortea una habilidad, el de Clase Aleatoria sortea tres clases y deja elegir una, y la Invocación del Coffe-Kraken pide la clase Cafeinomano y Carisma 100. El juego no tiene clases: ¿entran en Ariadna, y con qué fichas?
 - [ ] **Límite:** lo aprendido se equipa solo si hay hueco entre las 6 habilidades; si no, queda guardado en la ficha. Releer un libro ya aprendido no lo gasta.
 
 **Objetos**
@@ -285,6 +302,17 @@ Lo que solo ella puede decidir. Cada punto dice cómo funciona hoy, así que nad
 - [ ] **Carta del Tarot XVII:** cuesta 0 PA y no levanta a los caídos. En pelea, un 1 gasta el uso.
 - [ ] **Caja de Galletas:** solo se usan en pelea. El tiburón tiene 1000 PV pero la carta no dice su ataque: muerde con el daño básico del nivel de su dueño (1 a 4 al principio). La verde alcanza 6 casillas y solo a aliados.
 - [ ] **Brando** (galleta roja): hoy solo avisa y el DM decide qué hace. Para que pelee solo necesita estadísticas.
+
+**Objetos del Nivel 6** (ids 90 a 153, transcritos por GPT de las cartas)
+- [ ] **Hecho con supuestos:** «Quesaraña» deja inmóvil un turno, sin quitar el turno. La lanza y los cannolis hacen daño físico, porque su carta no dice el tipo. «En línea recta» se trata como alcance normal con línea de visión. La Cannoli-Nator no gasta munición y todos los cannolis de un disparo van al mismo objetivo: ¿gasta los del Kit de Repostería?
+- [ ] **Hombreras:** cada una ocupa un hombro, el que esté libre. ¿La izquierda solo va a la izquierda? En el conjunto de Don Decibel el recuadro y el texto no dicen lo mismo: ¿a qué atributos llega el +10, y sube el bono de cada una o el total?
+- [ ] **Hidra Chizanida:** en la capa, ¿la réplica sale una vez o una por cabeza (1d6)? En las botas, qué cuenta como patada y si el 50 % de «Papá Caliente» se aplica una sola vez.
+- [ ] **Comida:** qué objetos cuentan como alimento para el Anillo del Confitero Donus y la Pechera de Confitero. En la Caja de Donas, cuánto dura «Impulso Dulce» en una pelea (la carta dice 10 minutos) y si el 1 deja Veneno o solo quita 20. Falta la ficha del Cannoli, y saber si las 24 horas del Kit cuentan desde que se obtiene.
+- [ ] **Domesticar y comprar:** cuánto ayuda el Mostacho de Papa Jhons y si su inmunidad vale contra el propio Papa Jhons. En el Sombrero de Copa, si el 20 % se suma o se multiplica, y qué criaturas son «Maquinaria Anómala de Oficina».
+- [ ] **Objetos de jefe:** en el Anillo del Coffe-Kraken, cuánto resisten el Espresso y el Frappé y si cada uno da una sola resistencia. En el Sombrero de Don Cannoli, si el contraataque cuesta, contra quién va y si «1000 %» es daño por diez. En la Gabardina, si los 3d4 se tiran una vez para las dos defensas.
+- [ ] **Don Decibel:** el disco y el tocadiscos dicen «Nivel 1 - La Cafetería» y él está en el Nivel 6. No dicen a qué distancia se oye la música.
+- [ ] **Botín:** varias cartas no dan probabilidad. «Cafetera deluxe Marca Sirebux» no tiene carta: ¿sale solo del Paquete Coffe Deluxe?
+- [ ] **Contenedores:** su premio sale al azar del catálogo, por categoría y rareza. Ya salían así objetos que suelta una criatura (la Espada de Micelunara, las pistolagrapadoras). Con los del Nivel 6, una caja del Lobby puede dar la lanza o el sombrero de un jefe. ¿Está bien, o lo que suelta una criatura solo sale de ella?
 
 **Razas**
 - [ ] **Ryūzoku:** las habilidades de cada elemento, con costes y números.
@@ -470,7 +498,7 @@ Aquí sigue el trabajo de razas. Todo lo que se podía programar sin la DM está
 - [ ] Inventario incompleto en algunas hojas: «Objetos: x15… (los nombres no vienen en el texto exportado)».
 - [ ] Más niveles del mundo (hay arte hasta el 62); las descripciones de los 6 actuales son provisionales.
 - [ ] Facciones (Alianza de Criaturas y otras) y su efecto en el juego.
-- [ ] Catálogo con más objetos por rareza: hoy no hay consumibles comunes ni excepcionales, ni armas excepcionales, así que esos premios salen «por definir».
+- [ ] Catálogo con más objetos por rareza. Con los del Nivel 6 (26/12) ya hay consumibles Comunes, equipo de Raro a Heroico y libros de Excepcional a Superior. Siguen saliendo «por definir» los consumibles de Excepcional a Superior y la joyería Rara.
 - [ ] Tienda o comercio entre jugadores.
 - [ ] Arte de gachas sin uso en `media/gachas/`: `caramelo`, `r-carta-aprendizaje`, `r-carta-creativa`, `r-jojojo`, `r-nivel`, `r-punto-libre` (los premios usan otras imágenes). Decidir si se usan o se borran.
 

@@ -15,7 +15,21 @@ func probar():
  for id in O.ARMAS+O.LECTURA+[O.ESCUDO]:
   var m=O.cargar(id)
   assert(m!=null and m==O.cargar(id) and m.get_aabb().size.z>0)
- assert(O.cargar(0)==null and O.cargar(63)==null)
+ # Tiene modelo todo objeto con archivo, sea su id un número o una palabra. Lo que no es un id no llega al disco.
+ assert(O.cargar(0)==null and O.cargar(-3)==null and O.cargar(13.5)==null and O.cargar("tenis_no_paso_nada")==null)
+ for raro in ["","caja-carton","../3d/alice","13.glb","a b",null,[13]]:assert(O.clave(raro)=="" and O.cargar(raro)==null)
+ assert(O.cargar(90)!=null and O.cargar("90")==O.cargar(90.0) and O.cargar("apple")!=null and O.cargar("caramelo_AGI")!=null)
+ var carpeta=ProjectSettings.globalize_path("res://../media/items/3d").simplify_path()
+ var modelos=0
+ for f in DirAccess.get_files_at(carpeta):
+  if not f.ends_with(".glb") or f.begins_with("caja-carton"):continue
+  var m=O.cargar(f.get_basename())
+  assert(m!=null and m.get_aabb().size.length()>.01,f)
+  modelos+=1
+ assert(modelos>=130)
+ # Lo largo se enseña en diagonal, como las espadas.
+ assert(Visor.pose(0,O.cargar(97).get_aabb())==Visor.pose(13,O.cargar(13).get_aabb()))
+ assert(Visor.pose(0,O.cargar(90).get_aabb())!=Visor.pose(13,O.cargar(13).get_aabb()))
  var escenario=preload("res://Escenario.gd").new()
  root.add_child(escenario)
  var cerrada=O.carton(false)
@@ -69,9 +83,12 @@ func probar():
  await process_frame
  await process_frame
  assert(not visor.animado)
- d.inv=[{"id":"bag","uid":"z","nombre":"Mochila","cant":1,"img":"/media/items/bag.webp"}]
+ d.inv=[{"id":"tenis_no_paso_nada","uid":"z","nombre":"Tenis","cant":1,"img":"/media/items/tenis-no-paso-nada.webp"}]
  panel.mostrar(d)
  assert(visores(panel).is_empty())
+ d.inv=[{"id":"bag","uid":"y","nombre":"Mochila","cant":1,"img":"/media/items/bag.webp"}]
+ panel.mostrar(d)
+ assert(visores(panel).size()==1)
  panel.free()
  var dir=ProjectSettings.globalize_path("res://../media/3d").simplify_path()
  var cuantos=0
@@ -110,5 +127,5 @@ func probar():
  for n in P.escenas.values():n.free()
  P.escenas.clear()
  assert(cuantos>0)
- print("OK · Objetos 3D, mochila, dos manos y cuatro movimientos en ",cuantos," personajes")
+ print("OK · Objetos 3D (",modelos," modelos), mochila, dos manos y cuatro movimientos en ",cuantos," personajes")
  quit()

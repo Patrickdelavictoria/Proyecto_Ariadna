@@ -35,12 +35,16 @@ func preparar(id,mesh,reducir=Callable(),medida=Vector2i(960,420)):
  vista.add_child(camara)
  camara.position=centro.position+Vector3(0,0,4)
  camara.set_orthogonal(caja.size.length()*1.04,.1,8.)
- base=Basis.from_euler(Vector3(.25,.47,.09))
- if id in [13,51]:base=Basis.from_euler(Vector3(-.14,.27,-.78))
- elif id in [61,62]:base=Basis.from_euler(Vector3(.25,.43,-.06))
- elif id in [58,82]:base=Basis.from_euler(Vector3(.22,.39,-.1))
+ base=pose(id,caja)
  textura_inicial()
  texture=vista.get_texture()
+
+# Lo largo y fino (una espada, una lanza) se enseña en diagonal para que quepa grande.
+static func pose(id,caja):
+ if id in [61,62]:return Basis.from_euler(Vector3(.25,.43,-.06))
+ if id in [58,82]:return Basis.from_euler(Vector3(.22,.39,-.1))
+ if id in [13,51] or caja.size.y>2.4*maxf(caja.size.x,caja.size.z):return Basis.from_euler(Vector3(-.14,.27,-.78))
+ return Basis.from_euler(Vector3(.25,.47,.09))
 
 func reducido():
  return quieto.is_valid() and quieto.call()

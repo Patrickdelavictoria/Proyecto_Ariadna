@@ -1,10 +1,12 @@
 extends RefCounted
 # Una malla compartida por objeto. Cada copia tiene su propia posición y su propio agarre.
+# El modelo de un objeto es media/items/3d/<su id del catálogo>.glb: si está, la mochila lo enseña.
 const MICELUNARA=51
 const ARMAS=[13,MICELUNARA,61,62]
 const ESCUDO=58
 const LECTURA=[28,34,84,82]
 static var mallas={}
+static var patron=RegEx.create_from_string("^[A-Za-z0-9_]{1,40}$")
 
 static func numero(valor):
  # Los identificadores del catálogo especial también pueden ser palabras.
@@ -23,9 +25,15 @@ static func manos(ficha):
     break
  return ids
 
+# El nombre del archivo: el id tal cual, sea número o palabra. Nada más que eso llega al disco.
+static func clave(valor):
+ if valor is float or valor is int:return str(int(valor)) if int(valor)==valor and valor>0 else ""
+ if not (valor is String) or patron.search(valor)==null:return ""
+ return str(int(valor)) if valor.is_valid_int() else valor
+
 static func cargar(id):
- if id not in ARMAS and id!=ESCUDO and id not in LECTURA:return null
- return _leer(str(id),id==MICELUNARA)
+ var k=clave(id)
+ return _leer(k,k==str(MICELUNARA)) if k else null
 
 static func carton(abierta):
  return _leer("caja-carton-abierta" if abierta else "caja-carton")
