@@ -1,6 +1,8 @@
 extends CanvasLayer
 signal pedido(datos)
 const Tema=preload("res://Tema.gd")
+const Objeto3D=preload("res://Objeto3D.gd")
+const VisorObjeto=preload("res://VisorObjeto.gd")
 const ORO=Tema.ORO
 const MARFIL=Tema.MARFIL
 var cuerpo
@@ -166,7 +168,15 @@ func mostrar(d):
     indice=clampi(indice,0,d.inv.size()-1)
     var it=d.inv[indice]
     var foto=imagen_de(it.get("img"))
-    if foto:cuerpo.add_child(estampa(foto,Vector2(0,82)))
+    var id=Objeto3D.numero(it.get("id"))
+    var modelo=Objeto3D.cargar(id)
+    if modelo:
+     var visor=VisorObjeto.new()
+     cuerpo.add_child(visor)
+     visor.preparar(id,modelo,quieto)
+     var pista=texto("Arrastra para girar · Doble clic para centrar",14,Tema.TENUE)
+     pista.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    elif foto:cuerpo.add_child(estampa(foto,Vector2(0,82)))
     texto(it.nombre,21,ORO)
     for k in ["rareza","descripcion","efecto_base","efectos_secundarios","propiedades"]:
      if it.get(k):texto(it[k],16)

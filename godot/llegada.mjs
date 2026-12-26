@@ -5,6 +5,24 @@ import {walkable,propAt} from '../src/tiles.js'
 import {cupo} from '../src/virutas.js'
 import {upgradeSheet,current} from '../src/rules.js'
 
+// Solo se dibujan los objetos de las manos de la ficha propia. Las copias se distinguen por uid.
+export function manos({equip,inv}){
+ return ['mano1','mano2'].map((slot,i)=>{
+  const uid=equip?.[slot]
+  if(!uid||i===1&&uid===equip.mano1)return 0
+  const ref=inv.find(r=>r.uid===uid)
+  const id=Number(ref?.item??ref?.id)
+  return Number.isSafeInteger(id)?id:0
+ })
+}
+
+// Llegada conoce la clave sin resolver. La mesa compartida recibe el contenedor público.
+export function carton(t){
+ const c=t.container
+ if(t.kind!=='object'||(c?.key??c)!=='caja-carton')return {}
+ return {cartonAbierto:!!(typeof c==='string'?t.opened:c.opened)}
+}
+
 const cama={x:134,y:137},alice={x:150,y:133}
 const punto=(m,i)=>({x:i%m.cols,y:Math.floor(i/m.cols)})
 const indice=(m,p)=>p.y*m.cols+p.x
@@ -181,7 +199,7 @@ export async function llegada(a,azar){
   const total=!!pelea||vistaTotal(m,p)
   const visible=t=>total?dist(t,p)<=LEJOS&&m.fog[indice(m,t)]==='1':dist(t,p)<=alcance+1&&lineOfSight(m,p.x,p.y,t.x,t.y)
   const actores=m.tokens.filter(t=>t!==p&&!t.hidden&&visible(t)).map(t=>({
-   id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:t.enEscenaHasta>Date.now(),tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?apodo(t.name):t.kind==='player'?'jugador':t.creature?'enemigo_'+t.creature:'otro',danza:!!t.danza,mio:t.sigue===seat||undefined
+   ...carton(t),id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:t.enEscenaHasta>Date.now(),tipo:t.creature===21?'viruta':t.gacha?'gacha'+t.gacha%5:t.container?({archivero:'archivo','maquina-expendedora':'maquina'}[t.container]||'caja'):t.kind==='npc'?apodo(t.name):t.kind==='player'?'jugador':t.creature?'enemigo_'+t.creature:'otro',danza:!!t.danza,mio:t.sigue===seat||undefined
   }))
   if(lobby&&f.caja&&!f.escolta&&visible(r.patrulla))actores.push({...r.patrulla,id:'patrulla',tipo:'patrulla'})
   if(lobby&&f.descanso&&visible(alice))actores.push({...alice,id:'alice',tipo:'alice',clase:'npc'})
@@ -194,7 +212,7 @@ export async function llegada(a,azar){
   const npcs=m.tokens.filter(t=>t.kind==='npc'&&!t.hidden&&visible(t)&&dist(p,t)<=1).map(t=>t.id)
   const puerta=m.doors.find(d=>d.to&&!d.locked&&dist(p,d)<=1&&m.fog[indice(m,d)]==='1')
   const vista={peleaRev,pelea:pelea?.id,cols:m.cols,nivel:m.code,puerta:puerta?{x:puerta.x,y:puerta.y}:null,npc:npcs[0],npcs,habla,confirmacion:b.op==='andar',titulo,linea,opciones,actores,x:p.x,y:p.y,dx:paso.x-p.x,dy:paso.y-p.y,rev:revision,alcance,total,direccion,aviso,
-   nombre:ficha.name,cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,plano:{place,cols,rows,shape,shapeSame,packed,patch,fog,tiles,props}}
+   nombre:ficha.name,manos:manos(datos),cur:ficha.cur,max:[max.PV,max.PMA,max.PE],cupo:cupo(datos,app.lore),fin:!!f.fin,plano:{place,cols,rows,shape,shapeSame,packed,patch,fog,tiles,props}}
   if(lobby&&a.estrenos)vista.escenas=a.estrenos(guiones(f,p,r))
   if(vista.escenas?.length||b.op==='finCine'){
    p.enEscenaHasta=b.op==='finCine'?0:Date.now()+1000*vista.escenas.reduce((d,e)=>d+e.duracion,1)

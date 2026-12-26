@@ -3,6 +3,10 @@ extends Node3D
 static var escenas={}
 var anim:AnimationPlayer
 var modelo:Node3D
+const Objeto3D=preload("res://Objeto3D.gd")
+var manos=Vector2i.ZERO
+var soportes=[]
+var esqueleto:Skeleton3D
 var giro:=0.0
 var meta:=0.0
 var actual:=""
@@ -134,6 +138,7 @@ func poner(ruta):
  alza=n.get_meta("alza",12.)
  alto=n.get_meta("alto",1.8)
  var huesos=modelo.find_children("*","Skeleton3D",true,false)[0]
+ esqueleto=huesos
  mirada=Mirada.new()
  mirada.preparar(huesos)
  huesos.add_child(mirada)
@@ -149,6 +154,21 @@ func poner(ruta):
  gestos=Array(anim.get_animation_list()).filter(func(k):return k.begins_with("gesto_"))
  ocio=randf_range(5.,14.)
  return true
+
+# La ficha manda. Cambiar de arma no reinicia la animación ni altera el inventario.
+func equipar(ids):
+ var par=Vector2i(ids[0],ids[1]) if ids.size()==2 else Vector2i.ZERO
+ if par==manos:return
+ manos=par
+ for s in soportes:
+  s.free()
+ soportes.clear()
+ if manos==Vector2i.ZERO:return
+ # El primer hueco libre puede haberse llenado con el escudo antes que con el arma.
+ var invertir=manos.x==Objeto3D.ESCUDO and manos.y!=Objeto3D.ESCUDO
+ for i in 2:
+  var s=Objeto3D.sujetar(esqueleto,manos[i],(i==1)!=invertir)
+  if s:soportes.append(s)
 
 func hacer(k,ritmo=1.0,mezcla=.16):
  if not anim.has_animation(k):k=calma
@@ -198,6 +218,7 @@ func marcar(destello,contorno):
  marca=v
  if propios.is_empty():
   for malla in modelo.find_children("*","MeshInstance3D",true,false):
+   if malla.get_parent() is BoneAttachment3D:continue
    for i in malla.mesh.get_surface_count():
     var m=malla.get_surface_override_material(i).duplicate()
     m.next_pass=m.next_pass.duplicate()
@@ -231,5 +252,5 @@ func colocar(p,d,anda,lente,dt,recuesta,caido=false,tranquilo=false,viveza=16.):
  if anda and ocio<5.:ocio=randf_range(5.,12.)
  if anda or parado<.1 and actual in ["caminar","correr"]:andar()
  elif actual in ["saludo","golpe"] and anim.is_playing():return
- elif tranquilo and tendido==0. and entretener(dt):return
+ elif tranquilo and soportes.is_empty() and tendido==0. and entretener(dt):return
  else:hacer(calma)

@@ -2,7 +2,7 @@ import {entorno} from './mundo.mjs'
 // Une Godot a una mesa compartida por la misma vía que la web: POST /api para actuar y /live para enterarse.
 // Solo maneja lo que el servidor ya filtró para este jugador. No abre la base de datos ni decide reglas.
 import {WebSocket} from 'ws'
-import {apodo,camino,encara,LEJOS} from './llegada.mjs'
+import {apodo,camino,encara,LEJOS,manos,carton} from './llegada.mjs'
 import {dist,lineOfSight} from '../src/maps.js'
 
 // El acceso sin Discord existe solo en la demostración local.
@@ -155,10 +155,10 @@ export async function remota(origin,{como,cookie,alCambiar=()=>{}}={}){
    ...entorno(m,p),peleaRev:pelea?.rev,pelea:pelea?.id,cols:m.cols,nivel:lugar?.code||'',puerta:puerta?{x:puerta.x,y:puerta.y}:null,
    npc:npcs[0],npcs,domas:cerca.filter(t=>t.doma).map(t=>t.id),caida:pelea?null:caida(ficha),rescate:ficha.rescate||null,confirmacion:b.op==='andar',compartida:true,
    titulo:lugar?.name||'Exploración',linea:'',opciones:[],
-   actores:cerca.map(t=>({id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:!!t.enEscena,tipo:tipo(t),color:color(t),danza:!!t.danza,caido:caidos.has(t.id),
+   actores:cerca.map(t=>({...carton(t),id:t.id,x:t.x,y:t.y,clase:t.kind,radio:t.radio||0,enEscena:!!t.enEscena,tipo:tipo(t),color:color(t),danza:!!t.danza,caido:caidos.has(t.id),
     animo:t.animo,gesto:t.gesto,especial:!!(t.suceso||t.expedicion||t.id==="tablon"),nombre:t.kind==="player"||t.suceso||t.expedicion||t.id==="tablon"?t.name:undefined,look:t.look,mio:t.sigue===seat||undefined})),
    look:p.look,x:p.x,y:p.y,dx:0,dy:0,rev:revision,alcance,total,direccion,aviso:aviso||(enVivo?'':CORTE),
-   nombre:ficha.name,velocidad:ficha.velocidad||0,cur:ficha.cur,max:[ficha.max.pv,ficha.max.pma,ficha.max.pe],fin:false,
+   nombre:ficha.name,manos:manos(ficha),velocidad:ficha.velocidad||0,cur:ficha.cur,max:[ficha.max.pv,ficha.max.pma,ficha.max.pe],fin:false,
    plano:{place:m.place,cols:m.cols,rows:m.rows,shape:m.shape,tiles:m.tiles,props:m.props,fog:m.fog}
   }
  }
