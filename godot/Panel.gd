@@ -7,19 +7,25 @@ const Dados=preload("res://Dados.gd")
 const Narrar=preload("res://panel/Narrar.gd")
 const Azar=preload("res://panel/Azar.gd")
 const Tienda=preload("res://panel/Tienda.gd")
+const Ficha=preload("res://panel/Ficha.gd")
+const Mochila=preload("res://panel/Mochila.gd")
+const Creacion=preload("res://panel/Creacion.gd")
 const ORO=Tema.ORO
 const MARFIL=Tema.MARFIL
 var cuerpo
 var aviso
 var datos={}
-var indice=0
+# Dónde va cada ventana: a la derecha, y más ancha la que lleva mucho. La creación ocupa toda la pantalla.
+const SITIO=Rect2(684,85,560,590)
+const SITIOS={"Ficha":Rect2(500,68,744,632),"Mochila":Rect2(500,68,744,632),"Creación":Rect2(0,0,1280,720)}
 
 func _ready():
  layer=7
  hide()
 
-func estilo(color):
- return Tema.caja(color,Color(Tema.BORDE,.25),8,10,0)
+# Qué parte de la pantalla tapa, para que la cámara deje a la vista lo importante.
+func tapa():
+ return 1.-SITIOS.get(datos.tipo,SITIO).position.x/1280. if visible else 0.
 
 func texto(valor,n=18,color=MARFIL,fuente=null):
  var l=Label.new()
@@ -75,9 +81,12 @@ func imagen_de(nombre):
  if not nombre:return null
  nombre=str(nombre)
  if retratos.has(nombre):return retratos[nombre]
- var suya=RegEx.create_from_string("^/media/(items|gachas)/[a-z0-9-]+[.]webp$").search(nombre)!=null
+ var suya=RegEx.create_from_string("^/media/(items|gachas|vistas)/[a-z0-9-]+[.](webp|png)$").search(nombre)!=null
  var ruta=ProjectSettings.globalize_path("res://.."+nombre if suya else "res://../lore/img/"+nombre.get_file())
- if FileAccess.file_exists(ruta):retratos[nombre]=ImageTexture.create_from_image(Image.load_from_file(ruta))
+ if FileAccess.file_exists(ruta):
+  var img=Image.load_from_file(ruta)
+  img.generate_mipmaps()
+  retratos[nombre]=ImageTexture.create_from_image(img)
  return retratos.get(nombre)
 
 # Lo que subió un DM no está en este equipo: se pide a la mesa y aparece al llegar.
@@ -106,6 +115,7 @@ static func textura(bytes,tope=1024):
 # Imagen de un objeto con su tono: algunos premios son el mismo dibujo en otro color.
 func dibujo(nombre,lado,giro=null):
  var foto=estampa(null,Vector2(lado,lado))
+ foto.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  pintar(foto,nombre)
  if giro:
   foto.material=ShaderMaterial.new()
@@ -149,11 +159,145 @@ func resultado(n,nota="",color=ORO):
   l=texto(nota,17)
   l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
-func raya():
+func raya(alfa=.3):
  var r=ColorRect.new()
- r.color=Color(Tema.BORDE,.3)
+ r.color=Color(Tema.BORDE,alfa)
  r.custom_minimum_size=Vector2(0,1)
  cuerpo.add_child(r)
+
+# ---------- cajas ----------
+# Lo que «fn» escriba queda dentro de «caja».
+func en(caja,fn):
+ var normal=cuerpo
+ cuerpo=caja
+ fn.call()
+ cuerpo=normal
+ return caja
+
+func vacia(caja):
+ for c in caja.get_children():
+  caja.remove_child(c)
+  c.queue_free()
+
+# Una zona que se desplaza por su cuenta. Al repintar la ventana, la del mismo nombre sigue por donde iba.
+var rollo:ScrollContainer
+var rollos={}
+func rodillo(nombre=""):
+ var sc=ScrollContainer.new()
+ sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+ sc.size_flags_vertical=Control.SIZE_EXPAND_FILL
+ cuerpo.add_child(sc)
+ rollo=sc
+ rollos[nombre]=sc
+ cuerpo=VBoxContainer.new()
+ cuerpo.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ cuerpo.add_theme_constant_override("separation",9)
+ sc.add_child(cuerpo)
+
+# Columnas que se reparten el ancho según su peso.
+func columnas(pesos,aire=18):
+ var fila=HBoxContainer.new()
+ fila.size_flags_vertical=Control.SIZE_EXPAND_FILL
+ fila.add_theme_constant_override("separation",aire)
+ cuerpo.add_child(fila)
+ return pesos.map(func(n):
+  var c=VBoxContainer.new()
+  c.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  c.size_flags_stretch_ratio=n
+  c.add_theme_constant_override("separation",9)
+  fila.add_child(c)
+  return c)
+
+# Cosas seguidas que bajan de renglón cuando no caben.
+func seguidas(aire=6):
+ var f=HFlowContainer.new()
+ for k in ["h_separation","v_separation"]:f.add_theme_constant_override(k,aire)
+ cuerpo.add_child(f)
+ return f
+
+# Un recuadro con lo que «fn» escriba dentro.
+func tarjeta(fn,fuerte=false,color=null,aire=11):
+ var marco=PanelContainer.new()
+ var s=Tema.caja(Tema.NOCHE_CLARA,Color(ORO,.65) if fuerte else Color(Tema.BORDE,.2),9,aire,0)
+ # Una franja a la izquierda dice de qué familia es.
+ if color:
+  s.border_color=color
+  s.set_border_width_all(0)
+  s.border_width_left=4
+ marco.add_theme_stylebox_override("panel",s)
+ cuerpo.add_child(marco)
+ var caja=VBoxContainer.new()
+ caja.add_theme_constant_override("separation",4)
+ marco.add_child(caja)
+ en(caja,fn)
+ return marco
+
+# Un botón con lo que «fn» escriba dentro. Mide lo que haga falta, y nunca menos de «minimo».
+func placa(pulsar,fn,elegida=false,borde=null,aire=10,minimo=Vector2.ZERO):
+ var b=Button.new()
+ b.pressed.connect(pulsar)
+ if elegida or borde:Tema.resaltar(b,elegida,borde if borde else ORO)
+ cuerpo.add_child(b)
+ var marco=MarginContainer.new()
+ marco.set_anchors_preset(Control.PRESET_FULL_RECT)
+ for lado in ["left","right","top","bottom"]:marco.add_theme_constant_override("margin_"+lado,aire)
+ b.add_child(marco)
+ var caja=VBoxContainer.new()
+ caja.alignment=BoxContainer.ALIGNMENT_CENTER
+ caja.add_theme_constant_override("separation",3)
+ marco.add_child(caja)
+ en(caja,fn)
+ for n in [marco]+marco.find_children("*","Control",true,false):n.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var medir=func():b.custom_minimum_size=minimo.max(marco.get_combined_minimum_size())
+ marco.minimum_size_changed.connect(medir)
+ medir.call()
+ return b
+
+func pastillas(lista,color=MARFIL):
+ var f=seguidas()
+ for x in lista:
+  if not x:continue
+  var l=Label.new()
+  l.text=str(x)
+  l.add_theme_font_size_override("font_size",14)
+  l.add_theme_color_override("font_color",color)
+  var s=Tema.caja(Color("31263f"),Color(Tema.BORDE,.3),11,3,0)
+  s.content_margin_left=10
+  s.content_margin_right=10
+  l.add_theme_stylebox_override("normal",s)
+  f.add_child(l)
+
+# Pestañas o filtros. Se ve cuál está puesto.
+func pestanas(lista,actual,fn,letra=15):
+ var f=seguidas(5)
+ for k in lista:
+  var b=pulsador(k,func():
+   suena("click")
+   fn.call(k))
+  b.name="ir "+k
+  b.add_theme_font_size_override("font_size",letra)
+  if k==actual:
+   Tema.resaltar(b)
+   if primero==null:primero=b
+  f.add_child(b)
+
+func barra(parte,color,alto=7.,margen=0.):
+ var b=Control.new()
+ b.custom_minimum_size=Vector2(0,alto)
+ b.draw.connect(func():
+  var r=Rect2(margen,0,b.size.x-margen*2,alto)
+  b.draw_rect(r,Color("2c2436"))
+  b.draw_rect(Rect2(r.position,Vector2(r.size.x*clampf(parte,0,1),alto)),color))
+ cuerpo.add_child(b)
+
+# Una cantidad con su tope y su barra.
+func medida(nombre,v,tope,color):
+ var f=HBoxContainer.new()
+ cuerpo.add_child(f)
+ en(f,func():
+  texto(nombre,15,Tema.TENUE).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  texto("%s / %s"%[cantidad(v),cantidad(tope)],15,MARFIL,Tema.cifras()).autowrap_mode=TextServer.AUTOWRAP_OFF)
+ barra(float(v)/maxf(1.,float(tope)),color)
 
 # Un renglón con imagen, nombre, detalle y, si hace falta, algo a la derecha.
 func renglon(img,nombre,nota="",derecha=null,giro=null,lado=44,fuerte=false):
@@ -209,6 +353,13 @@ func boton(label,fn,imagen=""):
  b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  if fn:b.pressed.connect(fn)
  cuerpo.add_child(b)
+ return b
+
+# Lo que contestó la mesa, arriba de la ventana.
+func avisa(t,bien=false):
+ if not is_instance_valid(aviso):return
+ aviso.text=t
+ aviso.add_theme_color_override("font_color",Tema.ORO_SUAVE if bien else Tema.PELIGRO)
 
 func cerrar():
  if datos.get("tipo")=="Charla":pedido.emit({"accion":"end","token":datos.token})
@@ -222,54 +373,92 @@ func cerrar():
   await t.finished
  hide()
 
-var rollo:ScrollContainer
+var primero=null       # lo que se enfoca al abrir, si no es el primer botón
 func mostrar(d):
  # Al repintarla con datos nuevos se queda por donde se iba leyendo. Una tirada nueva se ve desde arriba.
- var bajado=0
+ var mismo=visible and d!=null and datos.get("tipo")==d.get("tipo")
+ var bajados={}
  var foco=-1
- if visible and d and datos.get("tipo")==d.get("tipo"):
-  if is_instance_valid(rollo) and not (d.get("tirada") and d.tirada.get("nueva",true) and not Dados.vistas.has(d.tirada.id)):bajado=rollo.scroll_vertical
-  foco=botones().find(get_viewport().gui_get_focus_owner())
- for c in get_children():
-  remove_child(c)
-  c.queue_free()
- var antes=visible
+ var suyo=""
+ if mismo:
+  var tenia=get_viewport().gui_get_focus_owner()
+  foco=botones().find(tenia)
+  # Los que tienen nombre se buscan por él: la lista de botones pudo cambiar.
+  if tenia and not str(tenia.name).begins_with("@"):suyo=str(tenia.name)
+  if not (d.get("tirada") and d.tirada.get("nueva",true) and not Dados.vistas.has(d.tirada.id)):
+   for k in rollos:
+    if is_instance_valid(rollos[k]):bajados[k]=rollos[k].scroll_vertical
+ vacia(self)
  visible=d!=null
  if not visible:return
- # Mismo panel con datos nuevos: sin animación. Recién abierto: entra deslizándose.
- var mismo=antes and datos.get("tipo")==d.get("tipo")
  datos=d
+ rollos={}
+ primero=null
+ var sitio=SITIOS.get(d.tipo,SITIO)
  var base=PanelContainer.new()
  base.theme=Tema.tema()
- base.position=Vector2(684,85)
- base.size=Vector2(560,590)
+ base.position=sitio.position
+ base.size=sitio.size
  add_child(base)
+ # Mismo panel con datos nuevos: sin animación. Recién abierto: entra deslizándose.
  if not mismo and not quieto.call():
   base.modulate.a=0
-  base.position.x+=48
   var t=base.create_tween().set_parallel()
-  t.tween_property(base,"position:x",684.0,.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
   t.tween_property(base,"modulate:a",1.0,.18)
+  if sitio.position.x:
+   base.position.x+=48
+   t.tween_property(base,"position:x",sitio.position.x,.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+ if d.tipo=="Creación":Creacion.fondo(self,base)
  var col=VBoxContainer.new()
  col.add_theme_constant_override("separation",6)
  base.add_child(col)
  cuerpo=col
- texto(d.tipo.to_upper(),13,Tema.ORO_SUAVE,Tema.cifras())
- texto(str(d.get("name","")),25,ORO,Tema.titulo())
- var raya=ColorRect.new()
- raya.color=Color(Tema.BORDE,.55)
- raya.custom_minimum_size=Vector2(0,1)
- col.add_child(raya)
- aviso=texto("",15,Tema.PELIGRO)
- var sc=ScrollContainer.new()
- sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
- sc.size_flags_vertical=Control.SIZE_EXPAND_FILL
- col.add_child(sc)
- rollo=sc
- cuerpo=VBoxContainer.new()
- cuerpo.size_flags_horizontal=Control.SIZE_EXPAND_FILL
- cuerpo.add_theme_constant_override("separation",9)
- sc.add_child(cuerpo)
+ if d.tipo=="Creación":Creacion.pintar(self,d)
+ # Las anchas reparten su sitio ellas mismas y llevan arriba, en un solo renglón, su título, lo que contesta la mesa y cómo cerrarlas.
+ elif SITIOS.has(d.tipo):
+  var cima=HBoxContainer.new()
+  cima.add_theme_constant_override("separation",16)
+  col.add_child(cima)
+  en(cima,func():
+   texto("Mochila" if d.tipo=="Mochila" else d.name,25,ORO,Tema.titulo()).autowrap_mode=TextServer.AUTOWRAP_OFF
+   aviso=texto("",15,Tema.PELIGRO)
+   aviso.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+   aviso.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+   aviso.max_lines_visible=2)
+  raya(.55)
+  dentro(d)
+  # Va al final para que el teclado empiece por lo de dentro.
+  var cierra=pulsador("Cerrar  ·  Esc",cerrar)
+  cierra.name="Cerrar"
+  cierra.add_theme_font_size_override("font_size",15)
+  cierra.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+  cima.add_child(cierra)
+  if d.get("hecho"):avisa(d.hecho,true)
+ else:
+  texto(d.tipo.to_upper(),13,Tema.ORO_SUAVE,Tema.cifras())
+  texto(str(d.get("name","")),25,ORO,Tema.titulo())
+  raya(.55)
+  aviso=texto("",15,Tema.PELIGRO)
+  if d.get("hecho"):avisa(d.hecho,true)
+  rodillo()
+  dentro(d)
+  cuerpo=col
+  boton("Cerrar    ·    Esc",cerrar)
+ var va=find_child(suyo,true,false) if suyo else null
+ if va and not va.get("disabled"):
+  va.grab_focus()
+  if va is LineEdit:va.caret_column=va.text.length()
+ elif foco<0 and primero:primero.grab_focus()
+ else:enfocar(foco)
+ var mios=rollos.duplicate()
+ if bajados:
+  await get_tree().process_frame
+  for k in bajados:
+   if mios.has(k) and is_instance_valid(mios[k]):mios[k].scroll_vertical=bajados[k]
+ for sc in mios.values():
+  if is_instance_valid(sc):sc.set_deferred("follow_focus",true)
+
+func dentro(d):
  match d.tipo:
   "Encargos":diario(d)
   "Supervivencia":supervivencia(d)
@@ -294,51 +483,9 @@ func mostrar(d):
    if d.get("regalo"):entrega(d.regalo)
    for o in d.get("options",[]):
     boton(o.text,func():pedido.emit({"accion":"choose","token":d.token,"node":d.node,"i":o.i}))
-  "Ficha":
-   texto("%s   ·   %s    /    Nivel %s"%[d.raza,d.raiz,cantidad(d.nivel)],20)
-   texto("Experiencia   %s / %s     ·     Monedas   %s"%[cantidad(d.xp),cantidad(d.xpMax),monedas(d.dinero)],17,ORO)
-   for grupo in [d.stats,d.derived]:
-    var linea=""
-    for k in grupo:
-     if k in d.stats and grupo==d.derived:continue
-     linea+=k+"   "+cantidad(grupo[k])+"      "
-    texto(linea)
-   if d.get("mascota"):acompanante(d.mascota)
-   texto("HABILIDADES",16,ORO)
-   for item in d.usable:texto(item,16)
-  "Mochila":
-   if d.inv.is_empty():texto("La mochila está vacía.")
-   else:
-    indice=clampi(indice,0,d.inv.size()-1)
-    var it=d.inv[indice]
-    var foto=imagen_de(it.get("img"))
-    var id=Objeto3D.numero(it.get("id"))
-    var modelo=Objeto3D.cargar(id)
-    if modelo:
-     var visor=VisorObjeto.new()
-     cuerpo.add_child(visor)
-     visor.preparar(id,modelo,quieto)
-     var pista=texto("Arrastra para girar · Doble clic para centrar",14,Tema.TENUE)
-     pista.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    elif foto:cuerpo.add_child(estampa(foto,Vector2(0,82)))
-    texto(it.nombre,21,ORO)
-    for k in ["rareza","descripcion","efecto_base","efectos_secundarios","propiedades"]:
-     if it.get(k):texto(it[k],16)
-    var slot=d.equip.find_key(it.uid)
-    if it.get("slot"):
-     boton("Quitar" if slot else "Equipar",func():pedido.emit({"accion":"unequip" if slot else "equip","slot":slot,"uid":it.uid,"rev":d.rev}))
-    if it.get("consumible"):boton("Usar",func():pedido.emit({"accion":"use","uid":it.uid,"rev":d.rev}))
-    texto("OBJETOS   /   "+str(d.inv.size()),16,ORO)
-    for j in d.inv.size():
-     var r=d.inv[j]
-     boton(("◆  " if d.equip.values().has(r.uid) else "")+r.nombre+"   × "+cantidad(r.cant),func():indice=j;mostrar(d),r.get("img"))
- cuerpo=col
- boton("Cerrar    ·    Esc",cerrar)
- enfocar(foco)
- if bajado:
-  await get_tree().process_frame
-  if is_instance_valid(sc):sc.scroll_vertical=bajado
- sc.set_deferred("follow_focus",true)
+  "Ficha":Ficha.pintar(self,d)
+  "Mochila":Mochila.pintar(self,d)
+  "Nueva raza":Ficha.estreno(self,d)
 
 func botones():return find_children("*","Button",true,false).filter(func(b):return b.is_visible_in_tree() and not b.disabled)
 
@@ -442,16 +589,6 @@ func rango(letra,fila):
  l.material.set_shader_parameter("movimiento",mueve)
  caja.add_child(l)
 
-# Barra de vida bajo cada luchador: verde los tuyos, roja los rivales.
-func vida(pv,maximo,aliado):
- var barra=Control.new()
- barra.custom_minimum_size=Vector2(0,5)
- barra.draw.connect(func():
-  var r=Rect2(Vector2(4,0),Vector2(barra.size.x-8,5))
-  barra.draw_rect(r,Color("2c2436"))
-  barra.draw_rect(Rect2(r.position,Vector2(r.size.x*clampf(float(pv)/maxf(1,maximo),0,1),5)),Color("6bcd96") if aliado else Color("e65c65")))
- cuerpo.add_child(barra)
-
 func pelea(d):
  celdas=[]
  if d.fighters.is_empty():
@@ -483,7 +620,8 @@ func pelea(d):
   else:texto(nombre,15)
   if cuerpo!=lista:cuerpo.get_child(-1).size_flags_horizontal=Control.SIZE_EXPAND_FILL
   cuerpo=lista
-  if not a.dead and not a.fled:vida(a.pv,a.maxPv,a.side==yo.side)
+  # Verde los tuyos, roja los rivales.
+  if not a.dead and not a.fled:barra(float(a.pv)/maxf(1.,a.maxPv),Color("6bcd96") if a.side==yo.side else Color("e65c65"),5.,4.)
  if d.status!="combat" or d.mode!="tactica":
   texto("Continúa en F2 para el reparto o la declaración.")
  elif d.pending:

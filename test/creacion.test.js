@@ -19,6 +19,24 @@ test("ruletas: cada tabla suma 100 y las raíces traen elementos distintos", () 
   for (const [n, p] of PORCENTAJES.raiz) assert.ok(Math.abs(seen[n] / 200 - p) < 1.5, n + ": " + seen[n] / 200);
 });
 
+test("los dados de la creación quedan guardados y cuadran con lo que salió", () => {
+  const cae = (tabla, n) => { let t = 0; return (tabla.find((f) => n <= (t += f[1])) || tabla.at(-1))[0]; };
+  for (let i = 0; i < 300; i++) {
+    const r = tirarRaiz();
+    assert.equal(r.dados.length, 1 + r.elementos.length, "uno para el tipo y otro por cada afinidad");
+    assert.ok(r.dados.every((n) => n >= 1 && n <= 100));
+    assert.equal(cae(PORCENTAJES.raiz, r.dados[0]), r.tipo);
+    r.elementos.forEach((e, k) => { const grupo = PORCENTAJES.afinidad.find((g) => g[0] === cae(PORCENTAJES.afinidad, r.dados[k + 1])); assert.ok(grupo[2].length ? grupo[2].includes(e) : PORCENTAJES.especial.some((x) => x[0] === e), e); });
+  }
+  const s = newSheet(), paso = (paso, mas = {}) => applyOp(s, { op: "crear", paso, ...mas }, { dm: false, lore });
+  paso("datos", { name: "Alba", altura: 170, peso: 60 }); paso("raiz");
+  assert.deepEqual(Object.keys(s.raizEspiritual), ["tipo", "elementos"], "los dados no van a la raíz de la ficha");
+  assert.equal(s.creacion.dadosRaiz.length, 1 + s.raizEspiritual.elementos.length);
+  paso("razas"); paso("elegir", { race: s.creacion.razas[0] }); paso("dados");
+  assert.equal(s.creacion.tiradas.length, 7);
+  assert.deepEqual(s.creacion.tiradas.map((t) => { assert.equal(t.length, 3); assert.ok(t.every((n) => n >= 1 && n <= 6)); return t[0] + t[1] + t[2]; }), s.creacion.dados);
+});
+
 test("la creación es solo para fichas nuevas", () => {
   assert.ok(newSheet().creacion); assert.deepEqual(newSheet().inv.map((i) => i.item), ["bag"]);
   const s = dranx();

@@ -6,7 +6,7 @@ extends SceneTree
 #   espera:s · mapa:1 (ya hay nivel) · listo:1 (y se puede andar) · omite:1 (salta la cinemática) · elige:n · hace:clip · npc:quien,clip
 #   anda:dx,dy,casillas (en el mapa) · va:x,y (en línea recta hasta esa casilla) · ve:quien (hasta quedar a su lado) · corre:1 · gira:dx,dy
 #   sigue:s (por donde manda la misión, hasta que haya algo que elegir o una escena) · mira:dx,dy (hacia dónde mira la cámara) · alza:grados · lejos:metros · arriba:1 (la vista de arriba) · zoom:n · acerca:n,s
-#   hud:0 · tecla:F10 · pide:pelea · boton:parte de su texto · escribe:texto · baja:píxeles · cierra:1 · objetivo:quien · raton:quien,altura (mueve la ventana hasta que el puntero queda encima)
+#   hud:0 · tecla:F10 · pide:pelea · boton:parte de su texto o de su nombre · escribe:texto · baja:píxeles · cierra:1 · objetivo:quien · raton:quien,altura (mueve la ventana hasta que el puntero queda encima)
 #   foto:nombre · serie:nombre,segundos,cada · traza:quien,segundos (qué movimiento lleva y a qué velocidad) · golpes:segundos (cada efecto de la pelea)
 #   mide:segundos (cuadros por segundo y en qué se va el tiempo) · haz:expresión (sobre el juego, por ejemplo haz:escenario.sol.hide())
 var l
@@ -107,8 +107,8 @@ func guion():
     Input.parse_input_event(e)
    "pide":l.enviar({"op":"panel","accion":v[0]})
    "boton":
-    var b=l.panel.find_children("*","Button",true,false).filter(func(x):return x.text.contains(v[0]))
-    if b.is_empty():print("SIN BOTÓN ",v[0]," · hay ",l.panel.find_children("*","Button",true,false).map(func(x):return x.text))
+    var b=l.panel.botones().filter(func(x):return x.text.contains(v[0]) or str(x.name).contains(v[0]))
+    if b.is_empty():print("SIN BOTÓN ",v[0]," · hay ",l.panel.botones().map(func(x):return x.text if x.text else str(x.name)))
     else:b[0].pressed.emit()
    "cierra":l.panel.hide()
    "escribe":

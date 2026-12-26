@@ -72,6 +72,7 @@ test("el administrador gestiona plazas e invitaciones y los jugadores completan 
   assert.equal(r.data.sheets[1].hp, fullHp);
   assert.deepEqual(r.data.sheets[1].inv.map((i) => i.id), ["bag"], "empieza solo con una mochila");
   assert.equal(r.data.catalog.races.length, 0);
+  assert.ok(r.data.sheets[1].porcentajes.raiz.length && r.data.sheets[1].formulas.PV, "quien crea su personaje ve los porcentajes y con qué empezaría");
 
   // Creación: datos → raíz → cinco razas → 3d6. Sigue siendo humano hasta que come la manzana.
   const sheetOp = async (who, args) => { const x = await api(who, { kind: "sheet", player: 1, rev: r.data.sheets[1].rev, ...args }); if (x.status === 200) r = x; return x.status; };
@@ -87,7 +88,7 @@ test("el administrador gestiona plazas e invitaciones y los jugadores completan 
   const KEYS = ["FUE", "CON", "AGI", "DES", "INT", "SAB", "CAR"], dados = r.data.sheets[1].creacion.dados;
   assert.equal(await crear("repartir", { stats: Object.fromEntries(KEYS.map((k) => [k, 18])) }), dados.every((v) => v === 18) ? 200 : 400);
   assert.equal(await crear("repartir", { stats: Object.fromEntries(KEYS.map((k, i) => [k, dados[i]])) }), 200);
-  assert.ok(!r.data.sheets[1].creacion && !r.data.sheets[1].raza && r.data.sheets[1].name === "Noa");
+  assert.ok(!r.data.sheets[1].creacion && !r.data.sheets[1].raza && r.data.sheets[1].name === "Noa" && !r.data.sheets[1].formulas);
   r = await api(admin, { kind: "state" });
   assert.equal(await sheetOp(admin, { op: "give", item: "apple", cant: 1 }), 200);
   r = await api(player, { kind: "state" });

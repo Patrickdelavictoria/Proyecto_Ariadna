@@ -37,6 +37,11 @@ static func cursiva():
   fuentes.cursiva=f
  return fuentes.cursiva
 
+# Un día en la hora de este equipo, a partir de los segundos que da el servidor.
+static func dia(segundos,con_hora=false):
+ var f=Time.get_datetime_dict_from_unix_time(int(segundos)+int(Time.get_time_zone_from_system().bias)*60)
+ return "%d de %s"%[f.day,["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][f.month-1]]+(", %d:%02d"%[f.hour,f.minute] if con_hora else "")
+
 static func caja(fondo=NOCHE,borde=Color(BORDE,.75),radio=10,margen=12,sombra=10):
  var s=StyleBoxFlat.new()
  s.bg_color=fondo
@@ -49,6 +54,23 @@ static func caja(fondo=NOCHE,borde=Color(BORDE,.75),radio=10,margen=12,sombra=10
  s.shadow_offset=Vector2(0,3)
  s.anti_aliasing=true
  return s
+
+# De lo común a lo que no debería existir, en el orden de RAREZAS (src/objetos.js).
+const RAREZAS={"Común":"8f96a3","Raro":"5fa8ff","Excepcional":"a97bff","Extraordinario":"e07be0","Superior":"ffb84d","Heroico":"ff8a3d","Reliquia":"ffd75e","Maestro":"ff6b5e",
+ "Obra Maestra":"ff6b5e","Legendario":"ff6b5e","Único":"7df0c0","Error404":"4dffd8"}
+static func rareza(nombre):return Color(RAREZAS.get(nombre,"ff5da2")) if nombre else BORDE
+
+# El elegido entre varios botones iguales, o uno con su propio color de borde.
+static func resaltar(b,elegido=true,borde=ORO):
+ for estado in ["normal","hover","pressed","focus"]:
+  var s=caja(Color("40304c") if elegido else Color("2a2135"),borde,8,8,0)
+  if estado=="focus":s.bg_color=Color(0,0,0,0)
+  if estado in ["hover","focus"]:s.border_color=ORO
+  s.set_border_width_all(2 if elegido or estado=="focus" else 1)
+  s.content_margin_left=13
+  s.content_margin_right=13
+  b.add_theme_stylebox_override(estado,s)
+ if elegido:b.add_theme_color_override("font_color",ORO)
 
 # Tecla al estilo de la web: letra de ancho fijo en una placa clara.
 static func tecla(h,pos,letra,tam=14):
@@ -99,6 +121,21 @@ static func tema():
   t.set_color("caret_color",campo,ORO)
   t.set_color("selection_color",campo,Color(ORO,.3))
   t.set_font_size("font_size",campo,16)
+ var riel=caja(Color("332a3d"),Color(0,0,0,0),4,0,0)
+ riel.content_margin_top=4
+ riel.content_margin_bottom=4
+ t.set_stylebox("slider","HSlider",riel)
+ for tramo in ["grabber_area","grabber_area_highlight"]:t.set_stylebox(tramo,"HSlider",caja(Color(ORO,.6 if tramo=="grabber_area" else .85),Color(0,0,0,0),4,0,0))
+ var perilla=GradientTexture2D.new()
+ perilla.width=20
+ perilla.height=20
+ perilla.fill=GradientTexture2D.FILL_RADIAL
+ perilla.fill_from=Vector2(.5,.5)
+ perilla.fill_to=Vector2(1,.5)
+ perilla.gradient=Gradient.new()
+ perilla.gradient.offsets=PackedFloat32Array([0,.84,1])
+ perilla.gradient.colors=PackedColorArray([ORO,ORO,Color(ORO,0)])
+ for k in ["grabber","grabber_highlight"]:t.set_icon(k,"HSlider",perilla)
  var barra=StyleBoxFlat.new()
  barra.bg_color=Color(ORO,.45)
  barra.set_corner_radius_all(4)

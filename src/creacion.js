@@ -19,15 +19,19 @@ export const PORCENTAJES = { raiz: RAIZ.map(([n, p]) => [n, p]), afinidad: AFINI
 const sorteo = (tabla, n = d(100)) => { let t = 0; return tabla.find((f) => n <= (t += f[1])) || tabla.at(-1); };
 function elemento(ya) {
   for (let i = 0; i < 1000; i++) {
-    const g = sorteo(AFINIDAD), e = g[2] ? g[2][crypto.randomInt(g[2].length)] : sorteo(ESPECIAL)[0];
-    if (!ya.includes(e)) return e;
+    const n = d(100), g = sorteo(AFINIDAD, n), e = g[2] ? g[2][crypto.randomInt(g[2].length)] : sorteo(ESPECIAL)[0];
+    if (!ya.includes(e)) return [e, n];
   }
   throw Error("No quedan elementos.");
 }
+// «dados» son los 1d100 que salieron, para verlos rodar: primero el del tipo y luego uno por afinidad.
 export function tirarRaiz() {
-  const [tipo, , n] = sorteo(RAIZ), elementos = [];
-  while (elementos.length < n) elementos.push(elemento(elementos));
-  return { tipo, elementos };
+  const uno = d(100), [tipo, , n] = sorteo(RAIZ, uno), elementos = [], dados = [uno];
+  while (elementos.length < n) {
+    const [e, salio] = elemento(elementos);
+    elementos.push(e); dados.push(salio);
+  }
+  return { tipo, elementos, dados };
 }
 
 const texto = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -46,7 +50,7 @@ export function crear(s, b, lore) {
   if (!c.datos) no("Primero completa los datos iniciales.");
   if (b.paso === "raiz") {
     if (c.raiz) no("Tu raíz espiritual ya está decidida.");
-    c.raiz = tirarRaiz();
+    ({ dados: c.dadosRaiz, ...c.raiz } = tirarRaiz());
     s.raiz = c.raiz.tipo + (c.raiz.elementos.length ? " (" + c.raiz.elementos.join(", ") + ")" : "");
     s.raizEspiritual = c.raiz;
     return "Creación · raíz espiritual: " + s.raiz;
@@ -67,7 +71,8 @@ export function crear(s, b, lore) {
   if (!s.razaElegida) no("Primero elige una de tus cinco razas.");
   if (b.paso === "dados") {
     if (c.dados) no("Ya tiraste tus estadísticas.");
-    c.dados = Array.from({ length: 7 }, () => d(6) + d(6) + d(6));
+    c.tiradas = Array.from({ length: 7 }, () => [d(6), d(6), d(6)]);
+    c.dados = c.tiradas.map((t) => t[0] + t[1] + t[2]);
     return "Creación · tiradas de 3d6: " + c.dados.join(", ");
   }
   if (b.paso === "repartir") {

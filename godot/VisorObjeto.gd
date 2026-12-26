@@ -8,7 +8,7 @@ var arrastre=false
 var animado=false
 var quieto:Callable
 
-func preparar(id,mesh,reducir=Callable()):
+func preparar(id,mesh,reducir=Callable(),medida=Vector2i(960,420)):
  quieto=reducir
  var micelio=id==preload("res://Objeto3D.gd").MICELUNARA
  animado=micelio and not reducido()
@@ -19,7 +19,7 @@ func preparar(id,mesh,reducir=Callable()):
  mouse_default_cursor_shape=Control.CURSOR_DRAG
  mouse_filter=Control.MOUSE_FILTER_PASS
  texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
- vista.size=Vector2i(960,420)
+ vista.size=medida
  vista.transparent_bg=true
  vista.own_world_3d=true
  vista.msaa_3d=Viewport.MSAA_4X

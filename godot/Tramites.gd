@@ -1,7 +1,7 @@
 extends RefCounted
-# Lo que un jugador hace fuera de la pelea: narrar, tirar lo que pide su DM, abrir cajas, usar gachas y comprar.
+# Lo que un jugador hace fuera de la pelea: crear su personaje, su ficha, narrar, tirar lo que pide su DM, abrir cajas, usar gachas y comprar.
 # Cada trámite manda una intención a la mesa y devuelve lo que enseña Panel.gd. El resultado siempre es del servidor.
-const ACCIONES=["narrar","actuar","lanzar","inspeccionar","dados","tirar","caja","abrir","gacha","girar","repetir","tienda","comprar"]
+const ACCIONES=["narrar","actuar","lanzar","inspeccionar","dados","tirar","caja","abrir","gacha","girar","repetir","tienda","comprar","creacion","crear"]
 const HORA=3600000.
 var m        # Mesa.gd
 
@@ -24,6 +24,56 @@ func de_ficha(op,extra={}):
  var b={"kind":"sheet","op":op,"player":m.seat,"rev":int(ficha().rev)}
  b.merge(extra)
  return await manda(b)
+
+# ---------- crear el personaje ----------
+# null si ya está hecho. «recien» es el paso que se acaba de dar: lo que se tiró en él rueda.
+func creacion(_b={},recien=""):
+ var s=ficha()
+ if s.get("creacion")==null:return null
+ return {"tipo":"Creación","name":"Tu personaje","rev":s.rev,"creacion":s.creacion,"porcentajes":s.porcentajes,"formulas":s.get("formulas",{}),"razas":m.mesa.catalog.races,
+  "elegida":s.get("razaElegida"),"raiz":s.raiz,"datos":{"name":s.name,"altura":s.get("altura"),"peso":s.get("peso"),"desc":s.desc},"recien":recien}
+
+func crear(b):
+ var x={}
+ for k in ["paso","name","altura","peso","desc","race","stats"]:
+  if b.has(k):x[k]=b[k]
+ var fallo=await de_ficha("crear",x)
+ return {"error":fallo} if fallo else creacion({},b.paso)
+
+# ---------- la ficha y la mochila ----------
+# Lo que se puede hacer desde ellas y los datos que acompañan a cada cosa. La misma lista está en godot/paneles.mjs.
+const DE_FICHA={"equip":["uid","slot"],"unequip":["slot"],"use":["uid"],"suerte":["uid"],"almacen":["uid"],"light":[],"dualidad":[],"ability":["id"],"craft":["recipe"],"apple":[],"choose":["race"]}
+const SUENAN={"use":"cura","suerte":"magia","dualidad":"magia","apple":"magia","choose":"magia","assign":"victoria","light":"click"}
+
+func hoja(b):
+ var op=b.accion
+ var fallo=""
+ var hizo=op=="assign" or DE_FICHA.has(op)
+ var sabia=ficha().abilities.map(func(a):return a.id)
+ if op=="assign":
+  # Cada punto es una petición. Si una falla, las anteriores ya cuentan.
+  for stat in b.stats:
+   fallo=await de_ficha(op,{"stat":stat})
+   if fallo:break
+ elif hizo:
+  var x={}
+  for k in DE_FICHA[op]:
+   if b.get(k)!=null:x[k]=b[k]
+  var f=m.en_pelea()
+  # En pelea, cambiar una pieza de equipo cuesta 1 PA y solo se puede en su turno.
+  if f!=null and op in ["equip","unequip"]:fallo=await manda({"kind":"fight","fight":f.id,"rev":int(f.rev),"op":"gear","accion":op}.merged(x))
+  else:fallo=await de_ficha(op,x)
+ else:fallo=str((await m.pedir({"kind":"state"})).get("error",""))
+ if fallo:return {"error":fallo}
+ var s=ficha()
+ var suena=SUENAN.get(op,"objeto") if hizo else ""
+ if op in ["apple","choose"] and s.raza:
+  return {"tipo":"Nueva raza","name":"Ahora eres "+s.raza,"raza":buscar(m.mesa.catalog.races,"name",s.raza),"aprende":s.abilities.filter(func(a):return not a.id in sabia),"suena":suena}
+ var r=s.duplicate()
+ # Sin raza elegida al crear el personaje, la manzana deja cinco para escoger: se escogen en la ficha.
+ var elige=op=="apple"
+ r.merge({"tipo":"Ficha" if op=="ficha" or elige or b.get("desde")=="Ficha" else "Mochila","elige":elige,"razas":m.mesa.catalog.races,"hecho":s.log[0].message if hizo else "","peleando":m.en_pelea()!=null,"suena":suena},true)
+ return r
 
 # ---------- narrar ----------
 func ultimo():

@@ -32,7 +32,7 @@ var charla_alto:=1.3    # a qué altura está lo que se mira: la cara de alguien
 var junto:=0.0
 var visita:=Vector2.ZERO
 var asomo:=0.0
-var panel:=false        # hay una ventana a la derecha: lo importante se deja a la izquierda
+var panel:=0.           # qué parte de la pantalla tapa una ventana a la derecha: lo importante se deja a la izquierda
 var grupo:=[]           # en pelea, dónde están los demás desde quien juega y cuánto ocupan
 var a_mano:=false       # la rueda manda sobre el encuadre de la pelea
 var crece:=Vector3.UP   # hacia dónde crecen las figuras planas
@@ -177,7 +177,7 @@ func encuadre():
  for q in grupo:
   var v=Vector3(q[0].x,0,q[0].y)
   caja=caja.merge(Rect2(v.dot(r.x)-1.-q[1],v.dot(r.y)-.8-q[1],2.+2.*q[1],2.6+2.*q[1]))
- var ancho=.88 if panel else 1.6
+ var ancho=1.6-1.55*panel
  var alto=clampf(maxf(caja.size.x/ancho,caja.size.y/.8),minf(zoom,9.8),17.)
  # Quien juega nunca se sale.
  var sobra=(Vector2(alto*ancho,alto*.8)-Vector2(2.,2.6)).max(Vector2.ZERO)*.5
@@ -189,7 +189,7 @@ func seguir(p:Vector3,alto:float,mira:Vector2,dt:float):
  var m=smoothstep(0.,1.,modo)
  var llega=_pie==null
  _pie=p if _pie==null or _pie.distance_to(p)>3. else _pie.lerp(p,1.-exp(-18.*dt))
- _pan=lerpf(_pan,.29*(1.-junto) if panel else 0.,1.-exp(-7.*dt))
+ _pan=lerpf(_pan,.62*panel*(1.-junto),1.-exp(-7.*dt))
  _diag=lerp_angle(_diag,diagonal,1.-exp(-8.*dt))
  if escena!=null and not escena.has("p"):situar()
  # Al explorar.
@@ -258,7 +258,7 @@ func seguir(p:Vector3,alto:float,mira:Vector2,dt:float):
  _vista=lerpf(_vista,cabe[0],suave)
  _medio=_medio.lerp(cabe[1],suave)
  var vista=lerpf(_vista/aumento,minf(zoom,5.8),junto)
- _lado=lerpf(_lado,vista*.4 if panel else 0.,1.-exp(-10.*dt))
+ _lado=lerpf(_lado,vista*.86*panel,1.-exp(-10.*dt))
  var c=_pie+Vector3(corrimiento.x+visita.x*asomo*.78+charla.x*.5*junto,.54,corrimiento.y+visita.y*asomo*.78+charla.y*.5*junto)
  # Entre una y otra: los metros que caben a lo alto y el campo de visión cambian a la par.
  var metros=exp(lerpf(log(2.*d*CAMPO),log(vista),m))

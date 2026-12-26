@@ -93,10 +93,11 @@ func escuchar(n,p):
  if s!=null and t>=s[0] and n.get_meta("oido",0.)<s[0]:j.audio.sonar(s[1],-4.-p.distance_to(j.visual)/j.T)
  n.set_meta("oido",t)
 
-# Las cinemáticas se dibujan en plano. El personaje se retrata aparte, sin fondo, y se usa como una imagen viva.
+# Las cinemáticas y la ficha se dibujan en plano. El personaje se retrata aparte, sin fondo, y se usa como una imagen viva.
 var cabina
 var estudio
 var posa
+var ojo
 var pedido:=0
 func retrato(nombre):
  if not tiene(nombre):return null
@@ -113,10 +114,9 @@ func retrato(nombre):
   estudio=Node3D.new()
   estudio.position.y=-1000.
   cabina.add_child(estudio)
-  var lente=Camera3D.new()
-  lente.set_orthogonal(3.,.1,20)
-  lente.position=Vector3(0,.95,6)
-  estudio.add_child(lente)
+  ojo=Camera3D.new()
+  ojo.set_orthogonal(3.,.1,20)
+  estudio.add_child(ojo)
   var sol=DirectionalLight3D.new()
   sol.rotation_degrees=Vector3(-57,-35,0)
   cabina.add_child(sol)
@@ -128,11 +128,23 @@ func retrato(nombre):
 # u de 0 a 1: de pie, pierde el suelo y cae de espaldas, braceando.
 func caer(u):
  var k=smoothstep(.04,.34,u)
- estudio.rotation.y=j.escenario.brisa      # la luz de los personajes gira con la cámara del juego
+ encuadrar(3.,.95)
  posa.hacer("correr" if k>0. else "reposo",.42 if k>0. else 1.)
  var giro=Basis(Vector3.BACK,.5*sin(u*6.)*k)*Basis(Vector3.RIGHT,-1.05*k)*Basis(Vector3.UP,.35*k)
  var centro=Vector3(0,posa.alto*.5,0)
  posa.transform=Transform3D(giro,centro-giro*centro)
+
+func encuadrar(alto,centro):
+ estudio.rotation.y=j.escenario.brisa      # la luz de los personajes gira con la cámara del juego
+ ojo.size=alto
+ ojo.position=Vector3(0,centro,6)
+
+# De pie, llenando el retrato y con lo que lleva en las manos.
+func posar(giro):
+ encuadrar(posa.alto*1.14,posa.alto*.5)
+ posa.hacer("reposo")
+ posa.equipar(j.estado.get("manos",[]))
+ posa.transform=Transform3D(Basis(Vector3.UP,giro),Vector3.ZERO)
 
 # Quien no salió en este cuadro se esconde y deja de gastar.
 func fin():

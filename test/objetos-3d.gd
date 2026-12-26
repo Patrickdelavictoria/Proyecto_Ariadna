@@ -8,6 +8,9 @@ const Visor=preload("res://VisorObjeto.gd")
 func _initialize():
  probar.call_deferred()
 
+# Las listas que se desplazan traen también sus propias imágenes.
+func visores(panel):return panel.find_children("*","TextureRect",true,false).filter(func(x):return x is Visor)
+
 func probar():
  for id in O.ARMAS+O.LECTURA+[O.ESCUDO]:
   var m=O.cargar(id)
@@ -39,15 +42,15 @@ func probar():
  assert(not a.visible)
  escenario.free()
  var inv=[{"id":13.0,"uid":"a","nombre":"Papel","cant":1,"slot":"mano"},{"id":58,"uid":"b","nombre":"Escudo","cant":1,"slot":"secundaria"}]
- var d={"tipo":"Mochila","inv":inv,"equip":{"mano1":"b","mano2":"a"},"rev":2}
+ var d={"tipo":"Mochila","inv":inv,"equip":{"mano1":"b","mano2":"a"},"rev":2,"dinero":0,"raza":null,"razas":[],"offer":[]}
  assert(O.manos(d)==[58,13])
  var panel=PanelJuego.new()
  root.add_child(panel)
  var ajuste={"reducir":true}
  panel.quieto=func():return ajuste.reducir
  panel.mostrar(d)
- var visor=panel.find_children("*","TextureRect",true,false)[0]
- assert(visor is Visor)
+ assert(visores(panel).size()==1)
+ var visor=visores(panel)[0]
  var e=InputEventScreenDrag.new()
  e.relative=Vector2(17,-11)
  visor._gui_input(e)
@@ -56,7 +59,7 @@ func probar():
  assert(visor.centro.basis==visor.base)
  d.inv=[{"id":51.0,"uid":"m","nombre":"Micelunara","cant":1}]
  panel.mostrar(d)
- visor=panel.find_children("*","TextureRect",true,false)[0]
+ visor=visores(panel)[0]
  assert(not visor.animado)
  ajuste.reducir=false
  await process_frame
@@ -68,7 +71,7 @@ func probar():
  assert(not visor.animado)
  d.inv=[{"id":"bag","uid":"z","nombre":"Mochila","cant":1,"img":"/media/items/bag.webp"}]
  panel.mostrar(d)
- assert(panel.find_children("*","TextureRect",true,false)[0] is TextureRect and not panel.find_children("*","TextureRect",true,false)[0] is Visor)
+ assert(visores(panel).is_empty())
  panel.free()
  var dir=ProjectSettings.globalize_path("res://../media/3d").simplify_path()
  var cuantos=0

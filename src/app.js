@@ -819,7 +819,8 @@ async function handle(req, env, ctx) {
     const damage = raw.version === 2 ? 0 : h.results.find((x) => x.id === player)?.total || 0;
     const sheet = present(upgradeSheet(raw, lore, damage), lore, { dm });
     if (dm) sheet.offer = [];
-    if (sheet.creacion) sheet.porcentajes = PORCENTAJES;
+    // Las ecuaciones de su propia hoja, para que vea qué cambia al repartir sus tiradas.
+    if (sheet.creacion) Object.assign(sheet, { porcentajes: PORCENTAJES, formulas: lore.formulas });
     sheet.director = routes[player];
     // Huella de lo que ve el cliente: revisión, catálogo editado, DM asignado y modo (DM o jugador).
     const key = [rows[0]?.rev || 0, contentEntry.key, routes[player], +dm, damage].join("|");

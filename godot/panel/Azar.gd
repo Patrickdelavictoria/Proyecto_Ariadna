@@ -66,16 +66,12 @@ static func caja(p,d):
  else:
   if d.texto:p.texto(d.texto,16)
   p.bandeja({"lados":100})
-  if d.rota:p.texto("Está descompuesta hasta el "+dia(d.rota)+".",17,Tema.PELIGRO)
+  if d.rota:p.texto("Está descompuesta hasta el "+Tema.dia(d.rota)+".",17,Tema.PELIGRO)
   elif d.queda:abre.call(false)
   else:p.texto("Ya está abierta.",17)
  p.texto("PROBABILIDADES   ·   1d100",15,Tema.ORO)
  for x in d.tabla:p.renglon("",x.premio,numeros(x.numbers),p.cantidad(x.pct)+" %")
  if d.nota:p.texto(d.nota,14,Tema.TENUE)
-
-static func dia(segundos):
- var f=Time.get_datetime_dict_from_unix_time(int(segundos))
- return "%d de %s"%[f.day,["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][f.month-1]]
 
 static func gacha(p,d):
  var jugar=func():
@@ -93,7 +89,7 @@ static func gacha(p,d):
    jugar.call())
  else:
   if d.texto:p.texto(d.texto,16)
-  if d.temporada:p.texto(d.temporada+("   ·   Hasta el "+dia(d.termina/1000.) if d.termina else ""),14,Tema.TENUE)
+  if d.temporada:p.texto(d.temporada+("   ·   Hasta el "+Tema.dia(d.termina/1000.) if d.termina else ""),14,Tema.TENUE)
   p.bandeja({"lados":d.dado})
   if d.ultima:p.renglon(d.ultima.img,"%s   ×%d"%[d.ultima.nombre,d.ultima.cant],"Tu última tirada   ·   %d"%d.ultima.roll,null,d.ultima.get("hue"))
   jugar.call()

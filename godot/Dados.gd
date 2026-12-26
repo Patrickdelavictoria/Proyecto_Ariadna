@@ -206,7 +206,6 @@ func _init():
  clima.environment.ambient_light_color=Color("8f7bb8")
  clima.environment.ambient_light_energy=.4
  vista.add_child(clima)
- camara.fov=24.
  vista.add_child(camara)
  set_process(false)
 
@@ -227,27 +226,35 @@ static func rotulo(k,tipo,lados):
  return str(k)+("." if lados>8 and k in [6,9] else "")
 
 # t: {id, lados, valores}. Sin valores se enseñan quietos, a la espera de que se tiren.
+# caja: lo que mide la bandeja, si no es la de siempre. llena: los dados se reparten a todo lo ancho, para que cada columna quede sobre lo suyo.
 func poner(t,calma=false):
  tirada=t
+ var mide=t.get("caja",Vector2(520,188))
+ custom_minimum_size=Vector2(0,mide.y)
+ vista.size=Vector2i(mide*2.)
  for p in piezas:p.nodo.queue_free()
  piezas=[]
  var lista=[]
  var valores=t.get("valores",[])
  for v in valores:lista.append_array(partes(int(t.lados),int(v)))
  if valores.is_empty():
-  for i in mini(int(t.get("cantidad",1)),20):lista.append_array(partes(int(t.lados),null if int(t.lados)==100 else int(t.lados)))
+  for i in mini(int(t.get("cantidad",1)),24):lista.append_array(partes(int(t.lados),null if int(t.lados)==100 else int(t.lados)))
  var n=lista.size()
  var filas=1 if n<=7 else 2 if n<=16 else 3 if n<=27 else 4
  var columnas=ceili(n/float(filas))
+ var sitio=maxf(ANCHO,((filas*2.35+.75)*mide.x/mide.y-.4)/columnas) if t.get("llena") else ANCHO
  for i in n:
   var fila=int(i/float(columnas))
   var en_fila=columnas if fila<filas-1 else n-columnas*(filas-1)
-  var x=(i%columnas-(en_fila-1)/2.)*ANCHO
+  var x=(i%columnas-(en_fila-1)/2.)*sitio
   # Las dos mitades de un d100 van más juntas entre sí que con las de al lado.
   if int(t.lados)==100:x+=.12 if i%2==0 else -.12
   piezas.append(pieza(lista[i],Vector3(x,0,(fila-(filas-1)/2.)*2.35),n>6))
- var alto=maxf(filas*2.35+.75,(columnas*ANCHO+.4)*188./520.)
- var lejos=alto/2./tan(deg_to_rad(camara.fov/2))
+ var alto=maxf(filas*2.35+.75,(columnas*sitio+.4)*mide.y/mide.x)
+ # Cuanto más ancha la bandeja, de más lejos se mira: así los dados de los lados no salen estirados.
+ var abre=minf(tan(deg_to_rad(12.)),(.34 if t.get("llena") else .59)*mide.y/mide.x)
+ camara.fov=rad_to_deg(2.*atan(abre))
+ var lejos=alto/2./abre
  var hacia=Vector3(0,sin(deg_to_rad(56)),cos(deg_to_rad(56)))
  camara.position=Vector3(0,.5,0)+hacia*lejos
  camara.basis=Basis.looking_at(-hacia)
@@ -290,9 +297,9 @@ func pieza(p,sitio,pocos):
  for k in s.caras:
   var c=s.caras[k]
   if pocos and (final*c.n).y<.1 and p[0]!=4:continue
+  if rotulo(k,p[2],p[0])=="":continue
   var l=Label3D.new()
   l.text=rotulo(k,p[2],p[0])
-  if l.text=="":continue
   l.font=Tema.titulo()
   l.font_size=96
   l.outline_size=0

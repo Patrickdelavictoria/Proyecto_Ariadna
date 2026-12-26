@@ -97,7 +97,7 @@ func tomar_cookie(r):
 func abrir():
  var e=await pedir({"kind":"state"})
  if e.has("error"):return e.error
- if mapa==null or not mesa.get("sheets",{}).has(str(seat)) or seat>18:return "Ese acceso no es de un jugador con personaje."
+ if not mesa.get("sheets",{}).has(str(seat)) or seat>18:return "Ese acceso no es de un jugador con personaje."
  conectar()
  return ""
 
@@ -119,6 +119,8 @@ func pedir(cuerpo:Dictionary):
   puesto=n
   mesa=datos
   seat=int(datos.seat)
+  # Su DM lo sacó del nivel, o todavía no lo ha puesto en ninguno.
+  if datos.get("map")==null:mapa=null
  if not poner(datos.get("map"),datos.has("sheets") and n==puesto):
   mapa=null
   return await pedir({"kind":"state"})
@@ -358,8 +360,10 @@ func estado(b={}):
  var aviso=""
  if b.get("op") in ["andar","cruzar"]:aviso=await intenta(b)
  var p=yo()
- if p==null:return {"fuera":true}
  var ficha=mesa.sheets[str(seat)]
+ # Quien aún crea su personaje no entra al mundo hasta terminarlo, como en la web.
+ if ficha.get("creacion")!=null:return {"creando":true,"ficha":int(ficha.rev),"nombre":ficha.name}
+ if p==null:return {"fuera":true,"ficha":int(ficha.rev),"nombre":ficha.name}
  var m=mapa
  var pelea=en_pelea()
  var alcance=int(m.get("sight",5)) if m.get("sight") else 5
@@ -388,7 +392,7 @@ func estado(b={}):
   if t.get("sigue")!=null and int(t.sigue)==seat:a.mio=true
   actores.append(a)
  var v=entorno(m,p)
- v.merge({"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"cols":cols,"nivel":lugar.get("code","") if lugar else "",
+ v.merge({"ficha":int(ficha.rev),"peleaRev":pelea.rev if pelea else null,"pelea":pelea.id if pelea else null,"cols":cols,"nivel":lugar.get("code","") if lugar else "",
   "caida":caida(ficha) if pelea==null else null,"rescate":ficha.get("rescate"),"confirmacion":b.get("op")=="andar","compartida":true,"titulo":lugar.name if lugar else "Exploración","linea":"","opciones":[],
   "actores":actores,"look":p.get("look"),"x":p.x,"y":p.y,"dx":0,"dy":0,"rev":revision,"alcance":alcance,"total":total,"direccion":direccion,
   "aviso":aviso if aviso else ("" if en_vivo else CORTE),"nombre":ficha.name,"manos":preload("res://Objeto3D.gd").manos(ficha),"velocidad":ficha.get("velocidad",0),"cur":ficha.cur,"max":[ficha.max.pv,ficha.max.pma,ficha.max.pe],"fin":false,"plano":m,
@@ -424,7 +428,8 @@ func panel(b):
  if op in ["evento","examinar","aceptar","cobrar","abandonar"]:return await resolver(b)
  if op in ["pelea","use","end","move","dodge","flee"] and (op=="pelea" or b.get("fight")):return await combate(b)
  if op in Tramites.ACCIONES:return await tramites.atender(b)
- if op in ["open","choose","end"]:
+ # «choose» también es elegir raza, desde la ficha.
+ if op in ["open","choose","end"] and not b.has("race"):
   var t=await pedir({"kind":"talk","op":op,"token":b.get("token"),"node":b.get("node"),"i":b.get("i")})
   if t.has("error"):return t
   if op!="end" and t.get("talk"):
@@ -437,15 +442,7 @@ func panel(b):
   var r=await pedir({"kind":"mascota","op":op,"token":b.get("token")})
   leer()
   return r if r.has("error") else {"tipo":"Resultado","name":r.mascota.nombre,"text":r.mascota.texto}
- if op in ["equip","unequip","use"]:
-  var r=await pedir({"kind":"sheet","op":op,"player":seat,"uid":b.get("uid"),"slot":b.get("slot"),"rev":b.get("rev")})
-  if r.has("error"):return r
- var e=await pedir({"kind":"state"})
- if e.has("error"):return e
- var s=e.sheets[str(seat)]
- var out={"tipo":"Ficha" if op=="ficha" else "Mochila"}
- for k in ["name","nivel","raza","raiz","xp","xpMax","dinero","stats","derived","equip","inv","rev","usable","mascota"]:out[k]=s.get(k)
- return out
+ return await tramites.hoja(b)
 
 # El 1d100 lo tira el servidor. Si despierta en otro sitio lo cuenta la escena de Lobby.gd y aquí no hay nada que enseñar.
 func supervivencia(op):

@@ -14,7 +14,8 @@ Lista de revisión. Primero lo que necesita una decisión del grupo (reglas y lo
 - [ ] El sello de la Alianza no se puede pisar y tapa la vista por regla (`src/tiles.js`), aunque ahora mide un palmo. En Godot ya no tapa la luz ni la cámara. ¿Se podrá subir?
 - [ ] Cerrar la web a los jugadores. Solo cuando Godot cubra la lista que sigue: antes se quedarían sin poder crear su personaje.
 - [x] En Godot ya se narra, se tira lo que pide el DM, se abren cajas, se juega a las gachas y se compra (25/12). Los dados ruedan en 3D hasta el número del servidor. Las tiendas venden también en diagonal. Probado con la mesa de demostración en Windows, con el DM contestando desde fuera.
-- [ ] Llevar a Godot lo que un jugador todavía solo puede hacer en la web: crear su personaje y elegir apariencia, repartir puntos y elegir habilidades, reparto del botín, pelea declarada, técnicas con opciones, pedir un ataque, escribirle otra cosa al DM en una charla, y ver sus relaciones y compañeros.
+- [x] En Godot ya se crea el personaje, se reparten puntos, se eligen habilidades, se equipa, se fabrica y se come la manzana (25/12). La creación sale sola al entrar y también sin nivel asignado. Probado con una ficha nueva de la mesa de demostración, con y sin movimiento reducido.
+- [ ] Llevar a Godot lo que un jugador todavía solo puede hacer en la web: elegir apariencia, reparto del botín, pelea declarada, técnicas con opciones, pedir un ataque, escribirle otra cosa al DM en una charla, y ver sus relaciones y compañeros.
 - [x] Un solo escenario en el cliente. Llegada por el mapa de Node, F2, cámara 3D, zoom, puertas, actores, combate y diario. DM en navegador.
 - [x] Prueba táctica con dos Pudercerdos. Los 112 centros de casilla volvieron a su coordenada al proyectarlos con el panel abierto.
 - [ ] Recorrer las puertas de los niveles 4 y 6 en ambos sentidos en pantalla. Revisar dobles hojas, paredes interpuestas, portales, agujeros y todos los jefes.
@@ -138,7 +139,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 
 **Decisión de la junta del 16 de diciembre de 2026:** la partida actual sigue en Discord y Ariadna será su sucesor. Todos crearán su personaje desde cero: llegan como humanos, eligen su apariencia al terminar el tutorial y lo demás sale por dados y por la manzana racial. Las 12 fichas importadas se quedan como personajes para pruebas (`/dev/razas`).
 - [x] Al entrar por primera vez en la web se abre la creación del personaje. Hasta terminarla, la mesa solo ofrece ir a crearlo y no se entra al mundo (22/12, `public/app.js` y `public/world.js`).
-- [ ] Que el servidor también rechace jugar con una ficha por crear. Bloquearlo rompe 21 pruebas, la demo (Mira escribe una acción al precargarse) y una prueba de Godot que usan fichas nuevas sin crear: hay que adaptarlas antes. Godot también necesita su pantalla de creación o enviar a la web.
+- [ ] Que el servidor también rechace jugar con una ficha por crear. Bloquearlo rompe 21 pruebas, la demo (Mira escribe una acción al precargarse) y una prueba de Godot que usan fichas nuevas sin crear: hay que adaptarlas antes. Godot ya tiene su pantalla de creación.
 - [x] Humano básico hasta que el DM marca el fin del tutorial. Las fichas anteriores ya creadas conservan su acceso.
 - [ ] Vincular el desbloqueo a la misión cuando esté definida.
 - [ ] Quitar la partida de Discord de la demo cuando estorbe (Vincere y Dranx como fichas de ejemplo).
@@ -213,6 +214,7 @@ Verificado en Chromium de escritorio y móvil emulado. El tablero se despeja con
 - [ ] **Luz al explorar (25/12/2026).** Con la cámara detrás del personaje, lo que no se ha explorado se ve negro y la luz llega a unas 5 casillas (de 3 a 8 según SAB). ¿Se queda así, o al mirar de frente se debe ver más lejos?
 - [ ] **Visión y tamaño (22/12/2026).** ¿En pelea se descubre también lo que hay detrás de las paredes (hoy, 20 casillas alrededor de cada jugador)? ¿Coffe-Kraken, único jefe de rango S, sigue en 9 × 9?
 - [ ] **Supuesto (22/12/2026):** mientras alguien crea su personaje no entra al mundo ni escribe acciones al DM. ¿Debe poder escribirle al DM durante la creación?
+- [ ] **Elegir raza (25/12/2026).** Al salir las cinco razas, quien juega solo ve la imagen y los bonos por nivel de cada una. ¿Debe ver también sus habilidades antes de elegir?
 - [ ] ¿Debe variar la caída inicial según el origen del personaje? Revisar con Diana los textos de la llegada, patrulla, caramelo y recepción.
 
 - [ ] Confirmar la equivalencia de Percepción con Sabiduría base. Mientras se decide, el radio automático es 3 + un punto por cada 5 de SAB, hasta 8 casillas. Una luz en la casilla añade 2. En bruma se garantizan 2 si no hay muros. El terreno ya explorado se conserva.
