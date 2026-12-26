@@ -3,11 +3,15 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 #include "res://Claridad.gdshaderinc"
 uniform bool micelio=false;
+// Lo que va cosido a un personaje se desvanece y destella con él (marcar en Personaje3D.gd).
+uniform float destello=0.;
+uniform float velo=0.;
+uniform vec4 tinte_golpe : source_color=vec4(1.,.25,.2,1.);
 varying flat vec3 origen;
 void vertex(){ origen=MODEL_MATRIX[3].xyz; }
 void fragment(){
  bool ficha=origen.y < -100.;
- if(!ficha && estorba(-VERTEX.z,FRAGCOORD.xy)) discard;
+ if(!ficha && (estorba(-VERTEX.z,FRAGCOORD.xy) || deja_ver(velo,FRAGCOORD.xy))) discard;
  vec3 n=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
  if(dot(n,VIEW)<0.) n=-n;
  vec3 sol=ficha ? vec3(-.44,.56,.70) : luz_gente.xyz;
@@ -25,5 +29,6 @@ void fragment(){
  }
  if(OUTPUT_IS_SRGB) c=a_pantalla(c);
  vec4 tapa=noche(origen);
- ALBEDO=mix(c,tapa.rgb,tapa.a);
+ float golpe=clamp(destello*1.15,0.,.92);
+ ALBEDO=mix(mix(c,tapa.rgb,tapa.a),mix(tinte_golpe.rgb,vec3(1.),smoothstep(.55,1.,destello)),golpe);
 }

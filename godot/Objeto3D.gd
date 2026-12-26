@@ -7,6 +7,8 @@ const ESCUDO=58
 const LECTURA=[28,34,84,82]
 static var mallas={}
 static var patron=RegEx.create_from_string("^[A-Za-z0-9_]{1,40}$")
+static var patron_pieza=RegEx.create_from_string("^[A-Za-z0-9_-]{1,40}$")
+static var tabla=null      # lore/equipo3d.json: dónde va en cada cuerpo lo que se equipa y tiene figura
 
 static func numero(valor):
  # Los identificadores del catálogo especial también pueden ser palabras.
@@ -38,6 +40,34 @@ static func cargar(id):
 static func carton(abierta):
  return _leer("caja-carton-abierta" if abierta else "caja-carton")
 
+static func equipo():
+ if tabla==null:
+  var f=FileAccess.open(ProjectSettings.globalize_path("res://../lore/equipo3d.json").simplify_path(),FileAccess.READ)
+  var j=JSON.parse_string(f.get_as_text()) if f else null
+  tabla=j if j is Dictionary and j.get("objetos") is Dictionary and j.get("personajes") is Dictionary else {"objetos":{},"personajes":{}}
+ return tabla
+
+# Una pieza de lo que se lleva puesto o en la mano (media/items/3d/equipo). No es el modelo de la mochila: está hecha a la medida del cuerpo.
+static func pieza(k):
+ return _leer("equipo/"+k) if k is String and patron_pieza.search(k)!=null else null
+
+# Una fila de la tabla: [pieza, hueso, las tres columnas de su base, su origen desde el hueso en reposo, variante].
+static func sitio(f):
+ var b=f[2]
+ return Transform3D(Basis(Vector3(b[0],b[1],b[2]),Vector3(b[3],b[4],b[5]),Vector3(b[6],b[7],b[8])),Vector3(f[3][0],f[3][1],f[3][2]))
+
+static func es_escudo(id):
+ return id==ESCUDO or equipo().objetos.get(clave(id),{}).get("ranura")=="secundaria"
+
+# Lo que alguien lleva en las manos, de lo que la mesa dice que viste: «13@mano1», «117@mano2».
+static func de_viste(l):
+ var ids=[0,0]
+ for x in l if l is Array else []:
+  if not (x is String):continue
+  var p=x.split("@")
+  if p.size()==2 and p[1] in ["mano1","mano2"]:ids[1 if p[1]=="mano2" else 0]=numero(p[0])
+ return ids
+
 static func _leer(clave,con_micelio=false):
  if mallas.has(clave):return mallas[clave]
  var ruta=ProjectSettings.globalize_path("res://../media/items/3d/%s.glb"%clave).simplify_path()
@@ -62,19 +92,26 @@ static func _leer(clave,con_micelio=false):
  mallas[clave]=mesh
  return mesh
 
-static func sujetar(huesos,id,izquierda):
- if id not in ARMAS and id!=ESCUDO:return null
+# quien: el archivo de su cuerpo. Lo que tiene su sitio medido en ese cuerpo (lore/equipo3d.json) va ahí; las armas de antes se colocan por la forma de la mano.
+static func sujetar(huesos,id,izquierda,quien=""):
  var nombre="mano_izq" if izquierda else "mano_der"
  var h=huesos.find_bone(nombre)
  if h<0:return null
- var mesh=cargar(id)
+ var fila=null
+ for f in equipo().personajes.get(quien,{}).get(clave(id),[]):
+  if f.size()>4 and f[4]==("izq" if izquierda else "der") and huesos.find_bone(f[1])>=0:fila=f
+ if fila==null and id not in ARMAS and id!=ESCUDO:return null
+ var mesh=pieza(fila[0]) if fila else cargar(id)
  if mesh==null:return null
  var soporte=BoneAttachment3D.new()
  huesos.add_child(soporte)
- soporte.bone_name=nombre
+ soporte.bone_name=fila[1] if fila else nombre
  var pieza=MeshInstance3D.new()
  pieza.mesh=mesh
  soporte.add_child(pieza)
+ if fila:
+  pieza.transform=sitio(fila)
+  return soporte
  # Los nueve esqueletos miran a +Z. El antebrazo da la dirección de la palma en reposo.
  var mano=huesos.get_bone_rest(h).origin
  var dedos=mano.normalized()

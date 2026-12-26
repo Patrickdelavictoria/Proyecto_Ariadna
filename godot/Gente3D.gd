@@ -2,6 +2,7 @@ extends Node3D
 # Quién se ve en 3D. Basta con que exista media/3d/<nombre>.glb; quien no lo tenga se dibuja en 2D como siempre.
 # Los modelos se hacen en arte3d/. El nombre del archivo es el de la ficha o el del NPC, como en media/npcs: «Shiro Lin» es shiro-lin.
 const Personaje3D=preload("res://Personaje3D.gd")
+const Objeto3D=preload("res://Objeto3D.gd")
 const Mesa=preload("res://Mesa.gd")
 const PLANO="user://figuras2d"
 const RECUESTA=.349      # radianes que el cuerpo se inclina hacia la cámara cuando se ve desde arriba
@@ -76,7 +77,8 @@ func poner(id,nombre,p,rumbo,anda,calma,efecto={},caido=false,frente=null):
   n.show()
  n.calma=calma
  n.set_meta("cuadro",Engine.get_process_frames())
- if id=="yo":n.equipar(j.estado.get("manos",[]))
+ # Lo propio sale de la ficha, al momento. Lo de los demás, de lo que la mesa dice que llevan.
+ n.equipar(j.estado.get("manos",[]) if id=="yo" else Objeto3D.de_viste(efecto.get("viste",[])))
  n.vestir(efecto.get("viste",[]))
  n.marcar(efecto.get("destello",0.),efecto.get("contorno",0.),efecto.get("velo",0.))
  var tranquilo=not j.estado.get("pelea") and not j.cine.reducir and not j.habla_con(id)

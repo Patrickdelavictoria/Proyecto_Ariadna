@@ -9,7 +9,7 @@
 | Los demás objetos de la mochila (121, de la entrega de GPT) | Un visor de `.glb` sobre `media/items/3d/<id>.glb` | No está aquí: su proyecto de Blockbench viene en el ZIP de la entrega |
 | Qué hay en cada casilla del mapa | Construir, en la web del DM, o Tiled (`docs/TILED.md`) | El plano guardado en la mesa |
 
-El juego lee los `.glb` de `media`, que salen de esos originales. No los edites: se vuelven a escribir. La excepción son los 121 objetos de GPT, que llegaron ya hechos: su `.glb` es lo único que hay en el repositorio.
+El juego lee los `.glb` de `media`, que salen de esos originales. No los edites: se vuelven a escribir. La excepción son los 121 objetos y las 44 piezas de equipo de GPT, que llegaron ya hechos: su `.glb` es lo único que hay en el repositorio.
 
 ## Muebles, puertas y trastos
 
@@ -81,6 +81,7 @@ Cada modelo lleva dos cosas separadas, su cuerpo base y su ropa. Así una prenda
 - **Ropa.** `lore/ropa.json` dice qué piezas del modelo forman cada prenda, en qué casilla del equipo va y qué trozos del cuerpo base tapa del todo. Cada prenda es además un objeto del juego: Común, sin efecto y con su icono en `media/items/ropa`.
 - **Piel de una prenda** (`piel` en la tabla). Lo que su dueño enseña con ella y no es tela: el pecho de Brando bajo su abrigo, las piernas bajo una falda. Solo se le ve a él. A otro personaje le pasa la tela, y debajo se le ve su propio cuerpo base.
 - **En el juego.** De origen cada quien lleva toda su ropa, sin tenerla en la ficha. Lo que equipa con figura ocupa su casilla y quita de ahí la prenda de origen. Al quitárselo, vuelve. `godot/Personaje3D.gd` cose en una sola malla lo que se ve.
+- **Equipo rígido.** Lo que se equipa y no es ropa de nadie (la gabardina, un sombrero, un anillo, la lanza) son piezas sueltas de `media/items/3d/equipo`, de la entrega de GPT. `lore/equipo3d.json` dice dónde va cada una en cada cuerpo: el hueso, su base y su sitio desde ese hueso en reposo. Ahí mismo, `quita` son las casillas de las que además retira la ropa de origen, y `forra` los trozos del cuerpo base que se pintan del color de su tela si nada más los cubre. Un cuerpo nuevo necesita sus filas para enseñar estos objetos. Para verlo sin abrir el juego: `godot --path godot -s ../arte3d/taller/probador.gd -- quien=vincere,alice viste=153@armadura,152@casco manos=97,117 salida=<ruta>.png`.
 - **Prendas de otro.** Se ajustan a los huesos de quien las lleva, sin cambiar de talla. Gorros y lentes se ajustan además a su cara. Para eso cada modelo dice dónde tiene los ojos y la coronilla: sale solo de la pieza `cara` y de los huesos `parpado…`, y quien no tiene cara humana lo dice con `cabeza` en la tabla.
 
 Al cambiar la tabla, `node arte3d/taller/a_glb.mjs` rehace los `.glb` y `node arte3d/taller/iconos.mjs` los iconos. Los dos admiten nombres de carpeta para hacer solo esos. En `Ver personajes.bat` se elige «Con su ropa» o «Cuerpo base».

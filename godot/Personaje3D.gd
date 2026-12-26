@@ -4,8 +4,10 @@ extends Node3D
 static var escenas={}
 static var hechuras={}      # por archivo: sus partes, la ropa que trae de origen y lo que hace falta para coserlas
 static var catalogo=null    # de qué modelo es cada prenda y en qué ranura va (lore/ropa.json)
+static var tinta_dura=null  # la pintura de lo rígido que se cose al cuerpo: el color de cada cara viene en la pieza
 # En estas ranuras cabe más de una cosa: lo que se trae de origen solo se quita cuando ya no queda sitio.
 const CUPO={"hombrera":2,"anillo":8,"pulsera":2,"reliquia":5,"talisman":5,"especial":3}
+const GROSOR=.0085   # metros de la línea de tinta de lo rígido donde su alfa la pide entera
 var anim:AnimationPlayer
 var modelo:Node3D
 var archivo:=""
@@ -222,6 +224,96 @@ static func ajena(a,id,ruta):
   a.ajenas[id].append([t[0],arr])
  return a.ajenas[id]
 
+# Lo rígido que se equipa (un sombrero, una gabardina por paneles, un anillo): cada pieza va entera con un hueso, en el sitio que la tabla le da en este cuerpo.
+# Se cose a la misma malla, en un tramo aparte con su pintura. l: «153@armadura», «120@anillo3»; de las piezas con variante solo entra la de su casilla.
+static func rigidas(h,quien,l):
+ var t=Objeto3D.equipo()
+ var lleva={}
+ for x in l:lleva[t.objetos[x.get_slice("@",0)].ranura]=x.get_slice("@",0)
+ var cuerpo=lleva.get("armadura","")
+ var abulta=cuerpo in ["114","153"]
+ var mias={}
+ for i in h.piel.get_bind_count():mias[union(h,i)]=i
+ var tinta=pintura_dura()
+ var tramos=[]
+ for x in l:
+  var id=x.get_slice("@",0)
+  var casilla=x.get_slice("@",1)
+  for f in t.personajes.get(quien,{}).get(id,[]):
+   if (f.size()>4 and f[4]!=casilla) or not mias.has(f[1]):continue
+   var nombre=f[0]
+   var hueso=f[1]
+   var s=Objeto3D.sitio(f)
+   var lado=1. if hueso.ends_with("izq") else -1.
+   var corta=1.
+   # Para que convivan: la capa se abre sobre lo que abulta, las hombreras y el collar salen por encima, y medias y mangas acaban donde empieza la bota o el guante.
+   if nombre=="101-capa" and abulta:
+    nombre="101-capa-maid" if cuerpo=="114" else "101-capa-gabardina"
+    s.origin.z-=.018
+   if id in ["108","124","125"] and abulta:s.origin+=Vector3(lado*(.027 if cuerpo=="114" else .02),.044 if cuerpo=="114" else .03,-.008)
+   if nombre=="63-collar" and abulta:s.origin+=Vector3(0.,.009,.04 if cuerpo=="114" else .032)
+   if nombre=="114-media" and hueso.begins_with("pierna_") and lleva.get("botas","") in ["100","botas_excalibur"]:corta=.52 if lleva.botas=="100" else .68
+   if lleva.get("guantes","")=="106" and hueso.begins_with("antebrazo_") and nombre in ["114-antebrazo","153-manga"]:corta=.83
+   if id in ["78","120","143"] and lleva.get("guantes","")=="106":s.origin.z+=.003
+   var malla=Objeto3D.pieza(nombre)
+   if malla==null:continue
+   if corta<1.:
+    # Se acorta por abajo: el extremo de arriba se queda donde estaba.
+    s.origin+=s.basis.y*malla.get_aabb().end.y*(1.-corta)
+    s.basis.y*=corta
+   var paso=h.huesos.get_bone_global_rest(h.huesos.find_bone(hueso))*s
+   var derecho=paso.basis.inverse().transposed()
+   var a=malla.surface_get_arrays(0)
+   var puntos=a[Mesh.ARRAY_VERTEX]
+   var normales=a[Mesh.ARRAY_NORMAL]
+   var colores=a[Mesh.ARRAY_COLOR]
+   var indices=a[Mesh.ARRAY_INDEX]
+   # La línea de tinta se mide con el alfa: aquí va en proporción al tamaño de la pieza ya puesta, como en la mochila.
+   var fino=(paso.basis*malla.get_aabb().size).length()*.006/GROSOR
+   for v in puntos.size():
+    puntos[v]=paso*puntos[v]
+    normales[v]=(derecho*normales[v]).normalized()
+    var c=colores[v]
+    c.a=.5+.5*clampf((c.a*2.-1. if c.a>=.5 else c.a/.49)*fino,0.,1.)
+    colores[v]=c
+   # Una pieza puesta en espejo queda con las caras del revés.
+   if paso.basis.determinant()<0.:
+    for i in range(0,indices.size(),3):
+     var k=indices[i]
+     indices[i]=indices[i+1]
+     indices[i+1]=k
+   var uniones=PackedInt32Array()
+   uniones.resize(puntos.size()*4)
+   uniones.fill(0)
+   var pesos=PackedFloat32Array()
+   pesos.resize(puntos.size()*4)
+   pesos.fill(0.)
+   for v in puntos.size():
+    uniones[v*4]=mias[hueso]
+    pesos[v*4]=1.
+   var uv=PackedVector2Array()
+   uv.resize(puntos.size())
+   var arr=[]
+   arr.resize(Mesh.ARRAY_MAX)
+   arr[Mesh.ARRAY_VERTEX]=puntos
+   arr[Mesh.ARRAY_NORMAL]=normales
+   arr[Mesh.ARRAY_TEX_UV]=uv
+   arr[Mesh.ARRAY_COLOR]=colores
+   arr[Mesh.ARRAY_BONES]=uniones
+   arr[Mesh.ARRAY_WEIGHTS]=pesos
+   arr[Mesh.ARRAY_INDEX]=indices
+   tramos.append([tinta,arr])
+ return tramos
+
+static func pintura_dura():
+ if tinta_dura==null:
+  tinta_dura=ShaderMaterial.new()
+  tinta_dura.shader=load("res://Objeto3D.gdshader")
+  tinta_dura.next_pass=ShaderMaterial.new()
+  tinta_dura.next_pass.shader=load("res://Linea3D.gdshader")
+  tinta_dura.next_pass.set_shader_parameter("grosor",GROSOR)
+ return tinta_dura
+
 # Cada movimiento lleva todas las pistas: lo que no toca vuelve a su sitio, y si se corta un grito la boca no se queda abierta.
 # «deterministic» también lo hace, pero al pasar de un movimiento a otro enseña un poco la postura de armado: se abren los brazos y asoma lo que cada quien trae guardado.
 # Devuelve los que ya movían los párpados. El parpadeo se queda como está: va encima de los demás.
@@ -303,19 +395,34 @@ func poner(ruta):
  ocio=randf_range(5.,14.)
  return true
 
-# ids: las prendas con figura que lleva puestas según su ficha. Cada una ocupa su ranura y quita de ahí la que el modelo traía de origen;
-# lo demás de origen se queda. Donde nada tapa, se ve el cuerpo base.
+# ids: lo que lleva puesto con figura según su ficha. Una prenda es su id; lo rígido (un sombrero, una gabardina) viene con su casilla, «153@armadura».
+# Cada cosa ocupa su ranura y quita de ahí la prenda que el modelo traía de origen; lo demás de origen se queda. Donde nada tapa, se ve el cuerpo base.
+# Lo de las manos no pasa por aquí: lo lleva equipar.
 func vestir(ids):
+ var objetos=Objeto3D.equipo().objetos
+ var yo=archivo.get_file().get_basename()
+ # Un cuerpo que la tabla no conoce se queda con su ropa: sin piezas a su medida, equiparle algo solo se la quitaría.
+ var mios=Objeto3D.equipo().personajes.get(yo,{})
  var l=[]
  for x in ids if ids is Array else []:
-  if x is String and prenda(x)!=null and not l.has(x):l.append(x)
+  if not (x is String) or l.has(x):continue
+  var p=x.split("@")
+  if prenda(x)!=null or (p.size()==2 and objetos.has(p[0]) and mios.has(p[0]) and not p[1].begins_with("mano")):l.append(x)
  if l==puesto:return
  puesto=l
  var h=hechuras[archivo]
  var llenas={}
+ var fuera={}      # ranuras que algo rígido deja sin su ropa de origen aunque no sean la suya: un vestido entero también quita el pantalón
  var mias=[]
  var ajenas=[]
+ var duras=[]
  for id in l:
+  if id.contains("@"):
+   var o=objetos[id.get_slice("@",0)]
+   llenas[o.ranura]=llenas.get(o.ranura,0)+1
+   for r in o.get("quita",[]):fuera[r]=true
+   duras.append(id)
+   continue
   var r=prenda(id).ranura
   llenas[r]=llenas.get(r,0)+1
   if h.ropa.has(id):mias.append(id)
@@ -324,11 +431,12 @@ func vestir(ids):
  for id in h.ropa:
   var r=h.ropa[id].ranura
   if id in mias:suyas.append(id)
-  elif llenas.get(r,0)<CUPO.get(r,1):
+  elif not fuera.has(r) and llenas.get(r,0)<CUPO.get(r,1):
    llenas[r]=llenas.get(r,0)+1
    suyas.append(id)
  ajenas.sort()
- var clave=",".join(suyas)+"|"+",".join(ajenas)
+ duras.sort()
+ var clave=",".join(suyas)+"|"+",".join(ajenas)+"|"+",".join(duras)
  if not h.cosidas.has(clave):
   var tapa={}
   var mas=[]
@@ -336,6 +444,25 @@ func vestir(ids):
    var ruta=archivo.get_base_dir().path_join(prenda(id).de+".glb")
    mas.append_array(ajena(h,id,ruta))
    for t in hechuras[ruta].ropa.get(id,{}).get("tapa",[]) if hechuras.has(ruta) else []:tapa[t]=true
+  var cubierto=tapa.duplicate()
+  for id in suyas:
+   for t in h.ropa[id].get("tapa",[])+h.ropa[id].get("piel",[]):cubierto[t]=true
+  for id in duras:
+   var o=objetos[id.get_slice("@",0)]
+   for t in o.get("tapa",[]):tapa[t]=true
+   # El forro: lo que una prenda por paneles deja ver del cuerpo base por sus huecos va del color de su tela, no de piel.
+   for forro in o.get("forra",[]):
+    var tela=Color(forro.color)
+    for t in forro.trozos:
+     if cubierto.has(t) or tapa.has(t) or not h.partes.has("maniqui_"+t):continue
+     tapa[t]=true
+     for tramo in h.partes["maniqui_"+t]:
+      var a=tramo[1].duplicate(true)
+      var colores=a[Mesh.ARRAY_COLOR]
+      for v in colores.size():colores[v]=Color(tela.r,tela.g,tela.b,colores[v].a)
+      a[Mesh.ARRAY_COLOR]=colores
+      mas.append([pintura_dura(),a])
+  mas.append_array(rigidas(h,yo,duras))
   h.cosidas[clave]=coser(h,a_la_vista(h,suyas,tapa),mas)
  figura.mesh=h.cosidas[clave]
  # El destello y el contorno iban en copias de la pintura de la malla anterior.
@@ -355,9 +482,9 @@ func equipar(ids):
  soportes.clear()
  if manos==Vector2i.ZERO:return
  # El primer hueco libre puede haberse llenado con el escudo antes que con el arma.
- var invertir=manos.x==Objeto3D.ESCUDO and manos.y!=Objeto3D.ESCUDO
+ var invertir=Objeto3D.es_escudo(manos.x) and not Objeto3D.es_escudo(manos.y)
  for i in 2:
-  var s=Objeto3D.sujetar(esqueleto,manos[i],(i==1)!=invertir)
+  var s=Objeto3D.sujetar(esqueleto,manos[i],(i==1)!=invertir,archivo.get_file().get_basename())
   if s:soportes.append(s)
 
 func hacer(k,ritmo=1.0,mezcla=.16):

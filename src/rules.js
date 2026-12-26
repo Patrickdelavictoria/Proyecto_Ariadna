@@ -129,14 +129,28 @@ export function basico(nivel = 0) {
 export const prendas = (ropa) => Object.entries(ropa?.personajes || {}).flatMap(([de, p]) => (p.prendas || []).map((x) => ({
   id: x.id, img: "/media/items/ropa/" + x.id.replaceAll("_", "-") + ".webp", nombre: x.nombre, descripcion: x.descripcion || "Ropa de diario. No da ninguna ventaja: solo cambia cómo se ve quien la lleva.",
   tipo: "Ropa", rareza: "Común", slot: x.ranura, prenda: de, bonos: [], habilidades: [], pasivas: [], efectos: [] })));
-// Las prendas con figura que alguien lleva equipadas: es lo que los demás ven de su equipo.
-export const vestido = (s, lore) => equippedItems(s, lore).filter((i) => i.prenda).map((i) => i.id);
+// Lo que alguien lleva equipado y tiene figura, en el orden de las casillas: es lo que los demás ven de su equipo. De una prenda viaja su id;
+// de lo que se dibuja pieza a pieza (equipo3d.json), «id@casilla», porque un anillo, una hombrera o un arma van en un sitio u otro según ella.
+export function vestido(s, lore) {
+  const vistos = new Set(), l = [];
+  for (const { key } of SLOTS) {
+    const u = s.equip?.[key], r = u && !vistos.has(u) && s.inv.find((i) => i.uid === u), it = r && itemOf(lore, r);
+    if (!it) continue;
+    vistos.add(u); // un arma de dos manos ocupa las dos casillas y se cuenta una vez
+    if (it.prenda) l.push(it.id);
+    else if (lore.figuras?.has(String(it.id))) l.push(it.id + "@" + key);
+  }
+  return l;
+}
 
 export function loadLore(file, catalog) {
   const raw = JSON.parse(fs.readFileSync(file, "utf8")), deRopa = path.join(path.dirname(file instanceof URL ? fileURLToPath(file) : file), "ropa.json");
   // Sprite y vista de cada personaje importado (lore/apariencias.json, junto al lore).
   let looks = {};
   try { looks = JSON.parse(fs.readFileSync(path.join(path.dirname(file), "apariencias.json"), "utf8")); } catch {}
+  // Lo que se dibuja puesto pieza a pieza (equipo3d.json, junto al lore). Aquí solo hace falta saber cuáles son.
+  let figuras = new Set();
+  try { figuras = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(path.dirname(deRopa), "equipo3d.json"), "utf8")).objetos)); } catch {}
   const items = new Map(raw.items.map((i) => [i.id, conMecanica(i)]));
   for (const b of [...Object.values(BUILTIN), ...Object.values(GACHA_ITEMS), ...prendas(fs.existsSync(deRopa) ? JSON.parse(fs.readFileSync(deRopa, "utf8")) : null)]) items.set(b.id, conMecanica(b));
   return {
@@ -144,6 +158,7 @@ export function loadLore(file, catalog) {
     formulas: raw.formulas,
     rules: raw.rules,
     items,
+    figuras,
     creatures: new Map(raw.creatures.map((c) => [c.id, c])),
     recipes: new Map(raw.recipes.map((r) => [r.id, r])),
     characters: new Map(raw.characters.map((c) => [c.id, { ...c, ...(looks[c.id] || {}) }])),

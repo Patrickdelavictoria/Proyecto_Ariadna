@@ -2,6 +2,7 @@ extends SceneTree
 # godot --headless --path godot --script ../test/ropa-3d.gd
 # Cuerpo y ropa separados: cada modelo trae su cuerpo base por trozos y su ropa por prendas, y Personaje3D cose lo que se ve.
 const P=preload("res://Personaje3D.gd")
+const O=preload("res://Objeto3D.gd")
 
 func _initialize():
  probar.call_deferred()
@@ -134,6 +135,7 @@ func probar():
  assert(otro.figura.mesh==vincere.figura.mesh)
  otro.vestir([])
  assert(otro.figura.mesh!=vincere.figura.mesh)
+ equipo(gente)
  for n in gente.values():n.free()
  otro.free()
  P.soltar()
@@ -141,6 +143,119 @@ func probar():
  quit()
 
 func modelos_sueltos(n):return n.modelo.find_children("*","MeshInstance3D",true,false).size()
+
+# La ropa de origen que le queda a alguien con estos objetos rígidos puestos: se va la de su casilla si ya no cabe y la de las casillas que «quitan».
+func queda(h,objetos):
+ var llenas={}
+ var fuera=[]
+ for o in objetos:
+  llenas[o.ranura]=llenas.get(o.ranura,0)+1
+  fuera.append_array(o.get("quita",[]))
+ var suyas=[]
+ for p in h.ropa:
+  var r=h.ropa[p].ranura
+  if r in fuera or llenas.get(r,0)>=P.CUPO.get(r,1):continue
+  llenas[r]=llenas.get(r,0)+1
+  suyas.append(p)
+ return suyas
+
+func de_pieza(k):return O.pieza(k).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+
+func de_filas(filas,casilla):
+ var n=0
+ for f in filas:
+  if f.size()<5 or f[4]==casilla:n+=de_pieza(f[0])
+ return n
+
+# Hacia qué lado del cuerpo cae lo último cosido: la derecha de quien mira a +Z es -X.
+func lado_de(n):
+ var l=n.figura.mesh.surface_get_arrays(n.figura.mesh.get_surface_count()-1)[Mesh.ARRAY_VERTEX]
+ var c=Vector3.ZERO
+ for p in l:c+=p
+ return c.x/maxf(l.size(),1.)
+
+# Lo que se equipa y es rígido (la gabardina, un sombrero, un anillo) va cosido en un tramo aparte y pegado a su hueso. Dónde, lo dice lore/equipo3d.json para cada cuerpo.
+func equipo(gente):
+ var tabla=O.equipo()
+ assert(tabla.objetos.size()>=28 and tabla.personajes.size()>=9)
+ assert(O.de_viste(["boina_de_vincere","153@armadura","97@mano1","117@mano2",7,null,"x@mano1@y"])==[97,117])
+ assert(O.de_viste(null)==[0,0] and O.de_viste(["58@mano1"])==[58,0])
+ assert(O.es_escudo(117) and O.es_escudo(58) and not O.es_escudo(97))
+ assert(O.pieza("../../../lore/equipo3d")==null and O.pieza("")==null and O.pieza(7)==null)
+ for quien in gente:
+  var n=gente[quien]
+  var h=P.hechuras[n.archivo]
+  assert(tabla.personajes.has(quien),quien+" no está en lore/equipo3d.json")
+  n.vestir([])
+  var liso=n.figura.mesh.get_surface_count()
+  for id in tabla.personajes[quien]:
+   var o=tabla.objetos[id]
+   var filas=tabla.personajes[quien][id]
+   for f in filas:assert(O.pieza(f[0])!=null and h.huesos.find_bone(f[1])>=0,quien+": "+id+" pide una pieza o un hueso que no hay")
+   if o.ranura in ["mano","secundaria"]:
+    # Lo de las manos no se cose: va en su soporte, en el hueso y el sitio que dice la tabla para cada mano.
+    n.vestir([id+"@mano1"])
+    assert(n.puesto==[] and n.figura.mesh.get_surface_count()==liso)
+    for izquierda in [false,true]:
+     n.equipar([0,0])
+     n.equipar([0,O.numero(id)] if izquierda else [O.numero(id),0])
+     assert(n.soportes.size()==1,quien+" no sujeta "+id)
+     # Un escudo solo va siempre al brazo izquierdo, esté en la casilla que esté.
+     var mano="izq" if izquierda or o.ranura=="secundaria" else "der"
+     var fila=filas.filter(func(f):return f[4]==mano)[0]
+     assert(n.soportes[0].bone_name==fila[1] and n.soportes[0].get_child(0).transform.is_equal_approx(O.sitio(fila)),quien+": "+id+" no va donde dice la tabla")
+    n.equipar([0,0])
+    continue
+   var casilla={"hombrera":"hombro_i","anillo":"anillo1","talisman":"talisman1"}.get(o.ranura,o.ranura)
+   n.vestir([id+"@"+casilla])
+   assert(n.puesto==[id+"@"+casilla])
+   assert(de_filas(filas,casilla)>0,id+" no tiene piezas para "+casilla)
+   # El forro de la gabardina son los mismos trozos del cuerpo base con otra pintura: la cuenta no cambia.
+   assert(puntos(n.figura.mesh)==de_partes(h,P.a_la_vista(h,queda(h,[o]),{}))+de_filas(filas,casilla),quien+" con "+id+": no salen las cuentas")
+   assert(sano(n.figura.mesh,h.piel.get_bind_count()),quien+" con "+id+": puntos o huesos fuera de sitio")
+   assert(n.figura.mesh.get_surface_count()==liso+1 and n.figura.mesh.surface_get_material(liso)==P.pintura_dura(),id+" no va en su tramo")
+   assert(modelos_sueltos(n)==1)
+   var c=n.figura.mesh.get_aabb()
+   assert(c.size.y<3.2 and c.position.y>-.2 and absf(c.get_center().x)<.8 and absf(c.get_center().z)<.8,quien+" con "+id+" se sale de su sitio: "+str(c))
+  # La misma pieza va a un lado u otro según la casilla: el anillo en la mano derecha o en la izquierda, la hombrera en su hombro.
+  for par in [["120@anillo1","120@anillo5"],["143@anillo4","143@anillo8"],["108@hombro_d","108@hombro_i"]]:
+   n.vestir([par[0]])
+   var derecha=lado_de(n)
+   n.vestir([par[1]])
+   assert(derecha<-.05 and lado_de(n)>.05,quien+": "+str(par)+" no cambia de lado")
+  # Una casilla que no es de ese objeto no dibuja nada.
+  n.vestir(["120@anillo9","108@casco"])
+  assert(n.figura.mesh.get_surface_count()==liso)
+  # Juntas conviven: sobre la gabardina o el vestido la capa cambia de corte.
+  for cuerpo in ["153","114"]:
+   n.vestir([cuerpo+"@armadura","101@capa"])
+   var corte="101-capa-gabardina" if cuerpo=="153" else "101-capa-maid"
+   assert(puntos(n.figura.mesh)==de_partes(h,P.a_la_vista(h,queda(h,[tabla.objetos[cuerpo],tabla.objetos["101"]]),{}))+de_filas(tabla.personajes[quien][cuerpo],"armadura")+de_pieza(corte)+de_pieza("101-cierre"),quien+": la capa sobre "+cuerpo)
+   assert(sano(n.figura.mesh,h.piel.get_bind_count()))
+  # El vestido entero también quita el pantalón y el cinturón de origen.
+  for p in queda(h,[tabla.objetos["114"]]):assert(h.ropa[p].ranura not in ["armadura","piernas","cinturon","capa"])
+  # El destello de un golpe y el velo alcanzan a lo cosido sin tocar la pintura que comparten todos.
+  n.vestir(["152@casco"])
+  n.marcar(1.,1.,.5)
+  var mio=n.figura.get_surface_override_material(liso)
+  assert(mio!=null and mio!=P.pintura_dura() and mio.get_shader_parameter("destello")==1. and mio.next_pass.get_shader_parameter("velo")==.5)
+  assert(P.pintura_dura().get_shader_parameter("destello") in [null,0.])
+  n.marcar(0.,0.,0.)
+  # Las armas de antes también llegan por lo que la mesa dice que alguien viste.
+  n.equipar(O.de_viste(["13@mano1","58@mano2"]))
+  assert(n.soportes.size()==2)
+  n.equipar([0,0])
+  n.vestir([])
+  assert(n.figura.mesh.get_surface_count()==liso and n.soportes.is_empty())
+ # Un cuerpo que la tabla no conoce se queda con su ropa en vez de perderla.
+ var vincere=gente["vincere"]
+ var suyo=tabla.personajes["vincere"]
+ var antes=puntos(vincere.figura.mesh)
+ tabla.personajes.erase("vincere")
+ vincere.vestir(["153@armadura","boina_de_vincere"])
+ assert(vincere.puesto==["boina_de_vincere"] and puntos(vincere.figura.mesh)==antes)
+ tabla.personajes["vincere"]=suyo
+ vincere.vestir([])
 
 # La caja que ocupa una prenda ajena ya ajustada a quien la lleva.
 func caja(tramos):
